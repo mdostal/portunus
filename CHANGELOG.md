@@ -6,6 +6,17 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **`portunus keepalive`: keep GCP-backed references live (PANT-1553).** `keepalive run`
+  promotes a `state=requested` reference to `enabled` when its GCP copy exists and is readable.
+  Cached-mode projects sync the value down first; direct-mode projects read-check it. The same pass
+  re-syncs stale cached copies. When a gcloud sign-in has expired, it raises one alert per account
+  per outage (stderr, `PORTUNUS_ALERT_CMD`, desktop notification) naming the account and the fix,
+  e.g. `gcloud auth login <account> --no-activate`, and clears it once reads succeed again.
+  `--every N` repeats forever for a timer. `keepalive report` lists every requested or stale entry
+  on this host, with open alerts. `--peer <other-host-report.json>` shows what each host has that
+  the other lacks. Tag a reference `auto_promote=false` to keep it manual. Metadata only: no value
+  is ever printed or written outside the local encrypted cache.
+
 - **Autumn secret key liveness probe (PANT-1150, GH #143).** `portunus liveness check` now
   probes Autumn secret keys (`am_sk_live_` / `am_sk_test_`) with `POST /v1/plans.list`, which
   returns only the pricing catalog. Autumn uses 401 for every auth failure, so a key reads `dead`
