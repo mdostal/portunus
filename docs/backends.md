@@ -147,6 +147,10 @@ portunus discover my-gcp-project
 portunus discover my-gcp-project --register
 ```
 
+### Keeping GCP-backed references live
+
+`discover --register` leaves what it finds as `state=requested`. That is deliberate, because discovery never makes anything injectable by itself. `portunus keepalive run` is the step that does. It promotes each requested reference whose GCP copy is readable, keeps cached-mode copies fresh, and raises a single alert naming the account and the fix when a gcloud sign-in expires, so the failure is no longer silent. See [`keepalive`](cli-reference.md#keepalive).
+
 ### Authentication commands
 
 ```bash

@@ -3035,6 +3035,96 @@ def cmd_sync(args) -> int:
     return 0
 
 
+def _keepalive_once(args):
+    from . import keepalive as keepalive_mod
+
+    registry, audit, _broker, resolver = _build()
+    router = resolver.backend_for or (lambda _ref: resolver.backend)
+    return keepalive_mod.run_keepalive(
+        registry, router, load_vault_bindings(), audit=audit,
+        projects=args.project or (), promote=not args.dry_run,
+        refresh=not args.no_refresh,
+    )
+
+
+def _print_keepalive(report) -> None:
+    order = ("promoted", "requested-available-upstream", "upstream-unreadable",
+             "missing-upstream", "unbound-project", "requested-no-upstream",
+             "stale", "error", "synced", "fresh", "live")
+    for status in order:
+        for e in (x for x in report.entries if x.status == status):
+            detail = f"  -- {e.detail}" if e.detail else ""
+            print(f"  {status:<29} {e.name}  project={e.project or '-'}{detail}")
+    for alert in report.open_alerts:
+        new = " (NEW)" if alert in report.new_alerts else ""
+        print(f"  ALERT{new}: {alert.account} sign-in expired for "
+              f"{', '.join(alert.projects)} -- fix: {alert.fix}")
+    for account in report.cleared_alerts:
+        print(f"  alert cleared: {account} reads again")
+    counts = {s: report.count(s) for s in order if report.count(s)}
+    print(f"{report.host}: " + (", ".join(f"{n} {s}" for s, n in counts.items()) or "nothing to check"))
+
+
+def cmd_keepalive_run(args) -> int:
+    """Promote readable `requested` GCP references to enabled, refresh
+    cached-mode references, and raise ONE alert per expired backend sign-in
+    (PANT-1553). --every N repeats forever, for a launchd/systemd timer or a
+    foreground loop. Metadata only: names, states, accounts, never a value."""
+    from . import keepalive as keepalive_mod
+
+    while True:
+        report = _keepalive_once(args)
+        if args.json:
+            print(json.dumps(report.to_dict()), flush=True)
+        else:
+            _print_keepalive(report)
+            sys.stdout.flush()
+        if not args.every:
+            break
+        time.sleep(max(60, args.every))
+    bad = (keepalive_mod.UNREADABLE, keepalive_mod.STALE, keepalive_mod.ERROR)
+    return 1 if any(e.status in bad for e in report.entries) else 0
+
+
+def cmd_keepalive_report(args) -> int:
+    """Per-host report of every requested/stale reference and open sign-in
+    alerts; --peer FILE (another host's `keepalive report --json`) adds what
+    each host has that the other lacks. Metadata only."""
+    from . import keepalive as keepalive_mod
+
+    peers = []
+    for path in args.peer or ():
+        try:
+            peers.append(json.loads(Path(path).expanduser().read_text()))
+        except (OSError, json.JSONDecodeError) as exc:
+            return _err(f"cannot read peer report {path}: {exc}")
+    report = keepalive_mod.build_host_report(Registry(), peers)
+    if args.json:
+        print(json.dumps(report))
+        return 0
+    print(f"host {report['host']}  (last keepalive run: {report['last_run_at'] or 'never'})")
+    if not report["attention"]:
+        print("  no requested or stale entries")
+    for e in report["attention"]:
+        detail = f"  -- {e['detail']}" if e["detail"] else ""
+        print(f"  {e['state']:<10} {e['status']:<29} {e['name']}  project={e['project'] or '-'}{detail}")
+    for a in report["open_alerts"]:
+        print(f"  ALERT: {a['account']} sign-in expired since {a['since']} "
+              f"({', '.join(a['projects'])}) -- fix: {a['fix']}")
+    for peer_host, diff in report["hosts"].items():
+        print(f"vs {peer_host}:")
+        labels = (("missing_here", f"on {peer_host}, missing on {report['host']}"),
+                  ("missing_there", f"on {report['host']}, missing on {peer_host}"),
+                  ("enabled_there_not_here", f"enabled on {peer_host}, not on {report['host']}"),
+                  ("enabled_here_not_there", f"enabled on {report['host']}, not on {peer_host}"))
+        for key, label in labels:
+            for name in diff[key]:
+                print(f"  {label}: {name}")
+        if not any(diff[k] for k, _ in labels):
+            print("  in step")
+    return 0
+
+
 _EXPORT_PASSPHRASE_ENV = "PORTUNUS_EXPORT_PASSPHRASE"
 
 
@@ -4911,6 +5001,31 @@ def build_parser() -> argparse.ArgumentParser:
     sy.add_argument("project")
     sy.add_argument("--json", action="store_true")
     sy.set_defaults(func=cmd_sync)
+
+    ka = sub.add_parser(
+        "keepalive",
+        help="keep GCP-backed references live: promote readable requested ones, refresh, alert on expired sign-ins",
+    )
+    ka_sub = ka.add_subparsers(dest="action", required=True)
+    ka_run = ka_sub.add_parser(
+        "run", help="one pass (or --every N seconds): promote, refresh, alert once per expired sign-in",
+    )
+    ka_run.add_argument("--project", action="append", help="limit to this project (repeatable)")
+    ka_run.add_argument("--dry-run", action="store_true",
+                        help="report requested entries that are readable upstream without promoting them")
+    ka_run.add_argument("--no-refresh", action="store_true",
+                        help="skip re-checking enabled references (only handle requested ones)")
+    ka_run.add_argument("--every", type=int, default=0, metavar="SECONDS",
+                        help="repeat forever every SECONDS (minimum 60)")
+    ka_run.add_argument("--json", action="store_true")
+    ka_run.set_defaults(func=cmd_keepalive_run)
+    ka_rep = ka_sub.add_parser(
+        "report", help="per-host report of requested/stale references and open alerts (metadata only)",
+    )
+    ka_rep.add_argument("--peer", action="append", metavar="FILE",
+                        help="another host's `portunus keepalive report --json` output to compare with (repeatable)")
+    ka_rep.add_argument("--json", action="store_true")
+    ka_rep.set_defaults(func=cmd_keepalive_report)
 
     vault = sub.add_parser(
         "vault", help="portable, passphrase-locked vault backup (export/import)",

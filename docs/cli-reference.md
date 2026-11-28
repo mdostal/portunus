@@ -444,6 +444,38 @@ portunus sync ffe-cicd
 
 ---
 
+### `keepalive`
+
+Keeps GCP-backed references live (PANT-1553). Every output is metadata only (names, states, accounts). No value is ever printed.
+
+```
+portunus keepalive run [--project P]... [--dry-run] [--no-refresh] [--every SECONDS] [--json]
+portunus keepalive report [--peer FILE]... [--json]
+```
+
+`run` makes one pass over the registry:
+
+- **Promote.** A `state=requested` reference routed to GCP whose copy exists and is readable is promoted to `enabled`. Cached-mode projects sync the value into the local cache first. Direct-mode projects only read-check it. `--dry-run` reports these as `requested-available-upstream` instead. A reference tagged `auto_promote=false` is never promoted.
+- **Refresh.** Every `enabled` cached-mode reference is recency-checked and re-synced when stale (skip with `--no-refresh`).
+- **Alert.** When GCP refuses because a sign-in expired (or the identity lost access), the account is named and **one** alert is raised per account per outage, with the one command that fixes it (e.g. `gcloud auth login me@example.com --no-activate`). The alert is sent to stderr, to `PORTUNUS_ALERT_CMD` (if set, it receives the message on stdin; use it to post to chat), and to a desktop notification (`osascript`/`notify-send`; turn this off with `PORTUNUS_NO_DESKTOP_NOTIFY=1`). It clears itself the next time that account reads successfully.
+
+Per-entry statuses: `promoted`, `requested-available-upstream`, `upstream-unreadable`, `missing-upstream`, `unbound-project` (provider `gcp` but no binding for the project), `requested-no-upstream` (not routed to GCP; a human supplies it via `drop`), `stale`, `error`, `synced`, `fresh`, `live`. Exits `1` when anything is unreadable, stale or errored.
+
+`--every SECONDS` (minimum 60) repeats forever. Run it from a launchd agent or systemd user timer, or just call `portunus keepalive run` from cron.
+
+`report` lists every requested or stale entry on this host (from the last `run`) and any open alerts. Hosts are labelled by `PORTUNUS_HOST_NAME`, or by the short hostname when that is unset. To compare hosts, export one host's report and pass it to the other:
+
+```sh
+# on dragon
+portunus keepalive report --json > dragon.json
+# on the Mac
+portunus keepalive report --peer dragon.json
+```
+
+The comparison lists, in both directions, the references one host has and the other lacks, and those enabled on one host but not the other.
+
+---
+
 ### `bindings`
 
 Configure per-project vault bindings (which backend serves a project's secrets).
