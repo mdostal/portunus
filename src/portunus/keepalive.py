@@ -337,8 +337,8 @@ def run_keepalive(
                 result = "remote"
         except BackendError as exc:
             status, reason = _classify_failure(exc)
-            if state == "enabled" and status not in (UNREADABLE,):
-                status = STALE if status != MISSING_UPSTREAM else MISSING_UPSTREAM
+            if state == "enabled" and status == ERROR:
+                status = STALE
             if reason in ("auth-expired", "permission-denied"):
                 dead_projects[project] = (UNREADABLE, reason, account)
                 entry = failed.setdefault(account, {
