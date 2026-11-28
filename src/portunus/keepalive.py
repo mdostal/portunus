@@ -290,6 +290,7 @@ def run_keepalive(
     dead_projects: Dict[str, tuple] = {}
     accounts: Dict[str, str] = {}
     ok_accounts: set = set()
+    probed: set = set()                # projects whose credential was probed this run
     failed: Dict[str, dict] = {}   # account -> {"projects", "reason", "fix"}
 
     def _account(project: str) -> str:
@@ -329,6 +330,12 @@ def run_keepalive(
             continue
 
         try:
+            if syncing is not None and project not in probed:
+                # SyncingBackend serves the cached copy when GCP refuses
+                # (stale-offline), which would hide an expired sign-in. One
+                # metadata-only probe per project surfaces it.
+                gcloud.latest_version(ref.sm_name, project=ref.project)
+                probed.add(project)
             if syncing is not None:
                 syncing.access(ref.sm_name, project=ref.project)  # value stays in the cache tier
                 result = syncing.last_sync_result
