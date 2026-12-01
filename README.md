@@ -1,5 +1,7 @@
 # Portunus
 
+[![mdostal/portunus MCP server](https://glama.ai/mcp/servers/mdostal/portunus/badges/score.svg)](https://glama.ai/mcp/servers/mdostal/portunus)
+
 <!-- shared:tagline -->
 > A secret broker that finds secrets by metadata and injects them — without them ever touching your LLM. Free & open source.
 <!-- /shared:tagline -->
