@@ -833,8 +833,9 @@ class ChromeBackend:
         elif sys.platform.startswith("linux"):
             key = chrome_crypto.linux_key(profile.user_data_dir / profile.dir_name)
             if key is None:
-                # Chrome's own no-keyring fallback: the password was never
-                # really encrypted. Loud, not a silently-accepted decrypt --
+                # Chrome's own no-keyring fallback: the password is encrypted
+                # only with Chromium's public "peanuts" key, so it is
+                # effectively unprotected. Loud, not a silently-accepted decrypt --
                 # see Story 03's design decision on why this is pushed to
                 # the caller rather than swallowed inside chrome_crypto.
                 self.audit.append(

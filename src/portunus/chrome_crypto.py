@@ -12,10 +12,13 @@ login Keychain under service "Chrome Safe Storage", account "Chrome"
 128-bit key. Blobs are AES-128-CBC with Chromium's fixed static IV (16 ASCII
 spaces) and a 3-byte ``v10``/``v11`` version prefix before the ciphertext.
 
-Linux: the same blob format, but the key-fetch path differs by which keyring
-backend Chrome picked at save time (Secret Service, KWallet, or -- when no
-keyring is available -- Chrome's own fixed fallback password, which yields an
-genuinely unencrypted-in-practice store; see ``linux_key()``).
+Linux: the same blob format, but the key is derived with **1** PBKDF2
+iteration (1003 is macOS-only), and the password depends on which keyring
+backend Chrome picked at save time: Secret Service or KWallet, or -- when no
+keyring is available (``--password-store=basic``) -- Chromium's public fixed
+password ``peanuts``. That basic-store value is still AES-128-CBC encrypted,
+but with a key anyone can derive, so it is effectively unprotected; see
+``linux_key()`` and ``decrypt_blob()``. (PANT-1613 / mdostal/portunus#266.)
 """
 from __future__ import annotations
 
@@ -32,7 +35,9 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 _SALT = b"saltysalt"
 _IV = b" " * 16
-_ITERATIONS = 1003
+_MACOS_ITERATIONS = 1003
+_LINUX_ITERATIONS = 1
+_LINUX_BASIC_PASSWORD = b"peanuts"
 _KEY_LENGTH = 16
 
 
@@ -42,9 +47,17 @@ class ChromeCryptoError(Exception):
     and why, so it's safe to let this propagate into a CLI error message."""
 
 
-def _derive(password: bytes) -> bytes:
-    kdf = PBKDF2HMAC(algorithm=hashes.SHA1(), length=_KEY_LENGTH, salt=_SALT, iterations=_ITERATIONS)
+def _derive(password: bytes, iterations: int) -> bytes:
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA1(), length=_KEY_LENGTH, salt=_SALT, iterations=iterations)
     return kdf.derive(password)
+
+
+def linux_basic_key() -> bytes:
+    """The key Linux Chromium uses when no keyring is available
+    (``--password-store=basic``): PBKDF2 of the public fixed password
+    ``peanuts``. Public by construction -- anything encrypted with it is
+    effectively unprotected."""
+    return _derive(_LINUX_BASIC_PASSWORD, _LINUX_ITERATIONS)
 
 
 def macos_key() -> bytes:
@@ -63,7 +76,7 @@ def macos_key() -> bytes:
             "could not read the 'Chrome Safe Storage' Keychain item -- is Chrome installed "
             "and has it saved at least one login on this Mac?"
         ) from exc
-    return _derive(result.stdout.strip().encode("utf-8"))
+    return _derive(result.stdout.strip().encode("utf-8"), _MACOS_ITERATIONS)
 
 
 def _linux_application_name(profile_dir: Path) -> str:
@@ -99,16 +112,18 @@ def linux_key(profile_dir: Path) -> Optional[bytes]:
         )
     if password is None:
         return None
-    return _derive(password.encode("utf-8"))
+    return _derive(password.encode("utf-8"), _LINUX_ITERATIONS)
 
 
 def decrypt_blob(key: Optional[bytes], blob: bytes) -> str:
     """Decrypt one Login Data password_value blob given its AES key.
 
-    key=None is the no-keyring fallback state linux_key() can return: Chrome
-    stored the value unprotected, marked with a v10 prefix the same as a real
-    encrypted blob. A v11 blob always means Chrome actually encrypted it, so
-    key=None against a v11 blob is a real error, not a quieter decrypt.
+    key=None is the no-keyring state linux_key() can return. Linux Chromium
+    still AES-encrypts a v10 value in that mode, with the public ``peanuts``
+    key (linux_basic_key()), so that is the key used here -- the value is
+    effectively unprotected, and the caller must say so loudly. A v11 blob
+    always means Chrome used a real keyring password, so key=None against a
+    v11 blob is a real error, not a quieter decrypt.
     """
     prefix, payload = blob[:3], blob[3:]
     if prefix not in (b"v10", b"v11"):
@@ -118,12 +133,9 @@ def decrypt_blob(key: Optional[bytes], blob: bytes) -> str:
         if prefix != b"v10":
             raise ChromeCryptoError(
                 "no key available (no Secret Service/KWallet found), but this blob is v11 -- "
-                "Chrome actually encrypted it, so it cannot be read as the no-keyring plaintext fallback"
+                "Chrome encrypted it with a keyring password, so the no-keyring 'peanuts' key cannot read it"
             )
-        try:
-            return payload.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise ChromeCryptoError("no-keyring fallback blob is not valid UTF-8 -- corrupted data") from exc
+        key = linux_basic_key()
 
     ciphertext = payload
     try:
