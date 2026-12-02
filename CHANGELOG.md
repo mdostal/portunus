@@ -62,6 +62,13 @@ All notable changes to Portunus are documented in this file.
 
 ### Fixed
 
+- **`portunus inject` no longer slows down as the audit log grows (PANT-1612, GH #287).** Every
+  audit append parsed the whole `audit.log` to find the last seq and hash. An inject appends three
+  entries, so inject time grew with the log: 13-15 s per inject on the Pantheon test bed, where
+  callers with a 5 s budget timed out. Appends now read the log backwards from its end and stop at the last
+  hashed entry: 7.3 s -> 0.14 s per inject on a 500k-entry log. The chain format and `verify` are
+  unchanged.
+
 - **`reg rm` no longer purges a stored value other references still share (PANT-1407, GH #247).**
   `portunus reg rm <ref>` used to delete the stored value along with the registry entry. When
   another reference shared the same backend + sm_name, that reference silently lost its value.
