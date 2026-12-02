@@ -88,13 +88,23 @@ class LocalEncryptedBackend:
 
     # --- master key --------------------------------------------------------
     def _load_or_create_key(self) -> bytes:
-        if self.key_path.exists():
-            return self.key_path.read_bytes().strip()
-        key = Fernet.generate_key()
-        self.key_path.parent.mkdir(parents=True, exist_ok=True)
-        self.key_path.write_bytes(key)
-        os.chmod(self.key_path, 0o600)
-        return key
+        """Check-then-create under a cross-process lock, written atomically.
+
+        Unlocked, N processes starting together on an empty home each saw
+        no key, each wrote their own, and values got encrypted under keys
+        that were later overwritten -- unrecoverable (PANT-1613 review,
+        flaky test_concurrent_store_from_separate_processes_never_loses_a_write).
+        The lock sits next to the key, not the vault, because one key can
+        back several vault files. atomic_write means no reader ever sees a
+        half-written key file."""
+        lock_path = self.key_path.with_name(self.key_path.name + ".lock")
+        with flock_path(lock_path):
+            if self.key_path.exists():
+                return self.key_path.read_bytes().strip()
+            key = Fernet.generate_key()
+            self.key_path.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write(self.key_path, key, mode=0o600)
+            return key
 
     # --- vault persistence ---------------------------------------------------
     def _load(self) -> Dict[str, str]:
