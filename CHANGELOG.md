@@ -62,6 +62,10 @@ All notable changes to Portunus are documented in this file.
 
 ### Fixed
 
+- **The local vault no longer loses its master key when several processes start on a fresh home
+  (PANT-1612).** Each process created its own `master.key` outside the vault lock, so values
+  encrypted under an overwritten key failed with "cannot decrypt". The key is now created under
+  the vault lock with a re-check and an atomic write.
 - **`portunus inject` no longer slows down as the audit log grows (PANT-1612, GH #287).** Every
   audit append parsed the whole `audit.log` to find the last seq and hash. An inject appends three
   entries, so inject time grew with the log: 13-15 s per inject on the Pantheon test bed, where
