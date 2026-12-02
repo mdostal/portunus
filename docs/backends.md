@@ -181,7 +181,7 @@ Reads Chrome's own saved logins (the browser's `Login Data` store) through Portu
 ### How it works
 
 - **macOS**: Chrome's AES key is derived from a random password stored in the login Keychain (service `Chrome Safe Storage`, account `Chrome`) via PBKDF2-HMAC-SHA1. This is a same-user, no-privilege-escalation read — the same trust tier as Portunus's own local vault.
-- **Linux**: the key comes from whichever keyring Chrome itself picked at save time — GNOME Secret Service (`libsecret`) or KWallet, mirroring Chromium's own desktop-environment auto-selection. If neither keyring is available, Chrome stores the password **effectively unprotected** (a real, disclosed Chrome behavior on minimal Linux setups, not a Portunus shortcut) — Portunus surfaces this with an audit warning rather than quietly decrypting it as if it were normal.
+- **Linux**: the key comes from whichever keyring Chrome itself picked at save time — GNOME Secret Service (`libsecret`) or KWallet, mirroring Chromium's own desktop-environment auto-selection. Linux Chromium derives its key with **1** PBKDF2 iteration (macOS uses 1003). If neither keyring is available (`--password-store=basic`), Chrome still AES-encrypts the password, but with a key derived from Chromium's public fixed password `peanuts`, so it is **effectively unprotected** (a real, disclosed Chrome behavior on minimal Linux setups, not a Portunus shortcut). Portunus decrypts it with that key and records an audit warning, so it is never treated as a normally protected read.
 
 ### sm_name scheme
 
@@ -221,7 +221,7 @@ portunus resolve my-test-login
 
 - **No in-memory cache.** Unlike `OAuthBackend`, every resolve re-reads and re-decrypts — re-decrypting is cheap, and this minimizes how long a decrypted password lives in process memory.
 - **Write-back / rotation is explicit backlog, not implemented.** See [#182](https://github.com/mdostal/portunus/issues/182) — the long-term plan is an API-level roll/change rather than mutating Chrome's own SQLite store directly next to a running browser.
-- **The Linux key-fetch path was not live-tested** against a real Secret Service/KWallet install during this epic (implemented on macOS) — fixture/mock-only. The macOS path was live-verified against this machine's real Chrome install (1020 real saved logins decrypted with zero failures).
+- **The Linux Secret Service/KWallet key path has not been live-tested** against a real keyring (fixture/mock-only). The Linux no-keyring (`--password-store=basic`) path was live-verified on Chrome for Testing 159 / Linux x86_64 with a dummy credential ([#266](https://github.com/mdostal/portunus/issues/266)). The macOS path was live-verified against this machine's real Chrome install (1020 real saved logins decrypted with zero failures).
 
 ---
 
