@@ -363,3 +363,24 @@ def test_inspect_session_output_unchanged_by_the_session_view_refactor(home):
     assert inspection["ttl"]["seconds"] == 3600
     assert inspection["rotation"]["interval_seconds"] == 900
     assert set(inspection.keys()) == {"schema", "namespace", "ttl", "rotation", "scope", "expired"}
+
+
+def test_concurrent_first_use_processes_all_agree_on_one_master_key(home):
+    """PANT-1613 review: _load_or_create_key() checked for master.key and
+    wrote it unlocked, so processes starting together on an empty home each
+    generated their own key. All of them must end up with the same key."""
+    script = (
+        "from portunus.localvault import LocalEncryptedBackend\n"
+        "import hashlib\n"
+        "print(hashlib.sha256(LocalEncryptedBackend()._load_or_create_key()).hexdigest())\n"
+    )
+    procs = [
+        subprocess.Popen([sys.executable, "-c", script], env=os.environ.copy(), stdout=subprocess.PIPE, text=True)
+        for _ in range(20)
+    ]
+    digests = set()
+    for p in procs:
+        out, _ = p.communicate()
+        assert p.returncode == 0
+        digests.add(out.strip())
+    assert len(digests) == 1
