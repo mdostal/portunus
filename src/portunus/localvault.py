@@ -14,7 +14,6 @@ boundary sinks may touch).
 from __future__ import annotations
 
 import json
-import os
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -88,13 +87,23 @@ class LocalEncryptedBackend:
 
     # --- master key --------------------------------------------------------
     def _load_or_create_key(self) -> bytes:
+        """The master key, created on first use.
+
+        Creation runs under the vault lock (the one backup restore already
+        holds for master.key) and re-checks for a key once it holds it. Before
+        PANT-1612, processes starting together on a fresh home each wrote their
+        own key, and values encrypted under a key that was then overwritten
+        could never be decrypted again. atomic_write means an unlocked reader
+        sees either no key or the whole key, never a partial file."""
         if self.key_path.exists():
             return self.key_path.read_bytes().strip()
-        key = Fernet.generate_key()
         self.key_path.parent.mkdir(parents=True, exist_ok=True)
-        self.key_path.write_bytes(key)
-        os.chmod(self.key_path, 0o600)
-        return key
+        with self._locked():
+            if self.key_path.exists():
+                return self.key_path.read_bytes().strip()
+            key = Fernet.generate_key()
+            atomic_write(self.key_path, key, mode=0o600)
+            return key
 
     # --- vault persistence ---------------------------------------------------
     def _load(self) -> Dict[str, str]:

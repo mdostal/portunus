@@ -151,3 +151,42 @@ def test_live_approval_stays_live_when_clock_is_deleted(home):
     b.approve("x", ttl=100)
     b.audit.clock_path.unlink()
     assert b.check_injectable("x").sm_name == "dostal-x"
+
+
+# --- PANT-1612: append reads the log's tail, never the whole log ----------
+def test_append_chains_correctly_across_tail_block_boundaries(home, monkeypatch):
+    """A tiny read block forces every line to straddle blocks."""
+    import portunus.audit as audit_mod
+    monkeypatch.setattr(audit_mod, "_TAIL_BLOCK", 7)
+    a = AuditChain()
+    for i in range(25):
+        a.append("resolve", f"dostal-{i}", "ok")
+    a.clock_path.unlink()
+    assert a.append("resolve", "dostal-last", "ok")["seq"] == 26
+    assert a.verify() is True
+
+
+def test_append_skips_trailing_unhashed_and_cut_lines(home):
+    a = AuditChain()
+    _three(a)
+    with a.path.open("a") as fh:
+        fh.write('{"seq":7}\n{"seq":3,"actor":"a","act')  # unhashed, then a cut write
+    a.clock_path.unlink()
+    e = a.append("resolve", "dostal-w", "ok")
+    assert e["seq"] == 8  # the unhashed line's seq still counts
+    assert e["prev"] == a.entries()[2]["h"]  # chained to the last hashed entry
+
+
+def test_append_does_not_parse_the_whole_log(home, monkeypatch):
+    """Before PANT-1612 every append parsed every line (14 s per inject on a
+    ~1M-entry log). Now it parses only the tail."""
+    import portunus.audit as audit_mod
+    a = AuditChain()
+    for i in range(200):
+        a.append("resolve", f"dostal-{i}", "ok")
+    parsed = []
+    real = audit_mod._parse_raw
+    monkeypatch.setattr(audit_mod, "_parse_raw", lambda raw: parsed.append(raw) or real(raw))
+    a.append("resolve", "dostal-x", "ok")
+    assert len([r for r in parsed if r.strip()]) == 1
+    assert a.verify() is True
