@@ -16,6 +16,9 @@ def test_routing_sources_and_mock_bypass(monkeypatch):
     assert resolve_backend(pinned, bindings) == BackendRoute("local", "ref-override")
     assert resolve_backend(bound, bindings) == BackendRoute("gcp", "binding:demo")
     assert resolve_backend(bound, {}) == BackendRoute("local", "global-fallback")
+    pinned.backend = "typo"
+    assert resolve_backend(pinned, bindings) == BackendRoute("local", "global-fallback")
+    pinned.backend = "local"
     monkeypatch.setenv("PORTUNUS_BACKEND", "gcloud")
     assert resolve_backend(bound, {}) == BackendRoute("gcp", "global-fallback")
     monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
@@ -59,12 +62,27 @@ def test_backend_visibility_without_accessing_values(home, monkeypatch, capsys):
     assert main(["bindings", "show"]) == 0
     assert "1 reference(s) use the global fallback" in capsys.readouterr().out
 
-    assert main(["doctor"]) == 1
-    warning = next(line for line in capsys.readouterr().out.splitlines() if "sm-path-shape" in line)
-    assert "FAIL" in warning and "demo-vercel" in warning
-    assert "sm-demo-vercel" not in warning and "pinned" not in warning
+    for command in ("health", "doctor"):
+        assert main([command]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[0] == f"portunus {command}: OK"
+        warning = next(line for line in lines if "sm-path-shape" in line)
+        assert "WARN" in warning and "demo-vercel" in warning
+        assert "sm-demo-vercel" not in warning and "pinned" not in warning
+
+    assert main(["health", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "ok"
+    check = next(check for check in result["checks"] if check["name"] == "sm-path-shape")
+    assert check["ok"] and check["warning"]
+
+    monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
+    assert main(["health"]) == 0
+    assert "sm-path-shape" not in capsys.readouterr().out
+    monkeypatch.delenv("PORTUNUS_BACKEND")
 
     save_vault_bindings({"demo": VaultBinding(project="demo", backend="gcp")})
     main(["health", "--json"])
     checks = json.loads(capsys.readouterr().out)["checks"]
-    assert next(check for check in checks if check["name"] == "sm-path-shape")["ok"]
+    check = next(check for check in checks if check["name"] == "sm-path-shape")
+    assert check["ok"] and not check.get("warning")

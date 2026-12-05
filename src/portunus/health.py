@@ -14,7 +14,7 @@ call is a gcloud `versions describe latest` on one reference -- the same
 metadata-only recency probe SyncingBackend uses.
 
 Result shape: {"status": "ok"|"degraded"|"down", "checks": [{name, ok,
-detail}]}. A failed check marks the whole result either "down" (Portunus
+detail, warning?}]}. Advisory warnings leave status unchanged. A failed check marks the whole result either "down" (Portunus
 cannot serve anything: no home, unreadable registry) or "degraded" (it still
 serves, but something needs attention).
 """
@@ -65,6 +65,9 @@ class _Report:
         self.checks.append({"name": name, "ok": ok, "detail": detail})
         if not ok and (fail_status == DOWN or self.status == OK):
             self.status = fail_status
+
+    def warn(self, name: str, detail: str) -> None:
+        self.checks.append({"name": name, "ok": True, "detail": detail, "warning": True})
 
     def to_dict(self) -> dict:
         return {"status": self.status, "checks": self.checks}
@@ -354,12 +357,16 @@ def _check_routing(report, base, refs, bindings) -> None:
 
 
 def _check_sm_path_shape(report, refs, bindings) -> None:
+    if routing.global_backend_kind() == "mock":
+        return
     names = routing.sm_path_mismatches(refs, bindings)
-    detail = (
-        f"informational sm_path looks like GCP but routing selects another backend: {', '.join(names)}"
-        if names else "no GCP-shaped sm_path points outside GCP"
-    )
-    report.add("sm-path-shape", not names, detail)
+    if names:
+        report.warn(
+            "sm-path-shape",
+            f"informational sm_path looks like GCP but routing selects another backend: {', '.join(names)}",
+        )
+    else:
+        report.add("sm-path-shape", True, "no GCP-shaped sm_path points outside GCP")
 
 
 def _check_local(report: _Report, base: Path) -> None:

@@ -2194,6 +2194,8 @@ def cmd_health(args, *, command="health") -> int:
         print(f"portunus {command}: {result['status'].upper()}")
         for check in result["checks"]:
             mark = "ok  " if check["ok"] else "FAIL"
+            if check.get("warning"):
+                mark = "WARN"
             print(f"  {mark} {check['name']:<14} {check['detail']}")
     return health_mod.exit_code(result)
 
