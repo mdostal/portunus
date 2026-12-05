@@ -34,6 +34,7 @@ def test_all_suggestible_fields_are_accepted(home):
     reg.add("x", "sm-x")
     ref = reg.suggest_metadata("x", by="claude-code", fields={
         "description": "a", "purpose": "b", "tags": {"team": "platform"}, "group": "c/d",
+        "consumers": [{"name": "test-daemon", "kind": "daemon"}],
     })
     assert set(ref.suggested.keys()) == set(SUGGESTIBLE_FIELDS)
 
