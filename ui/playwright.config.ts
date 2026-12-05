@@ -20,6 +20,8 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:3100",
     trace: "on-first-retry",
+    // No software WebGL: a headless run must not eat the host's CPU.
+    launchOptions: { args: ["--disable-gpu"] },
   },
   projects: [
     {

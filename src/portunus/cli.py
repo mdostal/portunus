@@ -23,6 +23,7 @@ import sys
 import tempfile
 import time
 import webbrowser
+from datetime import datetime, timezone
 from urllib.parse import quote, urlparse
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -1791,6 +1792,66 @@ def cmd_approve(args) -> int:
         print(f"approved {args.name} for {args.ttl} (wall-clock){once}")
     else:
         print(f"approved {args.name} for the next {amount} access(es){once}")
+    return 0
+
+
+def cmd_approvals(args) -> int:
+    """List the gate status of every gated reference (GH #257) -- or, with
+    --name, of one reference whether gated or not. Metadata only: gate
+    on/off, whether an approval is live and its time box, and whether an
+    access is waiting on a human. --pending keeps only the waiting ones."""
+    registry, _, broker, _ = _build()
+    if args.name:
+        try:
+            rows = [broker.approval_status(args.name)]
+        except KeyError:
+            return _err(f"unknown reference: {args.name}")
+    else:
+        rows = [broker.approval_status(r.name) for r in registry if r.approval == "required"]
+    # An agent's open request-approval (GH #251) is a pending approval too,
+    # and the factor decides whether approving needs an authenticator code.
+    from . import approval as approval_mod
+
+    factor = approval_mod.factor_enrolled()
+    asked = {}
+    for req in approval_mod.pending_requests():
+        asked[req.name] = req  # sorted by id; one open request per row is enough
+    for r in rows:
+        r["factor_required"] = factor
+        req = asked.get(r["name"])
+        r["request"] = None
+        if req is not None and r["gated"]:
+            r["request"] = {
+                "id": req.id, "requester": req.requester, "summary": req.summary(),
+                "expires_in_seconds": max(0, int(req.expires_at - time.time())),
+            }
+            r["pending"] = r["pending"] or not r["approved"]
+    if not args.name and args.pending:
+        rows = [r for r in rows if r["pending"]]
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return 0
+    if not rows:
+        print("no gated references" if not args.pending else "no pending approvals")
+        return 0
+    for r in rows:
+        if r["approved"]:
+            if r["expires_at"] is not None:
+                left = max(0, int(r["expires_at"] - time.time()))
+                box = f"approved until {datetime.fromtimestamp(r['expires_at'], timezone.utc):%Y-%m-%d %H:%M} UTC ({left // 60}m left)"
+            else:
+                box = f"approved for {r['ticks_left']} more access(es)"
+            if r["single_use"]:
+                box += ", one use"
+            if r["approved_for"]:
+                box += f", only for {r['approved_for']}"
+        elif r["pending"]:
+            box = "PENDING approval"
+            if r["request"]:
+                box += f" (request {r['request']['id']}: {r['request']['summary']})"
+        else:
+            box = "gated" if r["gated"] else "not gated"
+        print(f"{r['name']:<32} {r['state']:<10} {box}")
     return 0
 
 
@@ -4947,6 +5008,14 @@ def build_parser() -> argparse.ArgumentParser:
                          "requester, within 10 minutes")
     ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     ap.set_defaults(func=cmd_approve)
+
+    aps = sub.add_parser(
+        "approvals", help="gate status of gated references: live approvals, time boxes, pending",
+    )
+    aps.add_argument("--name", default="", help="one reference (gated or not)")
+    aps.add_argument("--pending", action="store_true", help="only references waiting on approval")
+    aps.add_argument("--json", action="store_true", help="machine-readable output")
+    aps.set_defaults(func=cmd_approvals)
 
     apf = sub.add_parser("approval", help="the human's approval factor and pending requests")
     apf_sub = apf.add_subparsers(dest="action", required=True)
