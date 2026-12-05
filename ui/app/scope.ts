@@ -15,3 +15,9 @@ export function inProject(
 /** Wall-clock (90s/30m/2h/1d) or tick-count TTLs `portunus approve --ttl`
  * accepts. Validated before it ever reaches argv. */
 export const TTL_PATTERN = /^[1-9]\d{0,5}[smhd]?$/;
+
+/** The authenticator code `portunus approve --code` takes (TOTP, 6 digits). */
+export const CODE_PATTERN = /^\d{6}$/;
+
+/** An approval request id (`portunus request-approval`): 8 hex characters. */
+export const REQUEST_ID_PATTERN = /^[0-9a-f]{8}$/;

@@ -175,3 +175,89 @@ def test_gate_off_still_clears(home):
     _drop(home)
     registry, *_ = _build()
     assert registry.get("card-1").approval == ""
+
+
+# --- GH #251's approval model, as the UI sees it -----------------------------
+
+def test_single_use_bound_approval_is_reported(home):
+    _drop(home)
+    assert main(["gate", "card-1"]) == 0
+    _, _, broker, _ = _build()
+    broker.approve("card-1", ttl_seconds=600, approver="human", once=True, requester="bot")
+    status = broker.approval_status("card-1")
+    assert status["approved"] is True
+    assert status["single_use"] is True
+    assert status["approved_for"] == "bot"
+    assert status["approved_by"] == "human"
+
+    broker.approve("card-1", ttl_seconds=600, approver="human")
+    status = broker.approval_status("card-1")
+    assert status["single_use"] is False and status["approved_for"] == ""
+
+
+def test_status_read_does_not_spend_a_single_use_approval(home):
+    _drop(home)
+    assert main(["gate", "card-1"]) == 0
+    _, _, broker, _ = _build()
+    broker.approve("card-1", ttl_seconds=600, once=True)
+    for _ in range(3):
+        assert broker.approval_status("card-1")["approved"] is True
+    broker.check_injectable("card-1")  # the one resolve still goes through
+    assert broker.approval_status("card-1")["approved"] is False
+
+
+def test_agent_request_shows_as_pending_with_its_summary(home, monkeypatch, capsys):
+    from portunus import approval as approval_mod
+
+    _drop(home)
+    assert main(["gate", "card-1"]) == 0
+    registry, _, broker, _ = _build()
+    monkeypatch.setenv("DOSTAL_AGENT", "bot")
+    out = approval_mod.run_request(registry, broker, "card-1", purpose="renewal",
+                                   amount="$12", merchant="Porkbun", surface="cli")
+    monkeypatch.delenv("DOSTAL_AGENT")
+    capsys.readouterr()
+
+    assert main(["approvals", "--pending", "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [r["name"] for r in rows] == ["card-1"]
+    req = rows[0]["request"]
+    assert req["id"] == out["request_id"]
+    assert req["requester"] == "bot"
+    assert "Porkbun" in req["summary"]
+    assert req["expires_in_seconds"] > 0
+    assert rows[0]["factor_required"] is False
+
+    assert main(["approvals"]) == 0
+    assert f"request {req['id']}" in capsys.readouterr().out
+
+    # Approving the request (what the UI's "Approve this request" runs)
+    # clears it and leaves a one-use approval bound to the requester.
+    assert main(["approve", "card-1", "--request", req["id"]]) == 0
+    capsys.readouterr()
+    assert main(["approvals", "--name", "card-1", "--json"]) == 0
+    row = json.loads(capsys.readouterr().out)[0]
+    assert row["request"] is None and row["pending"] is False
+    assert row["approved"] is True and row["single_use"] is True
+    assert row["approved_for"] == "bot"
+
+
+def test_factor_required_follows_enrolment(home, capsys):
+    import time as time_mod
+
+    from portunus import approval as approval_mod
+
+    _drop(home)
+    assert main(["gate", "card-1"]) == 0
+    secret = approval_mod.new_secret()
+    step = int(time_mod.time()) // approval_mod.TOTP_STEP
+    approval_mod.enroll(secret, approval_mod.totp(secret, step - 1))
+    capsys.readouterr()
+    assert main(["approvals", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["factor_required"] is True
+
+    # Without a code the approval is refused, with it it goes through: the
+    # two cases the UI's code field exists for.
+    assert main(["approve", "card-1", "--ttl", "15m"]) != 0
+    assert main(["approve", "card-1", "--ttl", "15m", "--code",
+                 approval_mod.totp(secret, step)]) == 0

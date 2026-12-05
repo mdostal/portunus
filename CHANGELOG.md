@@ -17,6 +17,38 @@ All notable changes to Portunus are documented in this file.
   URL as `?fulfill=`, can enable the reference on save, and works at narrow widths. New CLI
   command `portunus approvals [--name] [--pending] [--json]`; new routes `/api/approvals`,
   `/api/approve`, `/api/gate`, `/api/state`.
+  The controls follow the approval rules from GH #251: when an authenticator is enrolled the
+  Approve button asks for its 6-digit code, an agent's pending `request-approval` shows with its
+  summary and an "Approve this request" button (one use, by that requester), and a one-use or
+  requester-bound approval is labelled as such.
+- **`portunus keepalive`: keep GCP-backed references live (PANT-1553).** `keepalive run`
+  promotes a `state=requested` reference to `enabled` when its GCP copy exists and is readable.
+  Cached-mode projects sync the value down first; direct-mode projects read-check it. The same pass
+  re-syncs stale cached copies. When a gcloud sign-in has expired, it raises one alert per account
+  per outage (stderr, `PORTUNUS_ALERT_CMD`, desktop notification) naming the account and the fix,
+  e.g. `gcloud auth login <account> --no-activate`, and clears it once reads succeed again.
+  `--every N` repeats forever for a timer. `keepalive report` lists every requested or stale entry
+  on this host, with open alerts. `--peer <other-host-report.json>` shows what each host has that
+  the other lacks. Tag a reference `auto_promote=false` to keep it manual. Metadata only: no value
+  is ever printed or written outside the local encrypted cache.
+
+- **Autumn secret key liveness probe (PANT-1150, GH #143).** `portunus liveness check` now
+  probes Autumn secret keys (`am_sk_live_` / `am_sk_test_`) with `POST /v1/plans.list`, which
+  returns only the pricing catalog. Autumn uses 401 for every auth failure, so a key reads `dead`
+  only on 401 `invalid_secret_key`, the response the incident key got. The error body is reduced
+  to that code (its message echoes part of the key). Publishable keys and webhook secrets are not
+  sent. Tag keys stored under `gcp` with `liveness_provider=autumn`. Autumn has no API to rotate
+  an organization's secret key, so a dead key still has to be regenerated in the dashboard.
+
+- **`portunus browser fill`: type a secret into a browser tab field (PANT-1400, GH #258).** Over
+  the Chrome DevTools Protocol (stdlib client, loopback endpoints only) Portunus types a value into
+  a field of an open tab and returns only "typed N characters" plus the origin. Fields of a JSON
+  secret are addressed by key (`card-1#number`, `cvc`, `expiry`, ...), including inside
+  cross-origin iframes such as Stripe's. Each reference has an exact-origin allow-list
+  (`portunus browser allow/disallow/origins`, CLI only); the tab's origin and every frame's origin
+  must be on it, checked before the value is fetched. The approval gate applies, and the audit log
+  records the origin typed into. Also exposed as the `portunus_browser_fill` MCP tool.
+
 - **Infisical backend: `backend=infisical` is now a real adapter (PANT-1403, GH #254).** It used
   to be a stub that always failed. It is read-only and logs in with a machine identity through
   universal auth. Credentials come from `INFISICAL_TOKEN`, from
@@ -50,6 +82,28 @@ All notable changes to Portunus are documented in this file.
 - **Gate errors name the reference (PANT-1401, GH #257).** "Not injectable" and "needs approval"
   errors printed only the vault key; they now read `<name> (<vault key>)`, and a dropped reference's
   hint is the exact `portunus state <name> enabled` command.
+- **`retag` no longer reports a collision for a description-only change (GH #251).** It only
+  checks collisions when the tag set changes, and names only the other references.
+- **Re-running `portunus prompt` on a gated reference keeps its gate (GH #251).**
+- **The T3 Code card and desktop dialogs show the reference's purpose and group (GH #251).**
+  The card's reason leads with `Purpose: ...` and `Group: ...` when they are set.
+- **`prompt --type totp` / `recovery-code` work through a T3 Code card, and `--kind card` refuses
+  `--type` (GH #251 with PANT-1404).** The T3 handoff carries the secret type into its completing
+  call, which checks and stores the key the same way a desktop dialog does. An invalid key stores
+  nothing and leaves the card's file in place. A card and a secret type reject each other before
+  anything is asked.
+- **The UI defaults to port 7781, not 3000 (GH #251).** `ui open`, `prompt --surface ui` and the
+  UI's npm scripts all read `PORTUNUS_UI_PORT` (default 7781).
+- **The local vault no longer loses its master key when several processes start on a fresh home
+  (PANT-1612).** Each process created its own `master.key` outside the vault lock, so values
+  encrypted under an overwritten key failed with "cannot decrypt". The key is now created under
+  the vault lock with a re-check and an atomic write.
+- **`portunus inject` no longer slows down as the audit log grows (PANT-1612, GH #287).** Every
+  audit append parsed the whole `audit.log` to find the last seq and hash. An inject appends three
+  entries, so inject time grew with the log: 13-15 s per inject on the Pantheon test bed, where
+  callers with a 5 s budget timed out. Appends now read the log backwards from its end and stop at the last
+  hashed entry: 7.3 s -> 0.14 s per inject on a 500k-entry log. The chain format and `verify` are
+  unchanged.
 - **`reg rm` no longer purges a stored value other references still share (PANT-1407, GH #247).**
   `portunus reg rm <ref>` used to delete the stored value along with the registry entry. When
   another reference shared the same backend + sm_name, that reference silently lost its value.
@@ -73,6 +127,36 @@ All notable changes to Portunus are documented in this file.
   A write whose tags exactly match an existing reference is refused.
 
 ### Added
+
+- **Payment cards: `portunus prompt --kind card` (GH #251).** Asks for number, expiry, CVC, name and
+  billing postal code, in one `zenity` form or one field at a time (other dialogs, terminal
+  windows, one T3 Code card per field). Checks Luhn and a non-past expiry before saving, stores one
+  `card` reference, and shows only brand and last four (`visa ••••4242`) in `list`, `status`, the
+  MCP tools and the UI. T3 completion takes `--value-file FIELD=PATH` / MCP `value_files`.
+- **Approval windows (GH #251).** `portunus request-approval` / MCP `portunus_request_approval`
+  lets an agent ask for one use of a gated reference, showing purpose, amount and merchant. The
+  human approves with a TOTP code (`portunus approval enroll`) in a T3 Code card, a desktop dialog
+  or `portunus approve <name> --request <id>`. The approval lets exactly one resolve through,
+  bound to the requester, and the audit records requester, approver and channel. `portunus approve
+  --once` gives a single-use approval without a request.
+- **T3 Code: secret cards as a prompt surface, and a vault reader for T3 Code's secret
+  provider.** `portunus prompt` / `portunus_prompt` have a new `t3` surface, which `auto` picks
+  inside a T3 Code thread (`T3CODE_THREAD_ID` set; `PORTUNUS_PROMPT_SURFACE` overrides the
+  pick). The first call stores nothing and returns a handoff naming T3 Code's `request_secret`
+  card. The second call (`--value-file` / `value_file`) reads the 0600 file the card wrote,
+  stores the value and deletes the file. The file must be an absolute path to a regular file
+  owned by the user with no group/other bits and at most 64 KiB; on any failure nothing is
+  stored and the file is left in place. New `portunus t3` commands let T3 Code read from the
+  vault: `t3 enable`/`disable`, `t3 install-shim`/`uninstall-shim` (an `op` launcher for T3
+  Code's 1Password provider slot, account `portunus`), `t3 status` and `t3 ref`. References are
+  `op://portunus/<name>/value`. The launcher is the only path that writes a value to stdout, so
+  it is off by default, refuses a terminal, refuses any parent that is not the T3 Code server,
+  and goes through the same state, approval and role checks as `resolve`. Each read or refusal
+  is audited as `t3_provider_read`. The parent check is not a security boundary; gate a
+  reference (`portunus gate`) to require approval. The `portunus-prompt` skill covers the card
+  flow. See `docs/t3-code.md`. The reader needs a T3 Code build
+  with its Secrets preview feature on (`T3CODE_FEATURE_SECRETS=1`); release builds up to 0.1.9
+  are built without it, and card-to-vault works on every build.
 
 - **TOTP seeds held by Portunus (PANT-1404, GH #253).** A new `totp` secret type stores an
   `otpauth://totp` URI. `portunus otp <ref>` and the MCP tool `portunus_otp` return only the current
@@ -490,6 +574,9 @@ All notable changes to Portunus are documented in this file.
   `down` (HTTP 503) and the detail says to set `PORTUNUS_UI_HOST`. `?shallow=1` is unchanged.
 
 ### Changed
+
+- **`portunus approve` refuses to run inside an agent (GH #251)** and, once a factor is enrolled,
+  needs a valid authenticator code. Without a factor it keeps working and warns.
 
 - **`inject --target file` never overwrites and never follows a link.** It creates the file
   with `O_CREAT|O_EXCL|O_NOFOLLOW`, so an existing file, directory or symlink at the path,

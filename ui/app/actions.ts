@@ -15,7 +15,11 @@ async function postJson(url: string, body: unknown): Promise<string> {
 }
 
 export const setGate = (name: string, on: boolean) => postJson("/api/gate", { name, on });
-export const approve = (name: string, ttl: string) => postJson("/api/approve", { name, ttl });
+export const approve = (name: string, ttl: string, code = "") =>
+  postJson("/api/approve", code ? { name, ttl, code } : { name, ttl });
+/** Approve an agent's pending request: one use, by that requester. */
+export const approveRequest = (name: string, request: string, code = "") =>
+  postJson("/api/approve", code ? { name, request, code } : { name, request });
 export const setState = (name: string, state: string) => postJson("/api/state", { name, state });
 
 /** The approval durations offered in the UI. Wall-clock first: a human
@@ -33,6 +37,12 @@ export const TTL_CHOICES: { value: string; label: string }[] = [
 /** "approved · 1h 12m left" / "approved · 2 accesses left" / "" */
 export function describeApproval(s: ApprovalStatus | undefined, now = Date.now() / 1000): string {
   if (!s || !s.approved) return "";
+  const limits =
+    (s.single_use ? ", one use" : "") + (s.approved_for ? `, only for ${s.approved_for}` : "");
+  return describeTimeBox(s, now) + limits;
+}
+
+function describeTimeBox(s: ApprovalStatus, now: number): string {
   if (s.expires_at !== null) {
     const left = Math.max(0, Math.round(s.expires_at - now));
     const h = Math.floor(left / 3600);

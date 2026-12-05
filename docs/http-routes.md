@@ -116,8 +116,8 @@ No route is in the **secret value** class. No route returns a secret value over 
 
 | Route | Method | Class | What it does |
 |---|---|---|---|
-| `/api/approvals` | GET | metadata | Approval-gate status per gated reference (`portunus approvals --json`): gated, approved, time box (`expires_at` or `ticks_left`), pending. `?project=` narrows it to one project. |
-| `/api/approve` | POST | state-changing | Approves a gated reference for a time box: `{name, ttl}` runs `portunus approve <name> --ttl <ttl>` (`15m`, `2h`, `1d`, or a bare count of accesses). |
+| `/api/approvals` | GET | metadata | Approval-gate status per gated reference (`portunus approvals --json`): gated, approved, time box (`expires_at` or `ticks_left`), whether the approval is `single_use` or bound to one requester (`approved_for`), pending, an agent's open approval `request`, and `factor_required` (approving needs an authenticator code). `?project=` narrows it to one project. |
+| `/api/approve` | POST | state-changing | Approves a gated reference. `{name, ttl}` runs `portunus approve <name> --ttl <ttl>` (`15m`, `2h`, `1d`, or a bare count of accesses). `{name, request}` approves an agent's pending request instead (`--request <id>`: one use, by that requester, within 10 minutes). Add `code` (6 digits) when an approval factor is enrolled; it is passed as `--code`. The CLI refuses when the UI server itself runs inside an agent. |
 | `/api/ask` | POST | state-changing | Resolve-only preview of a natural-language request; returns the matched reference's metadata. A "rotate" request tags the reference `rotation_requested=true` (a retag). |
 | `/api/audit` | GET | metadata | Audit trail entries (actor, action, reference name, result). |
 | `/api/auth-login` | POST | state-changing | Runs `gcloud auth login <email>` on the server host (a browser OAuth flow). |

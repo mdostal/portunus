@@ -32,6 +32,15 @@ export interface PortunusReference {
   repo: string;
   source_files: string[];
   suggested: Record<string, { value: unknown; by: string; at: string }>;
+  // kind=card only (GH #251): brand + last four, the only card data kept
+  // outside the vault.
+  card?: { brand?: string; last4?: string };
+}
+
+// "visa ••••4242" -- the only way the UI shows a card.
+export function cardDisplay(card?: { brand?: string; last4?: string }): string {
+  if (!card || !card.last4) return "";
+  return `${card.brand || "card"} ••••${card.last4}`;
 }
 
 // One entry from `portunus crawl --json` / portunus_crawl_candidates --
@@ -187,6 +196,11 @@ export interface ApprovalStatus {
   approved_by: string;
   expires_at: number | null; // epoch seconds (wall-clock approval)
   ticks_left: number | null; // audit-clock approval
+  single_use?: boolean; // one resolve, then the approval is gone
+  approved_for?: string; // the only requester the approval works for
+  factor_required?: boolean; // approving needs an authenticator code
+  // An agent's open `portunus request-approval` for this reference.
+  request?: { id: string; requester: string; summary: string; expires_in_seconds: number } | null;
   pending: boolean; // an access was denied and is waiting on a human
   last_requested_seq: number | null;
   last_requested_ts: number | null;

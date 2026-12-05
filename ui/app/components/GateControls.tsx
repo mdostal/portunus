@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ApprovalStatus, PortunusReference } from "../types";
-import { TTL_CHOICES, approve, describeApproval, setGate, setState } from "../actions";
+import { TTL_CHOICES, approve, approveRequest, describeApproval, setGate, setState } from "../actions";
 
 // The human-only controls the CLI had and the UI did not (GH #257): turn the
 // approval gate on/off, approve a gated reference for a time box, and enable
@@ -23,15 +23,22 @@ export default function GateControls({
   compact?: boolean;
 }) {
   const [ttl, setTtl] = useState("1h");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const gated = reference.approval === "required";
+  // Once an authenticator is enrolled, `portunus approve` refuses without
+  // its current code (GH #251), so ask for it here.
+  const needsCode = !!status?.factor_required;
+  const codeReady = !needsCode || /^\d{6}$/.test(code);
+  const request = status?.request || null;
 
   async function run(fn: () => Promise<string>) {
     setBusy(true);
     setMsg(null);
     try {
       setMsg(`✓ ${await fn()}`);
+      setCode("");
       onChanged();
     } catch (err) {
       setMsg(`✗ ${(err as Error).message}`);
@@ -83,6 +90,38 @@ export default function GateControls({
           ) : (
             <span className="gate-note">No live approval.</span>
           )}
+          {request && (
+            <div className="gate-request" data-testid="approval-request">
+              <span className="gate-note">
+                <strong>{request.summary}</strong> · expires in{" "}
+                {Math.max(1, Math.round(request.expires_in_seconds / 60))}m
+              </span>
+              <button
+                className="btn solid"
+                disabled={busy || !codeReady}
+                onClick={() => run(() => approveRequest(reference.name, request.id, code))}
+              >
+                Approve this request
+              </button>
+              <span className="gate-note">One use, by {request.requester}, within 10 minutes.</span>
+            </div>
+          )}
+          {needsCode && (
+            <div className="gate-row">
+              <input
+                className="field gate-code"
+                aria-label="authenticator code"
+                placeholder="authenticator code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                disabled={busy}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              />
+              <span className="gate-note">Approving needs the 6-digit code from your authenticator.</span>
+            </div>
+          )}
           <div className="gate-row">
             <select
               className="field"
@@ -99,10 +138,10 @@ export default function GateControls({
             </select>
             <button
               className="btn solid"
-              disabled={busy}
-              onClick={() => run(() => approve(reference.name, ttl))}
+              disabled={busy || !codeReady}
+              onClick={() => run(() => approve(reference.name, ttl, code))}
             >
-              {status?.approved ? "Extend" : "Approve"}
+              {status?.approved ? "Extend" : request ? "Approve for a time box" : "Approve"}
             </button>
           </div>
         </>

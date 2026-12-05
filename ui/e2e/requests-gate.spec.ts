@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { STUB_LOG, WRITE_TOKEN } from "../playwright.config";
 
 // GH #257 / PANT-1401: gate + approval controls, the Requests tab, the
 // Console filter (?q=), ?project= scoping, and a fill form that survives a
@@ -52,7 +54,7 @@ const APPROVALS = [
 
 type Posted = { url: string; body: Record<string, unknown> };
 
-async function mockApi(page: Page): Promise<{ posts: Posted[]; registryUrls: string[] }> {
+async function mockApi(page: Page, approvals: unknown[] = APPROVALS): Promise<{ posts: Posted[]; registryUrls: string[] }> {
   const posts: Posted[] = [];
   const registryUrls: string[] = [];
   const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -69,7 +71,7 @@ async function mockApi(page: Page): Promise<{ posts: Posted[]; registryUrls: str
     const project = url.searchParams.get("project");
     r.fulfill(json(project ? REFS.filter((x) => x.project === project) : REFS));
   });
-  await page.route("**/api/approvals**", (r) => r.fulfill(json(APPROVALS)));
+  await page.route("**/api/approvals**", (r) => r.fulfill(json(approvals)));
   for (const route of ["gate", "approve", "state", "drop"]) {
     await page.route(`**/api/${route}`, (r) => {
       posts.push({ url: route, body: r.request().postDataJSON() });
@@ -128,6 +130,56 @@ test.describe("vault UI: search, scope, gate, requests (GH #257)", () => {
 
     await controls.getByRole("button", { name: "Remove gate" }).click();
     await expect.poll(() => posts.find((p) => p.url === "gate")?.body).toEqual({ name: "free-reign-card-1", on: false });
+  });
+
+  test("with an authenticator enrolled, approving asks for its code", async ({ page }) => {
+    const { posts } = await mockApi(page, APPROVALS.map((a) => ({ ...a, factor_required: true })));
+    await page.goto("/");
+    await rows(page).filter({ hasText: "free-reign-card-1" }).click();
+    const controls = page.locator(".drawer").getByTestId("gate-controls");
+    const approveBtn = controls.getByRole("button", { name: "Approve", exact: true });
+    await expect(approveBtn).toBeDisabled();
+    await controls.getByLabel("authenticator code").fill("12 34x56");
+    await expect(controls.getByLabel("authenticator code")).toHaveValue("123456");
+    await approveBtn.click();
+    await expect.poll(() => posts.find((p) => p.url === "approve")?.body).toEqual({
+      name: "free-reign-card-1", ttl: "1h", code: "123456",
+    });
+    await expect(controls.getByLabel("authenticator code")).toHaveValue("");
+  });
+
+  test("an agent's approval request is shown and approved as one use", async ({ page }) => {
+    const request = { id: "0a1b2c3d", requester: "skewbald", summary: "skewbald asks to pay $12.00 to Acme", expires_in_seconds: 540 };
+    const { posts } = await mockApi(page, [{ ...APPROVALS[0], request }, APPROVALS[1]]);
+    await page.goto("/?tab=requests");
+    const card = page.getByTestId("approval-free-reign-card-1");
+    await expect(card.getByTestId("approval-request")).toContainText("skewbald asks to pay $12.00 to Acme");
+    await card.getByRole("button", { name: "Approve this request" }).click();
+    await expect.poll(() => posts.find((p) => p.url === "approve")?.body).toEqual({
+      name: "free-reign-card-1", request: "0a1b2c3d",
+    });
+  });
+
+  test("a single-use, requester-bound approval says so", async ({ page }) => {
+    await mockApi(page, [APPROVALS[0], { ...APPROVALS[1], single_use: true, approved_for: "skewbald" }]);
+    await page.goto("/?q=free-reign-card-2");
+    await expect(page.locator(".drawer").getByTestId("gate-controls")).toContainText("one use, only for skewbald");
+  });
+
+  test("the approve route passes the code and request id to the CLI, and rejects bad ones", async ({ request }) => {
+    const headers = { "X-Portunus-Write-Token": WRITE_TOKEN };
+    const post = (data: unknown) => request.post("/api/approve", { data, headers });
+    const marker = `e2e-appr-${Date.now()}`;
+    expect((await post({ name: marker, ttl: "15m", code: "123 456" })).status()).toBe(200);
+    expect((await post({ name: marker, request: "0a1b2c3d", code: "123456" })).status()).toBe(200);
+    const log = fs.readFileSync(STUB_LOG, "utf8").split("\n").filter((l) => l.includes(marker));
+    expect(log).toEqual([
+      `approve ${marker} --ttl 15m --code 123456`,
+      `approve ${marker} --request 0a1b2c3d --code 123456`,
+    ]);
+    expect((await post({ name: marker, ttl: "15m", code: "--help" })).status()).toBe(400);
+    expect((await post({ name: marker, request: "--once" })).status()).toBe(400);
+    expect((await post({ name: marker })).status()).toBe(400);
   });
 
   test("an ungated reference can be gated from the drawer", async ({ page }) => {
