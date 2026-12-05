@@ -59,7 +59,7 @@ from .backend import (
 from .backup import ExportError, export_archive, import_archive
 from . import routing as routing_mod
 from .routing import REMOTE_STORE_KINDS
-from .paths import home
+from .paths import home, home_path
 from .profiles import PROVIDERS as PROFILE_PROVIDERS, ProfileError, add_profile, emit_mcp_headers, load_profiles, remove_profile, use_profile
 from .rotation import (
     RotationBinding, capability_for_status, load_rotation_bindings,
@@ -3645,6 +3645,61 @@ def cmd_vault_import(args) -> int:
     return 0
 
 
+def _default_inventory_dir() -> Path:
+    return Path(os.environ.get("PORTUNUS_INVENTORY_DIR") or (home_path() / "inventory")).expanduser()
+
+
+def cmd_inventory_export(args) -> int:
+    """This instance's metadata-only inventory manifest (PANT-1675): the
+    `vault access export` bundle plus host label and keepalive status.
+    Copy it to the machine you merge on; it never holds a value."""
+    from . import inventory as inventory_mod
+
+    registry, audit, _, _ = _build()
+    manifest = inventory_mod.build_manifest(
+        registry, load_vault_bindings(), load_rotation_bindings(), host=args.host or "",
+    )
+    if args.json and not args.out:
+        print(json.dumps(manifest, indent=2))
+        return 0
+    path = Path(args.out).expanduser() if args.out else (
+        Path.cwd() / f"portunus-inventory-{manifest['host']}.json")
+    path.write_text(json.dumps(manifest, indent=2))
+    audit.append("inventory_export", "-",
+                 f"exported inventory of {len(manifest['references'])} reference(s) -> {path}")
+    print(f"exported inventory for host {manifest['host']}: "
+          f"{len(manifest['references'])} reference(s) -> {path}")
+    return 0
+
+
+def cmd_inventory_merge(args) -> int:
+    """Credential x instance table over manifests from `inventory export`
+    (PANT-1675). Identity is sm_name+provider. --self adds this instance
+    live; --dir (default PORTUNUS_INVENTORY_DIR or ~/.portunus/inventory)
+    adds every *.json in it. --strict exits 1 when a warning fires."""
+    from . import inventory as inventory_mod
+
+    manifests = []
+    if args.self_:
+        manifests.append(inventory_mod.build_manifest(
+            Registry(), load_vault_bindings(), load_rotation_bindings()))
+    directory = args.dir if args.dir is not None else (
+        str(_default_inventory_dir()) if not args.manifest else None)
+    try:
+        for path in inventory_mod.manifest_paths(args.manifest or (), directory):
+            manifests.append(inventory_mod.load_manifest(path))
+        if not manifests:
+            return _err("no manifests: pass FILE..., --dir DIR or --self")
+        merged = inventory_mod.merge_manifests(manifests)
+    except ValueError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(merged))
+    else:
+        print(inventory_mod.render_table(merged))
+    return 1 if merged["warnings"] and args.strict else 0
+
+
 def cmd_vault_access_export(args) -> int:
     """Scoped, plain-JSON, metadata-only bundle of registry+bindings info
     (never a secret value -- see vault_transfer.py) so a second Portunus
@@ -5599,6 +5654,26 @@ def build_parser() -> argparse.ArgumentParser:
                         help="another host's `portunus keepalive report --json` output to compare with (repeatable)")
     ka_rep.add_argument("--json", action="store_true")
     ka_rep.set_defaults(func=cmd_keepalive_report)
+
+    inv = sub.add_parser(
+        "inventory", help="cross-instance inventory: which vault holds what, and who uses it (metadata only)",
+    )
+    inv_sub = inv.add_subparsers(dest="action", required=True)
+    inv_exp = inv_sub.add_parser("export", help="write this instance's inventory manifest")
+    inv_exp.add_argument("--out", help="file to write (default ./portunus-inventory-<host>.json)")
+    inv_exp.add_argument("--host", help="host label (default PORTUNUS_HOST_NAME or the short hostname)")
+    inv_exp.add_argument("--json", action="store_true", help="print the manifest to stdout instead of writing a file")
+    inv_exp.set_defaults(func=cmd_inventory_export)
+    inv_mrg = inv_sub.add_parser("merge", help="merge manifests into a credential x instance table")
+    inv_mrg.add_argument("manifest", nargs="*", help="manifest files from `portunus inventory export`")
+    inv_mrg.add_argument("--dir", default=None,
+                         help="also read every *.json here (default when no FILE is given: "
+                              "PORTUNUS_INVENTORY_DIR or ~/.portunus/inventory)")
+    inv_mrg.add_argument("--self", dest="self_", action="store_true",
+                         help="include this instance live, without exporting it first")
+    inv_mrg.add_argument("--strict", action="store_true", help="exit 1 when a warning fires")
+    inv_mrg.add_argument("--json", action="store_true")
+    inv_mrg.set_defaults(func=cmd_inventory_merge)
 
     vault = sub.add_parser(
         "vault", help="portable, passphrase-locked vault backup (export/import)",
