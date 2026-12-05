@@ -327,8 +327,15 @@ Manage the reference registry directly.
 portunus reg show
 portunus reg add <name> <sm_name> [--scope <s>] [--kind <k>] [--org <o>] [--project <p>] [--description <d>] [--purpose <p>] [--tags <k=v,...>] [--group <g>] [--related <r,...>] [--repo <repo>]
 portunus reg rm <name> [--purge-value]
-portunus reg json
+portunus reg json [--with-backend]
 ```
+
+`reg show` includes the effective backend and its source, for example
+`backend: local (global-fallback)`. The source is `ref-override`,
+`binding:<project>`, or `global-fallback`. `reg json --with-backend`,
+`search --json`, `tree --json`, and fetch previews from `ask --json` expose
+these as `resolved_backend` and `backend_source`. Routing uses registry and
+binding metadata. The `sm_path` field is informational.
 
 `reg rm` removes the registry entry only; the stored value is kept. `--purge-value` also deletes the stored value (local vault only), and is refused while any other reference shares the same backend + sm_name; those references are listed. `reg add` warns when a new reference shares an sm_name with an existing one in the same backend.
 
@@ -498,6 +505,9 @@ Configure per-project vault bindings (which backend serves a project's secrets).
 portunus bindings set <project> [--backend local|gcp|aws|...] [--sync-mode direct|cached] [--account <email>] [--wif-audience <audience>] [--impersonate-service-account <sa-email>] [--credential-file <path>|none]
 portunus bindings show [<project>] [--json]
 ```
+
+With no bindings configured, plain `bindings show` includes the number of
+references that use the global fallback.
 
 If the change would send references in that project to a remote store while their values are in
 the local vault (they follow the binding and were written by `drop`/`prompt`), `bindings set`
@@ -1280,6 +1290,7 @@ Exit code: `0` ok, `1` degraded, `2` down.
 | `audit_clock` | degraded | `.clock` equals the last audit `seq`, which catches a truncated log tail the chain alone can't see |
 | `bindings` | degraded | `vault-bindings.json` parses (only when present) |
 | `routing` | degraded | no reference follows its binding to a remote store (gcp/aws/…) while its value is in the local vault. It reads key names only. Fix with `portunus doctor --fix-routing` |
+| `sm-path-shape` | advisory | lists reference names with GCP-shaped `sm_path` metadata that route outside GCP. Skipped in mock mode. Warnings carry `"warning": true` in JSON and leave status and exit code unchanged. |
 | `backend:<kind>` | degraded | each backend in use: local vault parses and its master key is present and valid; gcloud is on `PATH` and a `versions describe latest` metadata probe on one reference succeeds (WIF-bound references are skipped, since minting writes an audit entry); stub backends fail |
 
 The Docker image runs it as its `HEALTHCHECK`; the UI serves it at `GET /api/health`; the MCP
@@ -1289,7 +1300,8 @@ server exposes it as `portunus_health`.
 
 ### `doctor`
 
-Repair state problems. `--fix-routing` finds references that route to a remote backend while their
+Run the same read-only checks as `health` with `portunus doctor [--json]`.
+`--fix-routing` finds references that route to a remote backend while their
 value is in the local vault (#246) and pins or migrates them. It is a dry run unless you pass `--apply`.
 
 ```

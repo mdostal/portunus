@@ -897,6 +897,7 @@ troubleshooting are in [docs/t3-code.md](docs/t3-code.md).
 |---|---|
 | `portunus_health(shallow=False)` | Read-only deep self-check, same as `portunus health --json`; `shallow=True` is liveness only |
 | `portunus_list(project)` | Every reference's metadata for a project — never a value |
+| `portunus_describe(name)` | One reference by exact name, including effective backend and source |
 | `portunus_tree(project="")` | Group hierarchy + related links, same shape as `portunus tree --json` |
 | `portunus_impact(name, max_depth=None, suggest=True)` | Blast radius of a reference (what a rotation touches), same shape as `portunus impact --json` — read-only, never a value |
 | `portunus_ask_preview(request)` | What a plain-language fetch request would resolve to — metadata only, previews, never injects |
