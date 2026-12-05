@@ -7,6 +7,14 @@ if [ "$*" = "reg json --with-backend" ]; then
   echo '{"demo":{"name":"demo","resolved_backend":"local","backend_source":"global-fallback"}}'
   exit 0
 fi
+# `inventory merge --self --json` (e2e/inventory.spec.ts): two instances, one
+# credential held only locally on mac but consumed on hive.
+if [ "$1" = "inventory" ] && [ "$2" = "merge" ]; then
+  cat <<'JSON'
+{"kind":"portunus-inventory-merge","identity":"sm_name+provider","hosts":[{"host":"mac","generated_at":"2026-12-05T00:00:00Z","references":2},{"host":"hive","generated_at":"2026-12-05T00:00:00Z","references":1}],"credentials":[{"sm_name":"claude-code-oauth","provider":"anthropic","names":["claude-code-oauth"],"instances":{"hive":{"name":"claude-code-oauth","state":"enabled","resolved_backend":"local","backend_source":"global-fallback"}},"consumers":[{"name":"heimdall-probe","kind":"service","runs_on":"hive","declared_on":"hive"},{"name":"multica-daemon","kind":"daemon","runs_on":"hive","declared_on":"hive"}],"held_remotely":false},{"sm_name":"codex-dostal-oauth","provider":"openai","names":["codex-dostal-oauth"],"instances":{"mac":{"name":"codex-dostal-oauth","state":"enabled","resolved_backend":"local","backend_source":"global-fallback"}},"consumers":[{"name":"heimdall-probe","kind":"service","runs_on":"hive","declared_on":"mac"}],"held_remotely":false}],"warnings":[{"code":"local-only-consumed-elsewhere","sm_name":"codex-dostal-oauth","provider":"openai","consumer":"heimdall-probe","consumer_host":"hive","held_on":["mac"],"message":"codex-dostal-oauth is held only locally on mac, but heimdall-probe uses it on hive, which has no copy"}]}
+JSON
+  exit 0
+fi
 # `health --json` answers like a healthy home, so /api/health's own checks
 # (e2e/health.spec.ts) are what decide its result.
 if [ "$1" = "health" ]; then

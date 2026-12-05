@@ -15,10 +15,11 @@ import SetupWizard from "./components/SetupWizard";
 import AboutPage from "./components/AboutPage";
 import SearchBar from "./components/SearchBar";
 import RequestsView from "./components/RequestsView";
+import InventoryPage from "./components/InventoryPage";
 import { fetchApprovals } from "./actions";
 
-type Tab = "console" | "requests" | "map" | "project" | "settings" | "about" | "search";
-const TABS: Tab[] = ["console", "requests", "map", "project", "settings", "about", "search"];
+type Tab = "console" | "requests" | "map" | "project" | "inventory" | "settings" | "about" | "search";
+const TABS: Tab[] = ["console", "requests", "map", "project", "inventory", "settings", "about", "search"];
 
 /** Rewrite the query string in place (no navigation, no reload). Next.js
  * keeps useSearchParams in step with native history.replaceState. Empty
@@ -292,6 +293,9 @@ function HomeInner() {
           <button className={`tab-btn ${tab === "project" ? "active" : ""}`} onClick={() => setTab("project")}>
             Project Explorer
           </button>
+          <button className={`tab-btn ${tab === "inventory" ? "active" : ""}`} onClick={() => setTab("inventory")}>
+            Inventory
+          </button>
           <button className={`tab-btn ${tab === "settings" ? "active" : ""}`} onClick={() => setTab("settings")}>
             Settings
           </button>
@@ -361,6 +365,7 @@ function HomeInner() {
             />
           )}
           {tab === "project" && <ProjectExplorer onSelect={setSelected} leakMap={leakMap} />}
+          {tab === "inventory" && <InventoryPage />}
           {!loading && !error && tab === "settings" && <SettingsPage refs={refs} />}
           {tab === "search" && (
             <SearchBar onSelect={(r) => setSelected(refs.find((x) => x.name === r.name) || r)} />
