@@ -1420,3 +1420,34 @@ portunus update run [--yes]
 ```
 
 `--yes` skips the interactive confirmation (for scripts/cron).
+
+## Reference consumers
+
+Run `portunus consumers <ref>` to see the consumers of one reference and
+`portunus uses <consumer> [--host <host>]` to find its references. The reverse
+lookup matches a case-insensitive name or hyphen-delimited family, so
+`uses heimdall` includes `heimdall-probe`. The host filter is exact.
+
+Use `portunus consumers add <ref> <consumer> --kind <kind>` with optional
+`--host`, `--via`, and `--note`. Add updates the entry for the same name and
+host. Use `portunus consumers rm <ref> <consumer>` to remove all entries with
+that name, or pass `--host`, `--kind`, or `--via` to narrow removal. All
+consumer commands support `--json`. Consumer metadata contains names and
+wiring locations. For `--via`, use an environment variable name
+(`env:VAR`), file path (`file:path`), or `exec`.
+
+On the Portunus instance that already holds the Pantheon `claude-code-oauth`
+reference, record the two known consumers:
+
+```bash
+portunus consumers add claude-code-oauth multica-daemon --kind daemon
+portunus consumers add claude-code-oauth heimdall-probe --kind service
+portunus consumers claude-code-oauth
+portunus uses heimdall
+```
+
+`portunus crawl --json` may return `suggested.consumers` from existing repo
+and injection metadata. Pass a reviewed proposal to MCP
+`portunus_suggest_metadata` as `consumers` to save it for review. Promote it
+with `portunus metadata confirm <ref> consumers` or the reference detail's
+suggestion control. Confirmation adds new entries and keeps existing entries.

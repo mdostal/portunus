@@ -4,7 +4,7 @@ A read-only traversal over metadata the registry already holds: `related`
 (walked transitively, in BOTH directions -- a reference that lists this one
 as related is just as touched as one this one lists), plus every reached
 reference's `project`, `env`, `group`, `repo`, `source_files` and
-`injected_as` targets. No new schema, no graph store: the flat fields are
+`injected_as` targets and consumers. No graph store: the flat fields are
 the graph. Never touches a backend, never reads a value.
 
 The auto-suggested layer (`suggest_related`) is deliberately separate from
@@ -42,6 +42,7 @@ def _node(ref: Reference, depth: int, via: Optional[str], direction: str) -> dic
         "repo": ref.repo,
         "source_files": list(ref.source_files),
         "injected_as": dict(ref.injected_as),
+        "consumers": [consumer.copy() for consumer in ref.consumers],
     }
 
 
@@ -197,6 +198,10 @@ def render_text(result: dict) -> str:
             lines.append(f"{pad}    {detail}")
         for env, target in sorted(n["injected_as"].items()):
             lines.append(f"{pad}    injected_as {env}={target}")
+        for consumer in n["consumers"]:
+            details = [consumer["kind"]]
+            details.extend(consumer[key] for key in ("host", "via", "note") if consumer.get(key))
+            lines.append(f"{pad}    consumer {consumer['name']} ({', '.join(details)})")
         for f in n["source_files"]:
             lines.append(f"{pad}    file {n['repo'] + ':' if n['repo'] else ''}{f}")
         for child in children.get(n["name"], []):

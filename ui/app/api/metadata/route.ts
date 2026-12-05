@@ -2,10 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { cleanError, runPortunus } from "@/lib/portunus";
 
 // Thin shell-out to `portunus metadata confirm/reject` -- the human-review
-// counterpart to the portunus_suggest_metadata MCP tool. Confirm applies
-// via the SAME `portunus retag` path a manual edit would use (no second
-// write path); reject only ever clears the sidecar entry, never touches
-// the live field.
+// counterpart to the portunus_suggest_metadata MCP tool. Reject clears the
+// sidecar entry. Confirm applies the proposal to the reference's metadata.
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const action = String(body.action || "");

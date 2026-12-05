@@ -11,6 +11,14 @@ export interface VaultBindingInfo {
   wif_audience: string;
 }
 
+export interface ReferenceConsumer {
+  name: string;
+  kind: "service" | "agent" | "daemon" | "ci" | "repo" | "host";
+  host?: string;
+  via?: string;
+  note?: string;
+}
+
 export interface PortunusReference {
   name: string;
   sm_name: string;
@@ -33,6 +41,7 @@ export interface PortunusReference {
   related: string[];
   repo: string;
   source_files: string[];
+  consumers?: ReferenceConsumer[];
   suggested: Record<string, { value: unknown; by: string; at: string }>;
   // kind=card only (GH #251): brand + last four, the only card data kept
   // outside the vault.
@@ -168,6 +177,7 @@ export interface ImpactNode {
   repo: string;
   source_files: string[];
   injected_as: Record<string, string>;
+  consumers?: ReferenceConsumer[];
 }
 
 export interface ImpactResult {

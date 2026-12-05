@@ -435,12 +435,26 @@ export default function DetailDrawer({
         </div>
       )}
 
+<<<<<<< HEAD
       {reference.resolved_backend && reference.backend_source && (
         <div className="metadata-block">
           <p className="metadata-line">
             <span className="k">backend:</span>{" "}
             {reference.resolved_backend} ({reference.backend_source})
           </p>
+=======
+      {!!reference.consumers?.length && (
+        <div className="metadata-block">
+          <p className="metadata-line"><span className="k">Consumers</span></p>
+          <ul>
+            {reference.consumers.map(({ name, kind, host, via, note }) => (
+              <li key={JSON.stringify([name, host])}>
+                <strong>{name}</strong> ({[kind, host, via].filter(Boolean).join(", ")})
+                {note && <> · {note}</>}
+              </li>
+            ))}
+          </ul>
+>>>>>>> origin/dev
         </div>
       )}
 

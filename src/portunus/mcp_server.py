@@ -102,6 +102,49 @@ def portunus_describe(name: str) -> dict:
 
 
 @mcp.tool()
+def portunus_consumers(name: str) -> dict:
+    """List the recorded consumers of a reference as metadata."""
+    ref = Registry().get(name)
+    if ref is None:
+        return {"error": f"unknown reference: {name}"}
+    return {"name": ref.name, "consumers": ref.consumers}
+
+
+@mcp.tool()
+def portunus_consumers_add(
+    name: str, consumer: str, kind: str = "service",
+    host: str = "", via: str = "", note: str = "",
+) -> dict:
+    """Record or update consumer metadata for a named reference."""
+    try:
+        ref = Registry().add_consumer(name, consumer, kind=kind, host=host, via=via, note=note)
+    except KeyError:
+        return {"error": f"unknown reference: {name}"}
+    except ValueError as exc:
+        return {"error": str(exc)}
+    return {"name": ref.name, "consumers": ref.consumers}
+
+
+@mcp.tool()
+def portunus_consumers_rm(
+    name: str, consumer: str, host: Optional[str] = None,
+    kind: Optional[str] = None, via: Optional[str] = None,
+) -> dict:
+    """Remove recorded consumers by name, optionally filtered by host, kind or via."""
+    try:
+        ref = Registry().remove_consumer(name, consumer, host=host, kind=kind, via=via)
+    except KeyError:
+        return {"error": f"unknown reference: {name}"}
+    return {"name": ref.name, "consumers": ref.consumers}
+
+
+@mcp.tool()
+def portunus_uses(consumer: str, host: Optional[str] = None) -> list:
+    """List references used by a consumer name or family, optionally on a given host."""
+    return Registry().used_by(consumer, host=host)
+
+
+@mcp.tool()
 def portunus_search(
     query: str,
     project: str = "",
@@ -540,8 +583,9 @@ def portunus_leak_mark_rotated(name: str) -> dict:
 def portunus_suggest_metadata(
     name: str, description: str = "", purpose: str = "",
     group: str = "", tags: Optional[dict] = None,
+    consumers: Optional[List[dict]] = None,
 ) -> dict:
-    """Propose description/purpose/group/tags for a reference -- lands in a
+    """Propose description/purpose/group/tags/consumers for a reference -- lands in a
     provenance sidecar, NEVER the live field. A human must explicitly
     confirm (`portunus metadata confirm <name> <field>`, or the UI's
     accept/reject control) before it takes effect on the real reference.
@@ -558,6 +602,8 @@ def portunus_suggest_metadata(
         fields["group"] = group
     if tags:
         fields["tags"] = tags
+    if consumers:
+        fields["consumers"] = consumers
     if not fields:
         return {"error": f"at least one of {SUGGESTIBLE_FIELDS} is required"}
     try:
