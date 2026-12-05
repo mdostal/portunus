@@ -175,14 +175,13 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
         return instances[key]
 
     def router(ref):
-        if ref.backend:
-            return _with_local_fallback(ref.backend)
-        binding = vault_bindings.get(ref.project)
-        if binding is not None:
-            if binding.backend == "gcp" and binding.sync_mode == "cached":
-                return _synced_gcp()
-            return _with_local_fallback(binding.backend)
-        return fallback_backend
+        route = routing_mod.resolve_backend(ref, vault_bindings)
+        if route.source == "global-fallback":
+            return fallback_backend
+        if (route.kind == "gcp" and route.source != "ref-override"
+                and vault_bindings[ref.project].sync_mode == "cached"):
+            return _synced_gcp()
+        return _with_local_fallback(route.kind)
 
     return router
 
@@ -191,7 +190,7 @@ def _build(project: str = ""):
     registry = Registry()
     audit = AuditChain()
     broker = Broker(registry, audit)
-    backend_kind = os.environ.get("PORTUNUS_BACKEND", "local")
+    backend_kind = routing_mod.global_backend_kind()
     if backend_kind == "mock":
         # For local dry-runs only; values come from PORTUNUS_MOCK_<SM_NAME>.
         # Always wins outright -- never routed through vault-bindings.json,
@@ -204,7 +203,7 @@ def _build(project: str = ""):
         return registry, audit, broker, Resolver(registry, backend, broker)
 
     vault_bindings = load_vault_bindings()
-    if backend_kind == "gcloud":
+    if backend_kind == "gcp":
         backend = GcloudBackend(
             project=project or os.environ.get("PORTUNUS_GCP_PROJECT", ""),
             bindings=vault_bindings,

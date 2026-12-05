@@ -22,6 +22,8 @@ vault.enc.json, never decrypts a value, never touches the network.
 from __future__ import annotations
 
 import json
+import os
+import re
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set
@@ -49,12 +51,51 @@ class Mismatch:
         return asdict(self)
 
 
-def effective_kind(ref, bindings: Dict[str, object], fallback: str = "local") -> str:
-    """Same precedence as cli._make_backend_router (and health._backend_kind)."""
-    if ref.backend:
-        return ref.backend
-    binding = bindings.get(ref.project)
-    return binding.backend if binding is not None else fallback
+@dataclass(frozen=True)
+class BackendRoute:
+    kind: str
+    source: str
+
+    def metadata(self) -> dict:
+        return {"resolved_backend": self.kind, "backend_source": self.source}
+
+    def display(self) -> str:
+        return f"{self.kind} ({self.source})"
+
+
+def global_backend_kind() -> str:
+    configured = os.environ.get("PORTUNUS_BACKEND", "local")
+    return {"gcloud": "gcp", "aws": "aws", "mock": "mock"}.get(configured, "local")
+
+
+def resolve_backend(ref, bindings, fallback: Optional[str] = None) -> BackendRoute:
+    """Select a route using metadata alone, including the mock dry-run bypass."""
+    if fallback is None:
+        fallback = global_backend_kind()
+    if fallback != "mock":
+        kind = ref.backend
+        source = "ref-override"
+        if not kind:
+            binding = bindings.get(ref.project)
+            if binding is not None:
+                kind = binding.backend
+                source = f"binding:{ref.project}"
+        if kind in (*REMOTE_STORE_KINDS, "local", "oauth", "chrome", "bitwarden", "keychain"):
+            return BackendRoute(kind, source)
+    return BackendRoute(fallback, "global-fallback")
+
+
+def reference_metadata(ref, bindings) -> dict:
+    return {**ref.to_dict(), **resolve_backend(ref, bindings).metadata()}
+
+
+def sm_path_mismatches(refs, bindings) -> List[str]:
+    """Names of references with GCP-shaped paths routed outside GCP."""
+    return sorted(
+        ref.name for ref in refs
+        if re.fullmatch(r"projects/[^/]+/secrets/[^/]+(?:/versions/[^/]+)?", ref.sm_path or "")
+        and resolve_backend(ref, bindings).kind != "gcp"
+    )
 
 
 def local_vault_keys(base: Path) -> Set[str]:
@@ -69,7 +110,7 @@ def local_vault_keys(base: Path) -> Set[str]:
 
 
 def find_mismatches(
-    refs: Iterable, bindings: Dict[str, object], local_keys: Set[str], fallback: str = "local",
+    refs: Iterable, bindings: Dict[str, object], local_keys: Set[str], fallback: Optional[str] = None,
 ) -> List[Mismatch]:
     """References that follow their project's binding (`backend=""`) to a
     remote store while their value sits in the local vault under the plain
@@ -79,7 +120,7 @@ def find_mismatches(
     for ref in refs:
         if ref.backend or not ref.sm_name or ref.sm_name not in local_keys:
             continue
-        kind = effective_kind(ref, bindings, fallback)
+        kind = resolve_backend(ref, bindings, fallback).kind
         if kind not in REMOTE_STORE_KINDS:
             continue
         binding = bindings.get(ref.project)
