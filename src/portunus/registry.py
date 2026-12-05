@@ -38,6 +38,8 @@ _STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", 
 # description/purpose/tags/group is annoying, not dangerous -- that's the
 # whole reason these four, and only these four, get the lighter suggest/
 # confirm workflow (portunus-vault-trust-and-access design-discussion.md §2).
+CONSUMER_KINDS = ("service", "agent", "daemon", "ci", "repo", "host")
+
 SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group")
 
 
@@ -64,6 +66,8 @@ def _stored_dict(ref: "Reference") -> dict:
     # Same rule for allowed_origins (PANT-1400): only written when set.
     if not data.get("allowed_origins"):
         data.pop("allowed_origins", None)
+    if not data["consumers"]:
+        data.pop("consumers")
     return data
 
 
@@ -112,6 +116,8 @@ class Reference:
     allowed_origins: list = field(default_factory=list)  # web origins this secret may be
                             # typed into by `portunus browser fill` (PANT-1400), e.g.
                             # ["https://checkout.stripe.com"]. Empty = never typed into a page.
+
+    consumers: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -225,8 +231,8 @@ class Registry:
             raise ValueError(f"invalid secret_type: {secret_type!r} (want one of {_SECRET_TYPES})")
         sm_path = f"projects/{project}/secrets/{sm_name}" if project else ""
         with self._locked():
+            existing = self._data.get(name)
             if approval is None:
-                existing = self._data.get(name)
                 approval = existing.approval if existing is not None else ""
             if reject_collisions:
                 clash = self.identical_tags(
@@ -244,6 +250,7 @@ class Registry:
                 group=group, related=list(related or []), backend=backend,
                 repo=repo, source_files=list(source_files or []),
                 secret_type=secret_type,
+                consumers=existing.consumers if existing else [],
             )
             self._data[name] = ref
         return ref
@@ -458,6 +465,65 @@ class Registry:
             for field_name, value in fields.items():
                 ref.suggested[field_name] = {"value": value, "by": by, "at": now}
         return ref
+
+    def add_consumer(
+        self, ref_name: str, name: str, *, kind: str = "service",
+        host: str = "", via: str = "", note: str = "",
+    ) -> Reference:
+        if not name.strip():
+            raise ValueError("consumer name is required")
+        if kind not in CONSUMER_KINDS:
+            raise ValueError(f"consumer kind must be one of {', '.join(CONSUMER_KINDS)}")
+        if via and via != "exec":
+            scheme, _, target = via.partition(":")
+            if scheme not in ("env", "file") or not target.strip():
+                raise ValueError("consumer via must be env:VAR, file:path, or exec")
+        entry = {"name": name, "kind": kind}
+        entry.update({key: value for key, value in (
+            ("host", host), ("via", via), ("note", note),
+        ) if value})
+        with self._locked():
+            ref = self.require(ref_name)
+            for index, consumer in enumerate(ref.consumers):
+                if consumer["name"] == name and consumer.get("host", "") == host:
+                    ref.consumers[index] = entry
+                    break
+            else:
+                ref.consumers.append(entry)
+        return ref
+
+    def remove_consumer(
+        self, ref_name: str, name: str, *, host: Optional[str] = None,
+        kind: Optional[str] = None, via: Optional[str] = None,
+    ) -> Reference:
+        with self._locked():
+            ref = self.require(ref_name)
+            ref.consumers = [
+                consumer for consumer in ref.consumers
+                if not (
+                    consumer["name"] == name
+                    and (host is None or consumer.get("host", "") == host)
+                    and (kind is None or consumer["kind"] == kind)
+                    and (via is None or consumer.get("via", "") == via)
+                )
+            ]
+        return ref
+
+    def used_by(self, name: str, *, host: Optional[str] = None) -> list:
+        """Match a consumer name or its hyphen-delimited service family."""
+        name = name.casefold().strip()
+        results = []
+        for ref in sorted(self, key=lambda ref: ref.name):
+            matches = [
+                consumer.copy() for consumer in ref.consumers
+                if name and (
+                    consumer["name"].casefold() == name
+                    or consumer["name"].casefold().startswith(name + "-")
+                ) and (host is None or consumer.get("host", "") == host)
+            ]
+            if matches:
+                results.append({"name": ref.name, "consumers": matches})
+        return results
 
     def clear_suggestion(self, name: str, field_name: str) -> Reference:
         """Drop one field's pending suggestion, whether it was just applied
