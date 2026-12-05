@@ -497,6 +497,45 @@ The comparison lists, in both directions, the references one host has and the ot
 
 ---
 
+### `inventory`
+
+```
+portunus inventory export [--out FILE] [--host LABEL] [--json]
+portunus inventory merge [FILE]... [--dir DIR] [--self] [--strict] [--json]
+```
+
+Answers "which of my Portunus instances holds which credential, and what uses
+it?" across instances on different hosts (PANT-1675). File-based, no network
+broker, and metadata only: no value is read or written.
+
+`export` writes this instance's manifest (default
+`./portunus-inventory-<host>.json`): the `vault access export` bundle plus the
+host label (`--host`, else `PORTUNUS_HOST_NAME`, else the short hostname), each
+reference's effective backend and its source, its consumers and its last
+keepalive status.
+
+`merge` combines manifests into a credential x instance table. Two references
+on different instances are the same credential when their `sm_name` and
+`provider` match; nothing is derived from a value, so a renamed copy shows up
+as a separate credential. With no FILE it reads every `*.json` in
+`PORTUNUS_INVENTORY_DIR` (default `~/.portunus/inventory`); `--self` adds this
+instance live. A consumer without a `host` runs on the instance that declares
+it.
+
+It warns (`local-only-consumed-elsewhere`) when every instance holding a
+credential resolves it from a non-remote store and a consumer runs on a host
+with no copy, which is the case that otherwise ends in a manual copy between
+hosts. `--strict` exits 1 when a warning fires.
+
+```
+# on hive
+portunus inventory export --out hive.json
+# on the Mac, after copying hive.json into ~/.portunus/inventory/
+portunus inventory merge --self
+```
+
+The UI's Inventory tab shows the same merge (`GET /api/inventory`).
+
 ### `bindings`
 
 Configure per-project vault bindings (which backend serves a project's secrets).

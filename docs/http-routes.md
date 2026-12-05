@@ -131,6 +131,7 @@ No route is in the **secret value** class. No route returns a secret value over 
 | `/api/gate` | POST | state-changing | Turns a reference's approval gate on or off: `{name, on}` runs `portunus gate <name> [--off]`. |
 | `/api/health` | GET | metadata | Deep self-check (`portunus health`), the Host check and the write-credential check. `?shallow=1` is liveness only. |
 | `/api/impact` | GET | metadata | A reference's blast radius. |
+| `/api/inventory` | GET | metadata | Cross-instance inventory: `portunus inventory merge --self --json` over this instance and the manifests in `PORTUNUS_INVENTORY_DIR` (default `~/.portunus/inventory`). Names, backends and consumers, never a value. |
 | `/api/inject` | POST | state-changing | Resolves a secret and writes its **value to a file at a caller-chosen path** (or into the env of the short-lived CLI process, which then exits). The response carries the file's owner/group/mode, never the value. A file target must not exist yet and is never written through a symlink (see below). |
 | `/api/leak-scan` | POST | state-changing | Runs a leak scan; persists findings and watermarks. |
 | `/api/leak-scan-config` | GET | metadata | Configured scan paths and repos. |
