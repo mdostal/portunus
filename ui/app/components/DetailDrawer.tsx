@@ -435,6 +435,15 @@ export default function DetailDrawer({
         </div>
       )}
 
+      {reference.resolved_backend && reference.backend_source && (
+        <div className="metadata-block">
+          <p className="metadata-line">
+            <span className="k">backend:</span>{" "}
+            {reference.resolved_backend} ({reference.backend_source})
+          </p>
+        </div>
+      )}
+
       {(reference.description || reference.purpose || Object.keys(reference.injected_as || {}).length > 0
         || reference.group || reference.repo || (reference.related || []).length > 0
         || (reference.source_files || []).length > 0) && (

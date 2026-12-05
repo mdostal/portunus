@@ -40,6 +40,7 @@ from . import bitwarden
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
 from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
 from .resolver import NotTotp, UnknownReference
+from .routing import reference_metadata
 from . import totp as totp_mod
 from .rotation import load_rotation_bindings, rotation_adapter_for, rotation_audit_data
 
@@ -87,7 +88,17 @@ def portunus_list(project: str) -> list:
     Use this to find the exact reference name you need before calling
     portunus_resolve_to_tempfile or portunus_resolve_exec."""
     registry = Registry()
-    return [ref.to_dict() for ref in registry.list_by_project(project)]
+    bindings = load_vault_bindings()
+    return [reference_metadata(ref, bindings) for ref in registry.list_by_project(project)]
+
+
+@mcp.tool()
+def portunus_describe(name: str) -> dict:
+    """Describe one reference by name, including effective backend and source."""
+    ref = Registry().get(name)
+    if ref is None:
+        return {"error": f"unknown reference: {name}"}
+    return reference_metadata(ref, load_vault_bindings())
 
 
 @mcp.tool()
@@ -125,7 +136,8 @@ def portunus_search(
         env=env or None,
         state=state or None,
     )
-    return [ref.to_dict() for ref in results]
+    bindings = load_vault_bindings()
+    return [reference_metadata(ref, bindings) for ref in results]
 
 
 @mcp.tool()
@@ -191,7 +203,7 @@ def portunus_ask_preview(request: str) -> dict:
         return {"error": f"no reference matches the inferred tags: {dict(tag_set)!r}"}
     except AmbiguousMatch as exc:
         return {"error": f"ambiguous match: {exc.candidates}"}
-    return ref.to_dict()
+    return reference_metadata(ref, load_vault_bindings())
 
 
 @mcp.tool()

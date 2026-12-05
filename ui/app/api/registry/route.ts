@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cleanError, runPortunus } from "@/lib/portunus";
 import { inProject } from "@/app/scope";
 
-// Metadata only -- `portunus reg json` never includes a value.
+// Metadata only -- `portunus reg json --with-backend` never includes a value.
 //
 // ?project=<name> (GH #257) returns only that project's references, so a
 // handoff tab opened on one project never receives the names and
@@ -10,7 +10,7 @@ import { inProject } from "@/app/scope";
 // is not an access boundary (anything that can reach this port can still
 // ask without the parameter).
 export async function GET(req: NextRequest) {
-  const result = await runPortunus(["reg", "json"]);
+  const result = await runPortunus(["reg", "json", "--with-backend"]);
   if (result.code !== 0) {
     return NextResponse.json(
       { error: cleanError(result.stderr, "failed to load registry") },
