@@ -65,8 +65,9 @@ test.describe("SearchBar", () => {
     await expect(results).toBeVisible({ timeout: 5000 });
     await expect(results).toContainText("GITHUB_TOKEN");
     await results.getByRole("button", { name: "GITHUB_TOKEN" }).click();
-    await expect(page.getByText("ci-runner", { exact: true })).toBeVisible();
-    await expect(page.getByText("(ci, build-host, env:GITHUB_TOKEN)", { exact: true })).toBeVisible();
+    const consumer = page.getByRole("listitem").filter({ hasText: "ci-runner" });
+    await expect(consumer).toBeVisible();
+    await expect(consumer).toContainText("(ci, build-host, env:GITHUB_TOKEN)");
   });
 
   test("shows empty-state message when query returns no matches", async ({ page }) => {
