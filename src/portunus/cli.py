@@ -580,10 +580,12 @@ def _print_reference_list(refs) -> None:
 def cmd_list(args) -> int:
     """portunus list --project <id> -- direct CLI access to list_by_project(),
     the same metadata-only method the LLM-facing `ask` list intent uses."""
-    registry, *_ = _build()
+    registry = Registry()
     refs = registry.list_by_project(args.project, provider=args.provider or None, env=args.env or None)
     if args.json:
-        print(json.dumps([r.to_dict() for r in sorted(refs, key=lambda r: r.name)]))
+        bindings = load_vault_bindings()
+        print(json.dumps([routing_mod.reference_metadata(r, bindings)
+                          for r in sorted(refs, key=lambda r: r.name)]))
         return 0
     if not refs:
         print(f"no references found for project={args.project}")
@@ -649,9 +651,13 @@ def cmd_ask(args) -> int:
     flag on the existing reference) -- the value still flows exclusively
     through the existing harness-side-only `drop` path.
     """
-    registry, _audit, broker, resolver = _build()
-
     intent_kind = classify_intent_kind(args.request.lower())
+    if args.target and intent_kind == "fetch":
+        registry, _audit, broker, resolver = _build()
+    else:
+        registry = Registry()
+        broker = Broker(registry, AuditChain())
+
     if intent_kind == "add":
         return _cmd_ask_add(args, registry, broker)
 
@@ -2166,9 +2172,7 @@ def _push_local_value(local, gcp, ref_sm_name: str, project: str) -> None:
 
 
 def cmd_doctor(args) -> int:
-    """`portunus doctor --fix-routing`: find references that resolve from a
-    remote backend while their value is in the local vault (#246) and pin
-    or migrate them. Dry run unless --apply."""
+    """Check vault health, or dry-run a routing repair unless --apply is given."""
     if not args.fix_routing:
         if args.apply or args.push or args.prefer or args.no_probe:
             return _err("routing repair options require --fix-routing")
