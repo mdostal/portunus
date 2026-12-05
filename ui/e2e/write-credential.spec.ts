@@ -138,7 +138,10 @@ test.describe("write credential: every state-changing route", () => {
   test("GET stays open: metadata reads need no credential", async () => {
     const before = stubLines((l) => l === "reg json --with-backend");
     const res = await send(PORT, "GET", "/api/registry", {});
-    expect([401, 503]).not.toContain(res.status);
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body)).toEqual([
+      { name: "demo", resolved_backend: "local", backend_source: "global-fallback" },
+    ]);
     expect(stubLines((l) => l === "reg json --with-backend")).toBe(before + 1);
   });
 
