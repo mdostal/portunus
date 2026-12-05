@@ -94,7 +94,7 @@ from .localvault import LocalEncryptedBackend, SessionExpired, written_backend_k
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
 from .resolver import NotTotp, Resolver, UnknownReference
 from .vault_transfer import build_bundle, import_bundle, verify_access, write_bundle
 
@@ -244,6 +244,7 @@ def cmd_reg(args) -> int:
         try:
             ref = registry.add(args.name, args.sm_name, scope=args.scope,
                                kind=args.kind, org=args.org or "", project=args.project or "",
+                               provider=args.provider,
                                description=args.description or "", purpose=args.purpose or "",
                                injected_as=injected_as, group=args.group or "", related=related,
                                repo=args.repo or "", reject_collisions=True)
@@ -258,6 +259,7 @@ def cmd_reg(args) -> int:
                 f"in the same backend with: {', '.join(sharing)} -- they resolve to the "
                 "same secret, and purging it for one affects all of them"
             )
+        _hint_consumer_reuse(registry, ref)
         return 0
     if args.action == "rm":
         ref = registry.get(args.name)
@@ -326,6 +328,67 @@ def _storage_kinds(backend) -> set:
         if inner is not None and not isinstance(inner, (str, bytes, os.PathLike)):
             kinds.add(type(inner))
     return kinds
+
+
+def _hint_consumer_reuse(registry, ref) -> None:
+    signature = (ref.provider, ref.kind, ref.project)
+    if not ref.kind or not (ref.project or ref.provider):
+        return
+    for other in sorted(registry, key=lambda other: other.name):
+        if other.name != ref.name and (other.provider, other.kind, other.project) == signature:
+            _err(f"Is this the same credential as {other.name}? "
+                 f"If so, use `portunus consumers add {other.name} <consumer>` "
+                 "to record reuse.")
+            break
+
+
+def _consumer_line(consumer: dict) -> str:
+    details = [consumer["kind"]]
+    details.extend(consumer[key] for key in ("host", "via", "note") if consumer.get(key))
+    return f"{consumer['name']} ({', '.join(details)})"
+
+
+def cmd_consumers(args) -> int:
+    registry = Registry()
+    try:
+        if args.ref is None:
+            if any(value is not None for value in (args.kind, args.host, args.via, args.note)):
+                return _err("consumer options require add or rm")
+            ref = registry.require(args.action_or_ref)
+        elif args.action_or_ref == "add" and args.consumer:
+            ref = registry.add_consumer(
+                args.ref, args.consumer, kind=args.kind or "service",
+                host=args.host or "", via=args.via or "", note=args.note or "",
+            )
+        elif args.action_or_ref == "rm" and args.consumer and args.note is None:
+            ref = registry.remove_consumer(
+                args.ref, args.consumer, host=args.host, kind=args.kind, via=args.via,
+            )
+        else:
+            return _err("usage: portunus consumers <ref> or consumers add|rm <ref> <consumer>")
+    except KeyError as exc:
+        return _err(str(exc))
+    except ValueError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(ref.consumers))
+    else:
+        print("\n".join(_consumer_line(consumer) for consumer in ref.consumers)
+              or "(no consumers recorded)")
+    return 0
+
+
+def cmd_uses(args) -> int:
+    matches = Registry().used_by(args.consumer, host=args.host)
+    if args.json:
+        print(json.dumps(matches))
+    elif not matches:
+        print("(no matching references)")
+    else:
+        for match in matches:
+            consumers = ", ".join(_consumer_line(consumer) for consumer in match["consumers"])
+            print(f"{match['name']}  {consumers}")
+    return 0
 
 
 def _refs_sharing_value(registry, resolver, ref) -> list:
@@ -1327,6 +1390,7 @@ def cmd_drop(args) -> int:
         return EXIT_AMBIGUOUS
     backend.store(ref.sm_name, value)
     _warn_unpushed(ref)
+    _hint_consumer_reuse(registry, ref)
     del value  # scrub our local reference promptly
     broker.audit.append("drop", ref.sm_name, "stored")
     if secret_type == totp_mod.SECRET_TYPE_TOTP:
@@ -3855,10 +3919,12 @@ def cmd_crawl(args) -> int:
         print(json.dumps(candidates))
         return 0
     if not candidates:
-        print("(no candidates -- every matching reference already has description/purpose/org)")
+        print("(no candidates for metadata or consumer suggestions)")
         return 0
     for c in candidates:
         print(f"  {{{{secret:{c['name']}}}}}  sm_name={c['sm_name']}  group={c['group'] or '-'}")
+        for consumer in c.get("suggested", {}).get("consumers", []):
+            print(f"    proposed consumer {_consumer_line(consumer)}")
     return 0
 
 
@@ -4010,10 +4076,7 @@ def cmd_leak_mark_rotated(args) -> int:
 
 
 def cmd_metadata_confirm(args) -> int:
-    """Accept an agent-suggested field -- applies it via the SAME retag()
-    a manual edit would use (no second write path to drift from), then
-    clears the sidecar entry. Never a value; description/purpose/tags/group
-    only (Registry.SUGGESTIBLE_FIELDS)."""
+    """Apply a pending metadata suggestion after explicit confirmation."""
     registry, audit, _, _ = _build()
     try:
         ref = registry.require(args.name)
@@ -4023,10 +4086,15 @@ def cmd_metadata_confirm(args) -> int:
     if suggestion is None:
         return _err(f"no pending suggestion for {args.field!r} on {args.name}")
     try:
-        registry.retag(args.name, **{args.field: suggestion["value"]})
+        if args.field == "consumers":
+            suggestion = registry.confirm_consumer_suggestion(args.name)
+        else:
+            registry.retag(args.name, **{args.field: suggestion["value"]})
+            registry.clear_suggestion(args.name, args.field)
     except AmbiguousMatch as exc:
         return _err(f"confirming {args.field!r} would collide with: {', '.join(exc.candidates)}")
-    registry.clear_suggestion(args.name, args.field)
+    except KeyError:
+        return _err(f"no pending suggestion for {args.field!r} on {args.name}")
     audit.append("metadata_confirmed", ref.sm_name, f"{args.field} confirmed (suggested by {suggestion['by']})")
     print(f"confirmed {args.field} for {{{{secret:{args.name}}}}}")
     return 0
@@ -4531,6 +4599,7 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--group", default="", help="hierarchical path, e.g. project-y/supabase/auth")
     a.add_argument("--related", default="", help="comma-separated reference names")
     a.add_argument("--repo", default="", help="the git repo that consumes this secret")
+    a.add_argument("--provider", default="")
     rm = rs.add_parser("rm", help="remove a reference (registry entry only by default)")
     rm.add_argument("name")
     rm.add_argument("--purge-value", action="store_true",
@@ -4538,6 +4607,26 @@ def build_parser() -> argparse.ArgumentParser:
                          "shares the same backend + sm_name")
     rs.add_parser("json", help="dump the registry as JSON")
     r.set_defaults(func=cmd_reg)
+
+    consumers = sub.add_parser(
+        "consumers", help="list, add or remove consumers of a reference (metadata only)",
+        usage="portunus consumers <ref> | consumers add|rm <ref> <consumer> [options]",
+    )
+    consumers.add_argument("action_or_ref", metavar="ref|add|rm")
+    consumers.add_argument("ref", nargs="?")
+    consumers.add_argument("consumer", nargs="?")
+    consumers.add_argument("--kind", choices=CONSUMER_KINDS)
+    consumers.add_argument("--host")
+    consumers.add_argument("--via", help="env:VAR, file:path, or exec")
+    consumers.add_argument("--note", help="optional metadata for add")
+    consumers.add_argument("--json", action="store_true")
+    consumers.set_defaults(func=cmd_consumers)
+
+    uses = sub.add_parser("uses", help="find the references used by a consumer")
+    uses.add_argument("consumer", help="consumer name or hyphen-delimited family")
+    uses.add_argument("--host", help="filter by exact consumer host")
+    uses.add_argument("--json", action="store_true")
+    uses.set_defaults(func=cmd_uses)
 
     ls = sub.add_parser(
         "list",

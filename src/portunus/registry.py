@@ -38,7 +38,9 @@ _STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", 
 # description/purpose/tags/group is annoying, not dangerous -- that's the
 # whole reason these four, and only these four, get the lighter suggest/
 # confirm workflow (portunus-vault-trust-and-access design-discussion.md §2).
-SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group")
+CONSUMER_KINDS = ("service", "agent", "daemon", "ci", "repo", "host")
+
+SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group", "consumers")
 
 
 class NoMatch(KeyError):
@@ -53,6 +55,30 @@ class AmbiguousMatch(KeyError):
         super().__init__(f"ambiguous match: {candidates!r}")
 
 
+def _consumer_entry(
+    name: str, kind: str = "service", host: str = "", via: str = "", note: str = "",
+) -> dict:
+    if not all(isinstance(value, str) for value in (name, kind, host, via, note)):
+        raise ValueError("consumer metadata must contain strings")
+    if not name.strip():
+        raise ValueError("consumer name is required")
+    if kind not in CONSUMER_KINDS:
+        raise ValueError(f"consumer kind must be one of {', '.join(CONSUMER_KINDS)}")
+    if via and via != "exec":
+        scheme, _, target = via.partition(":")
+        if scheme not in ("env", "file") or not target.strip():
+            raise ValueError("consumer via must be env:VAR, file:path, or exec")
+    entry = {"name": name, "kind": kind}
+    entry.update({key: value for key, value in (
+        ("host", host), ("via", via), ("note", note),
+    ) if value})
+    return entry
+
+
+def _consumer_key(entry: dict) -> tuple:
+    return entry["name"], entry.get("host", "")
+
+
 def _stored_dict(ref: "Reference") -> dict:
     """The on-disk form of a Reference. `secret_type` (PANT-1404) is only
     written when set: an older Portunus loads entries with Reference(**v)
@@ -64,6 +90,8 @@ def _stored_dict(ref: "Reference") -> dict:
     # Same rule for allowed_origins (PANT-1400): only written when set.
     if not data.get("allowed_origins"):
         data.pop("allowed_origins", None)
+    if not data["consumers"]:
+        data.pop("consumers")
     return data
 
 
@@ -101,8 +129,7 @@ class Reference:
     suggested: dict = field(default_factory=dict)  # {field_name: {"value":..., "by":..., "at":...}}
                             # agent-proposed metadata, pending human confirm/reject -- NEVER
                             # applied to the live field except via Registry.confirm_suggestion()
-                            # (portunus-vault-trust-and-access). Only description/purpose/tags/
-                            # group are ever suggestible -- see SUGGESTIBLE_FIELDS.
+                            # (portunus-vault-trust-and-access). See SUGGESTIBLE_FIELDS.
     card: dict = field(default_factory=dict)  # kind=card only: {"brand", "last4"} --
                             # the ONLY card data kept outside the vault, so list/status/
                             # MCP/UI can show "visa ••••4242" (portunus/card.py, GH #251)
@@ -112,6 +139,8 @@ class Reference:
     allowed_origins: list = field(default_factory=list)  # web origins this secret may be
                             # typed into by `portunus browser fill` (PANT-1400), e.g.
                             # ["https://checkout.stripe.com"]. Empty = never typed into a page.
+
+    consumers: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -225,8 +254,8 @@ class Registry:
             raise ValueError(f"invalid secret_type: {secret_type!r} (want one of {_SECRET_TYPES})")
         sm_path = f"projects/{project}/secrets/{sm_name}" if project else ""
         with self._locked():
+            existing = self._data.get(name)
             if approval is None:
-                existing = self._data.get(name)
                 approval = existing.approval if existing is not None else ""
             if reject_collisions:
                 clash = self.identical_tags(
@@ -244,6 +273,7 @@ class Registry:
                 group=group, related=list(related or []), backend=backend,
                 repo=repo, source_files=list(source_files or []),
                 secret_type=secret_type,
+                consumers=existing.consumers if existing else [],
             )
             self._data[name] = ref
         return ref
@@ -452,12 +482,76 @@ class Registry:
         invalid = sorted(set(fields) - set(SUGGESTIBLE_FIELDS))
         if invalid:
             raise ValueError(f"not suggestible: {invalid} (only {SUGGESTIBLE_FIELDS})")
+        if "consumers" in fields:
+            try:
+                consumers = fields["consumers"]
+                if not isinstance(consumers, list):
+                    raise ValueError("consumers must be a list")
+                fields = {**fields, "consumers": [_consumer_entry(**item) for item in consumers]}
+            except TypeError as exc:
+                raise ValueError("invalid consumer fields") from exc
         now = datetime.now(timezone.utc).isoformat()
         with self._locked():
             ref = self.require(name)
             for field_name, value in fields.items():
                 ref.suggested[field_name] = {"value": value, "by": by, "at": now}
         return ref
+
+    def add_consumer(
+        self, ref_name: str, name: str, *, kind: str = "service",
+        host: str = "", via: str = "", note: str = "",
+    ) -> Reference:
+        entry = _consumer_entry(name, kind=kind, host=host, via=via, note=note)
+        with self._locked():
+            ref = self.require(ref_name)
+            entries = {_consumer_key(consumer): consumer for consumer in ref.consumers}
+            entries[_consumer_key(entry)] = entry
+            ref.consumers = list(entries.values())
+        return ref
+
+    def confirm_consumer_suggestion(self, name: str) -> dict:
+        """Add proposed consumers while preserving existing entries."""
+        with self._locked():
+            ref = self.require(name)
+            suggestion = ref.suggested.pop("consumers")
+            entries = {_consumer_key(consumer): consumer for consumer in ref.consumers}
+            for consumer in suggestion["value"]:
+                entries.setdefault(_consumer_key(consumer), consumer)
+            ref.consumers = list(entries.values())
+        return suggestion
+
+    def remove_consumer(
+        self, ref_name: str, name: str, *, host: Optional[str] = None,
+        kind: Optional[str] = None, via: Optional[str] = None,
+    ) -> Reference:
+        with self._locked():
+            ref = self.require(ref_name)
+            ref.consumers = [
+                consumer for consumer in ref.consumers
+                if not (
+                    consumer["name"] == name
+                    and (host is None or consumer.get("host", "") == host)
+                    and (kind is None or consumer["kind"] == kind)
+                    and (via is None or consumer.get("via", "") == via)
+                )
+            ]
+        return ref
+
+    def used_by(self, name: str, *, host: Optional[str] = None) -> list:
+        """Match a consumer name or its hyphen-delimited service family."""
+        name = name.casefold().strip()
+        results = []
+        for ref in sorted(self, key=lambda ref: ref.name):
+            matches = [
+                consumer.copy() for consumer in ref.consumers
+                if name and (
+                    consumer["name"].casefold() == name
+                    or consumer["name"].casefold().startswith(name + "-")
+                ) and (host is None or consumer.get("host", "") == host)
+            ]
+            if matches:
+                results.append({"name": ref.name, "consumers": matches})
+        return results
 
     def clear_suggestion(self, name: str, field_name: str) -> Reference:
         """Drop one field's pending suggestion, whether it was just applied

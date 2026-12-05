@@ -19,11 +19,14 @@ const MOCK_REFS = [
     related: [],
     repo: "",
     source_files: [],
+    consumers: [
+      { name: "ci-runner", kind: "ci", host: "build-host", via: "env:GITHUB_TOKEN" },
+    ],
   },
 ];
 
 test.describe("SearchBar", () => {
-  test("shows results when query matches", async ({ page }) => {
+  test("shows results and consumer metadata when a reference is opened", async ({ page }) => {
     // Mock /api/search to return one result
     await page.route("**/api/search?**", async (route) => {
       const url = route.request().url();
@@ -61,6 +64,10 @@ test.describe("SearchBar", () => {
     const results = page.getByTestId("search-results");
     await expect(results).toBeVisible({ timeout: 5000 });
     await expect(results).toContainText("GITHUB_TOKEN");
+    await results.getByRole("button", { name: "GITHUB_TOKEN" }).click();
+    const consumer = page.getByRole("listitem").filter({ hasText: "ci-runner" });
+    await expect(consumer).toBeVisible();
+    await expect(consumer).toContainText("(ci, build-host, env:GITHUB_TOKEN)");
   });
 
   test("shows empty-state message when query returns no matches", async ({ page }) => {

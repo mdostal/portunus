@@ -213,3 +213,13 @@ portunus_state(name="new-key", state="enabled")
 tree = portunus_tree(project="ffe-cicd")
 # Navigate tree["tree"] and tree["refs"] for group hierarchy and related links.
 ```
+
+### Consumer metadata
+
+`portunus_consumers(name)` lists a reference's consumers.
+`portunus_uses(consumer, host?)` returns matching references and consumer
+entries. `portunus_consumers_add(name, consumer, kind?, host?, via?, note?)`
+records or updates an entry on a reference.
+`portunus_consumers_rm(name, consumer, host?, kind?, via?)` removes matching
+entries. An agent can also pass a proposed list to
+`portunus_suggest_metadata(name, consumers=...)` for human confirmation.

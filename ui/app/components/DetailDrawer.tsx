@@ -435,6 +435,20 @@ export default function DetailDrawer({
         </div>
       )}
 
+      {!!reference.consumers?.length && (
+        <div className="metadata-block">
+          <p className="metadata-line"><span className="k">Consumers</span></p>
+          <ul>
+            {reference.consumers.map(({ name, kind, host, via, note }) => (
+              <li key={JSON.stringify([name, host])}>
+                <strong>{name}</strong> ({[kind, host, via].filter(Boolean).join(", ")})
+                {note && <> · {note}</>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {(reference.description || reference.purpose || Object.keys(reference.injected_as || {}).length > 0
         || reference.group || reference.repo || (reference.related || []).length > 0
         || (reference.source_files || []).length > 0) && (
