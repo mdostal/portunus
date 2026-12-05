@@ -46,7 +46,7 @@ from .identity_token import (
     TokenRefresher,
     decode_claims as decode_identity_claims,
 )
-from . import bitwarden, chrome_discovery
+from . import bitwarden, browser_fill, chrome_discovery
 from .backend import (
     AWSSecretsManagerBackend, AzureKeyVaultBackend, BackendError, BitwardenBackend, ChromeBackend, KeychainBackend, DopplerBackend,
     GcloudBackend, InfisicalBackend, MockBackend, OAuthBackend, OnePasswordConnectBackend,
@@ -132,7 +132,7 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
         elif kind == "vault":
             inst = VaultServerBackend()
         elif kind == "infisical":
-            inst = InfisicalBackend()
+            inst = InfisicalBackend(local_backend=_for_kind("local"), audit=audit)
         elif kind == "doppler":
             inst = DopplerBackend()
         elif kind == "onepassword":
@@ -870,6 +870,158 @@ def cmd_browser_list(args) -> int:
     for l in logins:
         print(f"  {l.origin_url}  {l.username_value}")
     return 0
+
+
+def _fill_specs(raw_name: str, raw_fields) -> tuple:
+    """(name, [FieldSpec]) from `name[#key]` and repeated KEY=SELECTOR.
+    A field with an empty KEY takes the key after `#` in the name, if any."""
+    name, default_key = browser_fill.split_ref(raw_name)
+    specs = []
+    for raw in raw_fields or []:
+        spec = browser_fill.parse_field_spec(raw)
+        if not spec.key:
+            spec.key = default_key
+        specs.append(spec)
+    return name, specs
+
+
+def cmd_browser_fill(args) -> int:
+    """Type a reference (or keys of a structured one) into fields of a
+    browser tab over CDP. Prints what was typed where -- character counts and
+    origins, never the value (PANT-1400)."""
+    try:
+        name, specs = _fill_specs(args.name, args.field)
+    except ValueError as exc:
+        return _err(str(exc))
+    _registry, _audit, _broker, resolver = _build()
+    try:
+        result = browser_fill.fill(resolver, name, specs, tab=args.tab, cdp=args.cdp)
+    except (browser_fill.BrowserFillError, UnknownReference, NotInjectable, ApprovalRequired,
+            NotAuthorized, BackendError) as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(result))
+        return 0
+    for f in result["fields"]:
+        label = f"{name}#{f['key']}" if f["key"] else name
+        print(f"typed {f['typed']} characters of {{{{secret:{label}}}}} into {f['selector']} "
+              f"on {f['origin']} (tab {result['tab_origin']}, via {f['method']})")
+    return 0
+
+
+def cmd_browser_allow(args) -> int:
+    """Add origins a reference may be typed into by `browser fill`. A human
+    control, like `approve`: deliberately not exposed over MCP."""
+    registry = Registry()
+    ref = registry.get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    try:
+        added = [browser_fill.normalize_origin(o) for o in args.origins]
+    except ValueError as exc:
+        return _err(str(exc))
+    ref = registry.set_allowed_origins(args.name, list(ref.allowed_origins) + added)
+    AuditChain().append("browser_allow", ref.sm_name, f"allowed:{','.join(added)}")
+    print(f"{args.name} may be typed into: {', '.join(ref.allowed_origins)}")
+    return 0
+
+
+def cmd_browser_disallow(args) -> int:
+    registry = Registry()
+    ref = registry.get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    if args.all:
+        drop = set(ref.allowed_origins)
+    elif not args.origins:
+        return _err("name at least one ORIGIN, or pass --all")
+    else:
+        try:
+            drop = {browser_fill.normalize_origin(o) for o in args.origins}
+        except ValueError as exc:
+            return _err(str(exc))
+    ref = registry.set_allowed_origins(args.name, [o for o in ref.allowed_origins if o not in drop])
+    AuditChain().append("browser_allow", ref.sm_name, f"removed:{','.join(sorted(drop)) or '-'}")
+    print(f"{args.name} may be typed into: {', '.join(ref.allowed_origins) or '(nowhere)'}")
+    return 0
+
+
+def cmd_browser_origins(args) -> int:
+    ref = Registry().get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    if args.json:
+        print(json.dumps({"name": ref.name, "allowed_origins": list(ref.allowed_origins)}))
+    else:
+        print(f"{ref.name} may be typed into: {', '.join(ref.allowed_origins) or '(nowhere)'}")
+    return 0
+
+
+def cmd_infisical_map(args) -> int:
+    """Map a Portunus project to an Infisical project/environment (topology
+    only -- never a credential). Only explicitly passed fields change."""
+    from . import infisical
+    try:
+        mappings = infisical.load_mappings()
+    except infisical.InfisicalError as exc:
+        return _err(str(exc))
+    if args.remove:
+        if mappings.pop(args.project, None) is None:
+            return _err(f"no Infisical mapping for {args.project!r}")
+        infisical.save_mappings(mappings)
+        print(f"removed Infisical mapping for {args.project}")
+        return 0
+    old = mappings.get(args.project)
+    project_id = args.project_id or (old.project_id if old else "")
+    environment = args.env or (old.environment if old else "")
+    if not project_id or not environment:
+        return _err("--project-id and --env are required for a new mapping")
+    m = infisical.InfisicalMapping(
+        project=args.project, project_id=project_id, environment=environment,
+        secret_path=args.path or (old.secret_path if old else "/"),
+        site_url=args.site_url or (old.site_url if old else ""),
+        client_id_ref=args.client_id_ref or (old.client_id_ref if old else infisical.DEFAULT_CLIENT_ID_REF),
+        client_secret_ref=args.client_secret_ref
+        or (old.client_secret_ref if old else infisical.DEFAULT_CLIENT_SECRET_REF),
+    )
+    mappings[args.project] = m
+    infisical.save_mappings(mappings)
+    print(f"{args.project} -> infisical project {m.project_id} env {m.environment} path {m.secret_path}")
+    return 0
+
+
+def cmd_infisical_status(args) -> int:
+    """Show Infisical mappings and where credentials would come from. With
+    --check, perform a universal-auth login per site (never prints a token)."""
+    from . import infisical
+    try:
+        mappings = infisical.load_mappings()
+    except infisical.InfisicalError as exc:
+        return _err(str(exc))
+    client = infisical.Client(local_reader=LocalEncryptedBackend().access)
+    rows = []
+    for name, m in sorted(mappings.items()):
+        addr = infisical.parse_address("_probe", name, mappings)
+        row = {**{k: v for k, v in m.__dict__.items()}, "site_url": addr.site_url,
+               "credentials": client.credential_source(addr)}
+        if args.check:
+            try:
+                client._token(addr)
+                row["login"] = "ok"
+            except infisical.InfisicalError as exc:
+                row["login"] = str(exc)
+        rows.append(row)
+    if args.json:
+        print(json.dumps({"mappings": rows, "default_site_url": infisical.default_site_url()}))
+        return 0
+    if not rows:
+        print("no Infisical mappings (full `infisical:<project-id>:<env>:<path/NAME>` "
+              f"addresses still work against {infisical.default_site_url()})")
+    for r in rows:
+        print(f"{r['project']}: project {r['project_id']} env {r['environment']} path {r['secret_path']} "
+              f"@ {r['site_url']} -- credentials from {r['credentials']}"
+              + (f" -- login: {r['login']}" if "login" in r else ""))
+    return 1 if any(r.get("login", "ok") != "ok" for r in rows) else 0
 
 
 def cmd_bitwarden_status(args) -> int:
@@ -3161,6 +3313,96 @@ def cmd_sync(args) -> int:
     return 0
 
 
+def _keepalive_once(args):
+    from . import keepalive as keepalive_mod
+
+    registry, audit, _broker, resolver = _build()
+    router = resolver.backend_for or (lambda _ref: resolver.backend)
+    return keepalive_mod.run_keepalive(
+        registry, router, load_vault_bindings(), audit=audit,
+        projects=args.project or (), promote=not args.dry_run,
+        refresh=not args.no_refresh,
+    )
+
+
+def _print_keepalive(report) -> None:
+    order = ("promoted", "requested-available-upstream", "upstream-unreadable",
+             "missing-upstream", "unbound-project", "requested-no-upstream",
+             "stale", "error", "synced", "fresh", "live")
+    for status in order:
+        for e in (x for x in report.entries if x.status == status):
+            detail = f"  -- {e.detail}" if e.detail else ""
+            print(f"  {status:<29} {e.name}  project={e.project or '-'}{detail}")
+    for alert in report.open_alerts:
+        new = " (NEW)" if alert in report.new_alerts else ""
+        print(f"  ALERT{new}: {alert.account} sign-in expired for "
+              f"{', '.join(alert.projects)} -- fix: {alert.fix}")
+    for account in report.cleared_alerts:
+        print(f"  alert cleared: {account} reads again")
+    counts = {s: report.count(s) for s in order if report.count(s)}
+    print(f"{report.host}: " + (", ".join(f"{n} {s}" for s, n in counts.items()) or "nothing to check"))
+
+
+def cmd_keepalive_run(args) -> int:
+    """Promote readable `requested` GCP references to enabled, refresh
+    cached-mode references, and raise ONE alert per expired backend sign-in
+    (PANT-1553). --every N repeats forever, for a launchd/systemd timer or a
+    foreground loop. Metadata only: names, states, accounts, never a value."""
+    from . import keepalive as keepalive_mod
+
+    while True:
+        report = _keepalive_once(args)
+        if args.json:
+            print(json.dumps(report.to_dict()), flush=True)
+        else:
+            _print_keepalive(report)
+            sys.stdout.flush()
+        if not args.every:
+            break
+        time.sleep(max(60, args.every))
+    bad = (keepalive_mod.UNREADABLE, keepalive_mod.STALE, keepalive_mod.ERROR)
+    return 1 if any(e.status in bad for e in report.entries) else 0
+
+
+def cmd_keepalive_report(args) -> int:
+    """Per-host report of every requested/stale reference and open sign-in
+    alerts; --peer FILE (another host's `keepalive report --json`) adds what
+    each host has that the other lacks. Metadata only."""
+    from . import keepalive as keepalive_mod
+
+    peers = []
+    for path in args.peer or ():
+        try:
+            peers.append(json.loads(Path(path).expanduser().read_text()))
+        except (OSError, json.JSONDecodeError) as exc:
+            return _err(f"cannot read peer report {path}: {exc}")
+    report = keepalive_mod.build_host_report(Registry(), peers)
+    if args.json:
+        print(json.dumps(report))
+        return 0
+    print(f"host {report['host']}  (last keepalive run: {report['last_run_at'] or 'never'})")
+    if not report["attention"]:
+        print("  no requested or stale entries")
+    for e in report["attention"]:
+        detail = f"  -- {e['detail']}" if e["detail"] else ""
+        print(f"  {e['state']:<10} {e['status']:<29} {e['name']}  project={e['project'] or '-'}{detail}")
+    for a in report["open_alerts"]:
+        print(f"  ALERT: {a['account']} sign-in expired since {a['since']} "
+              f"({', '.join(a['projects'])}) -- fix: {a['fix']}")
+    for peer_host, diff in report["hosts"].items():
+        print(f"vs {peer_host}:")
+        labels = (("missing_here", f"on {peer_host}, missing on {report['host']}"),
+                  ("missing_there", f"on {report['host']}, missing on {peer_host}"),
+                  ("enabled_there_not_here", f"enabled on {peer_host}, not on {report['host']}"),
+                  ("enabled_here_not_there", f"enabled on {report['host']}, not on {peer_host}"))
+        for key, label in labels:
+            for name in diff[key]:
+                print(f"  {label}: {name}")
+        if not any(diff[k] for k, _ in labels):
+            print("  in step")
+    return 0
+
+
 _EXPORT_PASSPHRASE_ENV = "PORTUNUS_EXPORT_PASSPHRASE"
 
 
@@ -4413,7 +4655,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     br = sub.add_parser(
         "browser",
-        help="Chrome saved-login discovery (metadata only -- see backend=chrome for resolving a value)",
+        help="Chrome saved-login discovery (metadata only), and typing a secret into a tab (fill)",
     )
     br_sub = br.add_subparsers(dest="action", required=True)
 
@@ -4429,6 +4671,62 @@ def build_parser() -> argparse.ArgumentParser:
     br_list.add_argument("--profile", required=True)
     br_list.add_argument("--json", action="store_true")
     br_list.set_defaults(func=cmd_browser_list)
+
+    br_fill = br_sub.add_parser(
+        "fill",
+        help="type a secret into fields of a browser tab over CDP -- the value never passes through you",
+    )
+    br_fill.add_argument("name", help="reference name, optionally name#key for a structured secret")
+    br_fill.add_argument("--field", action="append", required=True, metavar="KEY=SELECTOR",
+                         help="repeatable. KEY of a structured secret (empty: the whole value, or the "
+                              "#key of NAME) = CSS selector matching exactly one element across the tab "
+                              "and its frames. Append @https://origin to only look in that frame")
+    br_fill.add_argument("--tab", default="", help="target id, or a fragment of the tab's URL or title")
+    br_fill.add_argument("--cdp", default="",
+                         help="DevTools endpoint on loopback (default $PORTUNUS_BROWSER_CDP, "
+                              "else http://127.0.0.1:9222)")
+    br_fill.add_argument("--json", action="store_true")
+    br_fill.set_defaults(func=cmd_browser_fill)
+
+    br_allow = br_sub.add_parser("allow", help="let `browser fill` type a reference into these origins")
+    br_allow.add_argument("name")
+    br_allow.add_argument("origins", nargs="+", metavar="ORIGIN", help="e.g. https://checkout.stripe.com")
+    br_allow.set_defaults(func=cmd_browser_allow)
+
+    br_disallow = br_sub.add_parser("disallow", help="remove origins from a reference's fill allow-list")
+    br_disallow.add_argument("name")
+    br_disallow.add_argument("origins", nargs="*", metavar="ORIGIN")
+    br_disallow.add_argument("--all", action="store_true", help="clear the whole list")
+    br_disallow.set_defaults(func=cmd_browser_disallow)
+
+    br_origins = br_sub.add_parser("origins", help="show the origins a reference may be typed into")
+    br_origins.add_argument("name")
+    br_origins.add_argument("--json", action="store_true")
+    br_origins.set_defaults(func=cmd_browser_origins)
+
+    inf = sub.add_parser(
+        "infisical",
+        help="Infisical project/environment mappings for backend=infisical (no values)",
+    )
+    inf_sub = inf.add_subparsers(dest="action", required=True)
+    inf_map = inf_sub.add_parser("map", help="map a Portunus project to an Infisical project/environment")
+    inf_map.add_argument("project", help="Portunus project name (the reference's project)")
+    inf_map.add_argument("--project-id", default="", help="Infisical project (workspace) id")
+    inf_map.add_argument("--env", default="", help="Infisical environment slug, e.g. dev / prod")
+    inf_map.add_argument("--path", default="", help="base folder for plain sm_names (default /)")
+    inf_map.add_argument("--site-url", default="",
+                         help="self-hosted Infisical URL (default $INFISICAL_SITE_URL or app.infisical.com)")
+    inf_map.add_argument("--client-id-ref", default="",
+                         help=f"local-vault sm_name holding the machine identity client id")
+    inf_map.add_argument("--client-secret-ref", default="",
+                         help="local-vault sm_name holding the machine identity client secret")
+    inf_map.add_argument("--remove", action="store_true", help="delete this project's mapping")
+    inf_map.set_defaults(func=cmd_infisical_map)
+    inf_status = inf_sub.add_parser("status", help="list mappings and credential sources")
+    inf_status.add_argument("--check", action="store_true",
+                            help="also perform a universal-auth login per mapping (exit 1 on failure)")
+    inf_status.add_argument("--json", action="store_true")
+    inf_status.set_defaults(func=cmd_infisical_status)
 
     bw = sub.add_parser(
         "bitwarden",
@@ -5085,6 +5383,31 @@ def build_parser() -> argparse.ArgumentParser:
     sy.add_argument("project")
     sy.add_argument("--json", action="store_true")
     sy.set_defaults(func=cmd_sync)
+
+    ka = sub.add_parser(
+        "keepalive",
+        help="keep GCP-backed references live: promote readable requested ones, refresh, alert on expired sign-ins",
+    )
+    ka_sub = ka.add_subparsers(dest="action", required=True)
+    ka_run = ka_sub.add_parser(
+        "run", help="one pass (or --every N seconds): promote, refresh, alert once per expired sign-in",
+    )
+    ka_run.add_argument("--project", action="append", help="limit to this project (repeatable)")
+    ka_run.add_argument("--dry-run", action="store_true",
+                        help="report requested entries that are readable upstream without promoting them")
+    ka_run.add_argument("--no-refresh", action="store_true",
+                        help="skip re-checking enabled references (only handle requested ones)")
+    ka_run.add_argument("--every", type=int, default=0, metavar="SECONDS",
+                        help="repeat forever every SECONDS (minimum 60)")
+    ka_run.add_argument("--json", action="store_true")
+    ka_run.set_defaults(func=cmd_keepalive_run)
+    ka_rep = ka_sub.add_parser(
+        "report", help="per-host report of requested/stale references and open alerts (metadata only)",
+    )
+    ka_rep.add_argument("--peer", action="append", metavar="FILE",
+                        help="another host's `portunus keepalive report --json` output to compare with (repeatable)")
+    ka_rep.add_argument("--json", action="store_true")
+    ka_rep.set_defaults(func=cmd_keepalive_report)
 
     vault = sub.add_parser(
         "vault", help="portable, passphrase-locked vault backup (export/import)",

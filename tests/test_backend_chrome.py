@@ -118,7 +118,13 @@ def test_chrome_backend_rejects_windows_with_a_clear_error_not_a_fallthrough_to_
 def test_chrome_backend_warns_in_audit_when_linux_key_is_none(user_data_dir, monkeypatch):
     """Story 03's deferred acceptance criterion: the no-keyring fallback must
     be loud. ChromeBackend is the real caller that must surface it."""
-    blob = b"v10" + b"fixture-plaintext-123"
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    padder = padding.PKCS7(algorithms.AES.block_size).padder()
+    padded = padder.update(b"fixture-plaintext-123") + padder.finalize()
+    encryptor = Cipher(algorithms.AES(chrome_crypto.linux_basic_key()), modes.CBC(b" " * 16)).encryptor()
+    blob = b"v10" + encryptor.update(padded) + encryptor.finalize()
     _write_login_data(
         user_data_dir / "Default" / "Login Data",
         [("https://example.com", "alice@example.com", blob)],

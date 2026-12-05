@@ -6,6 +6,44 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **`portunus keepalive`: keep GCP-backed references live (PANT-1553).** `keepalive run`
+  promotes a `state=requested` reference to `enabled` when its GCP copy exists and is readable.
+  Cached-mode projects sync the value down first; direct-mode projects read-check it. The same pass
+  re-syncs stale cached copies. When a gcloud sign-in has expired, it raises one alert per account
+  per outage (stderr, `PORTUNUS_ALERT_CMD`, desktop notification) naming the account and the fix,
+  e.g. `gcloud auth login <account> --no-activate`, and clears it once reads succeed again.
+  `--every N` repeats forever for a timer. `keepalive report` lists every requested or stale entry
+  on this host, with open alerts. `--peer <other-host-report.json>` shows what each host has that
+  the other lacks. Tag a reference `auto_promote=false` to keep it manual. Metadata only: no value
+  is ever printed or written outside the local encrypted cache.
+
+- **Autumn secret key liveness probe (PANT-1150, GH #143).** `portunus liveness check` now
+  probes Autumn secret keys (`am_sk_live_` / `am_sk_test_`) with `POST /v1/plans.list`, which
+  returns only the pricing catalog. Autumn uses 401 for every auth failure, so a key reads `dead`
+  only on 401 `invalid_secret_key`, the response the incident key got. The error body is reduced
+  to that code (its message echoes part of the key). Publishable keys and webhook secrets are not
+  sent. Tag keys stored under `gcp` with `liveness_provider=autumn`. Autumn has no API to rotate
+  an organization's secret key, so a dead key still has to be regenerated in the dashboard.
+
+- **`portunus browser fill`: type a secret into a browser tab field (PANT-1400, GH #258).** Over
+  the Chrome DevTools Protocol (stdlib client, loopback endpoints only) Portunus types a value into
+  a field of an open tab and returns only "typed N characters" plus the origin. Fields of a JSON
+  secret are addressed by key (`card-1#number`, `cvc`, `expiry`, ...), including inside
+  cross-origin iframes such as Stripe's. Each reference has an exact-origin allow-list
+  (`portunus browser allow/disallow/origins`, CLI only); the tab's origin and every frame's origin
+  must be on it, checked before the value is fetched. The approval gate applies, and the audit log
+  records the origin typed into. Also exposed as the `portunus_browser_fill` MCP tool.
+
+- **Infisical backend: `backend=infisical` is now a real adapter (PANT-1403, GH #254).** It used
+  to be a stub that always failed. It is read-only and logs in with a machine identity through
+  universal auth. Credentials come from `INFISICAL_TOKEN`, from
+  `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID`/`_SECRET`, or from the local vault. Address a secret with
+  `infisical:<project-id>:<env>:<path/NAME>`, or map a Portunus project with
+  `portunus infisical map <project> --project-id ... --env ...` and use plain names through
+  `bindings set <project> --backend infisical`. Missing credentials, a rejected login, a denied
+  read or an unreachable server all fail closed. `portunus infisical status [--check]` and
+  `portunus health` report mappings and where credentials come from.
+
 - **`portunus reset <name>`: reset a web account's password through its inbox (PANT-1402, GH #256).**
   For accounts whose email is an inbox Portunus can read (AgentMail first), Portunus requests the
   provider's reset email, reads the link with the inbox's API key, and stores a new random
@@ -36,6 +74,16 @@ All notable changes to Portunus are documented in this file.
   anything is asked.
 - **The UI defaults to port 7781, not 3000 (GH #251).** `ui open`, `prompt --surface ui` and the
   UI's npm scripts all read `PORTUNUS_UI_PORT` (default 7781).
+- **The local vault no longer loses its master key when several processes start on a fresh home
+  (PANT-1612).** Each process created its own `master.key` outside the vault lock, so values
+  encrypted under an overwritten key failed with "cannot decrypt". The key is now created under
+  the vault lock with a re-check and an atomic write.
+- **`portunus inject` no longer slows down as the audit log grows (PANT-1612, GH #287).** Every
+  audit append parsed the whole `audit.log` to find the last seq and hash. An inject appends three
+  entries, so inject time grew with the log: 13-15 s per inject on the Pantheon test bed, where
+  callers with a 5 s budget timed out. Appends now read the log backwards from its end and stop at the last
+  hashed entry: 7.3 s -> 0.14 s per inject on a 500k-entry log. The chain format and `verify` are
+  unchanged.
 - **`reg rm` no longer purges a stored value other references still share (PANT-1407, GH #247).**
   `portunus reg rm <ref>` used to delete the stored value along with the registry entry. When
   another reference shared the same backend + sm_name, that reference silently lost its value.

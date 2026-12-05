@@ -61,18 +61,43 @@ class AuditChain:
             return None
 
     def _scan(self) -> Tuple[int, str]:
-        """One pass over the log: (highest seq, hash of the last parseable
-        entry). Corrupt lines are skipped here -- check() reports them."""
-        max_seq, last = 0, "genesis"
-        for _, entry, _ in _parse_lines(self.path):
-            if entry is None:
-                continue
-            seq = entry.get("seq")
-            if isinstance(seq, int) and not isinstance(seq, bool):
-                max_seq = max(max_seq, seq)
-            if isinstance(entry.get("h"), str):
-                last = entry["h"]
-        return max_seq, last
+        """(highest seq, hash of the last entry that carries one), read from
+        the END of the log backwards, stopping at the first entry with a hash.
+
+        Every append() and every approval-clock read calls this, so it must
+        not grow with the log: a full pass parsed every line, and on a
+        long-lived install (about 1M entries) that cost ~2-5 s per call and
+        14 s per `portunus inject`, which appends three times (PANT-1612).
+        Appends are serialized under the lock, so the log's seqs only ever
+        increase and the last hashed entry carries the highest one; ``.clock``
+        is still the counter, this is only its recovery floor. Corrupt or
+        unhashed trailing lines are skipped (their seqs still count), the same
+        way the full pass skipped them -- check() reports them."""
+        max_seq = 0
+        try:
+            fh = self.path.open("rb")
+        except OSError:
+            return max_seq, "genesis"
+        with fh:
+            pos = fh.seek(0, os.SEEK_END)
+            head = b""  # bytes before the earliest newline read so far
+            while pos > 0:
+                step = min(_TAIL_BLOCK, pos)
+                pos -= step
+                fh.seek(pos)
+                lines = (fh.read(step) + head).split(b"\n")
+                # Until the start of the file, the first piece may be a cut line.
+                head = lines.pop(0) if pos > 0 else b""
+                for raw in reversed(lines):
+                    entry = _parse_raw(raw)
+                    if entry is None:
+                        continue
+                    seq = entry.get("seq")
+                    if isinstance(seq, int) and not isinstance(seq, bool):
+                        max_seq = max(max_seq, seq)
+                    if isinstance(entry.get("h"), str):
+                        return max_seq, entry["h"]
+        return max_seq, "genesis"
 
     def current_seq(self, log_max_seq: Optional[int] = None) -> int:
         """The last issued seq. A missing, corrupt or rolled-back ``.clock``
@@ -143,6 +168,21 @@ def _body(entry: dict) -> str:
                       separators=(",", ":"), sort_keys=False)
 
 _Line = Tuple[int, Optional[dict], str]
+
+# Bytes read per step when AuditChain._scan walks the log backwards.
+_TAIL_BLOCK = 64 * 1024
+
+
+def _parse_raw(raw: bytes) -> Optional[dict]:
+    """One log line as a dict, or None when blank, unparseable or not an object."""
+    raw = raw.strip()
+    if not raw:
+        return None
+    try:
+        entry = json.loads(raw)
+    except ValueError:
+        return None
+    return entry if isinstance(entry, dict) else None
 
 
 def _parse_lines(path: Path) -> List[_Line]:
