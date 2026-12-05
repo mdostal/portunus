@@ -3919,10 +3919,12 @@ def cmd_crawl(args) -> int:
         print(json.dumps(candidates))
         return 0
     if not candidates:
-        print("(no candidates -- every matching reference already has description/purpose/org)")
+        print("(no metadata candidates)")
         return 0
     for c in candidates:
         print(f"  {{{{secret:{c['name']}}}}}  sm_name={c['sm_name']}  group={c['group'] or '-'}")
+        for consumer in c.get("suggested", {}).get("consumers", []):
+            print(f"    proposed consumer {_consumer_line(consumer)}")
     return 0
 
 
@@ -4087,10 +4089,15 @@ def cmd_metadata_confirm(args) -> int:
     if suggestion is None:
         return _err(f"no pending suggestion for {args.field!r} on {args.name}")
     try:
-        registry.retag(args.name, **{args.field: suggestion["value"]})
+        if args.field == "consumers":
+            suggestion = registry.confirm_consumer_suggestion(args.name)
+        else:
+            registry.retag(args.name, **{args.field: suggestion["value"]})
+            registry.clear_suggestion(args.name, args.field)
     except AmbiguousMatch as exc:
         return _err(f"confirming {args.field!r} would collide with: {', '.join(exc.candidates)}")
-    registry.clear_suggestion(args.name, args.field)
+    except KeyError:
+        return _err(f"no pending suggestion for {args.field!r} on {args.name}")
     audit.append("metadata_confirmed", ref.sm_name, f"{args.field} confirmed (suggested by {suggestion['by']})")
     print(f"confirmed {args.field} for {{{{secret:{args.name}}}}}")
     return 0

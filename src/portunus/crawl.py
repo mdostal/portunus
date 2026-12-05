@@ -54,7 +54,16 @@ def crawl_candidates(
             continue
         if project and ref.project != project:
             continue
-        if not _is_incomplete(ref):
+        proposed_consumers = []
+        if ref.repo and (ref.source_files or ref.injected_as) and not ref.consumers:
+            consumer = {"name": ref.repo, "kind": "repo"}
+            targets = sorted(set(ref.injected_as.values()))
+            if len(targets) == 1:
+                scheme, _, target = targets[0].partition(":")
+                if scheme in ("env", "file") and target.strip():
+                    consumer["via"] = targets[0]
+            proposed_consumers.append(consumer)
+        if not _is_incomplete(ref) and not proposed_consumers:
             continue
 
         binding = vault_bindings.get(ref.project)
@@ -68,6 +77,7 @@ def crawl_candidates(
             "org": ref.org,
             "repo": ref.repo,
             "source_files": ref.source_files,
+            **({"suggested": {"consumers": proposed_consumers}} if proposed_consumers else {}),
             "provider": ref.provider,
             "env": ref.env,
             "missing": {

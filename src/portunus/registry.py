@@ -40,7 +40,7 @@ _STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", 
 # confirm workflow (portunus-vault-trust-and-access design-discussion.md §2).
 CONSUMER_KINDS = ("service", "agent", "daemon", "ci", "repo", "host")
 
-SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group")
+SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group", "consumers")
 
 
 class NoMatch(KeyError):
@@ -53,6 +53,30 @@ class AmbiguousMatch(KeyError):
     def __init__(self, candidates: List[str]):
         self.candidates = candidates
         super().__init__(f"ambiguous match: {candidates!r}")
+
+
+def _consumer_entry(
+    name: str, kind: str = "service", host: str = "", via: str = "", note: str = "",
+) -> dict:
+    if not all(isinstance(value, str) for value in (name, kind, host, via, note)):
+        raise ValueError("consumer metadata must contain strings")
+    if not name.strip():
+        raise ValueError("consumer name is required")
+    if kind not in CONSUMER_KINDS:
+        raise ValueError(f"consumer kind must be one of {', '.join(CONSUMER_KINDS)}")
+    if via and via != "exec":
+        scheme, _, target = via.partition(":")
+        if scheme not in ("env", "file") or not target.strip():
+            raise ValueError("consumer via must be env:VAR, file:path, or exec")
+    entry = {"name": name, "kind": kind}
+    entry.update({key: value for key, value in (
+        ("host", host), ("via", via), ("note", note),
+    ) if value})
+    return entry
+
+
+def _consumer_key(entry: dict) -> tuple:
+    return entry["name"], entry.get("host", "")
 
 
 def _stored_dict(ref: "Reference") -> dict:
@@ -105,8 +129,7 @@ class Reference:
     suggested: dict = field(default_factory=dict)  # {field_name: {"value":..., "by":..., "at":...}}
                             # agent-proposed metadata, pending human confirm/reject -- NEVER
                             # applied to the live field except via Registry.confirm_suggestion()
-                            # (portunus-vault-trust-and-access). Only description/purpose/tags/
-                            # group are ever suggestible -- see SUGGESTIBLE_FIELDS.
+                            # (portunus-vault-trust-and-access). See SUGGESTIBLE_FIELDS.
     card: dict = field(default_factory=dict)  # kind=card only: {"brand", "last4"} --
                             # the ONLY card data kept outside the vault, so list/status/
                             # MCP/UI can show "visa ••••4242" (portunus/card.py, GH #251)
@@ -459,6 +482,14 @@ class Registry:
         invalid = sorted(set(fields) - set(SUGGESTIBLE_FIELDS))
         if invalid:
             raise ValueError(f"not suggestible: {invalid} (only {SUGGESTIBLE_FIELDS})")
+        if "consumers" in fields:
+            try:
+                consumers = fields["consumers"]
+                if not isinstance(consumers, list):
+                    raise ValueError("consumers must be a list")
+                fields = {**fields, "consumers": [_consumer_entry(**item) for item in consumers]}
+            except TypeError as exc:
+                raise ValueError("invalid consumer fields") from exc
         now = datetime.now(timezone.utc).isoformat()
         with self._locked():
             ref = self.require(name)
@@ -470,27 +501,24 @@ class Registry:
         self, ref_name: str, name: str, *, kind: str = "service",
         host: str = "", via: str = "", note: str = "",
     ) -> Reference:
-        if not name.strip():
-            raise ValueError("consumer name is required")
-        if kind not in CONSUMER_KINDS:
-            raise ValueError(f"consumer kind must be one of {', '.join(CONSUMER_KINDS)}")
-        if via and via != "exec":
-            scheme, _, target = via.partition(":")
-            if scheme not in ("env", "file") or not target.strip():
-                raise ValueError("consumer via must be env:VAR, file:path, or exec")
-        entry = {"name": name, "kind": kind}
-        entry.update({key: value for key, value in (
-            ("host", host), ("via", via), ("note", note),
-        ) if value})
+        entry = _consumer_entry(name, kind=kind, host=host, via=via, note=note)
         with self._locked():
             ref = self.require(ref_name)
-            for index, consumer in enumerate(ref.consumers):
-                if consumer["name"] == name and consumer.get("host", "") == host:
-                    ref.consumers[index] = entry
-                    break
-            else:
-                ref.consumers.append(entry)
+            entries = {_consumer_key(consumer): consumer for consumer in ref.consumers}
+            entries[_consumer_key(entry)] = entry
+            ref.consumers = list(entries.values())
         return ref
+
+    def confirm_consumer_suggestion(self, name: str) -> dict:
+        """Add proposed consumers while preserving existing entries."""
+        with self._locked():
+            ref = self.require(name)
+            suggestion = ref.suggested.pop("consumers")
+            entries = {_consumer_key(consumer): consumer for consumer in ref.consumers}
+            for consumer in suggestion["value"]:
+                entries.setdefault(_consumer_key(consumer), consumer)
+            ref.consumers = list(entries.values())
+        return suggestion
 
     def remove_consumer(
         self, ref_name: str, name: str, *, host: Optional[str] = None,
