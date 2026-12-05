@@ -768,12 +768,15 @@ can already inject so it should be able to help setup and get that going" — `v
 exact same `Resolver.resolve_call()` boundary a real `resolve`/`ask`/`mcp` call already uses, no
 new fetch mechanism.
 
-**`resolved_backend` is computed once, at export time, on the source.** `resolved_backend_kind()`
-mirrors `cli.py::_make_backend_router()`'s own 3-level precedence (explicit `ref.backend`
-override → project's `VaultBinding.backend` → the global `PORTUNUS_BACKEND` fallback,
-normalizing the env var's own `"gcloud"` spelling to the `"gcp"` kind string every other field in
-this codebase uses) — but returns a plain string, baked into each exported reference. This can
-only be computed correctly on the source: an unscoped reference relying on the source's own
+**`resolved_backend` is computed once, at export time, on the source.**
+`routing.resolve_backend()` supplies both `resolved_backend` and `backend_source`
+for the router and metadata views. It selects the explicit reference override,
+then the project's vault binding, then the global fallback. The `gcloud` global
+setting reports as `gcp`, and mock dry-runs use the global mock backend for every reference.
+The `sm_path` field is informational. Health and doctor warn when it has a GCP
+Secret Manager shape and the selected backend is outside GCP.
+
+Export provenance reflects the source instance: an unscoped reference relying on the source's own
 global fallback has no equivalent on the target, which doesn't share that fallback value. Import
 never re-derives it — `import_bundle()` only ever reads the precomputed field and pins it
 directly into the target's own `ref.backend`, an explicit override that makes the target resolve

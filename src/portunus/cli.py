@@ -175,14 +175,13 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
         return instances[key]
 
     def router(ref):
-        if ref.backend:
-            return _with_local_fallback(ref.backend)
-        binding = vault_bindings.get(ref.project)
-        if binding is not None:
-            if binding.backend == "gcp" and binding.sync_mode == "cached":
-                return _synced_gcp()
-            return _with_local_fallback(binding.backend)
-        return fallback_backend
+        route = routing_mod.resolve_backend(ref, vault_bindings)
+        if route.source == "global-fallback":
+            return fallback_backend
+        if (route.kind == "gcp" and route.source != "ref-override"
+                and vault_bindings[ref.project].sync_mode == "cached"):
+            return _synced_gcp()
+        return _with_local_fallback(route.kind)
 
     return router
 
@@ -191,7 +190,7 @@ def _build(project: str = ""):
     registry = Registry()
     audit = AuditChain()
     broker = Broker(registry, audit)
-    backend_kind = os.environ.get("PORTUNUS_BACKEND", "local")
+    backend_kind = routing_mod.global_backend_kind()
     if backend_kind == "mock":
         # For local dry-runs only; values come from PORTUNUS_MOCK_<SM_NAME>.
         # Always wins outright -- never routed through vault-bindings.json,
@@ -204,7 +203,7 @@ def _build(project: str = ""):
         return registry, audit, broker, Resolver(registry, backend, broker)
 
     vault_bindings = load_vault_bindings()
-    if backend_kind == "gcloud":
+    if backend_kind == "gcp":
         backend = GcloudBackend(
             project=project or os.environ.get("PORTUNUS_GCP_PROJECT", ""),
             bindings=vault_bindings,
@@ -225,15 +224,21 @@ def _build(project: str = ""):
 
 # --- subcommand handlers -------------------------------------------------
 def cmd_reg(args) -> int:
-    registry, audit, broker, resolver = _build()
+    if args.action in ("show", "json"):
+        registry = Registry()
+    else:
+        registry, audit, broker, resolver = _build()
     if args.action == "show":
         if not len(registry):
             print("(empty registry)")
             return 0
+        bindings = load_vault_bindings()
         for ref in registry:
+            route = routing_mod.resolve_backend(ref, bindings)
             gate = "  [gated]" if ref.approval == "required" else ""
             print(f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
-                  f"(scope={ref.scope}, kind={ref.kind}, state={ref.state}){gate}")
+                  f"(scope={ref.scope}, kind={ref.kind}, state={ref.state}){gate}  "
+                  f"backend: {route.display()}")
         return 0
     if args.action == "add":
         try:
@@ -305,8 +310,12 @@ def cmd_reg(args) -> int:
             )
         return 0
     if args.action == "json":
-        import json
-        print(json.dumps({r.name: r.to_dict() for r in registry}, indent=2))
+        if args.with_backend:
+            bindings = load_vault_bindings()
+            data = {r.name: routing_mod.reference_metadata(r, bindings) for r in registry}
+        else:
+            data = {r.name: r.to_dict() for r in registry}
+        print(json.dumps(data, indent=2))
         return 0
     return _err(f"unknown reg action: {args.action}")
 
@@ -583,7 +592,7 @@ def _ask_rotate_next_step(ref) -> str:
     return "a human can rotate it via the UI or `portunus drop` a new value"
 
 
-def _cmd_ask_list(tag_set, registry, broker) -> int:
+def _cmd_ask_list(tag_set, registry, broker, *, as_json=False) -> int:
     """Agent-facing "what secrets exist for project X" query. Metadata only,
     zero-to-many, never a value -- routes through Registry.list_by_project(),
     which has no path to a backend at all. Requires a project in the
@@ -601,6 +610,10 @@ def _cmd_ask_list(tag_set, registry, broker) -> int:
         project, provider=tag_set.get("provider") or None, env=tag_set.get("env") or None,
     )
     broker.audit.append("semantic_op", f"project:{project}", f"listed:{len(refs)}")
+    if as_json:
+        bindings = load_vault_bindings()
+        print(json.dumps([routing_mod.reference_metadata(r, bindings) for r in refs]))
+        return 0
     if not refs:
         print(f"no references found for project={project}")
         return 0
@@ -610,13 +623,13 @@ def _cmd_ask_list(tag_set, registry, broker) -> int:
 
 def _print_reference_list(refs) -> None:
     """Metadata only, never a value."""
+    bindings = load_vault_bindings()
     for ref in sorted(refs, key=lambda r: r.name):
         print(
             f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
             f"(provider={ref.provider}, env={ref.env}, state={ref.state})"
         )
-        if ref.backend:
-            print(f"    backend:     {ref.backend}")
+        print(f"    backend:     {routing_mod.resolve_backend(ref, bindings).display()}")
         if ref.card:
             print(f"    card:        {card_mod.display(ref.card)}")
         if ref.description:
@@ -630,10 +643,12 @@ def _print_reference_list(refs) -> None:
 def cmd_list(args) -> int:
     """portunus list --project <id> -- direct CLI access to list_by_project(),
     the same metadata-only method the LLM-facing `ask` list intent uses."""
-    registry, *_ = _build()
+    registry = Registry()
     refs = registry.list_by_project(args.project, provider=args.provider or None, env=args.env or None)
     if args.json:
-        print(json.dumps([r.to_dict() for r in sorted(refs, key=lambda r: r.name)]))
+        bindings = load_vault_bindings()
+        print(json.dumps([routing_mod.reference_metadata(r, bindings)
+                          for r in sorted(refs, key=lambda r: r.name)]))
         return 0
     if not refs:
         print(f"no references found for project={args.project}")
@@ -645,7 +660,7 @@ def cmd_list(args) -> int:
 def cmd_search(args) -> int:
     """Free-text search across the registry -- metadata only, never a value."""
     from .search import search_references
-    registry, *_ = _build()
+    registry = Registry()
     results = search_references(
         registry,
         args.query,
@@ -655,7 +670,8 @@ def cmd_search(args) -> int:
         state=args.state or None,
     )
     if args.json:
-        print(json.dumps([r.to_dict() for r in results]))
+        bindings = load_vault_bindings()
+        print(json.dumps([routing_mod.reference_metadata(r, bindings) for r in results]))
         return 0
     if not results:
         scope_parts = []
@@ -698,9 +714,13 @@ def cmd_ask(args) -> int:
     flag on the existing reference) -- the value still flows exclusively
     through the existing harness-side-only `drop` path.
     """
-    registry, _audit, broker, resolver = _build()
-
     intent_kind = classify_intent_kind(args.request.lower())
+    if args.target and intent_kind == "fetch":
+        registry, _audit, broker, resolver = _build()
+    else:
+        registry = Registry()
+        broker = Broker(registry, AuditChain())
+
     if intent_kind == "add":
         return _cmd_ask_add(args, registry, broker)
 
@@ -714,7 +734,7 @@ def cmd_ask(args) -> int:
         return _cmd_ask_rotate(tag_set, registry, broker)
 
     if intent_kind == "list":
-        return _cmd_ask_list(tag_set, registry, broker)
+        return _cmd_ask_list(tag_set, registry, broker, as_json=args.json)
 
     try:
         ref = registry.resolve_by_tags(**tag_set)
@@ -734,8 +754,7 @@ def cmd_ask(args) -> int:
         # to an injection target. Metadata only, same as `find`.
         broker.audit.append("semantic_op", ref.sm_name, "resolved-only")
         if args.json:
-            import json
-            print(json.dumps(ref.to_dict()))
+            print(json.dumps(routing_mod.reference_metadata(ref, load_vault_bindings())))
         else:
             print(f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
                   f"(provider={ref.provider}, project={ref.project}, env={ref.env}, "
@@ -2165,16 +2184,18 @@ def cmd_verify(args) -> int:
     return 2
 
 
-def cmd_health(args) -> int:
+def cmd_health(args, *, command="health") -> int:
     """Read-only deep self-check -- see health.py. Exits 0/1/2 for
     ok/degraded/down so a Docker HEALTHCHECK or supervisor can act on it."""
     result = health_mod.run_health()
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print(f"portunus health: {result['status'].upper()}")
+        print(f"portunus {command}: {result['status'].upper()}")
         for check in result["checks"]:
             mark = "ok  " if check["ok"] else "FAIL"
+            if check.get("warning"):
+                mark = "WARN"
             print(f"  {mark} {check['name']:<14} {check['detail']}")
     return health_mod.exit_code(result)
 
@@ -2217,11 +2238,11 @@ def _push_local_value(local, gcp, ref_sm_name: str, project: str) -> None:
 
 
 def cmd_doctor(args) -> int:
-    """`portunus doctor --fix-routing`: find references that resolve from a
-    remote backend while their value is in the local vault (#246) and pin
-    or migrate them. Dry run unless --apply."""
+    """Check vault health, or dry-run a routing repair unless --apply is given."""
     if not args.fix_routing:
-        return _err("nothing to do -- pass --fix-routing")
+        if args.apply or args.push or args.prefer or args.no_probe:
+            return _err("routing repair options require --fix-routing")
+        return cmd_health(args, command="doctor")
     registry, bindings, _keys, mismatches = _routing_state()
     audit = AuditChain()
     local = LocalEncryptedBackend()
@@ -3389,7 +3410,11 @@ def cmd_bindings_show(args) -> int:
         }))
         return 0
     if not bindings:
-        print("(no bindings configured)")
+        count = sum(
+            routing_mod.resolve_backend(ref, bindings).source == "global-fallback"
+            for ref in Registry()
+        )
+        print(f"(no bindings configured) {count} reference(s) use the global fallback")
         return 0
     for proj, b in bindings.items():
         print(
@@ -4147,6 +4172,7 @@ def _build_tree(refs, key_fn=None):
     """
     if key_fn is None:
         key_fn = lambda r: r.group  # noqa: E731
+    bindings = load_vault_bindings()
     names = {r.name for r in refs}
     ungrouped = []
     tree: dict = {}
@@ -4155,6 +4181,7 @@ def _build_tree(refs, key_fn=None):
         refs_meta[r.name] = {
             "sm_name": r.sm_name,
             "description": r.description,
+            **routing_mod.resolve_backend(r, bindings).metadata(),
             "related": [
                 {"name": rel, "unresolved": rel not in names} for rel in r.related
             ],
@@ -4183,14 +4210,19 @@ def _related_suffix(name: str, refs_meta: dict) -> str:
 
 def _render_tree_text(ungrouped: list, tree: dict, refs_meta: dict, bucket_label="(ungrouped)") -> str:
     lines: list = []
+    def ref_line(name: str) -> str:
+        meta = refs_meta[name]
+        return (f"{name}{_related_suffix(name, refs_meta)}  "
+                f"backend: {meta['resolved_backend']} ({meta['backend_source']})")
+
     if ungrouped:
         lines.append(bucket_label)
         for name in sorted(ungrouped):
-            lines.append(f"  {name}{_related_suffix(name, refs_meta)}")
+            lines.append(f"  {ref_line(name)}")
 
     def walk(node: dict, indent: int) -> None:
         for name in sorted(node.get("_refs", [])):
-            lines.append(f"{'  ' * indent}{name}{_related_suffix(name, refs_meta)}")
+            lines.append(f"{'  ' * indent}{ref_line(name)}")
         for seg in sorted(k for k in node if k != "_refs"):
             lines.append(f"{'  ' * indent}{seg}/")
             walk(node[seg], indent + 1)
@@ -4605,7 +4637,8 @@ def build_parser() -> argparse.ArgumentParser:
     rm.add_argument("--purge-value", action="store_true",
                     help="also delete the stored value; refused while another reference "
                          "shares the same backend + sm_name")
-    rs.add_parser("json", help="dump the registry as JSON")
+    reg_json = rs.add_parser("json", help="dump the registry as JSON")
+    reg_json.add_argument("--with-backend", action="store_true", help="include effective routing metadata")
     r.set_defaults(func=cmd_reg)
 
     consumers = sub.add_parser(
@@ -5189,7 +5222,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     doc = sub.add_parser(
         "doctor",
-        help="repair state problems; --fix-routing pins or migrates references that route "
+        help="diagnose vault health; --fix-routing pins or migrates references that route "
              "to a remote backend while their value is in the local vault (dry run first)",
     )
     doc.add_argument("--fix-routing", action="store_true",

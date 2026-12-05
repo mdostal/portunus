@@ -91,7 +91,8 @@ All 24 tools are listed below. No tool ever returns a resolved secret value.
 
 | Tool | Key parameters | Description |
 |---|---|---|
-| `portunus_list` | `project: str` | List every reference for a project — metadata only. Use this before calling resolve to find the exact reference name. |
+| `portunus_list` | `project: str` | List every reference for a project — metadata only, including `resolved_backend` and `backend_source`. Use this before calling resolve to find the exact reference name. |
+| `portunus_describe` | `name: str` | Describe one reference by exact name, including `resolved_backend` and `backend_source`. Metadata only. |
 | `portunus_search` | `query: str`, `project?`, `provider?`, `env?`, `state?` | Free-text search across name, sm_name, description, purpose, tags, and group. Returns zero to many results; empty string params mean no filter. |
 | `portunus_tree` | `project?: str`, `by?: "group"\|"repo"` | Render secrets by group hierarchy + related links — `by="group"` (default) or `by="repo"`. Same shape as `portunus tree --json`. |
 | `portunus_impact` | `name: str`, `max_depth?: int`, `suggest?: bool` | Blast radius of one reference: everything reachable through `related` (both directions) and the projects/repos/files/envs/injection targets they're wired into, plus unlinked `suggested_related` proposals. Same shape as `portunus impact --json`. Read-only. |

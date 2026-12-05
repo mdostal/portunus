@@ -6,6 +6,11 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Reference backend provenance (PANT-1673).** CLI queries, MCP metadata tools,
+  and the UI reference drawer show the effective backend and its source.
+  `health` and `doctor` warn when GCP-shaped path metadata routes elsewhere,
+  while keeping the health status unchanged.
+
 - **Vault UI: gate and approval controls, a Requests tab, a working filter, project scoping (PANT-1401, GH #257).**
   Each row shows whether a reference is gated, approved or waiting for approval. The detail drawer
   turns the gate on or off and approves for a chosen time box (15m to 1d, or the next 1 or 3

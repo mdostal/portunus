@@ -14,7 +14,7 @@ call is a gcloud `versions describe latest` on one reference -- the same
 metadata-only recency probe SyncingBackend uses.
 
 Result shape: {"status": "ok"|"degraded"|"down", "checks": [{name, ok,
-detail}]}. A failed check marks the whole result either "down" (Portunus
+detail, warning?}]}. Advisory warnings leave status unchanged. A failed check marks the whole result either "down" (Portunus
 cannot serve anything: no home, unreadable registry) or "degraded" (it still
 serves, but something needs attention).
 """
@@ -66,6 +66,9 @@ class _Report:
         if not ok and (fail_status == DOWN or self.status == OK):
             self.status = fail_status
 
+    def warn(self, name: str, detail: str) -> None:
+        self.checks.append({"name": name, "ok": True, "detail": detail, "warning": True})
+
     def to_dict(self) -> dict:
         return {"status": self.status, "checks": self.checks}
 
@@ -88,6 +91,7 @@ def run_health(runner: Optional[Callable] = None) -> dict:
     bindings = _check_bindings(report, base)
     _check_backends(report, base, refs, bindings, runner)
     _check_routing(report, base, refs, bindings)
+    _check_sm_path_shape(report, refs, bindings)
     return report.to_dict()
 
 
@@ -266,14 +270,6 @@ def _check_bindings(report: _Report, base: Path) -> Dict[str, VaultBinding]:
     return bindings
 
 
-def _backend_kind(ref: Reference, bindings: Dict[str, VaultBinding], fallback: str) -> str:
-    """Same precedence as cli._make_backend_router."""
-    if ref.backend:
-        return ref.backend
-    binding = bindings.get(ref.project)
-    return binding.backend if binding is not None else fallback
-
-
 def _check_bitwarden(report, refs) -> None:
     from . import bitwarden  # local import: health stays importable without it
     try:
@@ -316,14 +312,13 @@ def _check_infisical(report, refs) -> None:
 
 
 def _check_backends(report, base, refs, bindings, runner) -> None:
-    fallback = os.environ.get("PORTUNUS_BACKEND", "local")
-    fallback = "gcp" if fallback == "gcloud" else fallback
+    fallback = routing.global_backend_kind()
     if fallback == "mock":
         report.add("backend:mock", True, "PORTUNUS_BACKEND=mock (dry-run values, nothing to probe)")
         return
     routed: Dict[str, List[Reference]] = {fallback: []}
     for ref in refs:
-        routed.setdefault(_backend_kind(ref, bindings, fallback), []).append(ref)
+        routed.setdefault(routing.resolve_backend(ref, bindings, fallback).kind, []).append(ref)
     if "oauth" in routed:
         routed.setdefault("local", [])  # OAuth credentials live in the local vault
     for kind in sorted(routed):
@@ -351,8 +346,7 @@ def _check_routing(report, base, refs, bindings) -> None:
     """#246: a reference that follows its project's binding to a remote
     store while its value sits in the local vault resolves from a store it
     was never written to. Key names only -- no decrypt, no network."""
-    fallback = os.environ.get("PORTUNUS_BACKEND", "local")
-    fallback = "gcp" if fallback == "gcloud" else fallback
+    fallback = routing.global_backend_kind()
     if fallback == "mock":
         return
     mismatches = routing.find_mismatches(refs, bindings, routing.local_vault_keys(base), fallback)
@@ -360,6 +354,19 @@ def _check_routing(report, base, refs, bindings) -> None:
         report.add("routing", False, routing.summarize(mismatches))
     else:
         report.add("routing", True, "every reference resolves from where its value is")
+
+
+def _check_sm_path_shape(report, refs, bindings) -> None:
+    if routing.global_backend_kind() == "mock":
+        return
+    names = routing.sm_path_mismatches(refs, bindings)
+    if names:
+        report.warn(
+            "sm-path-shape",
+            f"informational sm_path looks like GCP but routing selects another backend: {', '.join(names)}",
+        )
+    else:
+        report.add("sm-path-shape", True, "no GCP-shaped sm_path points outside GCP")
 
 
 def _check_local(report: _Report, base: Path) -> None:

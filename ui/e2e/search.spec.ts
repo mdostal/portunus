@@ -19,6 +19,8 @@ const MOCK_REFS = [
     related: [],
     repo: "",
     source_files: [],
+    resolved_backend: "local",
+    backend_source: "global-fallback",
     consumers: [
       { name: "ci-runner", kind: "ci", host: "build-host", via: "env:GITHUB_TOKEN" },
     ],
@@ -26,7 +28,7 @@ const MOCK_REFS = [
 ];
 
 test.describe("SearchBar", () => {
-  test("shows results and consumer metadata when a reference is opened", async ({ page }) => {
+  test("shows backend and consumer metadata when a search result is opened", async ({ page }) => {
     // Mock /api/search to return one result
     await page.route("**/api/search?**", async (route) => {
       const url = route.request().url();
@@ -65,6 +67,7 @@ test.describe("SearchBar", () => {
     await expect(results).toBeVisible({ timeout: 5000 });
     await expect(results).toContainText("GITHUB_TOKEN");
     await results.getByRole("button", { name: "GITHUB_TOKEN" }).click();
+    await expect(page.getByText("backend: local (global-fallback)", { exact: true })).toBeVisible();
     const consumer = page.getByRole("listitem").filter({ hasText: "ci-runner" });
     await expect(consumer).toBeVisible();
     await expect(consumer).toContainText("(ci, build-host, env:GITHUB_TOKEN)");

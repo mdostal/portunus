@@ -17,7 +17,6 @@ metadata (verified structurally in tests/test_vault_transfer_export.py).
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, Optional
@@ -26,40 +25,14 @@ from .backend import BackendError, VaultBinding
 from .broker import ApprovalRequired, NotAuthorized, NotInjectable
 from .registry import Reference, Registry
 from .rotation import RotationBinding
-
-# PORTUNUS_BACKEND spells the GCP choice "gcloud" (cli.py::_build), but
-# every OTHER kind string in this codebase -- ref.backend, VaultBinding.
-# backend, cli.py::_make_backend_router's own _for_kind() branches --
-# spells it "gcp". resolved_backend_kind() must report the SAME vocabulary
-# those other fields use, not the env var's own spelling, or a consumer
-# comparing this field against ref.backend/VaultBinding.backend would see
-# a false mismatch for the exact common case (no override, no binding,
-# relying on the global GCP default).
-_GLOBAL_FALLBACK_KIND_ALIASES = {"gcloud": "gcp"}
+from .routing import resolve_backend
 
 DEFAULT_BUNDLE_FILENAME = "portunus-vault-access.json"
 
 
-def _global_fallback_kind() -> str:
-    raw = os.environ.get("PORTUNUS_BACKEND", "local")
-    return _GLOBAL_FALLBACK_KIND_ALIASES.get(raw, raw)
-
-
 def resolved_backend_kind(ref: Reference, vault_bindings: Dict[str, VaultBinding]) -> str:
-    """Mirrors cli.py::_make_backend_router's own 3-level precedence
-    (ref.backend override -> project's VaultBinding.backend -> the global
-    PORTUNUS_BACKEND fallback) -- string-only, computed on the SOURCE
-    instance at export time, since that's the only place this precedence
-    is actually knowable (the target instance doesn't share the source's
-    global fallback). A cached-mode GCP binding still reports "gcp" --
-    SyncingBackend is fetch-strategy detail, not a different backend kind
-    for the "is this local" question this field exists to answer."""
-    if ref.backend:
-        return ref.backend
-    binding = vault_bindings.get(ref.project)
-    if binding is not None:
-        return binding.backend
-    return _global_fallback_kind()
+    """Return the kind for callers that only need the bundle's legacy field."""
+    return resolve_backend(ref, vault_bindings).kind
 
 
 def _matches_all(ref: Reference, project: str, org: str, tags: Dict[str, str]) -> bool:
@@ -106,7 +79,7 @@ def build_bundle(
     included_providers = set()
     for ref in matched:
         entry = asdict(ref)
-        entry["resolved_backend"] = resolved_backend_kind(ref, vault_bindings)
+        entry.update(resolve_backend(ref, vault_bindings).metadata())
         ref_entries.append(entry)
         if ref.project:
             included_projects.add(ref.project)

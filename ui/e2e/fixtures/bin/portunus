@@ -3,6 +3,10 @@
 # puts this directory first on the UI server's PATH). Records every
 # invocation so a spec can assert whether a route reached the CLI at all.
 [ -n "$PORTUNUS_STUB_LOG" ] && echo "$*" >> "$PORTUNUS_STUB_LOG"
+if [ "$*" = "reg json --with-backend" ]; then
+  echo '{"demo":{"name":"demo","resolved_backend":"local","backend_source":"global-fallback"}}'
+  exit 0
+fi
 # `health --json` answers like a healthy home, so /api/health's own checks
 # (e2e/health.spec.ts) are what decide its result.
 if [ "$1" = "health" ]; then

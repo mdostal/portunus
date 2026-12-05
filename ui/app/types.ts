@@ -27,6 +27,8 @@ export interface PortunusReference {
   state: string;
   approval: string;
   sm_path: string;
+  resolved_backend?: string;
+  backend_source?: string;
   org: string;
   provider: string;
   project: string;
