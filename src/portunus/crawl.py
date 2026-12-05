@@ -6,8 +6,7 @@ repo, its project's VaultBinding, its provider's RotationBinding) so an LLM
 (Claude Code, another MCP-connected agent, or a human) can read it and call
 the already-shipped Registry.suggest_metadata()/portunus_suggest_metadata
 against whichever fields it has a real proposal for. This module never
-calls an LLM and never writes a Reference field itself -- retag() stays the
-only path that ever does, exactly as before this module existed.
+calls an LLM or writes reference metadata.
 
 Real vault data (checked during planning, 393 references) showed `repo` is
 set on fewer than 1% of references -- a repo-cloning crawler would have

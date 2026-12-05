@@ -3919,7 +3919,7 @@ def cmd_crawl(args) -> int:
         print(json.dumps(candidates))
         return 0
     if not candidates:
-        print("(no metadata candidates)")
+        print("(no candidates for metadata or consumer suggestions)")
         return 0
     for c in candidates:
         print(f"  {{{{secret:{c['name']}}}}}  sm_name={c['sm_name']}  group={c['group'] or '-'}")
@@ -4076,10 +4076,7 @@ def cmd_leak_mark_rotated(args) -> int:
 
 
 def cmd_metadata_confirm(args) -> int:
-    """Accept an agent-suggested field -- applies it via the SAME retag()
-    a manual edit would use (no second write path to drift from), then
-    clears the sidecar entry. Never a value; description/purpose/tags/group
-    only (Registry.SUGGESTIBLE_FIELDS)."""
+    """Apply a pending metadata suggestion after explicit confirmation."""
     registry, audit, _, _ = _build()
     try:
         ref = registry.require(args.name)
