@@ -6,6 +6,12 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Cross-instance inventory (PANT-1675).** `portunus inventory export` writes a
+  metadata-only manifest per instance (host label, effective backend and source,
+  consumers); `portunus inventory merge` combines manifests into a credential x
+  instance table keyed by `sm_name` + provider, and warns when a credential held
+  only locally is consumed on another host. The UI has a matching Inventory tab.
+
 - **Reference backend provenance (PANT-1673).** CLI queries, MCP metadata tools,
   and the UI reference drawer show the effective backend and its source.
   `health` and `doctor` warn when GCP-shaped path metadata routes elsewhere,
