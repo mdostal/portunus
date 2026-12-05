@@ -85,6 +85,11 @@ export default function ImpactPanel({
             ))}
           </div>
         )}
+        {n.consumers?.map(({ name, kind, host, via }) => (
+          <p key={JSON.stringify([name, host])} className="metadata-line">
+            <span className="k">consumer</span> {name} ({[kind, host, via].filter(Boolean).join(", ")})
+          </p>
+        ))}
         {(children[n.name] || []).length > 0 && (
           <ul className="impact-children">{children[n.name].map(renderNode)}</ul>
         )}
