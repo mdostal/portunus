@@ -114,10 +114,10 @@ export default function GateControls({
                 placeholder="authenticator code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                maxLength={6}
                 value={code}
                 disabled={busy}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                // No maxLength: a pasted "123 456" must keep all six digits.
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               />
               <span className="gate-note">Approving needs the 6-digit code from your authenticator.</span>
             </div>
