@@ -1,7 +1,7 @@
 id: 05-verify-audit-rotation-sink
 epic: portunus-chrome-credential-writeback
 title: digest-only verify, chrome.writeback audit, end-to-end `portunus browser update`, optional rotation sink
-status: blocked
+status: shipped   # PANT-1426 / #299; --also-update-chrome deferred (Q4, #303)
 complexity: medium
 methodology: tdd
 depends_on: [04-delivery-drivers]

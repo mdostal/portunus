@@ -3,7 +3,7 @@ title: Chrome saved-login write-back / rotate -- deliver a new value into Chrome
 target_codebase: portunus
 methodology: tdd
 version_bump: minor
-status: design   # awaiting operator decisions (docs/design-discussion.md §6) + Story 01 spike
+status: shipped   # 2026-12-08 PANT-1427, v0.35.0: driver B only; see docs/lessons-learned.md
 tracking:
   github_issue: https://github.com/mdostal/portunus/issues/182
   multica: PANT-1144
@@ -33,34 +33,34 @@ stories:
     title: live spike on a throwaway profile -- does credentials.store update an existing row, from which JS world, with what gesture/store semantics; CSV import conflict behavior; CDP bubble handling
     complexity: medium
     depends_on: []
-    status: pending
+    status: shipped   # PANT-1422 / #267
 
   - id: 02-writeback-plan-preflight
     title: chrome_writeback.plan() + `portunus browser update --dry-run` -- metadata-only target/row/Chrome-running/account-store preflight, structural no-password + no-raw-write tests
     complexity: medium
     depends_on: [01-spike-chrome-write-paths]
-    status: blocked   # on operator decisions §6
+    status: shipped   # PANT-1423 / #297
 
   - id: 03-native-messaging-host
     title: "`portunus browser host` native-messaging host (stdio framing, pinned extension ID, single value-bearing message) + install-host/uninstall-host manifests (macOS/Linux)"
     complexity: medium
     depends_on: [02-writeback-plan-preflight]
-    status: blocked   # only if Q1 includes real profiles (a/c) and Q2 = yes
+    status: cancelled   # PANT-1424; operator Q2: no extension
 
   - id: 04-delivery-drivers
     title: delivery drivers -- companion MV3 extension (credentials.store, outcome enum) and/or CDP driver for Portunus-owned test profiles, per Q1 and spike results
     complexity: high
     depends_on: [03-native-messaging-host]
-    status: blocked
+    status: shipped   # PANT-1425 / #298, driver B only
 
   - id: 05-verify-audit-rotation-sink
     title: digest-only read-back verify, chrome.writeback audit entry, end-to-end `portunus browser update`, optional --also-update-chrome rotation sink (Q4)
     complexity: medium
     depends_on: [04-delivery-drivers]
-    status: blocked
+    status: shipped   # PANT-1426 / #299; --also-update-chrome deferred (Q4, #303)
 
   - id: 06-closeout
     title: live proof on a throwaway profile (digest-only, or documented skip per platform), docs/backends.md + docs/rotation.md, version bump, follow-ups filed
     complexity: low
     depends_on: [05-verify-audit-rotation-sink]
-    status: blocked
+    status: shipped   # PANT-1427

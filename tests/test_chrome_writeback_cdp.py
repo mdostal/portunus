@@ -390,6 +390,28 @@ def _tree():
     return ast.parse(inspect.getsource(drv))
 
 
+def test_a_port_file_left_by_the_previous_chrome_is_not_read_as_the_new_one(tmp_path):
+    # #300 / PANT-1427: the seed Chrome's DevToolsActivePort, written well inside
+    # the 1 s mtime tolerance, used to be accepted and pointed at a dead port.
+    port = tmp_path / "DevToolsActivePort"
+    port.write_text("41111\n/devtools/browser/old\n")
+    started = time.time() - 1.0
+    stale = drv._devtools_port_state(str(tmp_path))
+
+    assert drv._read_devtools_port(str(tmp_path), started, stale) is None
+
+    port.write_text("42222\n/devtools/browser/new\n")
+    assert drv._read_devtools_port(str(tmp_path), started, stale) == "ws://127.0.0.1:42222/devtools/browser/new"
+
+
+def test_a_port_file_older_than_the_launch_is_ignored_and_a_missing_one_is_none(tmp_path):
+    assert drv._read_devtools_port(str(tmp_path), time.time() - 1.0) is None
+    port = tmp_path / "DevToolsActivePort"
+    port.write_text("41111\n/devtools/browser/old\n")
+    os.utime(port, (time.time() - 60, time.time() - 60))
+    assert drv._read_devtools_port(str(tmp_path), time.time() - 1.0) is None
+
+
 def test_structural_never_imports_sqlite_crypto_or_backends():
     banned = {"sqlite3", "chrome_crypto", "backend", "resolver", "localvault"}
     for node in ast.walk(_tree()):

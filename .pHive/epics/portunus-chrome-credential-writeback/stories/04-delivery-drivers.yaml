@@ -1,7 +1,7 @@
 id: 04-delivery-drivers
 epic: portunus-chrome-credential-writeback
 title: delivery drivers -- companion MV3 extension and/or CDP test-profile driver
-status: blocked
+status: shipped   # PANT-1425 / #298, driver B only
 complexity: high
 methodology: tdd
 depends_on: [03-native-messaging-host]

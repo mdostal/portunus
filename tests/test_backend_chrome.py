@@ -72,6 +72,28 @@ def test_chrome_backend_access_happy_path_macos(user_data_dir, monkeypatch):
     assert result == "fixture-password-123"
 
 
+@pytest.mark.parametrize("platform_name, key_fn", [("darwin", "macos_key"), ("linux", "linux_key")])
+def test_chrome_backend_wraps_a_key_fetch_failure_in_backend_error(user_data_dir, monkeypatch,
+                                                                  platform_name, key_fn):
+    """PANT-1427 live proof: with the login Keychain locked, macos_key() raised
+    ChromeCryptoError straight through access(), so write-back verify crashed
+    instead of reporting verify_failed."""
+    _write_login_data(
+        user_data_dir / "Default" / "Login Data",
+        [("https://example.com", "alice@example.com", b"v11" + b"x" * 16)],
+    )
+    monkeypatch.setattr(sys, "platform", platform_name)
+
+    def _locked(*_a, **_kw):
+        raise chrome_crypto.ChromeCryptoError("could not read the 'Chrome Safe Storage' Keychain item")
+
+    monkeypatch.setattr(chrome_crypto, key_fn, _locked)
+    backend = ChromeBackend(audit=AuditChain(), user_data_dir=user_data_dir)
+
+    with pytest.raises(BackendError, match="Chrome Safe Storage"):
+        backend.access("chrome:Default:https://example.com:alice@example.com")
+
+
 def test_chrome_backend_raises_specific_error_when_no_matching_login(user_data_dir, monkeypatch):
     _write_login_data(user_data_dir / "Default" / "Login Data", [])
     monkeypatch.setattr(sys, "platform", "darwin")
@@ -140,6 +162,37 @@ def test_chrome_backend_warns_in_audit_when_linux_key_is_none(user_data_dir, mon
     assert result == "fixture-plaintext-123"
     entries = [e for e in audit.entries() if "no-keyring" in e.get("result", "")]
     assert entries, "expected an audit entry warning about the no-keyring fallback"
+
+
+def test_chrome_backend_decrypts_a_linux_v10_row_with_peanuts_even_when_a_keyring_is_running(
+    user_data_dir, monkeypatch
+):
+    """PANT-1427 live proof on dragon: a --password-store=basic profile on a
+    desktop with KWallet running. linux_key() found the desktop's own keyring
+    password and verify failed with 'invalid PKCS7 padding'. A Linux v10 blob
+    is always the peanuts key, so the keyring is not consulted for it."""
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    padder = padding.PKCS7(algorithms.AES.block_size).padder()
+    padded = padder.update(b"fixture-plaintext-123") + padder.finalize()
+    encryptor = Cipher(algorithms.AES(chrome_crypto.linux_basic_key()), modes.CBC(b" " * 16)).encryptor()
+    blob = b"v10" + encryptor.update(padded) + encryptor.finalize()
+    _write_login_data(
+        user_data_dir / "Default" / "Login Data",
+        [("https://example.com", "alice@example.com", blob)],
+    )
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    def _keyring_must_not_be_asked(*_a, **_kw):
+        raise AssertionError("a v10 row must not reach linux_key()")
+
+    monkeypatch.setattr(chrome_crypto, "linux_key", _keyring_must_not_be_asked)
+    audit = AuditChain()
+    backend = ChromeBackend(audit=audit, user_data_dir=user_data_dir)
+
+    assert backend.access("chrome:Default:https://example.com:alice@example.com") == "fixture-plaintext-123"
+    assert any("no-keyring" in e.get("result", "") for e in audit.entries())
 
 
 def test_make_backend_router_dispatches_chrome_by_ref_backend_field():

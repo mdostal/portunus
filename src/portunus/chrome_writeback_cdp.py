@@ -46,7 +46,7 @@ import time
 import urllib.parse
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence
+from typing import Callable, List, Optional, Sequence, Tuple
 
 from . import chrome_discovery
 from .cdp import CDPConnection, CDPError, check_loopback
@@ -232,15 +232,28 @@ def _profile_locked(user_data_dir: str) -> bool:
     return os.path.lexists(os.path.join(user_data_dir, "SingletonLock"))
 
 
-def _read_devtools_port(user_data_dir: str, not_before: float) -> Optional[str]:
+def _devtools_port_state(user_data_dir: str) -> Optional[Tuple[int, str]]:
+    """(mtime_ns, contents) of DevToolsActivePort, or None if there is none."""
     path = os.path.join(user_data_dir, "DevToolsActivePort")
     try:
-        if os.path.getmtime(path) < not_before:
-            return None
-        with open(path, "r", encoding="utf-8") as fh:  # read-only
-            lines = fh.read().splitlines()
+        mtime = os.stat(path).st_mtime_ns
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:  # read-only
+            return mtime, fh.read()
     except OSError:
         return None
+
+
+def _read_devtools_port(user_data_dir: str, not_before: float,
+                        stale: Optional[Tuple[int, str]] = None) -> Optional[str]:
+    # A Chrome that exited (or crashed) leaves its DevToolsActivePort behind. One
+    # written less than the 1 s mtime tolerance before this launch would pass the
+    # not_before check and point at a dead port, so a file still exactly as it was
+    # before the launch is never accepted (#300; the file is not deleted, this
+    # driver deletes nothing).
+    state = _devtools_port_state(user_data_dir)
+    if state is None or state == stale or state[0] < int(not_before * 1e9):
+        return None
+    lines = state[1].splitlines()
     if len(lines) < 2 or not lines[0].strip().isdigit():
         return None
     return f"ws://127.0.0.1:{lines[0].strip()}{lines[1].strip()}"
@@ -253,6 +266,7 @@ class LaunchedChrome:
     def __init__(self, argv: List[str], user_data_dir: str, startup_timeout: float = 30.0):
         self.user_data_dir = user_data_dir
         started = time.time() - 1.0  # mtime granularity
+        stale = _devtools_port_state(user_data_dir)
         self.proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL, start_new_session=True)
         deadline = time.monotonic() + startup_timeout
@@ -263,7 +277,7 @@ class LaunchedChrome:
                     f"chrome write-back: Chrome exited with code {self.proc.returncode} before exposing "
                     f"DevTools (in a container, Chrome's sandbox may need {CHROME_ARGS_ENV}=--no-sandbox)"
                 )
-            ws = _read_devtools_port(user_data_dir, started)
+            ws = _read_devtools_port(user_data_dir, started, stale)
             if ws:
                 check_loopback(ws)
                 self.ws_url = ws

@@ -174,14 +174,14 @@ For no-login, no-key-file access (WIF plus a least-privilege service account), s
 
 ## Chrome saved logins
 
-Reads Chrome's own saved logins (the browser's `Login Data` store) through Portunus's existing resolver boundary — useful for test scenarios that need to exercise real, already-authenticated browser credentials without a separate secret-management step. **Read-only.** Portunus never writes to, rotates, or otherwise touches Chrome's own storage.
+Reads Chrome's own saved logins (the browser's `Login Data` store) through Portunus's existing resolver boundary — useful for test scenarios that need to exercise real, already-authenticated browser credentials without a separate secret-management step. Resolving is read-only. The one write path is `portunus browser update`, which works on Portunus-owned test profiles only and goes through Chrome's own password store, never Chrome's files (see [Write-back](#write-back-test-profiles-only)).
 
 **Platform support: macOS and Linux only.** Windows is explicitly not supported — see [#181](https://github.com/mdostal/portunus/issues/181).
 
 ### How it works
 
 - **macOS**: Chrome's AES key is derived from a random password stored in the login Keychain (service `Chrome Safe Storage`, account `Chrome`) via PBKDF2-HMAC-SHA1. This is a same-user, no-privilege-escalation read — the same trust tier as Portunus's own local vault.
-- **Linux**: the key comes from whichever keyring Chrome itself picked at save time — GNOME Secret Service (`libsecret`) or KWallet, mirroring Chromium's own desktop-environment auto-selection. Linux Chromium derives its key with **1** PBKDF2 iteration (macOS uses 1003). If neither keyring is available (`--password-store=basic`), Chrome still AES-encrypts the password, but with a key derived from Chromium's public fixed password `peanuts`, so it is **effectively unprotected** (a real, disclosed Chrome behavior on minimal Linux setups, not a Portunus shortcut). Portunus decrypts it with that key and records an audit warning, so it is never treated as a normally protected read.
+- **Linux**: the key comes from whichever keyring Chrome itself picked at save time — GNOME Secret Service (`libsecret`) or KWallet, mirroring Chromium's own desktop-environment auto-selection. Linux Chromium derives its key with **1** PBKDF2 iteration (macOS uses 1003). If neither keyring is available (`--password-store=basic`), Chrome still AES-encrypts the password, but with a key derived from Chromium's public fixed password `peanuts`, so it is **effectively unprotected** (a real, disclosed Chrome behavior on minimal Linux setups, not a Portunus shortcut). Portunus decrypts it with that key and records an audit warning, so it is never treated as a normally protected read. Chromium writes `v10` blobs only with this public key (a keyring key gives `v11`), so Portunus decrypts a `v10` row with it even when a keyring is running.
 
 ### sm_name scheme
 
@@ -217,10 +217,47 @@ echo "unused" | portunus drop my-test-login \
 portunus resolve my-test-login
 ```
 
+### Write-back (test profiles only)
+
+`portunus browser update` sets a saved login's password in Chrome from another Portunus reference. Tracked in [#182](https://github.com/mdostal/portunus/issues/182).
+
+```bash
+# Metadata-only plan: profile, origin, username, which store holds the row,
+# whether Chrome is running, and the driver. Never resolves --from.
+portunus browser update chrome:Default:https://example.test:alice --from new-pw \
+  --user-data-dir ~/portunus-test-profile --dry-run
+
+# Deliver: asks for confirmation (or pass --yes), then delivers, verifies and audits
+portunus browser update chrome:Default:https://example.test:alice --from new-pw \
+  --user-data-dir ~/portunus-test-profile
+```
+
+**Which drivers exist.** There is one driver, `cdp-test-profile`. It launches Chrome headless with `--user-data-dir` set to the Portunus-owned test profile and a DevTools port bound to 127.0.0.1 (`--remote-debugging-port=0`). It then opens `chrome://password-manager` and calls Chrome's own `chrome.passwordsPrivate.getSavedPasswordList` and `chrome.passwordsPrivate.changeCredential` there. Chrome encrypts and stores the value itself, in whichever store holds the row: the profile store, the Google-account store, or both. No Portunus code writes `Login Data` or any other Chrome file, and the driver never deletes Chrome's files either.
+
+| Driver | Status | Chrome-owned path |
+|---|---|---|
+| `cdp-test-profile` (driver B) | **built** | `chrome.passwordsPrivate.changeCredential` on `chrome://password-manager`, in a Portunus-owned `--user-data-dir` |
+| Extension + native messaging host (driver A, for real profiles) | **not built** (operator decision, 2026-12-08: no extension) | — |
+| CSV import (driver C) | **dropped** (operator decision, 2026-12-08) | — |
+
+Chrome's default profile root (`--user-data-dir` omitted, or pointed at Chrome's own) gets the driver `none` and is refused. Real profiles are out of scope.
+
+**Consent model.** Chrome applies a programmatic password update without showing any prompt, so Portunus asks for consent itself: an interactive confirm, or `--yes` for scripts. Which of the two was given is recorded in the audit entry. A declined confirm records `dismissed` and delivers nothing.
+
+**Verify and audit.** `--from` is resolved once, at the delivery boundary. After delivery, the row is re-read through this backend and its SHA-256 digest is compared in-process with the delivered value's. Exactly one matching row must exist in `Login Data`. Only match or no-match comes back. Every outcome (`stored`, `dismissed`, `verify_failed`, `error`) appends exactly one `chrome.writeback` audit entry with the store, the row count, the source ref name and the consent, never a value. A `verify_failed` names the store it checked and the retry command.
+
+**Live proof (PANT-1427, 2026-12-08).** `scripts/chrome_writeback_live_proof.py` runs the whole path against a throwaway profile and a dummy origin, and writes an artifact of SHA-256 digests and metadata only.
+- **Verified on macOS (Chrome 158, Apple silicon):** seeding, the plan, delivery (`stored`, device store), a rewritten ciphertext, and one clean audit entry.
+- **Not verified on macOS:** that the stored value's digest equals the new value's. Verify read back as `verify_failed` because the agent session's login Keychain was locked. With `--use-mock-keychain`, Chrome 158 writes `v11` blobs that Portunus could not decrypt, and Chrome refused `requestCredentialsDetails`.
+- **Verified on Linux (Chrome for Testing 147, x86_64, with the default store and with `--password-store=basic`):** seeding, the plan, delivery (`stored`, device store), `ChromeBackend` read-back with the stored digest equal to the new value's and one matching row, the same digest computed in the browser, a rewritten ciphertext, and one clean audit entry. The driver's live pytest also runs in the Linux gate, using a Playwright Chromium when `PORTUNUS_TEST_CHROME` is unset.
+- **Not live-run:** the Google-account store ([#302](https://github.com/mdostal/portunus/issues/302)) and Windows ([#181](https://github.com/mdostal/portunus/issues/181)).
+
+Details are in the epic's `lessons-learned.md`.
+
 ### Known limitations
 
 - **No in-memory cache.** Unlike `OAuthBackend`, every resolve re-reads and re-decrypts — re-decrypting is cheap, and this minimizes how long a decrypted password lives in process memory.
-- **Write-back, Portunus-owned test profiles only.** `portunus browser update <chrome-ref> --from <ref> --user-data-dir <test-profile> --dry-run` prints which profile, origin, username and store would change, whether Chrome is running and which driver would deliver the value; it reads metadata only and never resolves `--from`. Without `--dry-run` the command asks for confirmation (or takes `--yes`), since Chrome updates a saved password without prompting. It then sets the password through Chrome's own password store (CDP on `chrome://password-manager` in the test profile), re-reads it through this backend and compares SHA-256 digests, and writes one `chrome.writeback` audit entry with the result and the consent, never a value. Chrome's default profile root is refused. Portunus never writes Chrome's SQLite files itself. Tracked in [#182](https://github.com/mdostal/portunus/issues/182).
+- **Write-back works on Portunus-owned test profiles only.** Real Chrome profiles have no driver; see [Write-back](#write-back-test-profiles-only).
 - **The Linux Secret Service/KWallet key path has not been live-tested** against a real keyring (fixture/mock-only). The Linux no-keyring (`--password-store=basic`) path was live-verified on Chrome for Testing 159 / Linux x86_64 with a dummy credential ([#266](https://github.com/mdostal/portunus/issues/266)). The macOS path was live-verified against this machine's real Chrome install (1020 real saved logins decrypted with zero failures).
 
 ---

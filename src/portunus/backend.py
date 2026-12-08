@@ -821,31 +821,45 @@ class ChromeBackend:
                 f"chrome backend: no saved login for {username!r} at {origin!r} in profile {profile_dir_name!r}"
             )
 
-        if sys.platform == "darwin":
-            key = chrome_crypto.macos_key()
-        elif sys.platform.startswith("linux"):
-            key = chrome_crypto.linux_key(profile.user_data_dir / profile.dir_name)
-            if key is None:
-                # Chrome's own no-keyring fallback: the password is encrypted
-                # only with Chromium's public "peanuts" key, so it is
-                # effectively unprotected. Loud, not a silently-accepted decrypt --
-                # see Story 03's design decision on why this is pushed to
-                # the caller rather than swallowed inside chrome_crypto.
-                self.audit.append(
-                    "credential-access", sm_name,
-                    "warn:no-keyring-found-chrome-stored-this-password-unprotected",
-                )
-        else:
-            raise BackendError(
-                f"chrome backend: {sys.platform!r} is not supported yet (macOS and Linux only) -- "
-                "Windows's App-Bound Encryption has no sanctioned same-user read path today; "
-                "see https://github.com/mdostal/portunus/issues/181"
+        try:
+            if sys.platform.startswith("linux") and blob[:3] == b"v10":
+                # Linux Chromium writes v10 only with the public "peanuts" key;
+                # a keyring key only ever produces v11. Asking the keyring here
+                # would decrypt a basic-store row with the wrong key whenever
+                # a desktop keyring is running (PANT-1427 live proof on dragon).
+                key = None
+            else:
+                key = self._key(profile)
+        except chrome_crypto.ChromeCryptoError as exc:
+            # e.g. a locked login Keychain: still a BackendError, never a raw crash.
+            raise BackendError(f"chrome backend: {exc}") from exc
+        if key is None:
+            # Linux only (macos_key never returns None). Chrome's own no-keyring
+            # fallback: the password is encrypted only with Chromium's public
+            # "peanuts" key, so it is effectively unprotected. Loud, not a
+            # silently-accepted decrypt -- see Story 03's design decision on why
+            # this is pushed to the caller rather than swallowed inside chrome_crypto.
+            self.audit.append(
+                "credential-access", sm_name,
+                "warn:no-keyring-found-chrome-stored-this-password-unprotected",
             )
 
         try:
             return chrome_crypto.decrypt_blob(key, blob)
         except chrome_crypto.ChromeCryptoError as exc:
             raise BackendError(f"chrome backend: {exc}") from exc
+
+    @staticmethod
+    def _key(profile):
+        if sys.platform == "darwin":
+            return chrome_crypto.macos_key()
+        if sys.platform.startswith("linux"):
+            return chrome_crypto.linux_key(profile.user_data_dir / profile.dir_name)
+        raise BackendError(
+            f"chrome backend: {sys.platform!r} is not supported yet (macOS and Linux only) -- "
+            "Windows's App-Bound Encryption has no sanctioned same-user read path today; "
+            "see https://github.com/mdostal/portunus/issues/181"
+        )
 
 
 class BitwardenBackend:
