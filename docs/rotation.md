@@ -732,6 +732,19 @@ planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-112
 
 `multica auth logout` and web logout don't revoke a PAT on the server. Only step 5 does.
 
+## Chrome saved logins (no rotation sink yet)
+
+Rotation does not update Chrome. `--also-update-chrome` on rotation runs is **not built**: the operator decided on 2026-12-08 to ship the standalone command first (#182, decision Q4). After a rotation stores a new value, push it into a Portunus-owned Chrome test profile by hand:
+
+```bash
+portunus browser update chrome:Default:https://example.test:alice --from <rotated-ref> \
+  --user-data-dir ~/portunus-test-profile        # add --dry-run to see the plan first
+```
+
+This only works on Portunus-owned test profiles. Real Chrome profiles have no write-back driver. The driver, the consent model, verification and what was live-tested are in [backends.md, Write-back](backends.md#write-back-test-profiles-only).
+
+---
+
 ## Liveness checks
 
 Rotation only fixes credentials Portunus *can* rotate. Most stored GitHub tokens are manual, and
