@@ -4,7 +4,18 @@ All notable changes to Portunus are documented in this file.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-08
+
+Closes the Chrome credential write-back epic (#182). Only the CDP test-profile driver exists;
+the extension driver and the CSV import driver were not built (operator decisions, 2026-12-08).
+
 ### Added
+
+- **Chrome write-back live proof harness (PANT-1427, #182 story 06).**
+  `scripts/chrome_writeback_live_proof.py` seeds a dummy login into a throwaway profile, runs
+  `browser update` end to end against a dummy origin, and writes an artifact that holds only
+  SHA-256 digests and metadata; it refuses to write if a value appears anywhere in it.
+  The macOS (Chrome 158) artifacts are under `.pHive/epics/portunus-chrome-credential-writeback/proof/`.
 
 - **Chrome write-back: `portunus browser update` delivers, verifies and audits (PANT-1426, #182 story 05).**
   Without `--dry-run`, `portunus browser update <chrome-ref> --from <ref> --user-data-dir <test-profile>`
@@ -106,6 +117,13 @@ All notable changes to Portunus are documented in this file.
 
 ### Fixed
 
+- **Chrome profiles created by headless Chrome are discovered (PANT-1427).** Headless Chrome 158
+  on macOS writes no `profile.info_cache` to `Local State`, so `discover_profiles` found nothing
+  and `browser update` refused a fresh test profile. Discovery now falls back to `Default` /
+  `Profile N` directories holding `Preferences` or `Login Data` when the cache is empty.
+- **`ChromeBackend` reports a key-fetch failure as a `BackendError` (PANT-1427).** With the login
+  Keychain locked, `ChromeCryptoError` escaped `access()`, so write-back verify crashed instead
+  of reporting `verify_failed`.
 - **Re-dropping a gated reference kept no gate (PANT-1401, GH #257).** A rotation or request fulfil
   over a gated reference silently removed its approval gate. The gate now survives a re-drop; only
   `portunus gate <name> --off` removes it.

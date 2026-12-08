@@ -3,7 +3,7 @@
   "name": "io.github.mdostal/portunus",
   "title": "Portunus",
   "description": "Secret broker for agents: reference secrets by name; values injected only at the execution boundary.",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "repository": {
     "url": "https://github.com/mdostal/portunus",
     "source": "github"
@@ -12,7 +12,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/mdostal/portunus:0.34.0",
+      "identifier": "ghcr.io/mdostal/portunus:0.35.0",
       "runtimeHint": "docker",
       "runtimeArguments": [
         { "type": "positional", "value": "-i" },
