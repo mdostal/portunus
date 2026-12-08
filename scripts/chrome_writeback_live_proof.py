@@ -173,6 +173,8 @@ def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
         chrome.stop(conn)
         conn.close()
     stale_locks = {"after_seed": _clear_own_stale_lock(chrome, udd), "seed_exit_code": chrome.proc.returncode}
+    if (udd / "DevToolsActivePort").exists():
+        os.unlink(udd / "DevToolsActivePort")
 
     artifact = new_artifact(platform=f"{sys.platform}-{platform.machine()}", browser=browser)
     artifact["chrome_args"] = [a for a in extra]
@@ -181,6 +183,25 @@ def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
     artifact["stale_singleton_lock"] = stale_locks
     if seed != "ok":
         return artifact, values
+    # addPassword resolves even when Chrome could not encrypt (e.g. a locked
+    # Keychain) and saved nothing, so count the row (metadata only).
+    from portunus import chrome_discovery
+
+    profile = next((p for p in chrome_discovery.discover_profiles(udd) if p.dir_name == "Default"), None)
+    rows = sum(1 for login in (chrome_discovery.list_logins(profile) if profile else [])
+               if login.origin_url == ORIGIN and login.username_value == USERNAME)
+    artifact["seed"]["rows"] = rows
+    if rows != 1:
+        artifact["seed"]["result"] = "resolved-but-no-row-saved" if rows == 0 else "duplicate-rows"
+        return artifact, values
+
+    # Ciphertext digests: show the row was rewritten even where no decrypt is
+    # possible (a locked Keychain). They say nothing about which value it holds.
+    from portunus import chrome_crypto
+
+    login_data = udd / "Default" / "Login Data"
+    blob_before = chrome_crypto.read_password_blob(login_data, ORIGIN, USERNAME) or b""
+    artifact["digests"]["ciphertext_before_sha256"] = hashlib.sha256(blob_before).hexdigest()
 
     # 3. the product path: plan -> deliver -> verify -> audit
     write_plan = chrome_writeback.plan(ref, "proof-new-pw", user_data_dir=udd)
@@ -199,6 +220,9 @@ def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
         "verify_detail": result.verify.detail if result.verify else "",
         "audit_result": result.audit_result,
     }
+    blob_after = chrome_crypto.read_password_blob(login_data, ORIGIN, USERNAME) or b""
+    artifact["digests"]["ciphertext_after_sha256"] = hashlib.sha256(blob_after).hexdigest()
+    artifact["ciphertext_changed"] = blob_after != blob_before
     audit_text = audit_path.read_text(encoding="utf-8")
     artifact["audit"] = {
         "chrome_writeback_entries": audit_text.count(upd.AUDIT_ACTION),
@@ -211,6 +235,11 @@ def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
     artifact["stale_singleton_lock"]["after_update_present"] = os.path.islink(udd / "SingletonLock")
     if artifact["stale_singleton_lock"]["after_update_present"]:
         os.unlink(udd / "SingletonLock")
+    # A crashed Chrome also leaves DevToolsActivePort; LaunchedChrome accepts a
+    # file up to 1s older than its launch, so a back-to-back relaunch can pick
+    # up the dead port. Clear it on this throwaway profile.
+    if (udd / "DevToolsActivePort").exists():
+        os.unlink(udd / "DevToolsActivePort")
 
     # 4. independent check through Chrome's own decrypt, hashed in the page
     chrome, conn = _open_password_manager(drv, chrome_bin, udd, extra)
