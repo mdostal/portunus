@@ -18,7 +18,7 @@ design-discussion.md §6 (2026-12-08):
 | 03-native-messaging-host | PANT-1424, **cancelled** | Not built (Q2: no extension, so no carrier) |
 | 04-delivery-drivers | PANT-1425 / #298 | Driver B only: `chrome_writeback_cdp.py`, CDP on `chrome://password-manager` → `chrome.passwordsPrivate.changeCredential` in a Portunus-owned `--user-data-dir` |
 | 05-verify-audit-rotation-sink | PANT-1426 / #299 | `portunus browser update`: consent, delivery, `ChromeBackend` read-back with SHA-256 compare and a row count of 1, one `chrome.writeback` audit entry per outcome |
-| 06-closeout | PANT-1427 (this PR) | Live proof harness and artifacts, two bugs it found, docs, 0.35.0, follow-ups |
+| 06-closeout | PANT-1427 (this PR) | Live proof harness and artifacts, the bugs it found, docs, 0.35.0, follow-ups |
 
 Only one driver exists, `cdp-test-profile`. Driver A (extension plus native host, the only route to
 real profiles) and driver C (CSV import) were not built. No code writes `Login Data`.
@@ -63,14 +63,27 @@ routes failed:
 3. **In-browser digest.** `chrome.passwordsPrivate.requestCredentialsDetails` was refused, so the
    in-page hash could not run. This most likely means macOS requires OS reauth.
 
-**Linux: NOT live-tested.** Hive is macOS and the gate runs on dragon. The driver B live pytest
-(`test_live_cdp_driver_updates_a_throwaway_profile_row`) skips without `PORTUNUS_TEST_CHROME` and
-has never run in any PR of this epic. Driver B has never been live-run on Linux. The spike (Story
-01) did exercise `changeCredential` on CfT 153 / Linux, but through a harness, not this driver
-(#302).
+**Linux: Chrome for Testing 147.0.7727.15, linux-x86_64 (dragon). Verified.**
+`proof/linux-cft147.json` (default store, `--no-sandbox`) and `proof/linux-cft147-basic-store.json`
+(plus `--password-store=basic`):
+- Seed: ok, 1 row. Plan: driver `cdp-test-profile`, store `profile`.
+- Delivery: `stored`, in the `DEVICE` store.
+- Verify: `ChromeBackend` read-back matched (`verify_matched: true`, `verify_rows: 1`).
+- In-browser digest: `in_browser.equals_new: true`, `equals_old: false`, 1 matching row.
+- The row's ciphertext changed. Audit: exactly 1 `chrome.writeback` entry, holding neither value.
+- No stale `SingletonLock` after either Chrome exited; the seed Chrome exited with code 0.
+- All six runs after the `v10` fix (three per store) gave the same result. The reviewer's
+  independent run on Playwright Chromium 159 also returned `stored` with a matching verify.
+
+The driver B live pytest (`test_live_cdp_driver_updates_a_throwaway_profile_row`) is not skipped
+on dragon: without `PORTUNUS_TEST_CHROME`, `_live_chrome()` falls back to a Playwright Chromium
+under `~/.cache/ms-playwright/`, so it runs in the gate. An earlier draft of this file said it
+had never run; that was wrong.
 
 **Not tested anywhere:**
 - **Google-account store:** there was no signed-in throwaway account (spike F4, #302).
+- **Linux keyring (`v11`) rows end to end:** every Linux run stored `v10` (public-key) blobs, so
+  verify through a Secret Service / KWallet key was not exercised (#302).
 - **Windows:** blocked on #181. `ChromeBackend` refuses Windows, so verify cannot run there.
 
 ## Bugs the live proof found
@@ -82,12 +95,24 @@ has never run in any PR of this epic. Driver B has never been live-run on Linux.
 2. **A key-fetch failure crashed verify.** `ChromeCryptoError` from `macos_key()` escaped
    `ChromeBackend.access()`, so `update` crashed instead of reporting `verify_failed`. Fixed: it is
    now wrapped in `BackendError`.
-3. **Leftover lock and port files (not fixed, #300).** Headless Chrome 158 on macOS leaves
-   `SingletonLock` on every exit (`Browser.close` crashes with rc -10/-11, and a clean SIGTERM
-   leaves the lock too), so the next run hits `ProfileInUse`. A crashed Chrome also leaves
-   `DevToolsActivePort`, which `LaunchedChrome` accepts within a 1 s tolerance, so a quick relaunch
-   gets `ConnectionRefused`. The harness clears both, but only its own lock. The driver's
-   structural test bans deleting files, so changing the driver is a decision for #300.
+3. **Leftover port file read as the new one (fixed) and leftover lock (not fixed, #300).** A Chrome
+   that has just exited leaves `DevToolsActivePort`. `LaunchedChrome` accepted any port file
+   within a 1 s mtime tolerance, so a relaunch right after the seed Chrome connected to a dead
+   port and failed with `error:cdp`. This is what made the live pytest flaky in the dragon gate.
+   On dragon, the unchanged test failed 19/20 runs at load ~45 and 12/12 at load 10–29; with the
+   port file removed after seeding it passed 12/12. Fixed without deleting anything: the driver
+   snapshots the file before launch and accepts only a rewritten one (12/12 live passes on
+   dragon afterwards). Separately, headless Chrome 158 on macOS leaves `SingletonLock` on every
+   exit (`Browser.close` crashes with rc -10/-11, and a clean SIGTERM leaves the lock too), so the
+   next run hits `ProfileInUse`. The harness clears its own lock; the driver deletes nothing, so
+   changing that is still #300. Linux left no lock.
+4. **Linux `v10` rows failed to decrypt when a keyring was running.** Linux Chromium writes `v10`
+   only with the public `peanuts` key (a keyring key gives `v11`). `ChromeBackend` asked the
+   keyring first, and on a desktop session with KWallet running it applied that key to a `v10`
+   blob ("invalid PKCS7 padding"), so verify returned `verify_failed` with both the default and
+   the basic store. Fixed: a Linux `v10` blob always uses the public key. Before the fix, the
+   failing run did fetch dragon's real "Chrome Safe Storage" keyring password to derive a key. It
+   was never printed or stored, and no real saved login was read.
 
 None of these showed up in the unit tests. Every one needed a real Chrome binary.
 
@@ -112,11 +137,11 @@ None of these showed up in the unit tests. Every one needed a real Chrome binary
 
 ## Follow-ups filed
 
-- #300: headless macOS Chrome leaves `SingletonLock` / stale `DevToolsActivePort`; driver B fails
-  on the next run.
+- #300: headless macOS Chrome leaves `SingletonLock`; driver B hits `ProfileInUse` on the next
+  run. The stale `DevToolsActivePort` half is fixed in this PR.
 - #301: macOS digest equality not proven (locked Keychain, `v11` mock blobs, details refused);
   does `chrome_crypto` read Chrome 158+ macOS blobs?
-- #302: live-run driver B on Linux (dragon/CI) and against the Google-account store.
+- #302: live-run driver B against the Google-account store, and a Linux keyring (`v11`) row.
 - #303: `--also-update-chrome` rotation sink (Q4).
 - #304: record of what was not built: real profiles / driver A, and driver C dropped.
 - #181: Windows. A comment there notes that write-back is blocked on it too.

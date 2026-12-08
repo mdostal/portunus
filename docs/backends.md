@@ -181,7 +181,7 @@ Reads Chrome's own saved logins (the browser's `Login Data` store) through Portu
 ### How it works
 
 - **macOS**: Chrome's AES key is derived from a random password stored in the login Keychain (service `Chrome Safe Storage`, account `Chrome`) via PBKDF2-HMAC-SHA1. This is a same-user, no-privilege-escalation read — the same trust tier as Portunus's own local vault.
-- **Linux**: the key comes from whichever keyring Chrome itself picked at save time — GNOME Secret Service (`libsecret`) or KWallet, mirroring Chromium's own desktop-environment auto-selection. Linux Chromium derives its key with **1** PBKDF2 iteration (macOS uses 1003). If neither keyring is available (`--password-store=basic`), Chrome still AES-encrypts the password, but with a key derived from Chromium's public fixed password `peanuts`, so it is **effectively unprotected** (a real, disclosed Chrome behavior on minimal Linux setups, not a Portunus shortcut). Portunus decrypts it with that key and records an audit warning, so it is never treated as a normally protected read.
+- **Linux**: the key comes from whichever keyring Chrome itself picked at save time — GNOME Secret Service (`libsecret`) or KWallet, mirroring Chromium's own desktop-environment auto-selection. Linux Chromium derives its key with **1** PBKDF2 iteration (macOS uses 1003). If neither keyring is available (`--password-store=basic`), Chrome still AES-encrypts the password, but with a key derived from Chromium's public fixed password `peanuts`, so it is **effectively unprotected** (a real, disclosed Chrome behavior on minimal Linux setups, not a Portunus shortcut). Portunus decrypts it with that key and records an audit warning, so it is never treated as a normally protected read. Chromium writes `v10` blobs only with this public key (a keyring key gives `v11`), so Portunus decrypts a `v10` row with it even when a keyring is running.
 
 ### sm_name scheme
 
@@ -249,7 +249,8 @@ Chrome's default profile root (`--user-data-dir` omitted, or pointed at Chrome's
 **Live proof (PANT-1427, 2026-12-08).** `scripts/chrome_writeback_live_proof.py` runs the whole path against a throwaway profile and a dummy origin, and writes an artifact of SHA-256 digests and metadata only.
 - **Verified on macOS (Chrome 158, Apple silicon):** seeding, the plan, delivery (`stored`, device store), a rewritten ciphertext, and one clean audit entry.
 - **Not verified on macOS:** that the stored value's digest equals the new value's. Verify read back as `verify_failed` because the agent session's login Keychain was locked. With `--use-mock-keychain`, Chrome 158 writes `v11` blobs that Portunus could not decrypt, and Chrome refused `requestCredentialsDetails`.
-- **Not live-run:** Linux, the Google-account store, and Windows ([#181](https://github.com/mdostal/portunus/issues/181)).
+- **Verified on Linux (Chrome for Testing 147, x86_64, with the default store and with `--password-store=basic`):** seeding, the plan, delivery (`stored`, device store), `ChromeBackend` read-back with the stored digest equal to the new value's and one matching row, the same digest computed in the browser, a rewritten ciphertext, and one clean audit entry. The driver's live pytest also runs in the Linux gate, using a Playwright Chromium when `PORTUNUS_TEST_CHROME` is unset.
+- **Not live-run:** the Google-account store ([#302](https://github.com/mdostal/portunus/issues/302)) and Windows ([#181](https://github.com/mdostal/portunus/issues/181)).
 
 Details are in the epic's `lessons-learned.md`.
 

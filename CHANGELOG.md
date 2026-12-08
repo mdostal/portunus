@@ -15,7 +15,8 @@ the extension driver and the CSV import driver were not built (operator decision
   `scripts/chrome_writeback_live_proof.py` seeds a dummy login into a throwaway profile, runs
   `browser update` end to end against a dummy origin, and writes an artifact that holds only
   SHA-256 digests and metadata; it refuses to write if a value appears anywhere in it.
-  The macOS (Chrome 158) artifacts are under `.pHive/epics/portunus-chrome-credential-writeback/proof/`.
+  The macOS (Chrome 158) and Linux (Chrome for Testing 147) artifacts are under
+  `.pHive/epics/portunus-chrome-credential-writeback/proof/`.
 
 - **Chrome write-back: `portunus browser update` delivers, verifies and audits (PANT-1426, #182 story 05).**
   Without `--dry-run`, `portunus browser update <chrome-ref> --from <ref> --user-data-dir <test-profile>`
@@ -124,6 +125,15 @@ the extension driver and the CSV import driver were not built (operator decision
 - **`ChromeBackend` reports a key-fetch failure as a `BackendError` (PANT-1427).** With the login
   Keychain locked, `ChromeCryptoError` escaped `access()`, so write-back verify crashed instead
   of reporting `verify_failed`.
+- **`ChromeBackend` decrypts a Linux `v10` row with the public key even when a keyring is running
+  (PANT-1427).** Linux Chromium writes `v10` only with the `peanuts` key (a keyring key gives
+  `v11`), but `ChromeBackend` asked the desktop keyring first and failed on a `--password-store=basic`
+  or keyring-less profile with "invalid PKCS7 padding", so write-back verify reported
+  `verify_failed` on a Linux desktop session.
+- **Chrome write-back no longer connects to a dead DevTools port (PANT-1427, #300).** A Chrome that
+  had just exited left `DevToolsActivePort` behind, and the next launch accepted it within its 1 s
+  mtime tolerance, failing with `error:cdp`. The driver now accepts only a port file rewritten
+  after its own launch (and still deletes nothing).
 - **Re-dropping a gated reference kept no gate (PANT-1401, GH #257).** A rotation or request fulfil
   over a gated reference silently removed its approval gate. The gate now survives a re-drop; only
   `portunus gate <name> --off` removes it.
