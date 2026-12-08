@@ -1,7 +1,7 @@
 id: 02-writeback-plan-preflight
 epic: portunus-chrome-credential-writeback
 title: chrome_writeback.plan() + `portunus browser update --dry-run` -- metadata-only preflight
-status: blocked
+status: shipped   # PANT-1423 / #297
 complexity: medium
 methodology: tdd
 depends_on: [01-spike-chrome-write-paths]

@@ -1,7 +1,7 @@
 id: 06-closeout
 epic: portunus-chrome-credential-writeback
 title: live proof (digest-only or documented skip), docs, version bump, follow-ups
-status: blocked
+status: shipped   # PANT-1427
 complexity: low
 methodology: tdd
 depends_on: [05-verify-audit-rotation-sink]

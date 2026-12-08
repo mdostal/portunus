@@ -1,7 +1,7 @@
 id: 03-native-messaging-host
 epic: portunus-chrome-credential-writeback
 title: "`portunus browser host` native-messaging host + install-host/uninstall-host"
-status: blocked   # build only if operator Q1 includes real profiles and Q2 = yes
+status: cancelled   # PANT-1424; operator Q2: no extension
 complexity: medium
 methodology: tdd
 depends_on: [02-writeback-plan-preflight]
