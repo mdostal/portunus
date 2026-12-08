@@ -822,7 +822,14 @@ class ChromeBackend:
             )
 
         try:
-            key = self._key(profile)
+            if sys.platform.startswith("linux") and blob[:3] == b"v10":
+                # Linux Chromium writes v10 only with the public "peanuts" key;
+                # a keyring key only ever produces v11. Asking the keyring here
+                # would decrypt a basic-store row with the wrong key whenever
+                # a desktop keyring is running (PANT-1427 live proof on dragon).
+                key = None
+            else:
+                key = self._key(profile)
         except chrome_crypto.ChromeCryptoError as exc:
             # e.g. a locked login Keychain: still a BackendError, never a raw crash.
             raise BackendError(f"chrome backend: {exc}") from exc
