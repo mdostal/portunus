@@ -239,9 +239,9 @@ def portunus_home(monkeypatch, tmp_path):
     return home
 
 
-def _update_args(target, source, user_data_dir, dry_run=True, as_json=False):
+def _update_args(target, source, user_data_dir, dry_run=True, as_json=False, yes=False):
     return Namespace(target=target, source=source, user_data_dir=str(user_data_dir) if user_data_dir else "",
-                     dry_run=dry_run, json=as_json)
+                     dry_run=dry_run, json=as_json, yes=yes, chrome="")
 
 
 def _never_resolve(*_a, **_k):
@@ -305,13 +305,16 @@ def test_cli_missing_row_is_a_clean_error(user_data_dir, portunus_home, forbid_r
     assert "no such saved login" in err
 
 
-def test_cli_without_dry_run_refuses_and_writes_nothing(user_data_dir, portunus_home, forbid_resolution, capsys):
+def test_cli_without_dry_run_or_consent_refuses_and_writes_nothing(
+        user_data_dir, portunus_home, forbid_resolution, capsys):
+    # Story 05 made the real update available; with no terminal to confirm in
+    # and no --yes there is no consent (operator Q5), so nothing happens.
     before = (user_data_dir / "Default" / "Login Data").read_bytes()
     rc = cli.cmd_browser_update(_update_args("chrome:Default:https://other.example:bob", "new-pw",
                                              user_data_dir, dry_run=False))
     _out, err = capsys.readouterr()
     assert rc != 0
-    assert "--dry-run" in err
+    assert "--yes" in err and "Nothing was changed" in err
     assert (user_data_dir / "Default" / "Login Data").read_bytes() == before
 
 
@@ -363,6 +366,8 @@ def test_structural_shared_parser_module_never_imports_crypto():
 
 
 def test_structural_cli_update_handler_never_resolves():
+    # Story 05 put the real update (which does resolve --from) in
+    # cli._browser_update_deliver; the handler that serves --dry-run must not.
     tree = ast.parse(inspect.getsource(cli.cmd_browser_update))
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
