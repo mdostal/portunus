@@ -220,7 +220,7 @@ portunus resolve my-test-login
 ### Known limitations
 
 - **No in-memory cache.** Unlike `OAuthBackend`, every resolve re-reads and re-decrypts — re-decrypting is cheap, and this minimizes how long a decrypted password lives in process memory.
-- **Write-back / rotation is explicit backlog, not implemented.** See [#182](https://github.com/mdostal/portunus/issues/182) — the long-term plan is an API-level roll/change rather than mutating Chrome's own SQLite store directly next to a running browser.
+- **Write-back is in progress; only the dry-run plan exists.** `portunus browser update <chrome-ref> --from <ref> --user-data-dir <test-profile> --dry-run` prints which profile, origin, username and store would change, whether Chrome is running and which driver would deliver the value. It reads metadata only and never resolves `--from`. Delivery through Chrome's own password store, for Portunus-owned test profiles only, is tracked in [#182](https://github.com/mdostal/portunus/issues/182). Portunus never writes Chrome's SQLite files itself.
 - **The Linux Secret Service/KWallet key path has not been live-tested** against a real keyring (fixture/mock-only). The Linux no-keyring (`--password-store=basic`) path was live-verified on Chrome for Testing 159 / Linux x86_64 with a dummy credential ([#266](https://github.com/mdostal/portunus/issues/266)). The macOS path was live-verified against this machine's real Chrome install (1020 real saved logins decrypted with zero failures).
 
 ---

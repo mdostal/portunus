@@ -6,6 +6,14 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Chrome write-back plan: `portunus browser update --dry-run` (PANT-1423, #182 story 02).**
+  Prints the metadata-only plan for setting a Chrome saved login's password from a Portunus
+  reference: profile, origin, username, which store holds the row (profile and/or Google
+  account), whether Chrome is running, and the driver. It never resolves `--from` and never
+  imports `chrome_crypto`. `ChromeBackend` and the planner now share one
+  `chrome:<profile>:<origin>:<username>` parser, which keeps ported origins whole. Without
+  `--dry-run` the command refuses; delivery lands in a later story.
+
 - **Cross-instance inventory (PANT-1675).** `portunus inventory export` writes a
   metadata-only manifest per instance (host label, effective backend and source,
   consumers); `portunus inventory merge` combines manifests into a credential x

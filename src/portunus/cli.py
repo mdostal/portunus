@@ -47,7 +47,7 @@ from .identity_token import (
     TokenRefresher,
     decode_claims as decode_identity_claims,
 )
-from . import bitwarden, browser_fill, chrome_discovery
+from . import bitwarden, browser_fill, chrome_discovery, chrome_writeback
 from .backend import (
     AWSSecretsManagerBackend, AzureKeyVaultBackend, BackendError, BitwardenBackend, ChromeBackend, KeychainBackend, DopplerBackend,
     GcloudBackend, InfisicalBackend, MockBackend, OAuthBackend, OnePasswordConnectBackend,
@@ -952,6 +952,53 @@ def cmd_browser_list(args) -> int:
         return 0
     for l in logins:
         print(f"  {l.origin_url}  {l.username_value}")
+    return 0
+
+
+def cmd_browser_update(args) -> int:
+    """Plan writing a Portunus reference's value into a Chrome saved login.
+
+    Story 02 (portunus-chrome-credential-writeback) ships the dry run only:
+    it prints chrome_writeback.plan() -- profile, origin, username, which
+    store holds the row, whether Chrome is running, and the driver -- and
+    never resolves --from. Registry lookups here read names and sm_names
+    only. Actual delivery (with a confirm or --yes) comes in later stories.
+    """
+    registry = Registry()
+    target = args.target
+    if not target.startswith("chrome:"):
+        ref = registry.get(target)
+        if ref is None:
+            return _err(f"no such reference: {target!r} (pass a registered chrome reference "
+                        "or 'chrome:<profile>:<origin>:<username>')")
+        if ref.backend != "chrome" and not ref.sm_name.startswith("chrome:"):
+            return _err(f"{target!r} is not a chrome reference (backend {ref.backend or 'default'!r})")
+        target = ref.sm_name
+
+    if not args.dry_run:
+        return _err("browser update: only --dry-run is available so far; delivering the value into "
+                    "Chrome lands with the write-back driver (portunus#182). Nothing was changed.")
+
+    user_data_dir = Path(args.user_data_dir).expanduser() if args.user_data_dir else None
+    try:
+        write_plan = chrome_writeback.plan(target, args.source, user_data_dir=user_data_dir)
+    except chrome_writeback.WritebackError as exc:
+        return _err(str(exc))
+
+    if args.json:
+        print(json.dumps({**write_plan.as_dict(), "dry_run": True}))
+        return 0
+    print("chrome write-back plan (dry run, nothing written):")
+    print(f"  target:         {write_plan.target_ref}")
+    print(f"  from reference: {write_plan.source_ref}  (not resolved)")
+    print(f"  profile:        {write_plan.profile}")
+    print(f"  origin:         {write_plan.origin}")
+    print(f"  username:       {write_plan.username}")
+    print(f"  store:          {', '.join(write_plan.stores)}")
+    if write_plan.account_store_match:
+        print("  note:           this login is in the Google-account store (Login Data For Account)")
+    print(f"  chrome running: {'yes' if write_plan.chrome_running else 'no'}")
+    print(f"  driver: {write_plan.driver}  -- {write_plan.driver_note}")
     return 0
 
 
@@ -4941,6 +4988,22 @@ def build_parser() -> argparse.ArgumentParser:
     br_origins.add_argument("name")
     br_origins.add_argument("--json", action="store_true")
     br_origins.set_defaults(func=cmd_browser_origins)
+
+    br_update = br_sub.add_parser(
+        "update",
+        help="plan setting a Chrome saved login's password to a reference's value (--dry-run only for now)",
+    )
+    br_update.add_argument("target", metavar="CHROME_REF",
+                           help="registered chrome reference, or chrome:<profile>:<origin>:<username>")
+    br_update.add_argument("--from", dest="source", required=True, metavar="REF",
+                           help="Portunus reference holding the new value (named only, never resolved here)")
+    br_update.add_argument("--user-data-dir", default="",
+                           help="Chrome profile root; a Portunus-owned test profile "
+                                "(default: Chrome's own, which has no write-back driver)")
+    br_update.add_argument("--dry-run", action="store_true",
+                           help="print the plan (metadata only) and write nothing")
+    br_update.add_argument("--json", action="store_true")
+    br_update.set_defaults(func=cmd_browser_update)
 
     inf = sub.add_parser(
         "infisical",
