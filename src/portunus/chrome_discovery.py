@@ -44,6 +44,45 @@ class ChromeLogin:
     username_value: str
 
 
+class MalformedChromeRef(ValueError):
+    """A string that is not a well-formed ``chrome:<profile>:<origin>:<username>``."""
+
+
+@dataclass(frozen=True)
+class ChromeRef:
+    profile: str
+    origin: str
+    username: str
+
+
+# Chrome keeps the local ("profile") store and the Google-account store in two
+# SQLite files side by side in the profile directory.
+LOGIN_DATA_FILES = {"profile": "Login Data", "account": "Login Data For Account"}
+
+
+def parse_chrome_ref(sm_name: str) -> ChromeRef:
+    """Split ``chrome:<profile>:<origin>:<username>`` into its parts.
+
+    The one parser for this format: ChromeBackend.access() (read) and
+    chrome_writeback.plan() (write-back preflight) both call it. It can't
+    naively ``str.split(":")`` -- an origin URL contains its own colons
+    ("https://", an optional port). Profile names never contain ":", so the
+    profile is split off first; the username never contains ":" either, so
+    the remainder is split at its LAST colon, which keeps a ported origin
+    (``https://example.com:8443``) whole.
+    """
+    malformed = MalformedChromeRef(
+        f"sm_name must be 'chrome:<profile>:<origin>:<username>', got {sm_name!r}"
+    )
+    if not isinstance(sm_name, str) or not sm_name.startswith("chrome:"):
+        raise malformed
+    profile, _, remainder = sm_name[len("chrome:"):].partition(":")
+    origin, _, username = remainder.rpartition(":")
+    if not profile or not origin or not username:
+        raise malformed
+    return ChromeRef(profile=profile, origin=origin, username=username)
+
+
 def discover_profiles(user_data_dir: Path | None = None) -> List[ChromeProfile]:
     """List Chrome's profiles from Local State's profile.info_cache.
 
@@ -74,19 +113,26 @@ def discover_profiles(user_data_dir: Path | None = None) -> List[ChromeProfile]:
     return profiles
 
 
-def list_logins(profile: ChromeProfile) -> List[ChromeLogin]:
+def list_logins(profile: ChromeProfile, store: str = "profile") -> List[ChromeLogin]:
     """List (origin_url, username_value) pairs for a profile's saved logins.
+
+    ``store`` picks the file: ``"profile"`` (``Login Data``, the default) or
+    ``"account"`` (``Login Data For Account``, the Google-account store).
 
     Never selects password_value -- see module docstring. Operates on a
     temp-file copy of Login Data, never the live file, since Chrome may hold
     it open while running.
     """
-    login_data_path = profile.user_data_dir / profile.dir_name / "Login Data"
+    try:
+        file_name = LOGIN_DATA_FILES[store]
+    except KeyError:
+        raise ValueError(f"unknown Chrome login store {store!r}; expected one of {sorted(LOGIN_DATA_FILES)}")
+    login_data_path = profile.user_data_dir / profile.dir_name / file_name
     if not login_data_path.is_file():
         return []
 
     with tempfile.TemporaryDirectory(prefix="portunus-chrome-") as tmp_dir:
-        tmp_copy = Path(tmp_dir) / "Login Data"
+        tmp_copy = Path(tmp_dir) / file_name
         shutil.copy2(login_data_path, tmp_copy)
 
         conn = sqlite3.connect(str(tmp_copy))
@@ -105,6 +151,19 @@ def _process_running(name: str) -> bool:
     except FileNotFoundError:
         return False
     return result.returncode == 0
+
+
+# Process names Chrome runs under: Linux Google Chrome and Chrome for Testing
+# both show as "chrome"; distro Chromium as "chromium"/"chromium-browser";
+# macOS as "Google Chrome".
+_CHROME_PROCESS_NAMES = ("chrome", "chromium", "chromium-browser", "Google Chrome")
+
+
+def chrome_running() -> bool:
+    """Best-effort: is any Chrome/Chromium process running for this user's
+    machine? Display only (the write-back preflight reports it); never a
+    gate on reading, since list_logins() always works on a copy."""
+    return any(_process_running(name) for name in _CHROME_PROCESS_NAMES)
 
 
 def classify_store(profile: ChromeProfile) -> str:

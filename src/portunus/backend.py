@@ -801,20 +801,13 @@ class ChromeBackend:
         self.user_data_dir = user_data_dir
 
     def access(self, sm_name: str, project: str = "") -> str:
-        # Can't naively str.split(":") -- an origin URL contains its own
-        # colons ("https://", an optional port). Profile names never
-        # contain ":", so split that off first; the username never contains
-        # ":" either, so split the remainder at its LAST colon to recover
-        # "<origin>:<username>" even when the origin itself has a port.
-        malformed = BackendError(
-            f"chrome backend: sm_name must be 'chrome:<profile>:<origin>:<username>', got {sm_name!r}"
-        )
-        if not sm_name.startswith("chrome:"):
-            raise malformed
-        profile_dir_name, _, remainder = sm_name[len("chrome:"):].partition(":")
-        origin, _, username = remainder.rpartition(":")
-        if not profile_dir_name or not origin or not username:
-            raise malformed
+        # One parser for this format, shared with chrome_writeback.plan(); it
+        # keeps a ported origin whole (see chrome_discovery.parse_chrome_ref).
+        try:
+            ref = chrome_discovery.parse_chrome_ref(sm_name)
+        except chrome_discovery.MalformedChromeRef as exc:
+            raise BackendError(f"chrome backend: {exc}") from exc
+        profile_dir_name, origin, username = ref.profile, ref.origin, ref.username
 
         profiles = chrome_discovery.discover_profiles(self.user_data_dir)
         profile = next((p for p in profiles if p.dir_name == profile_dir_name), None)
