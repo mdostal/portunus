@@ -136,6 +136,21 @@ def _open_password_manager(drv, chrome_bin, udd, extra):
     return chrome, conn
 
 
+def _clear_own_stale_lock(chrome, udd: Path) -> bool:
+    """Headless Chrome 158 on macOS leaves SingletonLock behind on every exit
+    (a crash on Browser.close, and even after a clean SIGTERM), which makes the
+    next driver-B run refuse with ProfileInUse. The harness owns this throwaway
+    profile, so it removes the lock, and only when it names the Chrome process
+    the harness started and that process has exited. The product never does."""
+    lock = udd / "SingletonLock"
+    if chrome.proc.poll() is None or not os.path.islink(lock):
+        return False
+    if not os.readlink(lock).endswith(f"-{chrome.proc.pid}"):
+        return False
+    os.unlink(lock)
+    return True
+
+
 def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
     from portunus import chrome_writeback, chrome_writeback_cdp as drv, chrome_writeback_update as upd
     from portunus.audit import AuditChain
@@ -157,11 +172,13 @@ def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
     finally:
         chrome.stop(conn)
         conn.close()
+    stale_locks = {"after_seed": _clear_own_stale_lock(chrome, udd), "seed_exit_code": chrome.proc.returncode}
 
     artifact = new_artifact(platform=f"{sys.platform}-{platform.machine()}", browser=browser)
     artifact["chrome_args"] = [a for a in extra]
     artifact["digests"] = {"old_sha256": sha256_hex(old), "new_sha256": sha256_hex(new)}
     artifact["seed"] = {"result": seed}
+    artifact["stale_singleton_lock"] = stale_locks
     if seed != "ok":
         return artifact, values
 
@@ -188,6 +205,12 @@ def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
         "holds_old_value": old in audit_text,
         "holds_new_value": new in audit_text,
     }
+
+    # The driver's own Chrome is not reachable from here; its lock names a PID
+    # the harness did not start, so it is only reported.
+    artifact["stale_singleton_lock"]["after_update_present"] = os.path.islink(udd / "SingletonLock")
+    if artifact["stale_singleton_lock"]["after_update_present"]:
+        os.unlink(udd / "SingletonLock")
 
     # 4. independent check through Chrome's own decrypt, hashed in the page
     chrome, conn = _open_password_manager(drv, chrome_bin, udd, extra)

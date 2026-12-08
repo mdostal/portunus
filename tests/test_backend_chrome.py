@@ -72,6 +72,28 @@ def test_chrome_backend_access_happy_path_macos(user_data_dir, monkeypatch):
     assert result == "fixture-password-123"
 
 
+@pytest.mark.parametrize("platform_name, key_fn", [("darwin", "macos_key"), ("linux", "linux_key")])
+def test_chrome_backend_wraps_a_key_fetch_failure_in_backend_error(user_data_dir, monkeypatch,
+                                                                  platform_name, key_fn):
+    """PANT-1427 live proof: with the login Keychain locked, macos_key() raised
+    ChromeCryptoError straight through access(), so write-back verify crashed
+    instead of reporting verify_failed."""
+    _write_login_data(
+        user_data_dir / "Default" / "Login Data",
+        [("https://example.com", "alice@example.com", b"v10" + b"x" * 16)],
+    )
+    monkeypatch.setattr(sys, "platform", platform_name)
+
+    def _locked(*_a, **_kw):
+        raise chrome_crypto.ChromeCryptoError("could not read the 'Chrome Safe Storage' Keychain item")
+
+    monkeypatch.setattr(chrome_crypto, key_fn, _locked)
+    backend = ChromeBackend(audit=AuditChain(), user_data_dir=user_data_dir)
+
+    with pytest.raises(BackendError, match="Chrome Safe Storage"):
+        backend.access("chrome:Default:https://example.com:alice@example.com")
+
+
 def test_chrome_backend_raises_specific_error_when_no_matching_login(user_data_dir, monkeypatch):
     _write_login_data(user_data_dir / "Default" / "Login Data", [])
     monkeypatch.setattr(sys, "platform", "darwin")
