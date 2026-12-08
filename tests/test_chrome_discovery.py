@@ -65,6 +65,34 @@ def test_discover_profiles_handles_profile_with_no_saved_logins_yet(user_data_di
     assert len(profiles) == 1
 
 
+def test_discover_profiles_falls_back_to_profile_dirs_when_info_cache_is_empty(user_data_dir):
+    """Headless Chrome (158, macOS) never writes profile.info_cache to Local State,
+    so a fresh test profile would be invisible (PANT-1427 live proof)."""
+    (user_data_dir / "Local State").write_text(json.dumps({"signin": {}}))
+    (user_data_dir / "Default").mkdir()
+    (user_data_dir / "Default" / "Login Data").write_bytes(b"")
+    (user_data_dir / "Profile 2").mkdir()
+    (user_data_dir / "Profile 2" / "Preferences").write_text("{}")
+    (user_data_dir / "Crowd Deny").mkdir()  # a component dir, not a profile
+    (user_data_dir / "Profile 3").mkdir()  # no Preferences / Login Data: not a profile yet
+
+    by_dir = {p.dir_name: p.display_name for p in discover_profiles(user_data_dir)}
+    assert by_dir == {"Default": "Default", "Profile 2": "Profile 2"}
+
+
+def test_discover_profiles_fallback_needs_local_state(user_data_dir):
+    (user_data_dir / "Default").mkdir()
+    (user_data_dir / "Default" / "Login Data").write_bytes(b"")
+    assert discover_profiles(user_data_dir) == []
+
+
+def test_discover_profiles_info_cache_wins_over_the_fallback(user_data_dir):
+    _write_local_state(user_data_dir, {"Profile 1": "Work"})
+    (user_data_dir / "Default").mkdir()
+    (user_data_dir / "Default" / "Login Data").write_bytes(b"")
+    assert [p.dir_name for p in discover_profiles(user_data_dir)] == ["Profile 1"]
+
+
 def test_list_logins_returns_origin_and_username_only(user_data_dir):
     profile_dir = user_data_dir / "Default"
     profile_dir.mkdir()

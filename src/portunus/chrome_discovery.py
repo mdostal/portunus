@@ -14,6 +14,7 @@ open against a file the real browser owns.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -83,6 +84,9 @@ def parse_chrome_ref(sm_name: str) -> ChromeRef:
     return ChromeRef(profile=profile, origin=origin, username=username)
 
 
+_PROFILE_DIR_RE = re.compile(r"^(Default|Profile \d+)$")
+
+
 def discover_profiles(user_data_dir: Path | None = None) -> List[ChromeProfile]:
     """List Chrome's profiles from Local State's profile.info_cache.
 
@@ -104,6 +108,16 @@ def discover_profiles(user_data_dir: Path | None = None) -> List[ChromeProfile]:
         return []
 
     info_cache = local_state.get("profile", {}).get("info_cache", {})
+    if not info_cache:
+        # Headless Chrome (seen on 158, macOS) never writes profile.info_cache,
+        # so a profile it created would be invisible. Fall back to Chrome's own
+        # profile directory names that already hold profile files.
+        info_cache = {
+            d.name: {"name": d.name}
+            for d in sorted(user_data_dir.iterdir())
+            if _PROFILE_DIR_RE.match(d.name)
+            and ((d / "Preferences").is_file() or (d / "Login Data").is_file())
+        }
     profiles = []
     for dir_name, info in info_cache.items():
         display_name = info.get("name", dir_name) if isinstance(info, dict) else dir_name
