@@ -6,6 +6,17 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Chrome write-back: `portunus browser update` delivers, verifies and audits (PANT-1426, #182 story 05).**
+  Without `--dry-run`, `portunus browser update <chrome-ref> --from <ref> --user-data-dir <test-profile>`
+  asks for consent (an interactive confirm, or `--yes`; Chrome itself applies an update without
+  asking), resolves `--from` once at the boundary, delivers it through the CDP test-profile
+  driver, then re-reads the row through `ChromeBackend` and compares SHA-256 digests in-process.
+  Only a match/no-match leaves; neither value is printed. Verify also requires exactly one
+  matching row in `Login Data`. Every outcome appends exactly one `chrome.writeback` audit entry
+  (`stored`, `dismissed`, `verify_failed` or `error`, plus the source ref name and the consent
+  given), never a value. A `verify_failed` names the store checked and the retry command.
+  `--also-update-chrome` on rotation runs is not built (operator decision Q4: standalone first).
+
 - **Chrome write-back plan: `portunus browser update --dry-run` (PANT-1423, #182 story 02).**
   Prints the metadata-only plan for setting a Chrome saved login's password from a Portunus
   reference: profile, origin, username, which store holds the row (profile and/or Google
