@@ -47,7 +47,7 @@ from .identity_token import (
     TokenRefresher,
     decode_claims as decode_identity_claims,
 )
-from . import bitwarden, browser_fill, chrome_discovery, chrome_writeback
+from . import bitwarden, browser_fill, chrome_discovery, chrome_writeback, chrome_writeback_update
 from .backend import (
     AWSSecretsManagerBackend, AzureKeyVaultBackend, BackendError, BitwardenBackend, ChromeBackend, KeychainBackend, DopplerBackend,
     GcloudBackend, InfisicalBackend, MockBackend, OAuthBackend, OnePasswordConnectBackend,
@@ -956,13 +956,14 @@ def cmd_browser_list(args) -> int:
 
 
 def cmd_browser_update(args) -> int:
-    """Plan writing a Portunus reference's value into a Chrome saved login.
+    """Set a Chrome saved login's password to a Portunus reference's value.
 
-    Story 02 (portunus-chrome-credential-writeback) ships the dry run only:
-    it prints chrome_writeback.plan() -- profile, origin, username, which
-    store holds the row, whether Chrome is running, and the driver -- and
-    never resolves --from. Registry lookups here read names and sm_names
-    only. Actual delivery (with a confirm or --yes) comes in later stories.
+    Runs chrome_writeback.plan() (metadata only). With --dry-run it prints the
+    plan and never resolves --from. Otherwise it asks for consent (an
+    interactive confirm, or --yes; Chrome itself does not ask before updating,
+    spike F1), then chrome_writeback_update.update() delivers the value through
+    Chrome's own password store, verifies it by SHA-256 read-back and appends
+    exactly one chrome.writeback audit entry. Neither value is ever printed.
     """
     registry = Registry()
     target = args.target
@@ -975,31 +976,72 @@ def cmd_browser_update(args) -> int:
             return _err(f"{target!r} is not a chrome reference (backend {ref.backend or 'default'!r})")
         target = ref.sm_name
 
-    if not args.dry_run:
-        return _err("browser update: only --dry-run is available so far; delivering the value into "
-                    "Chrome lands with the write-back driver (portunus#182). Nothing was changed.")
-
     user_data_dir = Path(args.user_data_dir).expanduser() if args.user_data_dir else None
     try:
         write_plan = chrome_writeback.plan(target, args.source, user_data_dir=user_data_dir)
     except chrome_writeback.WritebackError as exc:
         return _err(str(exc))
 
-    if args.json:
-        print(json.dumps({**write_plan.as_dict(), "dry_run": True}))
+    def describe(out) -> None:
+        print(f"  target:         {write_plan.target_ref}", file=out)
+        print(f"  from reference: {write_plan.source_ref}", file=out)
+        print(f"  profile:        {write_plan.profile}", file=out)
+        print(f"  origin:         {write_plan.origin}", file=out)
+        print(f"  username:       {write_plan.username}", file=out)
+        print(f"  store:          {', '.join(write_plan.stores)}", file=out)
+        if write_plan.account_store_match:
+            print("  note:           this login is in the Google-account store (Login Data For Account)", file=out)
+        print(f"  chrome running: {'yes' if write_plan.chrome_running else 'no'}", file=out)
+        print(f"  driver: {write_plan.driver}  -- {write_plan.driver_note}", file=out)
+
+    if args.dry_run:
+        if args.json:
+            print(json.dumps({**write_plan.as_dict(), "dry_run": True}))
+            return 0
+        print("chrome write-back plan (dry run, nothing written):")
+        describe(sys.stdout)
+        print("  (--from not resolved)")
         return 0
-    print("chrome write-back plan (dry run, nothing written):")
-    print(f"  target:         {write_plan.target_ref}")
-    print(f"  from reference: {write_plan.source_ref}  (not resolved)")
-    print(f"  profile:        {write_plan.profile}")
-    print(f"  origin:         {write_plan.origin}")
-    print(f"  username:       {write_plan.username}")
-    print(f"  store:          {', '.join(write_plan.stores)}")
-    if write_plan.account_store_match:
-        print("  note:           this login is in the Google-account store (Login Data For Account)")
-    print(f"  chrome running: {'yes' if write_plan.chrome_running else 'no'}")
-    print(f"  driver: {write_plan.driver}  -- {write_plan.driver_note}")
-    return 0
+
+    return _browser_update_deliver(args, write_plan, user_data_dir, describe)
+
+
+def _browser_update_deliver(args, write_plan, user_data_dir, describe) -> int:
+    """The non-dry-run half of `browser update`: consent, then deliver, verify
+    and audit through chrome_writeback_update. Kept out of cmd_browser_update
+    so the dry-run handler stays structurally unable to resolve anything."""
+    if not args.yes and not sys.stdin.isatty():
+        return _err("browser update: Chrome applies an update without asking, so Portunus asks instead -- "
+                    "re-run in a terminal to confirm, or pass --yes. Nothing was changed.")
+
+    def confirm(_plan) -> bool:
+        print("chrome write-back plan:", file=sys.stderr)
+        describe(sys.stderr)
+        return input("overwrite this saved password? [y/N] ").strip().lower() in ("y", "yes")
+
+    _registry, audit, _broker, resolver = _build()
+    try:
+        result = chrome_writeback_update.update(
+            resolver, write_plan, user_data_dir, audit,
+            yes=args.yes, confirm=confirm, target_name=args.target, binary=args.chrome,
+        )
+    except chrome_writeback.WritebackError as exc:
+        return _err(str(exc))
+
+    if args.json:
+        print(json.dumps(result.as_dict()))
+        return 0 if result.ok else 1
+    if result.ok:
+        print(f"updated Chrome saved login {result.target} from {result.source_ref}: verified "
+              f"(SHA-256 of Chrome's read-back matches; neither value printed)")
+        return 0
+    if result.result == chrome_writeback_update.RESULT_VERIFY_FAILED:
+        v = result.verify
+        return _err(f"browser update: verify_failed -- checked Chrome's {v.store} store ({v.store_file}), "
+                    f"{v.rows} matching row(s): {result.error}. Retry: {result.retry_command()}")
+    if result.result == chrome_writeback_update.RESULT_DISMISSED:
+        return _err("browser update: cancelled, nothing was written")
+    return _err(f"browser update: {result.audit_result.split(':from=')[0]}: {result.error}")
 
 
 def _fill_specs(raw_name: str, raw_fields) -> tuple:
@@ -4991,17 +5033,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     br_update = br_sub.add_parser(
         "update",
-        help="plan setting a Chrome saved login's password to a reference's value (--dry-run only for now)",
+        help="set a Chrome saved login's password (Portunus-owned test profiles) to a reference's value, "
+             "verified by digest",
     )
     br_update.add_argument("target", metavar="CHROME_REF",
                            help="registered chrome reference, or chrome:<profile>:<origin>:<username>")
     br_update.add_argument("--from", dest="source", required=True, metavar="REF",
-                           help="Portunus reference holding the new value (named only, never resolved here)")
+                           help="Portunus reference holding the new value (resolved only at the delivery boundary)")
     br_update.add_argument("--user-data-dir", default="",
                            help="Chrome profile root; a Portunus-owned test profile "
                                 "(default: Chrome's own, which has no write-back driver)")
     br_update.add_argument("--dry-run", action="store_true",
                            help="print the plan (metadata only) and write nothing")
+    br_update.add_argument("--yes", action="store_true",
+                           help="consent without the interactive confirm (recorded in the audit entry)")
+    br_update.add_argument("--chrome", default="",
+                           help="Chrome binary (default $PORTUNUS_CHROME_BINARY, else found on PATH)")
     br_update.add_argument("--json", action="store_true")
     br_update.set_defaults(func=cmd_browser_update)
 
