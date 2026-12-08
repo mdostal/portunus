@@ -1,7 +1,7 @@
 # Design discussion: Chrome saved-login write-back / rotate
 
 Status: **proposed. The Story 01 spike has landed (`spike-results.md`, Chrome for Testing 153 / Linux);
-it is still awaiting operator decisions (§6).** The spike invalidated one premise of this design: Chrome does
+the operator's §6 decisions were recorded on 2026-12-08 (§6, "Decided").** The spike invalidated one premise of this design: Chrome does
 not ask before updating a saved password (F1). The affected text below is marked
 **[spike]**. Stories 02-06 still say what they said; where a story's AC now conflicts with a finding,
 that is listed in `spike-results.md` and on PANT-1422. Nothing was silently rewritten.
@@ -166,11 +166,28 @@ self-distributed install the operator opts into. Flagged for operator sign-off (
 A: Out of scope (research-brief §2). There is no general API. Per-site automation is unbounded.
 Provider-specific adapters already exist in `rotation.py` for services that have APIs.
 
-unresolved_count: 5 (Q1-Q4 + new Q5 below). Of the research-brief §1c spike unknowns, 3 are resolved
+unresolved_count: 0 operator questions (Q1-Q5 decided 2026-12-08, see §6). Of the research-brief §1c spike unknowns, 3 are resolved
 for Chrome for Testing 153 / Linux. 1 is carried forward (account store, §1c.4). Chrome stable and
 macOS re-checks are open (see `spike-results.md`).
 
-## 6. Decisions needed from the operator before Stories 02+ start
+## 6. Operator decisions (decided 2026-12-08, PANT-1423)
+
+The operator chose the recommendation for every question below (comment on PANT-1423,
+2026-12-08, "go with the design-discussion §6 recommendations"):
+
+- **Q1 = (b)**: Portunus-owned test profiles (custom `--user-data-dir`) first. The operator's
+  real Chrome profiles are **out of scope for this epic**. Driver B (CDP) is the only driver built.
+- **Q2 = no extension in the daily browser.** Driver A (companion extension + native-messaging
+  host) is not built in this epic, so Story 03 does not apply.
+- **Q3 = drop** the CSV import fallback (driver C). It is not built.
+- **Q4 = standalone `portunus browser update` first.** `--also-update-chrome` on rotation runs is
+  a later story, not this epic.
+- **Q5 = Portunus-side consent**: an actual update requires an interactive confirm or an explicit
+  `--yes`, and the consent is recorded in the `chrome.writeback` audit entry.
+
+The questions as originally asked are kept below for the record.
+
+### Questions as asked (before Stories 02+ started)
 
 - **Q1. Target:** (a) the operator's real Chrome profiles, (b) Portunus-owned test profiles
   (custom `--user-data-dir`), or (c) both? (a) needs drivers A (extension + host). (b) needs
