@@ -13,6 +13,11 @@ responsibility on this path is narrower but still absolute: never echo the value
 the human or your own output after a successful store, never log it, never write it
 anywhere Portunus itself doesn't manage.
 
+**Always resolve through Portunus.** Never use raw `gcloud secrets`, `vercel env pull`,
+provider-dashboard environment dumps, or whole environment files to fetch a credential or work
+around a failed resolve. If a resolve fails, report the remediation Portunus returns (including
+`GcpReauthRequired`) to the human instead of bypassing Portunus.
+
 **Local-vault only.** This creates a secret in the local encrypted vault — it does not
 create anything in GCP Secret Manager or any other cloud provider. If the active backend
 is `gcloud`/`aws`, the store fails closed with a clear error rather than silently doing

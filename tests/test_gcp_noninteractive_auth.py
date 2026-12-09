@@ -136,6 +136,22 @@ def test_remediation_names_no_credential():
     assert "demo" in text and "me@example.com" in text
 
 
+def test_mcp_reauth_failure_passes_through_human_remediation(home, monkeypatch, gcloud_on_path):
+    from portunus import mcp_server
+
+    Registry().add("gcp-token", "gcp-token-sm", project="demo")
+    save_vault_bindings({"demo": VaultBinding("demo", account="me@example.com")})
+
+    def runner(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 1, "", REAUTH_STDERR)
+
+    monkeypatch.setattr("portunus.backend.subprocess.run", runner)
+    result = mcp_server.portunus_resolve_to_tempfile(name="gcp-token")
+
+    assert "gcloud auth login me@example.com --no-activate" in result["error"]
+    assert "portunus bindings set demo --credential-file" in result["error"]
+
+
 # --- health -------------------------------------------------------------------
 @pytest.fixture
 def gcp_health_home(home, monkeypatch):

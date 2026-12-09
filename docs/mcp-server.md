@@ -13,6 +13,28 @@ Portunus exposes a [Model Context Protocol](https://modelcontextprotocol.io/) (M
 
 This means an LLM context reading a tool result cannot inadvertently capture or relay a secret.
 
+## Agent rules: Portunus is the only credential path
+
+**Always resolve credentials through Portunus.** Never use raw `gcloud secrets`,
+`vercel env pull`, provider-dashboard environment dumps, or whole environment files to obtain a
+credential or work around a failed resolve. Use metadata search to identify one reference, then
+`portunus_resolve_exec` or `portunus_resolve_to_tempfile` to inject only that reference at the
+execution boundary. Never read a resolved tempfile into agent context.
+
+A failed resolve is not a reason to bypass Portunus. Report the remediation in its error to the
+human instead:
+
+- For a `state=requested` reference, a human must store the value with the named
+  `portunus drop <name> <sm_name> --stdin` command, then run
+  `portunus state <name> enabled`. The agent must not enable an empty placeholder or fetch the
+  value from a provider dashboard or environment dump.
+- For `GcpReauthRequired`, the error names the non-interactive binding fixes and, when needed,
+  the exact `gcloud auth login <account> --no-activate` human fallback. Report that text; do not
+  retry with raw `gcloud secrets` or switch accounts to work around it.
+
+The MCP server advertises these rules in its initialization `instructions`, and every bundled
+agent skill repeats them so CLI-only agents receive the same guidance.
+
 ## Starting the server
 
 ```sh
