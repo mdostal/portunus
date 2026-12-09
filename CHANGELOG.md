@@ -4,6 +4,25 @@ All notable changes to Portunus are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Exact-command secret consent (PANT-1792).** `portunus consent` binds a human-approved grant
+  to one exact invocation: caller, resolved executable identity (canonical path + SHA-256 of its
+  bytes), exact ordered argv with `{{secret:NAME}}` placeholders intact, canonical working
+  directory, runtime identity (host, uid, interpreter) and the exact secret references.
+  `consent request` prints a value-free preview; `consent approve`/`deny` are human-only (agent
+  markers refused, enrolled TOTP factor required); `consent exec` rebuilds the binding from the
+  actual environment, requires an exact match, rechecks lifecycle/roles policy per reference,
+  consumes the grant and substitutes values only into the exec'd child's argv. Scopes: `once`
+  (atomic single-use — of concurrent attempts exactly one delivers), `task` (repeats until
+  `consent end-task`), `persistent` (until revoked or permanently invalidated by an executable
+  or runtime identity change). Wildcard arguments and opaque shell evaluation (`sh -c`) are
+  refused. `list`/`show`/`revoke` round out the surface. A consent proof satisfies a gated
+  reference's approval gate only through `consent exec`; the classic name-scoped approval token
+  is neither consulted nor consumed there, and every pre-existing path is byte-identical without
+  a proof. Previews, grant records and the audit chain never hold a resolved value (AST-level
+  structural test included). CLI-only: no MCP tool or UI surface yet.
+
 ## [0.35.0] - 2026-12-08
 
 Closes the Chrome credential write-back epic (#182). Only the CDP test-profile driver exists;

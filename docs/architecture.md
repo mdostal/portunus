@@ -1014,6 +1014,63 @@ the corrected chain against a real Chromium browser context — a real `cookies(
 (01/02/04 done-elsewhere per its 2026-08-19 note; 03/05 shipped here, re-scoped against current
 code rather than resurrecting the old branches' own now-superseded designs).
 
+## 22. Exact-command secret consent (PANT-1792)
+
+The approval gate (§3) and approval windows (`approval.py`, GH #251) are scoped to a **reference
+name**: while an approval is live, any matching resolve passes. `command_consent.py` adds the
+narrower grant from the Infinitary-patterns design (pantheon-v2
+`docs/research/2026-12-02/infinitary-patterns-design.md`, "Portunus — approve secret use for an
+exact command"): a human approves **one exact invocation**, enforced at the execution boundary.
+No Infinitary package, service or runtime is involved — it is built entirely on Portunus's own
+components.
+
+**The binding is the grant.** Each `CommandGrant` carries an immutable `CommandBinding`: caller
+(`approval.requester_name`), resolved executable identity (canonical path + SHA-256 of its
+bytes), the exact ordered argv with `{{secret:NAME}}` placeholders intact, the canonical working
+directory, the runtime identity (`host:uid:interpreter`) and the exact sorted set of secret
+references. `consent exec` rebuilds the binding from the ACTUAL environment and requires an
+exact match — changed arguments, executable, directory, runtime, caller or references all mean
+fresh consent. Wildcard arguments and opaque shell evaluation (a shell with `-c`) are refused
+outright: what the human reviewed must be exactly what runs. The exec uses the canonical path
+that was hashed, not whatever `argv[0]` resolves to at delivery time.
+
+**Scopes and atomic consumption.** `once` (default) is claimed under the store's `flock` —
+re-read, re-verify, mark consumed — so of N concurrent attempts exactly one delivers; a failed
+delivery does not restore it. `task` permits repeated exact matches while the ambient
+`DOSTAL_TASK` names the grant's task, until `consent end-task` revokes every grant bound to it.
+`persistent` permits exact matches until revoked or **invalidated permanently** by an identity
+change: when the executable's bytes or the runtime differ under the same path/caller/references,
+the grant is marked `invalidated` and restoring the old binary does not resurrect it. When
+several grants match, the narrowest scope wins (once before task before persistent). Grants
+live in `PORTUNUS_HOME/command-grants/<id>.json` (0600, dir 0700); every mutation wraps
+load→mutate→save in one `flock_path` acquisition, the discipline `views.py` established.
+
+**One chokepoint, unchanged.** `Broker.check_injectable()` gains an optional duck-typed
+`command_grant` (a frozen `ConsentProof`: grant id, scope, refs, expiry — `covers()`/`live()`):
+when present it is the ONLY authority for the approval gate, and the classic name-scoped token
+is neither consulted nor consumed. Lifecycle guard and `roles.evaluate()` apply exactly as
+before, rechecked per reference immediately before delivery. `Resolver.resolve_exec()` threads
+the proof to every placeholder's gate check; with no proof (every pre-PANT-1792 caller) both
+paths are byte-identical. A consent proof never satisfies plain `resolve` — the full binding is
+only verified at the consent boundary, so a gated reference cannot be exec'd around it.
+
+**Value-free by construction.** The preview, grant records and audit chain hold placeholders,
+names, hashes and grant ids — never a resolved value. `command_consent.py` structurally never
+fetches a value (an AST test proves it calls no `.access()`/`_substitute()`/`resolve_call()`);
+its one value handoff is `Resolver.resolve_exec()`, whose only sink is the exec'd child's argv.
+Audit actions: `consent_request`, `consent_approve`, `consent_deny`, `consent_exec`
+(`ok grant:<id> scope:<scope>` / `denied:<reason>`), `consent_revoke`, `consent_end_task`,
+`consent_invalidated` — with actor and task. The audit records delivery INTO the boundary; with
+the default runner `os.execvp` replaces the process, so the child's own outcome is not
+observable here.
+
+**Human-only approval, same factor.** `consent request`/`exec` are the agent's side;
+`consent approve`/`deny` refuse agent markers and require the enrolled TOTP factor, exactly like
+`approve` (GH #251). Approving never recomputes the binding from the approver's environment —
+the human approves precisely what the requester's environment produced. CLI-only today: no MCP
+tool or UI surface ships with this epic (a card/dialog approval surface is natural follow-up
+work, deliberately not assumed here).
+
 ## See also
 
 - [README.md](https://github.com/mdostal/portunus#readme) — component model table, install/usage, MCP tool reference
