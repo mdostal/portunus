@@ -127,6 +127,20 @@ the non-interactive fixes (2a, 2b, 2c above) next to the one-off `gcloud auth lo
 impersonation or credential file, `backend:gcp` stays `ok` and adds a note that this identity
 can expire.
 
+### Fallback keep-alive for bindings that cannot go keyless
+
+Prefer 2a, 2b, or 2c. A binding that still pins a human user account (`account` set, no
+`wif_audience`, no `credential_file`) is probed with `gcloud auth print-access-token --account
+<acct>` (short timeout; the token is discarded) from `portunus health`, `portunus auth status`,
+and before a resolve. The result is cached for about a minute so resolve does not probe on
+every call.
+
+When the probe sees reauth, Portunus opens **one** prompt per account on the existing desktop
+surfaces (osascript / kdialog / zenity) asking the human to run `gcloud auth login <acct>
+--no-activate`. A second resolve while that prompt is open does not open another. The agent
+gets `waiting on human reauth for <acct>`, never a silent failure. `portunus health` lists each
+such account as `ok` or `reauth-needed`, with `last ok at`.
+
 ## Per-command `--account`: never change the active account
 
 Every Portunus GCP call for a bound project passes `--account=` (and

@@ -213,8 +213,7 @@ def test_gcp_probe_uses_versions_describe_not_access(gcp_home):
     runner = _Runner()
     result = health_mod.run_health(runner=runner)
     assert result["status"] == "ok", result
-    assert len(runner.calls) == 1
-    cmd = runner.calls[0]
+    cmd = next(c for c in runner.calls if "versions" in c)
     assert cmd[:2] == ["gcloud", "--account=me@example.com"]
     assert ["secrets", "versions", "describe", "latest"] == cmd[2:6]
     assert "access" not in cmd

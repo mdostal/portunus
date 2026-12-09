@@ -410,12 +410,22 @@ class GcloudBackend:
             )
         return BackendError(detail)
 
+    def _guard_user_account(self, binding, project: str) -> None:
+        from .user_reauth import guard_user_account, uses_user_account
+        if not uses_user_account(binding):
+            return
+        guard_user_account(
+            binding.account, runner=self.runner, timeout=min(8, self.timeout),
+            project=project, binding=binding,
+        )
+
     def access(self, sm_name: str, project: str = "") -> str:
         if shutil.which("gcloud") is None:
             raise BackendError("gcloud CLI not found on PATH")
         effective_project = project or self.project
         provider = self._credential_provider_for(effective_project)
         binding = self.bindings.get(effective_project)
+        self._guard_user_account(binding, effective_project)
         with self._access_token_file(provider) as token_file:
             flags, env = self._identity(binding, token_file)
             cmd = ["gcloud", *flags]
@@ -441,6 +451,7 @@ class GcloudBackend:
         effective_project = project or self.project
         provider = self._credential_provider_for(effective_project)
         binding = self.bindings.get(effective_project)
+        self._guard_user_account(binding, effective_project)
         with self._access_token_file(provider) as token_file:
             flags, env = self._identity(binding, token_file)
             cmd = ["gcloud", *flags]
