@@ -271,3 +271,32 @@ def test_text_output_lists_every_check(healthy, capsys):
     assert rc == 0
     assert out.startswith("portunus health: OK")
     assert "audit_chain" in out
+
+
+def test_unpinned_gcp_binding_warns(healthy, capsys):
+    save_vault_bindings({
+        "ffe-cicd": VaultBinding("ffe-cicd"),
+        "local-proj": VaultBinding("local-proj", backend="local"),
+    })
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    assert result["status"] == "ok"
+    check = _check(result, "bindings:gcp-pinning")
+    assert check["ok"] is True
+    assert check.get("warning") is True
+    assert "ffe-cicd" in check["detail"]
+    assert "local-proj" not in check["detail"]
+    assert "single mutable active account" in check["detail"]
+
+
+def test_pinned_gcp_bindings_have_no_pinning_warning(healthy, tmp_path, capsys):
+    key = tmp_path / "sa.json"
+    key.write_text("{}")
+    save_vault_bindings({
+        "proj-acct": VaultBinding("proj-acct", account="me@example.com"),
+        "proj-wif": VaultBinding("proj-wif", wif_audience="//iam.googleapis.com/p"),
+        "proj-file": VaultBinding("proj-file", credential_file=str(key)),
+    })
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    assert all(c["name"] != "bindings:gcp-pinning" for c in result["checks"])

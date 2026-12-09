@@ -260,3 +260,17 @@ def test_auth_status_ambient_binding_is_unchecked_not_a_strict_failure(home, mon
     out = json.loads(capsys.readouterr().out)
     assert rc == 0
     assert out["demo"]["mode"] == "ambient" and out["demo"]["state"] == "unchecked"
+    assert "single mutable active account" in out["demo"]["warning"]
+
+
+def test_auth_status_warns_in_text_on_unpinned_gcp_binding(home, monkeypatch, capsys):
+    from portunus.backend import VaultBinding, save_vault_bindings
+
+    save_vault_bindings({"ffe-cicd": VaultBinding("ffe-cicd")})
+    monkeypatch.setattr("portunus.cli.shutil.which", lambda name: None)
+    rc = main(["auth", "status"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "WARN: unpinned" in out
+    assert "single mutable active account" in out
+    assert "portunus bindings set ffe-cicd --account" in out

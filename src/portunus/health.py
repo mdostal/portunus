@@ -267,6 +267,17 @@ def _check_bindings(report: _Report, base: Path) -> Dict[str, VaultBinding]:
         report.add("bindings", False, f"{source.name} does not parse: {exc}")
         return {}
     report.add("bindings", True, f"{len(bindings)} project bindings")
+    unpinned = sorted(
+        proj for proj, b in bindings.items()
+        if b.backend == "gcp" and not (b.account or b.wif_audience or b.credential_file)
+    )
+    if unpinned:
+        report.warn(
+            "bindings:gcp-pinning",
+            f"unpinned GCP binding(s): {', '.join(unpinned)} -- depends on gcloud's "
+            "single mutable active account; pin with `portunus bindings set <project> "
+            "--account <acct>` (or --wif-audience / --credential-file)",
+        )
     return bindings
 
 
