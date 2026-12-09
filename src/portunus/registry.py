@@ -377,6 +377,11 @@ class Registry:
         revoked, so a placeholder can never accidentally become injectable
         on its own.
         """
+        if not sm_name:
+            # Key the placeholder to its own name, so the audit `denied-requested`
+            # entries that result from agents trying to resolve it are correlateable
+            # back to this reference (see requests.py).
+            sm_name = name
         with self._locked():
             ref = Reference(
                 name=name, sm_name=sm_name, state="requested", org=org,

@@ -95,6 +95,7 @@ from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInject
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
 from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .requests import format_age, request_states
 from .resolver import NotTotp, Resolver, UnknownReference
 from .vault_transfer import build_bundle, import_bundle, verify_access, write_bundle
 
@@ -2123,6 +2124,60 @@ def cmd_state(args) -> int:
     except KeyError:
         return _err(f"unknown reference: {args.name}")
     print(f"{args.name}: state={args.state}")
+    return 0
+
+
+def cmd_requests(args) -> int:
+    """List every `state=requested` reference with its ask count and age --
+    the refs agents have asked a human to add but nobody has fulfilled yet.
+    Metadata only, never a value."""
+    registry, audit, _broker, _resolver = _build()
+    states = request_states([r for r in registry if r.state == "requested"],
+                            audit.entries())
+    if args.json:
+        print(json.dumps(states))
+        return 0
+    if not states:
+        print("no requested references")
+        return 0
+    for s in states:
+        age = ""
+        if s["first_ts"] is not None:
+            age = f", {format_age(s['first_ts'])} old"
+        who = f", last by {s['last_actor']}" if s["last_actor"] else ""
+        print(f"  {{{{secret:{s['name']}}}}}  ->  {s['sm_name']}  "
+              f"(asked {s['ask_count']}x{age}{who})")
+        print(f"    fill:  portunus requests fill {s['name']}")
+    return 0
+
+
+def cmd_requests_fill(args) -> int:
+    """Fulfill one `state=requested` reference by routing the human through
+    `portunus prompt` -- the value never enters the agent's context, lands in
+    the vault, and the reference is promoted to `enabled`. """
+    registry, audit, broker, resolver = _build()
+    ref = registry.get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    if ref.state != "requested":
+        return _err(f"{args.name} is {ref.state}, not requested -- nothing to fill")
+    req = prompt_mod.PromptRequest(
+        name=ref.name, sm_name=ref.sm_name or ref.name, scope=ref.scope,
+        kind=ref.kind or "password", org=ref.org, provider=ref.provider,
+        project=ref.project, env=ref.env, tags=dict(ref.tags),
+        description=ref.description, purpose=ref.purpose, group=ref.group,
+        repo=ref.repo, enable=True, gate=args.gate, confirm=False,
+        secret_type=ref.secret_type or "",
+    )
+    result = prompt_mod.run_prompt(
+        req, registry, broker, resolver.backend, surface=args.surface,
+        open_ui=_open_ui, timeout=args.timeout, cli=True,
+    )
+    print(json.dumps(result))
+    if "error" in result:
+        return 1
+    if result.get("cancelled"):
+        return 2
     return 0
 
 
@@ -5342,6 +5397,20 @@ def build_parser() -> argparse.ArgumentParser:
     stat = sub.add_parser("status", help="show a reference's state + gate")
     stat.add_argument("name")
     stat.set_defaults(func=cmd_status)
+
+    rq = sub.add_parser("requests", help="list requested references and fulfill them")
+    rqsub = rq.add_subparsers(dest="requests_action", required=True)
+    rq_list = rqsub.add_parser("list", help="list state=requested references with ask count and age")
+    rq_list.add_argument("--json", action="store_true", help="print JSON")
+    rq_list.set_defaults(func=cmd_requests)
+    rq_fill = rqsub.add_parser("fill", help="fulfill a requested reference via `portunus prompt`")
+    rq_fill.add_argument("name")
+    rq_fill.add_argument("--surface", default="auto",
+                         help="prompt surface (auto picks; see `portunus prompt --help`)")
+    rq_fill.add_argument("--gate", action="store_true",
+                         help="require approval before the reference resolves")
+    rq_fill.add_argument("--timeout", type=int, default=300)
+    rq_fill.set_defaults(func=cmd_requests_fill)
 
     au = sub.add_parser("audit", help="view the tamper-evident access log")
     au.add_argument("n", nargs="?", type=int, default=None,
