@@ -22,6 +22,7 @@ import json
 import os
 import time
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
 
@@ -35,7 +36,10 @@ class AuditChain:
         base = home()
         self.path = Path(path) if path else base / "audit.log"
         self.clock_path = Path(clock_path) if clock_path else base / ".clock"
-        self.lock_path = self.clock_path.with_suffix(".lock")
+        # Key the lock off the audit log's directory (`.clock.lock` in the
+        # default home) so two writers sharing one audit.log with different
+        # clock_path files still serialize against the same lock.
+        self.lock_path = self.path.parent / ".clock.lock"
         if not self.path.exists():
             self.path.touch()
             os.chmod(self.path, 0o600)
@@ -150,6 +154,57 @@ class AuditChain:
         """Return True iff the hash chain is intact."""
         return self.check()["ok"]
 
+    def _archive_path(self) -> Path:
+        stamp = datetime.fromtimestamp(_now(), tz=timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        base_name = f"{self.path.name}.archived.{stamp}"
+        candidate = self.path.parent / base_name
+        suffix = 1
+        while candidate.exists():
+            candidate = self.path.parent / f"{base_name}.{suffix}"
+            suffix += 1
+        return candidate
+
+    def reseal(self, reason: str = "", actor: Optional[str] = None,
+               task: Optional[str] = None) -> dict:
+        """Archive the existing audit log without rewriting it in place, start
+        a fresh chain anchored to the old log's tail hash, and record a
+        ``reseal`` entry. Sequence numbers continue monotonically so approval
+        TTLs and ``.clock`` stay consistent."""
+        actor = actor or os.environ.get("DOSTAL_AGENT") or os.environ.get("USER", "unknown")
+        task = task if task is not None else os.environ.get("DOSTAL_TASK", "")
+        with self._locked():
+            max_seq, old_tail = self._scan()
+            old_entries = len(_parse_lines(self.path))
+            archive = self._archive_path()
+            if self.path.exists():
+                os.replace(self.path, archive)
+                os.chmod(archive, 0o600)
+            else:
+                archive.touch()
+                os.chmod(archive, 0o600)
+            self.path.touch()
+            os.chmod(self.path, 0o600)
+
+            seq = self._tick(max_seq)
+            parts = [f"archived={archive.name}", f"old_tail={old_tail}", f"old_entries={old_entries}"]
+            if reason:
+                parts.append(f"reason={reason}")
+            result_text = ";".join(parts)
+            body = _body({"seq": seq, "ts": int(_now()), "actor": actor, "task": task,
+                          "action": "reseal", "secret": self.path.name, "result": result_text,
+                          "prev": old_tail})
+            digest = hashlib.sha256((old_tail + body).encode()).hexdigest()
+            entry = json.loads(body)
+            entry["h"] = digest
+            with self.path.open("a") as fh:
+                fh.write(json.dumps(entry, separators=(",", ":"), sort_keys=False) + "\n")
+        return {
+            "entry": entry,
+            "archive": str(archive),
+            "old_tail": old_tail,
+            "old_entries": old_entries,
+        }
+
 
 _CHAIN_FIELDS = ("seq", "actor", "task", "action", "secret", "result", "prev")
 # Hashed in this order when present. ``ts`` is absent on entries written
@@ -228,6 +283,11 @@ def check_lines(lines: Iterable[_Line]) -> dict:
     for n, entry, err in lines:
         if entry is None:
             return {"ok": False, "entries": count, "line": n, "reason": err}
+        # A resealed log begins with a `reseal` entry whose `prev` anchors it
+        # to the archived log's tail hash rather than "genesis".
+        if (count == 0 and entry.get("action") == "reseal"
+                and isinstance(entry.get("prev"), str) and entry["prev"]):
+            prev = entry["prev"]
         problem = _entry_problem(entry, prev)
         if problem:
             return {"ok": False, "entries": count, "line": n, "reason": problem}

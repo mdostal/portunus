@@ -2159,6 +2159,22 @@ def _untimed_note(untimed: int) -> None:
 
 
 def cmd_audit(args) -> int:
+    if args.n == "reseal":
+        audit = AuditChain()
+        info = audit.reseal(reason=getattr(args, "reason", ""))
+        if args.json:
+            print(json.dumps(info, indent=2))
+            return 0
+        e = info["entry"]
+        print(f"archived old log ({info['old_entries']} entries) -> {info['archive']}")
+        print(f"resealed audit chain at seq {e['seq']} (anchored to {info['old_tail']})")
+        return 0
+    n_limit = None
+    if args.n is not None:
+        try:
+            n_limit = int(args.n)
+        except ValueError:
+            return _err(f"invalid audit argument {args.n!r}: expected an integer count or 'reseal'")
     try:
         since, until = _window_args(args)
     except ValueError as exc:
@@ -2178,8 +2194,8 @@ def cmd_audit(args) -> int:
     entries, untimed = diagnose_mod.in_window(entries, since, until)
     # A window bounds the query on its own; the default tail of 25 only
     # applies when no window was given or n was passed explicitly.
-    if args.n is not None or (since is None and until is None):
-        entries = entries[-(args.n if args.n is not None else 25):]
+    if n_limit is not None or (since is None and until is None):
+        entries = entries[-(n_limit if n_limit is not None else 25):]
     if args.json:
         print(json.dumps(entries, indent=2))
         return 0
@@ -5344,9 +5360,12 @@ def build_parser() -> argparse.ArgumentParser:
     stat.set_defaults(func=cmd_status)
 
     au = sub.add_parser("audit", help="view the tamper-evident access log")
-    au.add_argument("n", nargs="?", type=int, default=None,
+    au.add_argument("n", nargs="?", default=None,
                     help="show the last n matching entries (default 25; all of them "
-                         "inside a --since/--until window)")
+                         "inside a --since/--until window), or 'reseal' to archive "
+                         "and reseal a broken chain")
+    au.add_argument("--reason", default="",
+                    help="reason recorded in the reseal entry (with 'audit reseal')")
     au.add_argument("--json", action="store_true", help="machine-readable output (UI consumer)")
     au.add_argument("--secret", default="", help="filter to one SM name (metadata only, never a value)")
     au.add_argument("--since", default="",
