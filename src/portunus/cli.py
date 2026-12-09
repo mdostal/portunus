@@ -1880,7 +1880,8 @@ def _parse_ttl(raw: str):
     raise ValueError(f"invalid --ttl {raw!r}: use a tick count (3) or a duration (90s, 30m, 2h, 1d)")
 
 
-def _refuse_agent_approval(broker, name: str, what: str) -> Optional[int]:
+def _refuse_agent_approval(broker, name: str, what: str,
+                           ask: str = "portunus request-approval") -> Optional[int]:
     """An agent may ask for an approval but never grant one (GH #251)."""
     from . import approval as approval_mod
 
@@ -1893,7 +1894,7 @@ def _refuse_agent_approval(broker, name: str, what: str) -> Optional[int]:
                         f"marker:{marker}")
     return _err(f"refused: {what} looks like it is running inside an agent ({marker} is "
                 "set). An agent cannot approve its own access. Ask for it with "
-                "`portunus request-approval` and let the human approve.")
+                f"`{ask}` and let the human approve.")
 
 
 def _read_factor_code(args, prompt_text: str = "authenticator code: ") -> str:
@@ -2102,6 +2103,153 @@ def cmd_request_approval(args) -> int:
     if out.get("error"):
         return 1
     return 0 if out.get("approved") or out.get("pending") else 1
+
+
+def cmd_consent(args) -> int:
+    """Exact-command secret consent (PANT-1792): a grant bound to caller,
+    executable identity, exact argv, directory, runtime and secret refs.
+    request/exec are the agent's side; approve/deny are the human's (an
+    agent marker is refused, same as `approve`). Every output is value-free:
+    previews and records keep {{secret:NAME}} placeholders intact."""
+    from . import approval as approval_mod
+    from . import command_consent as cc
+
+    action = args.consent_action
+    registry, audit, broker, resolver = _build()
+
+    if action == "request":
+        try:
+            binding = cc.build_binding(args.exec_argv)
+            for name in binding.refs:
+                if registry.get(name) is None:
+                    return _err(f"unknown reference: {name}")
+            ttl = cc.parse_duration(args.ttl) if args.ttl else None
+            grant = cc.create_request(binding, scope=args.scope,
+                                      task=args.task or cc.current_task(),
+                                      purpose=args.purpose or "", ttl_seconds=ttl)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        audit.append("consent_request", cc.secret_label(binding.refs, registry),
+                     f"requested:{grant.id} scope:{grant.scope} caller:{binding.caller}")
+        p = cc.preview(binding, grant.scope, grant.task, grant.purpose,
+                       grant.expires_at, status="pending")
+        if args.json:
+            print(json.dumps({"pending": True, "grant_id": grant.id, "preview": p,
+                              "ask_human_to_run": f"portunus consent approve {grant.id}",
+                              "expires_in_seconds": cc.REQUEST_TTL}, indent=2))
+        else:
+            print(cc.format_preview(p))
+            print(f"\npending grant {grant.id} -- a human approves with:")
+            print(f"  portunus consent approve {grant.id}")
+        return 0
+
+    if action in ("approve", "deny"):
+        refused = _refuse_agent_approval(broker, "", f"consent-{action}",
+                                         ask="portunus consent request --exec ...")
+        if refused is not None:
+            return refused
+        factor = ""
+        if action == "approve" and approval_mod.factor_enrolled():
+            code = _read_factor_code(args)
+            if not code or not approval_mod.verify_code(code):
+                audit.append("consent_approve", "-", "refused:bad-code channel:cli")
+                return _err("refused: the authenticator code did not match (pass --code "
+                            "or type it when asked)")
+            factor = "totp"
+        approver = os.environ.get("USER") or "unknown"
+        try:
+            grant = cc.decide(args.grant_id, "active" if action == "approve" else "denied",
+                              approver=approver, channel="cli", factor=factor)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        audit.append(f"consent_{action}", cc.secret_label(grant.binding.refs, registry),
+                     f"{action}:{grant.id} approver:{approver} scope:{grant.scope}"
+                     + (f" factor:{factor}" if factor else ""))
+        if action == "deny":
+            print(f"denied grant {grant.id}")
+            return 0
+        window = (f"until {datetime.fromtimestamp(grant.expires_at, timezone.utc):%Y-%m-%d %H:%M} UTC"
+                  if grant.expires_at else "no wall-clock expiry")
+        print(f"approved grant {grant.id}: {grant.scope} scope, {window}")
+        print(cc.format_preview(cc.preview(grant.binding, grant.scope, grant.task,
+                                           grant.purpose, grant.expires_at)))
+        return 0
+
+    if action == "exec":
+        try:
+            cc.consent_exec(resolver, broker, args.exec_argv)  # execs; does not return
+            return 0
+        except cc.ConsentRequired as exc:
+            print(f"portunus: {exc}", file=sys.stderr)
+            if exc.preview:
+                print(cc.format_preview(exc.preview), file=sys.stderr)
+            print("request consent with: portunus consent request --exec ...",
+                  file=sys.stderr)
+            return 1
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        except UnknownReference as exc:
+            return _err(f"unknown reference {{{{secret:{exc.args[0]}}}}}")
+        except (NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
+            return _err(str(exc))
+
+    if action == "list":
+        grants = cc.list_grants(status=args.status or "")
+        if args.json:
+            print(json.dumps([g.to_dict() for g in grants], indent=2))
+            return 0
+        if not grants:
+            print("no consent grants")
+            return 0
+        for g in grants:
+            box = g.status
+            if g.expires_at and g.status in ("pending", "active"):
+                left = max(0, int(g.expires_at - time.time()))
+                box += f" ({left // 60}m left)"
+            print(f"{g.id}  {g.scope:<10} {box:<22} {g.binding.caller}  "
+                  f"{os.path.basename(g.binding.exe_path)}  "
+                  f"{','.join(g.binding.refs)}  uses:{g.uses}")
+        return 0
+
+    if action == "show":
+        try:
+            grant = cc.load_grant(args.grant_id)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        p = cc.preview(grant.binding, grant.scope, grant.task, grant.purpose,
+                       grant.expires_at, status=grant.status)
+        p.update(grant_id=grant.id, approver=grant.approver, channel=grant.channel,
+                 uses=grant.uses, created_at=grant.created_at, decided_at=grant.decided_at)
+        if args.json:
+            print(json.dumps(p, indent=2))
+        else:
+            print(cc.format_preview(p))
+            print(f"grant:      {grant.id} ({grant.status})")
+            if grant.approver:
+                print(f"approver:   {grant.approver} via {grant.channel}")
+            print(f"uses:       {grant.uses}")
+        return 0
+
+    if action == "revoke":
+        try:
+            grant = cc.revoke(args.grant_id)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        audit.append("consent_revoke", cc.secret_label(grant.binding.refs, registry),
+                     f"revoked:{grant.id}")
+        print(f"revoked grant {grant.id}")
+        return 0
+
+    # end-task
+    try:
+        revoked = cc.end_task(args.task)
+    except cc.ConsentError as exc:
+        return _err(str(exc))
+    for g in revoked:
+        audit.append("consent_end_task", cc.secret_label(g.binding.refs, registry),
+                     f"revoked:{g.id} task:{args.task}")
+    print(f"task {args.task}: revoked {len(revoked)} grant(s)")
+    return 0
 
 
 def cmd_grant(args) -> int:
@@ -5408,6 +5556,59 @@ def build_parser() -> argparse.ArgumentParser:
     rqa.add_argument("--request", metavar="ID", help="complete a pending t3 request")
     rqa.add_argument("--code-file", help="the file the T3 Code card returned")
     rqa.set_defaults(func=cmd_request_approval)
+
+    cs = sub.add_parser(
+        "consent",
+        help="exact-command secret consent: a human approves ONE exact invocation "
+             "(caller, executable, argv, directory, runtime, secret refs)",
+    )
+    cs_sub = cs.add_subparsers(dest="consent_action", required=True)
+    cs_req = cs_sub.add_parser(
+        "request", help="ask a human to approve one exact command (value-free preview)",
+    )
+    cs_req.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER, required=True,
+                        help="the exact command: --exec cmd args... {{secret:NAME}}")
+    cs_req.add_argument("--scope", choices=("once", "task", "persistent"), default="once",
+                        help="once: one delivery; task: repeats until the task ends; "
+                             "persistent: until revoked or an identity change")
+    cs_req.add_argument("--task", default="",
+                        help="task id for task scope (default: DOSTAL_TASK)")
+    cs_req.add_argument("--ttl", default="",
+                        help="use window after approval: 90s, 30m, 2h, 1d (once defaults "
+                             "to 10m; task/persistent default to no expiry)")
+    cs_req.add_argument("--purpose", default="", help="what the command is for (shown to the human)")
+    cs_req.add_argument("--json", action="store_true", help="machine-readable output")
+    cs_req.set_defaults(func=cmd_consent)
+    cs_ap = cs_sub.add_parser("approve", help="human: approve a pending exact-command grant")
+    cs_ap.add_argument("grant_id")
+    cs_ap.add_argument("--code", help="authenticator code (asked for when omitted)")
+    cs_ap.set_defaults(func=cmd_consent)
+    cs_dn = cs_sub.add_parser("deny", help="human: deny a pending exact-command grant")
+    cs_dn.add_argument("grant_id")
+    cs_dn.set_defaults(func=cmd_consent)
+    cs_ex = cs_sub.add_parser(
+        "exec", help="run the approved exact command; values enter only the child's argv",
+    )
+    cs_ex.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER, required=True,
+                       help="the exact approved command: --exec cmd args... {{secret:NAME}}")
+    cs_ex.set_defaults(func=cmd_consent)
+    cs_ls = cs_sub.add_parser("list", help="list consent grants (metadata only, never values)")
+    cs_ls.add_argument("--status", default="",
+                       choices=("", "pending", "active", "consumed", "revoked", "expired",
+                                "invalidated", "denied"),
+                       help="only grants in this status")
+    cs_ls.add_argument("--json", action="store_true", help="machine-readable output")
+    cs_ls.set_defaults(func=cmd_consent)
+    cs_sh = cs_sub.add_parser("show", help="one grant's value-free binding and state")
+    cs_sh.add_argument("grant_id")
+    cs_sh.add_argument("--json", action="store_true", help="machine-readable output")
+    cs_sh.set_defaults(func=cmd_consent)
+    cs_rv = cs_sub.add_parser("revoke", help="revoke a pending or active grant")
+    cs_rv.add_argument("grant_id")
+    cs_rv.set_defaults(func=cmd_consent)
+    cs_et = cs_sub.add_parser("end-task", help="the task ended: revoke every grant bound to it")
+    cs_et.add_argument("task")
+    cs_et.set_defaults(func=cmd_consent)
 
     gr = sub.add_parser(
         "grant", help="record an access widening in the audit log only (makes no IAM change)",

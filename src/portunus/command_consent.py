@@ -150,11 +150,13 @@ def resolve_executable(argv0: str, cwd: str,
         candidate = Path(argv0)
         if not candidate.is_absolute():
             candidate = Path(cwd) / candidate
+        if not candidate.exists():
+            raise ConsentError(f"executable not found: {argv0!r}")
         found = str(candidate)
     else:
         found = shutil.which(argv0, path=env.get("PATH")) or ""
-    if not found:
-        raise ConsentError(f"executable not found: {argv0!r}")
+        if not found:
+            raise ConsentError(f"executable not found: {argv0!r}")
     resolved = os.path.realpath(found)
     if not os.path.isfile(resolved):
         raise ConsentError(f"executable is not a file: {argv0!r}")
@@ -519,12 +521,12 @@ def _invalidate_stale(binding: CommandBinding, grants: List[CommandGrant],
             _save(grant)
             stale.append(grant)
             if audit is not None:
-                audit.append("consent_invalidated", _secret_label(grant.binding.refs),
+                audit.append("consent_invalidated", secret_label(grant.binding.refs),
                              f"identity-change grant:{grant.id}")
     return stale
 
 
-def _secret_label(refs: Sequence[str], registry=None) -> str:
+def secret_label(refs: Sequence[str], registry=None) -> str:
     """Audit `secret` field: reference/SM names only, never a value."""
     if registry is not None:
         names = []
@@ -617,7 +619,7 @@ def consent_exec(resolver, broker, argv: Sequence[str],
         )
     env = os.environ if env is None else env
     task = current_task(env)
-    label = _secret_label(binding.refs, broker.registry)
+    label = secret_label(binding.refs, broker.registry)
     actor = requester_name(env)
     try:
         grant = find_match(binding, task=task, now=now, audit=broker.audit,
