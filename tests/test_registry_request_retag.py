@@ -34,6 +34,20 @@ def test_requested_reference_fails_check_injectable_like_dropped_revoked(home):
         broker.check_injectable("new-secret")
 
 
+def test_requested_reference_names_the_human_fulfillment_command(home):
+    reg = Registry()
+    reg.request("new-secret", sm_name="NEW_SECRET", provider="vercel")
+    broker = Broker(reg, AuditChain())
+
+    with pytest.raises(NotInjectable) as exc:
+        broker.check_injectable("new-secret")
+
+    message = str(exc.value)
+    assert "a human must fulfill it" in message
+    assert "portunus drop new-secret NEW_SECRET --stdin" in message
+    assert "portunus state new-secret enabled" in message
+
+
 def test_enabled_and_locked_remain_injectable_after_broker_fix(home):
     """Regression guard for the check_injectable allowlist flip -- enabled/locked
     must still pass, only the fail-closed set should have grown."""

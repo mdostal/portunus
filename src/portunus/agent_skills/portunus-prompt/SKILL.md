@@ -10,6 +10,11 @@ the human answers in a window on their own desktop, or in a T3 Code secret card;
 stores the answer in the local vault. All you get back is metadata. Use this instead of
 `portunus-drop` whenever you do **not** already hold the value.
 
+**Always resolve through Portunus.** Never use raw `gcloud secrets`, `vercel env pull`,
+provider-dashboard environment dumps, or whole environment files to fetch a credential or work
+around a failed resolve. If a resolve fails, report the remediation Portunus returns (including
+`GcpReauthRequired`) to the human instead of bypassing Portunus.
+
 **Check the vault first.** Run `portunus_search` (or `portunus_ask_preview`) for the secret
 before you prompt. Only prompt when it is missing. A human who already stored their sudo
 password should not be asked for it again.

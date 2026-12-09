@@ -12,6 +12,23 @@ def test_mcp_module_exposes_a_fastmcp_instance():
     assert mcp_server.mcp.name == "portunus"
 
 
+def test_mcp_instructions_require_portunus_and_forbid_raw_secret_access():
+    from portunus import mcp_server
+
+    instructions = mcp_server.mcp.instructions
+    assert instructions is not None
+    for rule in (
+        "Always resolve credentials through Portunus",
+        "gcloud secrets",
+        "vercel env pull",
+        "provider-dashboard environment dumps",
+        "whole environment files",
+        "GcpReauthRequired",
+        "report that remediation to the human",
+    ):
+        assert rule in instructions
+
+
 def test_portunus_health_registered_as_a_tool():
     from portunus import mcp_server
     tool_names = {t.name for t in mcp_server.mcp._tool_manager.list_tools()}
@@ -369,6 +386,40 @@ def test_resolve_to_tempfile_dropped_state_fails_closed(home, monkeypatch):
     result = mcp_server.portunus_resolve_to_tempfile(name="x")
     assert "error" in result
     assert "path" not in result
+
+
+def test_resolve_to_tempfile_requested_state_names_human_action(home, monkeypatch):
+    from portunus import Registry
+    from portunus import mcp_server
+
+    Registry().request("new-secret", sm_name="NEW_SECRET", provider="vercel")
+    monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
+
+    result = mcp_server.portunus_resolve_to_tempfile(name="new-secret")
+
+    assert "a human must fulfill it" in result["error"]
+    assert "portunus drop new-secret NEW_SECRET --stdin" in result["error"]
+    assert "portunus state new-secret enabled" in result["error"]
+
+
+def test_resolve_to_tempfile_reauth_names_human_action(home, monkeypatch):
+    from portunus import Registry
+    from portunus import mcp_server
+    from portunus.backend import GcpReauthRequired, gcp_reauth_remediation
+    from portunus.resolver import Resolver
+
+    Registry().add("gcp-key", "sm-gcp", project="demo")
+    remediation = gcp_reauth_remediation("demo")
+    monkeypatch.setattr(
+        Resolver,
+        "resolve_to_tempfile",
+        lambda self, text: (_ for _ in ()).throw(GcpReauthRequired(remediation)),
+    )
+
+    result = mcp_server.portunus_resolve_to_tempfile(name="gcp-key")
+
+    assert result == {"error": remediation}
+    assert "gcloud auth login <account> --no-activate" in result["error"]
 
 
 def test_resolve_to_tempfile_never_returns_a_value_source_check():

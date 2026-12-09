@@ -44,7 +44,15 @@ from .routing import reference_metadata
 from . import totp as totp_mod
 from .rotation import load_rotation_bindings, rotation_adapter_for, rotation_audit_data
 
-mcp = FastMCP("portunus")
+MCP_INSTRUCTIONS = """\
+Always resolve credentials through Portunus, using its metadata search and boundary-only
+resolve tools. Never use raw `gcloud secrets`, `vercel env pull`, provider-dashboard environment dumps, or whole environment files to obtain or work around a credential.
+Never read a resolved tempfile into agent context. If a resolve fails, report that remediation to the human exactly as
+Portunus returns it (including GcpReauthRequired) instead of working around it with another
+provider or credential-access path.
+"""
+
+mcp = FastMCP("portunus", instructions=MCP_INSTRUCTIONS)
 
 
 class AddressError(Exception):

@@ -117,9 +117,14 @@ class Broker:
         # silently treat an unrecognized future state as injectable.
         if state not in ("enabled", "locked"):
             self.audit.append("resolve", ref.sm_name, f"denied-{state}")
+            vault_key = ref.sm_name or "<vault-key>"
             hints = {
                 "dropped": f"re-enable it: portunus state {name} enabled",
-                "requested": "a human must fulfill it via `portunus drop`",
+                "requested": (
+                    "a human must fulfill it with "
+                    f"`portunus drop {name} {vault_key} --stdin`, then run "
+                    f"`portunus state {name} enabled`"
+                ),
                 "used": "a one-time recovery code that was already handed out",
             }
             # Lead with the reference name the caller typed (GH #257): the
