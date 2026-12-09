@@ -712,7 +712,7 @@ A rotation binding's `account` (the free-text context hint `portunus rotation-bi
 <provider> --account ...` already accepted, e.g. a Vercel team slug) is likewise editable inline
 in a reference's detail view, next to the Auto-rotate button. `status` (`stub`/`real`) stays
 code-driven and is never reachable from the UI — only the OAuth, GCP service-account, Resend,
-Grafana Cloud, YouTrack, Vercel and GitHub (OAuth App token) adapters are real today (Stripe too, through the v2 IAM preview API), and a UI control that could flip a stub to real
+Grafana Cloud, YouTrack, Vercel, GitHub (OAuth App token) and Multica (workspace PAT) adapters are real today (Stripe too, through the v2 IAM preview API), and a UI control that could flip a stub to real
 would misrepresent what actually happens on click.
 
 Bulk-import many secrets at once — e.g. importing a batch of candidate passwords/keys before
