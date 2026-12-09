@@ -102,6 +102,24 @@ Run this after a vault restore or whenever you suspect tampering. The reported l
 
 ---
 
+## Resealing a broken chain
+
+If an older installation's `audit.log` was broken (for example, by a pre-v0.16.2 concurrent append race or a restored backup with a non-monotonic `seq`), `portunus verify` and `portunus health` will continue reporting the break until the log is resealed.
+
+```bash
+portunus audit reseal --reason "archive pre-v0.16.2 broken chain"
+```
+
+What `portunus audit reseal` does:
+
+1. **Archives the original log untouched** — moves `audit.log` to `audit.log.archived.<YYYYMMDDTHHMMSSZ>` (mode `0600`) in the state home. It never rewrites or truncates the original log in place, and never overwrites an existing archive.
+2. **Starts a new chain anchored to the old tail** — creates a fresh `audit.log` whose first entry has `action: "reseal"` and `prev` set to the hash (`h`) of the last hashed entry in the archived log (or `"genesis"` if none existed). Its `result` records the archive filename, old tail hash, old entry count, and optional `--reason`.
+3. **Keeps `seq` monotonic** — continues `seq` from `max(.clock, old_log_max_seq) + 1` and updates `.clock`, so existing approval TTLs remain valid and `portunus health` reports both `audit_chain` intact and `audit_clock` ok.
+
+Pass `--json` for machine-readable output (`entry`, `archive`, `old_tail`, `old_entries`).
+
+---
+
 ## What is NOT logged
 
 The following are deliberately excluded from every audit entry:

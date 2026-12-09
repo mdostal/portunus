@@ -190,3 +190,111 @@ def test_append_does_not_parse_the_whole_log(home, monkeypatch):
     a.append("resolve", "dostal-x", "ok")
     assert len([r for r in parsed if r.strip()]) == 1
     assert a.verify() is True
+
+
+# --- PANT-1429: non-monotonic seq regression + audit reseal -----------------
+def test_writers_with_different_clock_files_share_lock_and_keep_monotonic_seq(home):
+    """Two writers sharing one audit.log with separate .clock files previously
+    derived different lock files and could race to emit duplicate/non-monotonic
+    seqs. Both must serialize on the log's lock and keep seq strictly increasing."""
+    import threading
+
+    log_path = home / "audit.log"
+    w1 = AuditChain(path=log_path, clock_path=home / ".clock.a")
+    w2 = AuditChain(path=log_path, clock_path=home / ".clock.b")
+    assert w1.lock_path == w2.lock_path == home / ".clock.lock"
+
+    errors = []
+
+    def worker(writer, label):
+        try:
+            for i in range(15):
+                writer.append("resolve", f"dostal-{label}-{i}", "ok")
+        except Exception as exc:
+            errors.append(exc)
+
+    t1 = threading.Thread(target=worker, args=(w1, "a"))
+    t2 = threading.Thread(target=worker, args=(w2, "b"))
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+
+    assert not errors
+    entries = w1.entries()
+    seqs = [e["seq"] for e in entries]
+    assert seqs == list(range(1, 31))
+    assert w1.verify() is True
+
+
+def test_reseal_repairs_broken_non_monotonic_chain_and_archives_old_log(home, capsys):
+    """PANT-1429: reseal archives the broken log untouched, anchors the new
+    chain to the old tail hash, and restores both audit_chain and audit_clock
+    in `portunus health`."""
+    import json
+    from portunus.health import run_health
+
+    a = AuditChain()
+    _three(a)
+    # Inject a non-monotonic seq + broken prev (simulating a pre-fix race)
+    lines = a.path.read_text().splitlines()
+    dup = json.loads(lines[1])  # seq 2 repeated after seq 3
+    with a.path.open("a") as fh:
+        fh.write(json.dumps(dup, separators=(",", ":")) + "\n")
+    original_bytes = a.path.read_bytes()
+    old_tail_hash = dup["h"]
+
+    before = {c["name"]: c for c in run_health()["checks"]}
+    assert before["audit_chain"]["ok"] is False
+    assert before["audit_clock"]["ok"] is False
+    assert "not strictly increasing" in before["audit_clock"]["detail"]
+
+    rc = main(["audit", "reseal", "--reason", "archive pre-fix race", "--json"])
+    assert rc == 0
+    info = json.loads(capsys.readouterr().out)
+
+    archive = home / info["archive"].split("/")[-1]
+    assert archive.exists()
+    assert archive.read_bytes() == original_bytes  # original log kept verbatim
+    assert (archive.stat().st_mode & 0o777) == 0o600
+
+    entry = info["entry"]
+    assert entry["action"] == "reseal"
+    assert entry["prev"] == old_tail_hash
+    assert entry["seq"] == 4
+    assert "reason=archive pre-fix race" in entry["result"]
+    assert archive.name in entry["result"]
+
+    # Subsequent appends chain cleanly onto the reseal entry
+    nxt = AuditChain().append("resolve", "dostal-after", "ok")
+    assert nxt["seq"] == 5
+    assert nxt["prev"] == entry["h"]
+    assert AuditChain().verify() is True
+    assert main(["verify"]) == 0
+    assert "INTACT (2 entries)" in capsys.readouterr().out
+
+    after = {c["name"]: c for c in run_health()["checks"]}
+    assert after["audit_chain"]["ok"] is True
+    assert after["audit_clock"]["ok"] is True
+
+
+def test_reseal_tamper_is_still_detected(home):
+    a = AuditChain()
+    _three(a)
+    a.reseal(reason="test")
+    tampered = a.path.read_text().replace("reason=test", "reason=forged")
+    a.path.write_text(tampered)
+    assert a.verify() is False
+
+
+def test_reseal_never_overwrites_existing_archive(home, monkeypatch):
+    import portunus.audit as audit_mod
+
+    monkeypatch.setattr(audit_mod, "_now", lambda: 1700000000.0)
+    a = AuditChain()
+    _three(a)
+    r1 = a.reseal(reason="first")
+    r2 = a.reseal(reason="second")
+    assert r1["archive"] != r2["archive"]
+    assert r2["archive"].endswith(".1")
+
