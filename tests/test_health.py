@@ -300,3 +300,49 @@ def test_pinned_gcp_bindings_have_no_pinning_warning(healthy, tmp_path, capsys):
     rc, result = _run_cli(capsys)
     assert rc == 0
     assert all(c["name"] != "bindings:gcp-pinning" for c in result["checks"])
+
+
+# --- requested references (PANT-1431) -----------------------------------------
+def _requested_home(healthy, monkeypatch, asks=0):
+    """A healthy home plus one `state=requested` reference that agents have
+    tried (and failed) to resolve `asks` times."""
+    monkeypatch.delenv("PORTUNUS_BACKEND", raising=False)
+    monkeypatch.delenv("PORTUNUS_GCP_PROJECT", raising=False)
+    from portunus.broker import Broker, NotInjectable
+
+    registry = Registry()
+    ref = registry.request("zernio-key", provider="zernio", project="social-engine-prod")
+    audit = AuditChain()
+    broker = Broker(registry, audit)
+    for _ in range(asks):
+        try:
+            broker.check_injectable("zernio-key")
+        except NotInjectable:
+            pass
+    return ref, broker
+
+
+def test_requested_ref_with_no_asks_is_only_a_warning(healthy, monkeypatch, capsys):
+    _requested_home(healthy, monkeypatch, asks=0)
+    rc, result = _run_cli(capsys)
+    assert rc == 0  # advisory only, still ok
+    check = _check(result, "requests")
+    assert check["ok"] is True and check.get("warning") is True
+    assert "zernio-key" in check["detail"]
+
+
+def test_requested_ref_warning_includes_the_ask_count(healthy, monkeypatch, capsys):
+    _requested_home(healthy, monkeypatch, asks=2)
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    check = _check(result, "requests")
+    assert "asked 2x" in check["detail"]
+
+
+def test_repeated_asks_escalate_requested_ref_to_degraded(healthy, monkeypatch, capsys):
+    _requested_home(healthy, monkeypatch, asks=health_mod.ESCALATION_ASK_THRESHOLD)
+    rc, result = _run_cli(capsys)
+    assert rc == 1
+    check = _check(result, "requests")
+    assert check["ok"] is False
+    assert str(health_mod.ESCALATION_ASK_THRESHOLD) in check["detail"]

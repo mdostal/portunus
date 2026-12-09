@@ -39,6 +39,7 @@ from .search import search_references
 from . import bitwarden
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
 from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .requests import request_states
 from .resolver import NotTotp, UnknownReference
 from .routing import reference_metadata
 from . import totp as totp_mod
@@ -1079,6 +1080,48 @@ def portunus_state(name: str, state: str) -> dict:
     except ValueError as exc:
         return {"error": str(exc)}
     return {"name": ref.name, "state": ref.state}
+
+
+@mcp.tool()
+def portunus_requests() -> list:
+    """List every `state=requested` reference -- the secrets agents have asked
+    a human to add but nobody has fulfilled yet. Returns one object per
+    reference: {name, sm_name, ask_count (how many times agents tried to
+    resolve it while requested), first_ts, last_asked_ts, last_actor}. Pure
+    metadata, never a value. Use portunus_requests_fill to fulfill one."""
+    registry, audit, _broker, _resolver = _build()
+    return request_states([r for r in registry if r.state == "requested"],
+                          audit.entries())
+
+
+@mcp.tool()
+def portunus_requests_fill(name: str, surface: str = "auto", gate: bool = False) -> dict:
+    """Fulfill one `state=requested` reference by routing the HUMAN through
+    `portunus_prompt` -- the value goes from a human-facing surface into the
+    vault and never enters your context, and the reference is promoted to
+    state=enabled (so it can resolve afterwards). Address by exact `name`.
+    `surface`/`gate` behave exactly as on portunus_prompt. The reference's own
+    metadata (provider/project/env/tags/description) is carried into the
+    prompt so the collision and routing guards still apply."""
+    from . import prompt as prompt_mod
+    from .cli import _open_ui
+
+    registry, _audit, broker, resolver = _build()
+    ref = registry.get(name)
+    if ref is None:
+        return {"error": f"unknown reference: {name}"}
+    if ref.state != "requested":
+        return {"error": f"{name} is {ref.state}, not requested -- nothing to fill"}
+    req = prompt_mod.PromptRequest(
+        name=ref.name, sm_name=ref.sm_name or ref.name, scope=ref.scope,
+        kind=ref.kind or "password", org=ref.org, provider=ref.provider,
+        project=ref.project, env=ref.env, tags=dict(ref.tags),
+        description=ref.description, purpose=ref.purpose, group=ref.group,
+        repo=ref.repo, enable=True, gate=gate, secret_type=ref.secret_type or "",
+    )
+    return prompt_mod.run_prompt(
+        req, registry, broker, resolver.backend, surface=surface, open_ui=_open_ui,
+    )
 
 
 @mcp.tool()

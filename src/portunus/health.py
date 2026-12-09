@@ -34,6 +34,7 @@ from cryptography.fernet import Fernet
 
 from .audit import verify_entries
 from .backend import BackendError, GcloudBackend, VaultBinding
+from .requests import ESCALATION_ASK_THRESHOLD, format_age, request_states
 from . import routing
 from .paths import home_path
 from .registry import Reference
@@ -88,6 +89,7 @@ def run_health(runner: Optional[Callable] = None) -> dict:
     _check_permissions(report, base)
     refs = _check_registry(report, base)
     _check_audit(report, base)
+    _check_requests(report, base, refs)
     bindings = _check_bindings(report, base)
     _check_backends(report, base, refs, bindings, runner)
     _check_routing(report, base, refs, bindings)
@@ -235,6 +237,32 @@ def _check_audit(report: _Report, base: Path) -> None:
                    f"({clock - last} events missing, log truncated?)")
     else:
         report.add("audit_clock", True, f"clock {clock} matches last seq")
+
+
+def _check_requests(report: _Report, base: Path, refs) -> None:
+    """`requested` references that agents keep trying to resolve. Advisory
+    (leave status unchanged) unless a reference has been asked for
+    ``ESCALATION_ASK_THRESHOLD`` or more times, which degrades the report:
+    a human is blocking work and should be told."""
+    requested = [r for r in refs if r.state == "requested"]
+    if not requested:
+        report.add("requests", True, "no requested references")
+        return
+    try:
+        entries, _bad, _clock = _read_audit(base)
+    except OSError:
+        entries = []
+    states = request_states(requested, entries)
+    detail = "; ".join(
+        f"{s['name']} (asked {s['ask_count']}x"
+        + (f", {format_age(s['first_ts'])} old" if s["first_ts"] is not None else "")
+        + ")"
+        for s in states
+    )
+    if any(s["ask_count"] >= ESCALATION_ASK_THRESHOLD for s in states):
+        report.add("requests", False, f"{detail} -- repeatedly asked, a human must fulfill")
+    else:
+        report.warn("requests", detail)
 
 
 def _check_bindings(report: _Report, base: Path) -> Dict[str, VaultBinding]:
