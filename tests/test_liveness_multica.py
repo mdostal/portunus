@@ -1,5 +1,6 @@
 """Multica workspace PAT liveness probe (PANT-1128, GH #201)."""
 import json
+import time
 
 import pytest
 
@@ -88,3 +89,53 @@ def test_liveness_provider_tag_selects_adapter(stack):
     stack["registry"].add(NAME, f"sm-{NAME}", provider="local",
                           tags={"liveness_provider": "multica"})
     assert liveness.provider_for(stack["registry"].get(NAME)) == "multica"
+
+
+# --- expiry warning (PANT-1428), same shape as the Vercel probe ----------------
+
+def _expiry_check(stack, expires_at, now):
+    stack["registry"].add(NAME, f"sm-{NAME}", provider="multica",
+                          tags={"expires_at": expires_at})
+    stack["backend"].set(f"sm-{NAME}", SECRET)
+    result = check_reference(stack["registry"].get(NAME), stack["resolver"],
+                              adapter=MulticaLivenessAdapter(transport=FakeTransport(200),
+                                                             now=lambda: now))
+    return result
+
+
+def test_live_notes_expiry_date_from_tag(stack):
+    # 2026-12-09 + 60 days -> comfortably outside the 14-day warn window.
+    result = _expiry_check(stack, "2027-02-07", now=time.mktime(
+        time.strptime("2026-12-09", "%Y-%m-%d")))
+    assert result.status == LIVE
+    assert result.detail.endswith("; expires 2027-02-07 (in 60d)")
+
+
+def test_live_warns_inside_warn_window(stack):
+    result = _expiry_check(stack, "2026-12-16", now=time.mktime(
+        time.strptime("2026-12-09", "%Y-%m-%d")))
+    assert result.status == LIVE  # the tag is a note, never the live/dead answer
+    assert "EXPIRES 2026-12-16" in result.detail
+    assert f"portunus rotation run {NAME}" in result.detail
+
+
+def test_live_without_expiry_tag_gets_no_note(stack):
+    result, calls = _check(stack)
+    assert result.status == LIVE
+    assert ";" not in result.detail
+
+
+def test_live_with_unparseable_expiry_tag_gets_no_note(stack):
+    result = _expiry_check(stack, "not a date", now=0)
+    assert result.status == LIVE
+    assert ";" not in result.detail
+
+
+def test_dead_ignores_expiry_tag(stack):
+    stack["registry"].add(NAME, f"sm-{NAME}", provider="multica",
+                          tags={"expires_at": "2026-12-16"})
+    stack["backend"].set(f"sm-{NAME}", SECRET)
+    result = check_reference(stack["registry"].get(NAME), stack["resolver"],
+                              adapter=MulticaLivenessAdapter(transport=FakeTransport(401)))
+    assert result.status == DEAD
+    assert "EXPIRES" not in result.detail

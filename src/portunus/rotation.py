@@ -45,6 +45,13 @@ Real adapters:
   it, and (with --retire-old) DELETES the old token -- Vercel has no
   disable. All HTTP goes through the injected `transport` seam.
 
+- `MulticaRotationAdapter` (PANT-1428) rotates a stored Multica workspace
+  PAT: the stored token mints its own successor (`POST /api/tokens`),
+  which is verified (`GET /api/me`), stored, and (with --retire-old)
+  revoked (`DELETE /api/tokens/{old_id}`, the old id found by matching
+  `token_prefix` in `GET /api/tokens`). A `keep-alive` tag mode renews the
+  stored token in place instead (`POST /api/tokens/current/renew`).
+
 - `ZernioRotationAdapter` (zernio.py, PANT-1146) rotates a Zernio webhook
   signing secret or API key AND pushes it to every env-var target it is
   injected into (Vercel, Convex -- envtargets.py), in one ordered flow.
@@ -2142,6 +2149,376 @@ class VercelRotationAdapter:
         registry.retag(ref_name, tags={**tags, "vercel_token_id": new_token_id})
 
 
+# --- Multica ---------------------------------------------------------------
+#
+# A Multica workspace personal access token (PAT, `mul_...`) can manage its
+# own kind: Multica's server (server/internal/handler/personal_access_token.go
+# in multica-ai/multica, re-checked 2026-12-09) exposes
+#   POST   /api/tokens                   {"name", "expires_in_days"} -> 201
+#                                    {id, token_prefix, expires_at, token}
+#   GET    /api/tokens                   -> [{id, token_prefix, expires_at, ...}]
+#   DELETE /api/tokens/{id}               -> 204, idempotent
+#   POST   /api/tokens/current/renew      -> {expires_at, renewed} (renews in
+#                                    place, only inside the last 7 days)
+# The stored PAT itself authenticates every call: a `mul_` PAT counts as a
+# human actor even where upstream's MUL-8154 guard refuses `mat_` machine
+# tokens on /api/tokens.
+
+_MULTICA_DEFAULT_URL = "https://api.multica.ai"
+# Reference tag: the API base for a self-hosted instance (the same tag the
+# liveness probe reads).
+MULTICA_URL_TAG = "multica_url"
+# Reference tags the adapter reads/writes:
+MULTICA_TOKEN_ID_TAG = "multica_token_id"      # id of the stored PAT
+MULTICA_EXPIRES_IN_DAYS_TAG = "multica_expires_in_days"  # new PAT's lifetime
+MULTICA_MODE_TAG = "multica_rotation_mode"     # "keep-alive" selects renew
+# The server preselects 90 days in the web UI and renews to 90 days, so the
+# adapter defaults to the same lifetime -- a rotated PAT converges on the
+# same shape as a renewed one.
+_MULTICA_DEFAULT_EXPIRES_IN_DAYS = 90
+# The server stores (and returns in GET /api/tokens) the first 12 chars of
+# the raw token as token_prefix -- the only way to tell PATs apart.
+_MULTICA_TOKEN_PREFIX_LEN = 12
+_MULTICA_TOKEN_NAME_MAX = 100
+
+# (method, url, headers, json_body_or_None, timeout) -> (status, parsed_json_or_{})
+MulticaTransport = Callable[[str, str, Dict[str, str], Optional[dict], float], Tuple[int, dict]]
+
+
+def _default_multica_transport(
+    method: str, url: str, headers: Dict[str, str], body: Optional[dict], timeout: float
+) -> Tuple[int, dict]:
+    return _json_http(method, url, headers, body, timeout, "Multica API")
+
+
+class MulticaRotationAdapter:
+    """Real Multica PAT rotation (PANT-1428, follow-up to PANT-1128).
+
+    Phases (in order):
+    1. create  -- ``POST /api/tokens`` with the STORED token (a ``mul_`` PAT
+                  counts as a human actor, so it may mint its own successor
+                  even behind upstream's MUL-8154 machine-credential guard;
+                  the self-hosted backend predates the guard entirely). The
+                  response carries the full new token once, plus its id and
+                  ``expires_at``.
+    2. verify  -- ``GET /api/me`` with the NEW token, the same read-only
+                  call the liveness probe uses. Anything but 200 fails.
+    3. store   -- write the new token to the local backend, then record the
+                  new id in ``tags["multica_token_id"]`` and the new expiry
+                  in ``tags["expires_at"]`` (the liveness probe warns from
+                  that tag the same way the Vercel probe does).
+    4. retire  -- OPT-IN ONLY via ``retire_old=True``: ``DELETE
+                  /api/tokens/{old_id}`` (204, idempotent). The old id
+                  comes from ``tags["multica_token_id"]`` or, when absent,
+                  from ``GET /api/tokens`` by matching the old token's
+                  12-char ``token_prefix``. Without --retire-old the old id
+                  is appended to the ``multica`` RotationBinding's
+                  ``superseded_key_ids``.
+
+    Same verify-before-store contract as the Vercel adapter: a failed verify
+    stores nothing, retires nothing, records ``warn:verify-failed`` and
+    makes a best-effort delete of the just-created (never-stored) token.
+
+    Keep-alive mode (cheap alternative, no new token): set
+    ``tags["multica_rotation_mode"]`` to ``keep-alive`` and ``rotate()``
+    renews the STORED token in place instead -- ``POST
+    /api/tokens/current/renew`` extends it to 90 days once fewer than 7
+    days remain (earlier calls are a no-op, ``renewed: false``). Nothing is
+    created, stored or retired; only the ``expires_at`` tag is refreshed.
+    ``--retire-old`` is refused in this mode (there is nothing to retire).
+
+    The ref's tags drive the adapter:
+    - ``multica_url`` -- API base for a self-hosted instance, else
+      ``https://api.multica.ai``. A tag that isn't an http(s) URL refuses
+      before any request.
+    - ``multica_token_id`` -- id of the currently stored token. When
+      absent, it is looked up by matching ``token_prefix`` in
+      ``GET /api/tokens`` using the stored token itself.
+    - ``multica_expires_in_days`` -- the new PAT's lifetime; default 90,
+      matching the server's own issuance/renewal window. "Never" is not
+      offered by the adapter (treat a PAT like a password).
+
+    The token is only ever handled inside a ``Resolver.resolve_call()``
+    boundary; every HTTP call goes through the injected ``transport`` seam,
+    so tests never contact the real API. No token is ever returned, logged,
+    or put in an error message.
+    """
+
+    KEEP_ALIVE = "keep-alive"
+
+    def __init__(
+        self,
+        transport: Optional[MulticaTransport] = None,
+        local_backend=None,
+        audit=None,
+        registry=None,
+        timeout: float = 30.0,
+    ):
+        self._transport = transport or _default_multica_transport
+        self._local_backend = local_backend
+        self._audit = audit
+        self._registry = registry
+        self._timeout = timeout
+
+    def capability(self) -> str:
+        return "auto"
+
+    def rotate(
+        self,
+        ref,
+        resolver=None,
+        retire_old: bool = False,
+    ) -> RotationResult:
+        if hasattr(ref, "sm_name"):
+            sm_name = ref.sm_name
+            ref_name = getattr(ref, "name", sm_name)
+            tags = dict(getattr(ref, "tags", None) or {})
+        else:
+            sm_name = str(ref)
+            ref_name = sm_name
+            tags = {}
+
+        if resolver is None:
+            raise RotationAdapterError(
+                f"MulticaRotationAdapter: rotating {ref_name!r} needs a resolver to "
+                "resolve the stored PAT"
+            )
+
+        if (tags.get(MULTICA_MODE_TAG, "") or "").strip().lower().replace("_", "-") == self.KEEP_ALIVE:
+            if retire_old:
+                raise RotationAdapterError(
+                    "MulticaRotationAdapter: keep-alive mode renews the stored token in "
+                    "place -- --retire-old does not apply (nothing is replaced)"
+                )
+            return self.keepalive(sm_name, ref_name, tags, resolver)
+
+        base = self._base_url(tags, ref_name)
+        expires_in_days = self._expires_in_days(tags)
+
+        local_backend = self._local_backend
+        if local_backend is None:
+            from .localvault import LocalEncryptedBackend
+            local_backend = LocalEncryptedBackend()
+
+        # The old token's id, looked up BEFORE anything is created: with
+        # --retire-old, refusing up front beats minting a token and then not
+        # knowing which one to delete.
+        old_token_id = tags.get(MULTICA_TOKEN_ID_TAG, "") or ""
+        if not old_token_id:
+            old_token_id = self._lookup_current_id(resolver, ref_name, base)
+        if retire_old and not old_token_id:
+            raise RotationAdapterError(
+                f"MulticaRotationAdapter: --retire-old needs the id of the token stored in "
+                f"{ref_name!r} -- set tags['multica_token_id'] (the stored token could not "
+                "be looked up, it may already be invalid)"
+            )
+
+        # --- 1. CREATE --------------------------------------------------------
+        create_body = {
+            "name": f"portunus-{ref_name}-{int(time.time())}"[:_MULTICA_TOKEN_NAME_MAX],
+            "expires_in_days": expires_in_days,
+        }
+        status, created = self._token_call(
+            resolver, ref_name, base, "POST", "/api/tokens", create_body
+        )
+        ok = status in (200, 201)
+        new_token = created.get("token", "") if ok else ""
+        new_token_id = created.get("id", "") if ok else ""
+        new_expires_at = created.get("expires_at") or "" if ok else ""
+        if not new_token or not new_token_id:
+            raise RotationAdapterError(
+                f"Multica create token failed for {ref_name!r}: {self._describe(status, created)}"
+            )
+
+        try:
+            # --- 2. VERIFY ----------------------------------------------------
+            status, _ = self._transport(
+                "GET", base + "/api/me", self._headers(new_token), None, self._timeout
+            )
+            if status != 200:
+                if self._audit:
+                    self._audit.append("rotate:multica-pat", sm_name, "warn:verify-failed")
+                try:
+                    self._transport(
+                        "DELETE", base + f"/api/tokens/{new_token_id}",
+                        self._headers(new_token), None, self._timeout,
+                    )
+                except Exception:
+                    pass  # best-effort cleanup; the failure below is what matters
+                raise RotationAdapterError(
+                    f"Multica token verification failed for {ref_name!r} -- "
+                    "rotation aborted; old credential left intact"
+                )
+
+            # --- 3. STORE -----------------------------------------------------
+            local_backend.store(sm_name, new_token)
+        finally:
+            del new_token
+
+        self._record_tags(resolver, ref_name, tags, new_token_id, new_expires_at)
+        if old_token_id:
+            update_rotation_bindings(lambda b: _add_superseded(b, "multica", old_token_id))
+
+        # --- 4. RETIRE (opt-in): DELETE -- idempotent 204 ---------------------
+        retired = False
+        if retire_old:
+            # Authenticated by the token now stored in the reference (the new
+            # one; the old id only names what to delete).
+            status, deleted = self._token_call(
+                resolver, ref_name, base, "DELETE", f"/api/tokens/{old_token_id}", None
+            )
+            if status not in (200, 204, 404):
+                if self._audit:
+                    self._audit.append(
+                        "rotate:multica-pat", sm_name,
+                        f"warn:retire-failed:new={new_token_id}"
+                    )
+                raise RotationAdapterError(
+                    f"Multica delete of old token {old_token_id} failed for {ref_name!r} "
+                    f"({self._describe(status, deleted)}) -- the new token IS stored; "
+                    "the old one stays listed as superseded"
+                )
+            # 404: already gone -- the goal state, so treat it as retired.
+            update_rotation_bindings(lambda b: _drop_superseded(b, "multica", old_token_id))
+            retired = True
+
+        if self._audit:
+            self._audit.append("rotate:multica-pat", sm_name, f"ok:new={new_token_id}")
+
+        return RotationResult(
+            provider="multica",
+            ref_name=ref_name,
+            key_id=new_token_id,
+            phase="stored",
+            retired_old=retired,
+        )
+
+    def keepalive(self, sm_name: str, ref_name: str, tags: dict, resolver) -> RotationResult:
+        """Renew the STORED token in place: `POST /api/tokens/current/renew`
+        extends it to 90 days once fewer than 7 days remain. No new token,
+        no store, nothing retired -- only the `expires_at` tag is refreshed
+        from the response. ``renewed: false`` is a no-op (the token is not
+        inside the renewal window yet), not an error."""
+        base = self._base_url(tags, ref_name)
+        status, renewed = self._token_call(
+            resolver, ref_name, base, "POST", "/api/tokens/current/renew", None
+        )
+        if status != 200:
+            raise RotationAdapterError(
+                f"Multica renew failed for {ref_name!r}: {self._describe(status, renewed)}"
+            )
+        was_renewed = bool(renewed.get("renewed"))
+        expires_at = renewed.get("expires_at") or ""
+        if expires_at:
+            self._record_tags(resolver, ref_name, tags, "", expires_at)
+        if self._audit:
+            self._audit.append(
+                "rotate:multica-pat", sm_name,
+                "ok:renewed" if was_renewed else "ok:renew-noop",
+            )
+        return RotationResult(
+            provider="multica",
+            ref_name=ref_name,
+            key_id=tags.get(MULTICA_TOKEN_ID_TAG, "") or "",
+            phase="renewed" if was_renewed else "renew-noop",
+            retired_old=False,
+        )
+
+    # --- helpers ---------------------------------------------------------------
+
+    def _base_url(self, tags: dict, ref_name: str) -> str:
+        # Same tag, same validation, same default as the liveness probe.
+        from .liveness import multica_base_url
+        base = multica_base_url(tags.get(MULTICA_URL_TAG, ""))
+        if not base:
+            raise RotationAdapterError(
+                f"MulticaRotationAdapter: {ref_name!r} has a {MULTICA_URL_TAG!r} tag that is "
+                "not an http(s) URL -- refusing before any request"
+            )
+        return base
+
+    @staticmethod
+    def _expires_in_days(tags: dict) -> int:
+        raw = tags.get(MULTICA_EXPIRES_IN_DAYS_TAG, "")
+        if not raw:
+            return _MULTICA_DEFAULT_EXPIRES_IN_DAYS
+        try:
+            days = int(raw)
+        except (TypeError, ValueError):
+            days = 0
+        if days <= 0:
+            raise RotationAdapterError(
+                "MulticaRotationAdapter: tags['multica_expires_in_days'] must be a "
+                f"positive integer, got {raw!r}"
+            )
+        return days
+
+    def _token_call(self, resolver, ref_name: str, base: str, method: str, path: str, body):
+        """One HTTP call authenticated by the STORED token, resolved through
+        the boundary so the value never escapes."""
+        def _boundary(token: str):
+            return self._transport(method, base + path, self._headers(token), body,
+                                   self._timeout)
+
+        return resolver.resolve_call("{{secret:%s}}" % ref_name, _boundary)
+
+    def _lookup_current_id(self, resolver, ref_name: str, base: str) -> str:
+        """Id of the token stored in `ref_name`, found by matching its
+        12-char prefix in `GET /api/tokens`. "" when the list call fails or
+        nothing matches -- the caller decides whether an unknown old id is
+        fatal (only for --retire-old)."""
+        def _find(token: str) -> str:
+            status, listed = self._transport(
+                "GET", base + "/api/tokens", self._headers(token), None, self._timeout
+            )
+            if status != 200 or not isinstance(listed, list):
+                return ""
+            prefix = token.strip()[:_MULTICA_TOKEN_PREFIX_LEN]
+            for entry in listed:
+                if (entry or {}).get("token_prefix") == prefix and entry.get("id"):
+                    return str(entry["id"])
+            return ""
+
+        try:
+            return resolver.resolve_call("{{secret:%s}}" % ref_name, _find) or ""
+        except Exception:
+            # Unresolvable or dead stored token: not fatal without
+            # --retire-old, which checks for an empty id itself.
+            return ""
+
+    def _record_tags(self, resolver, ref_name: str, tags: dict, new_token_id: str,
+                    expires_at: str) -> None:
+        registry = self._registry or getattr(resolver, "registry", None)
+        if registry is None or not hasattr(registry, "retag") or ref_name not in registry:
+            return
+        new_tags = {**tags}
+        if new_token_id:
+            new_tags[MULTICA_TOKEN_ID_TAG] = new_token_id
+        if expires_at:
+            # The liveness probe warns ahead of this date the same way the
+            # Vercel probe does.
+            new_tags["expires_at"] = expires_at
+        registry.retag(ref_name, tags=new_tags)
+
+    @staticmethod
+    def _headers(token: str) -> Dict[str, str]:
+        return {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "portunus-rotation",
+        }
+
+    @staticmethod
+    def _describe(status: int, resp: dict) -> str:
+        # Only the server's own error text -- never the response body, which
+        # on create carries the new token.
+        err = resp.get("error")
+        if isinstance(err, dict):
+            err = err.get("message") or err.get("error") or ""
+        message = str(err or "")[:200]
+        return f"HTTP {status}" + (f": {message}" if message else "")
+
+
 # --- GitHub ---------------------------------------------------------------
 #
 # GitHub has no single rotation story -- it depends entirely on which kind of
@@ -3493,6 +3870,7 @@ _ADAPTERS = {
     "convex": ConvexRotationAdapter,
     "zernio": _zernio_adapter,
     "github-password": _github_password_adapter,
+    "multica": MulticaRotationAdapter,
 }
 
 

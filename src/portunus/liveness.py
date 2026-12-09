@@ -1724,6 +1724,22 @@ MULTICA_URL_TAG = "multica_url"
 MULTICA_DEFAULT_URL = "https://api.multica.ai"
 
 
+def multica_base_url(tag_value: str) -> str:
+    """The Multica API base named by a `multica_url` tag value: the tag
+    stripped of trailing slashes when it is a bare http(s) URL, the Multica
+    Cloud default when empty, "" (not probed) otherwise. Shared by the
+    liveness probe and the rotation adapter so a bad tag reads the same in
+    both."""
+    tagged = (tag_value or "").strip()
+    if not tagged:
+        return MULTICA_DEFAULT_URL
+    parsed = urllib.parse.urlsplit(tagged)
+    if (parsed.scheme not in ("http", "https") or not parsed.netloc or "@" in parsed.netloc
+            or parsed.query or parsed.fragment):
+        return ""
+    return tagged.rstrip("/")
+
+
 class MulticaLivenessAdapter(HTTPLivenessAdapter):
     """Multica: `GET <api>/api/me` with the PAT as a bearer token. It returns
     only the token owner's own profile, with no workspace or issue data. The
@@ -1741,27 +1757,32 @@ class MulticaLivenessAdapter(HTTPLivenessAdapter):
 
     A value that isn't a `mul_` PAT reads unknown without a request: the
     server would answer 401 for it, and a `mat_` run token or a session JWT
-    stored here by mistake isn't the credential this reference names."""
+    stored here by mistake isn't the credential this reference names.
+
+    Expiry warning (PANT-1428), the same way the Vercel probe does: the
+    rotation adapter records the PAT's `expires_at` (the create/renew
+    response carries it) in the reference's `expires_at` tag, and a live
+    check appends the date to the detail -- with a rotate-before-then
+    warning once it is within `EXPIRY_WARN_DAYS` (14, like Vercel). A PAT
+    can only be rotated (`portunus rotation run`, MulticaRotationAdapter)
+    while it still works. The tag is metadata (never the value); a wrong
+    or missing tag only loses the note, never the live/dead answer."""
 
     PATH = "/api/me"
     NOT_PAT = -1  # boundary sentinel: never a real HTTP status
+    EXPIRY_WARN_DAYS = 14
 
-    def __init__(self, transport: Optional[Transport] = None, timeout: float = _DEFAULT_TIMEOUT):
+    def __init__(self, transport: Optional[Transport] = None, timeout: float = _DEFAULT_TIMEOUT,
+                 now: Optional[Callable[[], float]] = None):
         super().__init__("multica",
                          HTTPProbe(url=MULTICA_DEFAULT_URL + self.PATH, dead_statuses=(401,)),
                          transport=transport, timeout=timeout)
+        self._now = now or time.time
 
     @staticmethod
     def base_url(ref) -> str:
         """The API base for `ref`, or "" when the tag is not an http(s) URL."""
-        tagged = ((getattr(ref, "tags", None) or {}).get(MULTICA_URL_TAG, "") or "").strip()
-        if not tagged:
-            return MULTICA_DEFAULT_URL
-        parsed = urllib.parse.urlsplit(tagged)
-        if (parsed.scheme not in ("http", "https") or not parsed.netloc or "@" in parsed.netloc
-                or parsed.query or parsed.fragment):
-            return ""
-        return tagged.rstrip("/")
+        return multica_base_url((getattr(ref, "tags", None) or {}).get(MULTICA_URL_TAG, ""))
 
     def check(self, ref, resolver) -> LivenessResult:
         base = self.base_url(ref)
@@ -1780,8 +1801,29 @@ class MulticaLivenessAdapter(HTTPLivenessAdapter):
         if code == self.NOT_PAT:
             return LivenessResult(ref.name, self.provider, UNKNOWN,
                                   detail="not probed: stored value is not a Multica PAT (no mul_ prefix)")
-        return LivenessResult(ref.name, self.provider, self.probe.classify(code), http_status=code,
-                              detail=f"GET {url} -> {code}")
+        detail = f"GET {url} -> {code}"
+        status = self.probe.classify(code)
+        if status == LIVE:
+            detail += self._expiry_note(ref)
+        return LivenessResult(ref.name, self.provider, status, http_status=code,
+                              detail=detail)
+
+    def _expiry_note(self, ref) -> str:
+        """Returns "" when the reference carries no readable `expires_at` tag,
+        else "expires <date> (in Nd)" / a rotate-before-then warning inside
+        the warn window. Reads only the tag; never resolves the value."""
+        raw = ((getattr(ref, "tags", None) or {}).get(EXPIRES_AT_TAG, "") or "").strip()
+        if not raw:
+            return ""
+        expires = _parse_expiry(raw)
+        if expires is None:
+            return ""
+        when = time.strftime("%Y-%m-%d", time.gmtime(expires))
+        days = int((expires - self._now()) // 86400)
+        if days >= self.EXPIRY_WARN_DAYS:
+            return f"; expires {when} (in {days}d)"
+        return (f"; EXPIRES {when} (in {max(days, 0)}d) -- rotate before then: "
+                f"portunus rotation run {ref.name}")
 
 
 register_liveness_adapter("multica", MulticaLivenessAdapter)

@@ -48,7 +48,7 @@ new one).
 | `youtrack` (JetBrains Hub permanent token) | `perm:...` token for the YouTrack REST API | **auto** | `YouTrackRotationAdapter` drives `create → verify → store` against the Hub REST API. `--retire-old` **deletes** the old token (Hub has no disable). Needs a Hub URL tag and `hub_token_id`; see below. |
 | `gcp` (service-account key) | Service account JSON key | **auto** | `GCPServiceAccountKeyRotationAdapter` drives the full `create → verify → store` cycle. Retirement is opt-in via `--retire-old` (disables the superseded key; deletion is deferred to a future grace-period sweep). The `iam_account` tag on the reference must be set to the service account email. |
 | `google-api-key` | Google Cloud API key (`AIza...`) | **auto** | `GoogleCloudAPIKeyRotationAdapter`: copies the old key's restrictions → create → verify (`keys:lookupKey`, plus an optional live probe) → store. `--retire-old` **deletes** the old key, which Google can undelete for 30 days. Refuses a stored value that is a service-account JSON key. Needs `apikeys.googleapis.com` enabled; see [Google Cloud API keys](#google-cloud-api-keys) below. |
-| `multica` | Workspace personal access token (`mul_…`) | **stub** | Multica's API can mint (`POST /api/tokens`), list, revoke (`DELETE /api/tokens/{id}`) and extend (`POST /api/tokens/current/renew`) PATs with a PAT, so an adapter is possible but not built yet. Liveness: the `multica` probe. Until the adapter exists, re-issue by hand; see [Multica personal access tokens](#multica-personal-access-tokens). |
+| `multica` | Workspace personal access token (`mul_…`) | **auto** | The stored PAT mints its own successor (`POST /api/tokens`), which is verified (`GET /api/me`), stored, and (with `--retire-old`) revoked (`DELETE /api/tokens/{old_id}`, the old id found by matching `token_prefix` in `GET /api/tokens`). A `multica_rotation_mode=keep-alive` tag renews the stored token in place instead (`POST /api/tokens/current/renew`). Liveness: the `multica` probe, which warns ahead of the `expires_at` tag the adapter records. See [Multica personal access tokens](#multica-personal-access-tokens). |
 | `sentry` | User / org / internal-integration auth token | **manual** | Sentry's token endpoints accept session auth only and reject any bearer token, so no admin credential can mint or revoke a token. `SentryRotationAdapter` is registered so `rotation run` prints the human re-issue steps. See `provider-rotation-matrix.md`. |
 | `n8n` (self-hosted) | Encryption key (`N8N_ENCRYPTION_KEY`) / basic-auth user + password | **manual** | Startup config, not provider tokens. The encryption key protects every credential stored in n8n: rotate it only as a planned, attended operation (decrypt all → re-encrypt all → restart), never on a schedule. Basic auth is ignored on n8n 1.0+. See the [n8n rotation runbook](n8n-rotation-runbook.md). |
 | `meetup` | OAuth client id/secret; legacy API key | **manual** | OAuth clients are managed only in Meetup's web UI (Meetup Pro required). API-key auth was retired on 2019-08-15, so a stored key can't work. See [Meetup](#meetup-oauth-client-and-retired-api-key). |
@@ -693,9 +693,11 @@ The Hub URL is per install, so the adapter never assumes one.
 `dostal-tech-multica-pat-token` is a Multica personal access token (PAT, `mul_…`). Hive's
 planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-1128):
 
-- **Liveness: built.** The `multica` probe (`GET /api/me`) reads `dead` on 401. See
-  [liveness.md](liveness.md#multica).
-- **Rotation: possible, no adapter yet (`stub`).** The 2026-09-14 matrix listed Multica as
+- **Liveness: built.** The `multica` probe (`GET /api/me`) reads `dead` on 401, and once the
+  reference carries an `expires_at` tag (the rotation adapter records it from the
+  create/renew response) a live check notes the date and warns within 14 days of it, the same
+  way the Vercel probe does. See [liveness.md](liveness.md#multica).
+- **Rotation: built (`auto`, PANT-1428).** The 2026-09-14 matrix listed Multica as
   `unknown` because Multica had published nothing about managing PATs. It has since: its docs
   ([Authentication and tokens](https://multica.ai/docs/auth-tokens)) and the open-source server
   (`server/cmd/server/router.go`, `server/internal/handler/personal_access_token.go` in
@@ -711,12 +713,33 @@ planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-112
   These routes require a human credential (`RequireHumanActor`). A `mul_` PAT counts as one, and
   an agent run's `mat_` token doesn't (upstream MUL-8154). The self-hosted backend Hive uses
   predates that guard: on 2026-11-20 it answered `GET /api/tokens` with 200 for a `mat_` run
-  token (metadata only, no token values). Upgrade it to close that gap. So the stored PAT can mint its own successor, and a
-  create → verify (`GET /api/me`) → store → revoke adapter can be built the same way as the
-  Vercel adapter. That adapter is a follow-up. Its create/verify/revoke path hasn't been run
-  against a real PAT yet.
+  token (metadata only, no token values). Upgrade it to close that gap.
 
-**Manual re-issue (until the adapter exists):**
+**The adapter (PANT-1428):** `MulticaRotationAdapter` (`provider=multica`, the same
+create → verify (`GET /api/me`) → store → revoke shape as the Vercel adapter):
+
+```bash
+portunus rotation run dostal-tech-multica-pat-token            # non-destructive default
+portunus rotation run dostal-tech-multica-pat-token --retire-old  # also DELETE the old PAT
+```
+
+- The stored token itself authenticates every call (a `mul_` PAT is a human actor), so no
+  separate admin credential is needed.
+- The new PAT gets 90 days by default; tag `multica_expires_in_days` to override. The
+  reference's `multica_url` tag selects a self-hosted base, exactly as in the liveness probe.
+- After storing, the adapter records `multica_token_id` and `expires_at` tags on the
+  reference -- the liveness probe warns ahead of that date. Without `--retire-old` the old
+  token's id is listed as superseded instead of deleted, so every consumer picks up the new
+  value first.
+- **Keep-alive mode** (cheap alternative, no new token): tag
+  `multica_rotation_mode=keep-alive` and `rotation run` renews the stored token in place
+  (`POST /api/tokens/current/renew` extends it to 90 days once fewer than 7 days remain;
+  earlier calls are a no-op). Good for a PAT whose copies are hard to redeploy.
+- The create/verify/revoke path has NOT been run against a real PAT yet (self-hosted backend,
+  2026-12-09) -- run a real `rotation run --retire-old` once and record it here.
+
+**Manual re-issue (fallback, e.g. when the stored token is already dead -- a dead token can't
+authenticate the create call):**
 
 1. Sign in to the Multica web app as the account that owns the token, the same instance Hive
    uses (`multica_url`, or Multica Cloud).
