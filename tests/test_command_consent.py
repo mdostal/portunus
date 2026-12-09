@@ -372,6 +372,27 @@ def test_unknown_reference_at_exec_is_refused(gated, exe):
         _deliver(gated, argv)
 
 
+def test_a_pending_exact_grant_is_named_in_the_refusal(gated, exe):
+    grant = cc.create_request(cc.build_binding(_argv(exe)))
+    with pytest.raises(cc.ConsentRequired, match="pending human approval"):
+        _deliver(gated, _argv(exe))
+    assert cc.load_grant(grant.id).status == "pending"
+
+
+def test_delivery_error_is_audited_and_a_once_grant_stays_consumed(stack, exe):
+    from portunus.backend import BackendError
+
+    stack["registry"].add(NAME, SM)  # registered but never filled
+    stack["broker"].gate(NAME, on=True)
+    grant = _grant(stack, exe, scope="once")
+    with pytest.raises(BackendError):
+        _deliver(stack, _argv(exe))
+    results = _audit_results(stack, "consent_exec")
+    assert any(r.startswith("ok grant:") for r in results)
+    assert any(r == f"delivery-error:BackendError grant:{grant.id}" for r in results)
+    assert cc.load_grant(grant.id).status == "consumed"  # fail closed
+
+
 # --- vault policy is rechecked before delivery -----------------------------------
 
 

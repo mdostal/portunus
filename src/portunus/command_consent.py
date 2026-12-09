@@ -505,7 +505,7 @@ def _matches(grant: CommandGrant, binding: CommandBinding, task: str) -> bool:
 
 
 def _invalidate_stale(binding: CommandBinding, grants: List[CommandGrant],
-                      now: Optional[float] = None, audit=None) -> List[CommandGrant]:
+                      now: Optional[float] = None, audit=None, registry=None) -> List[CommandGrant]:
     """A persistent grant whose executable bytes or runtime changed under the
     same path/caller/references is INVALIDATED permanently -- restoring the
     old binary does not resurrect it. Identity change means fresh consent."""
@@ -521,7 +521,7 @@ def _invalidate_stale(binding: CommandBinding, grants: List[CommandGrant],
             _save(grant)
             stale.append(grant)
             if audit is not None:
-                audit.append("consent_invalidated", secret_label(grant.binding.refs),
+                audit.append("consent_invalidated", secret_label(grant.binding.refs, registry),
                              f"identity-change grant:{grant.id}")
     return stale
 
@@ -542,17 +542,26 @@ def find_match(binding: CommandBinding, task: str = "", now: Optional[float] = N
     """The live grant bound to EXACTLY this invocation, or ConsentRequired.
     Narrowest scope wins (once before task before persistent), newest first.
     A near-miss on a persistent grant's identity invalidates it. When the
-    exact binding exists but is no longer active, the error names its status
-    (consumed/expired/revoked/...) instead of a bare no-match."""
+    exact binding exists but is not active, the error names its status
+    (pending/consumed/expired/revoked/...) instead of a bare no-match."""
     with flock_path(_lock_path()):
         grants = _load_all(now)
         matches = [g for g in grants if _matches(g, binding, task)]
         if matches:
             return sorted(matches, key=lambda g: (_SCOPE_RANK[g.scope], -g.created_at))[0]
-        _invalidate_stale(binding, grants, now, audit)
-        spent = [g for g in grants
-                 if g.binding == binding and g.status != "pending"
+        _invalidate_stale(binding, grants, now, audit, registry)
+        exact = [g for g in grants
+                 if g.binding == binding
                  and (g.scope != "task" or (bool(task) and g.task == task))]
+        pending = [g for g in exact if g.status == "pending"]
+        if pending:
+            latest = sorted(pending, key=lambda g: (-g.created_at, g.id))[0]
+            raise ConsentRequired(
+                f"grant {latest.id} is pending human approval -- a human runs "
+                f"`portunus consent approve {latest.id}`",
+                preview=preview(latest.binding, latest.scope, latest.task,
+                                status=latest.status))
+        spent = [g for g in exact if g.status != "pending"]
         if spent:
             latest = sorted(spent, key=lambda g: (-g.created_at, g.id))[0]
             raise ConsentRequired(
@@ -651,4 +660,13 @@ def consent_exec(resolver, broker, argv: Sequence[str],
     # Exec the canonical path that was hashed, not whatever argv[0] resolves
     # to NOW: what the human approved is exactly what runs.
     exec_argv = [binding.exe_path, *argv[1:]]
-    return resolver.resolve_exec(exec_argv, runner=runner, consent_proof=proof)
+    try:
+        return resolver.resolve_exec(exec_argv, runner=runner, consent_proof=proof)
+    except BaseException as exc:
+        # The consent outcome above was real (verified + consumed); record
+        # that delivery itself then failed. A once grant stays consumed --
+        # fail closed, request again.
+        broker.audit.append("consent_exec", label,
+                            f"delivery-error:{type(exc).__name__} grant:{grant.id}",
+                            actor=actor, task=task)
+        raise
