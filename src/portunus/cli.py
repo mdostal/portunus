@@ -2689,7 +2689,8 @@ def cmd_auth_status(args) -> int:
     report = {}
     for project, binding in bindings.items():
         mode, state = _binding_credential_state(binding, credentialed)
-        report[project] = {
+        unpinned = binding.backend == "gcp" and mode == "ambient"
+        entry = {
             "account": binding.account,
             "authenticated": state in ("ok", "ready"),
             "mode": mode,
@@ -2697,6 +2698,13 @@ def cmd_auth_status(args) -> int:
             "impersonate_service_account": binding.impersonate_service_account,
             "credential_file": binding.credential_file,
         }
+        if unpinned:
+            entry["warning"] = (
+                "unpinned GCP binding -- depends on gcloud's single mutable active account; "
+                f"pin with `portunus bindings set {project} --account <acct>` "
+                "(or --wif-audience / --credential-file)"
+            )
+        report[project] = entry
 
     unusable = [p for p, info in report.items() if info["state"] not in ("ok", "ready", "unchecked")]
     if args.json:
@@ -2706,7 +2714,8 @@ def cmd_auth_status(args) -> int:
             "ok": "authenticated", "ready": "ready (keyless)", "missing": "MISSING",
             "expired": "EXPIRED -- reauth required",
             "no-oidc-token": "NO OIDC TOKEN", "oidc-unreadable": "OIDC TOKEN UNREADABLE",
-            "oidc-expired": "OIDC TOKEN EXPIRED", "unchecked": "ambient gcloud identity (unchecked)",
+            "oidc-expired": "OIDC TOKEN EXPIRED",
+            "unchecked": "WARN: unpinned -- depends on gcloud's single mutable active account (unchecked)",
         }
         for project, info in report.items():
             who = info["account"] or "(no account set)"
@@ -2717,6 +2726,8 @@ def cmd_auth_status(args) -> int:
             if info["impersonate_service_account"]:
                 who += f" -> {info['impersonate_service_account']}"
             print(f"{project}: {who} -- {labels[info['state']]}")
+            if info.get("warning"):
+                print(f"  warning: {info['warning']}")
         for project in unusable:
             info = report[project]
             if info["mode"] == "credential-file":
