@@ -85,7 +85,7 @@ class Broker:
 
     # --- lifecycle guard -------------------------------------------------
     def check_injectable(self, name: str, requester: Optional[Identity] = None,
-                         consume: bool = True) -> Reference:
+                         consume: bool = True, command_grant=None) -> Reference:
         """Return the Reference iff it may be injected right now, else raise.
 
         Enforces the lifecycle state and the approval gate. This is the
@@ -108,6 +108,16 @@ class Broker:
         scan, sync) pass ``consume=False``: a single-use approval then
         counts as no approval, so they can neither use it up nor read
         through it.
+
+        `command_grant` (PANT-1792, exact-command consent) is a frozen
+        ``command_consent.ConsentProof`` duck-typed here (covers()/live()):
+        when present it is the ONLY authority for the approval gate -- it
+        must cover this exact reference and be unexpired, and the classic
+        name-scoped approval token is neither consulted nor consumed. The
+        full binding (caller, executable identity, argv, directory, runtime)
+        was already verified by the consent boundary before this call;
+        lifecycle and roles policy still apply unchanged. With no proof
+        (every pre-PANT-1792 caller) behavior is byte-identical.
         """
         ref = self.registry.require(name)
         state = ref.state or "enabled"
@@ -133,12 +143,29 @@ class Broker:
                 f"{_label(name, ref.sm_name)} is {state} — not injectable "
                 f"({hints.get(state, 'contact the owner')})"
             )
-        if ref.approval == "required" and not self._has_valid_approval(name, consume=consume):
-            self.audit.append("resolve", ref.sm_name, "pending-approval")
-            raise ApprovalRequired(
-                f"{_label(name, ref.sm_name)} needs approval — a human must run: "
-                f"portunus approve {name}"
-            )
+        if ref.approval == "required":
+            if command_grant is not None:
+                if not command_grant.covers(name):
+                    self.audit.append("resolve", ref.sm_name,
+                                      f"consent-not-for:{name} grant:{command_grant.grant_id}")
+                    raise ApprovalRequired(
+                        f"{_label(name, ref.sm_name)} is not covered by command consent "
+                        f"{command_grant.grant_id} — fresh consent is needed for this reference"
+                    )
+                if not command_grant.live():
+                    self.audit.append("resolve", ref.sm_name,
+                                      f"consent-expired grant:{command_grant.grant_id}")
+                    raise ApprovalRequired(
+                        f"{_label(name, ref.sm_name)}: command consent "
+                        f"{command_grant.grant_id} has expired — request fresh consent"
+                    )
+                self.audit.append("resolve", ref.sm_name, f"consent:{command_grant.grant_id}")
+            elif not self._has_valid_approval(name, consume=consume):
+                self.audit.append("resolve", ref.sm_name, "pending-approval")
+                raise ApprovalRequired(
+                    f"{_label(name, ref.sm_name)} needs approval — a human must run: "
+                    f"portunus approve {name}"
+                )
         if requester is not None:
             decision = roles.evaluate(roles.load_policies(), requester, ref)
             verb = "would-allow" if decision.allow else "would-deny"

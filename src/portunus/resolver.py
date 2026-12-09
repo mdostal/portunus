@@ -76,8 +76,12 @@ class Resolver:
         """Return the unique, sorted reference names in `text`."""
         return sorted(set(PLACEHOLDER_RE.findall(text)))
 
-    def _fetch(self, name: str) -> str:
-        """Policy-gate then fetch one value. Caller must not leak the result."""
+    def _fetch(self, name: str, consent_proof=None) -> str:
+        """Policy-gate then fetch one value. Caller must not leak the result.
+
+        `consent_proof` (PANT-1792) is the frozen exact-command consent the
+        boundary verified; it satisfies a gated reference's approval gate
+        without touching the classic name-scoped approval token."""
         if name not in self.registry:
             raise UnknownReference(name)
         pre = self.registry.get(name)
@@ -89,7 +93,10 @@ class Resolver:
                 f"{pre.sm_name} is a TOTP seed -- it never resolves into a template; "
                 f"use `portunus otp {name}` (MCP: portunus_otp) for the current code"
             )
-        ref = self.broker.check_injectable(name, requester=Identity.from_env())   # raises on dropped/revoked/gated
+        ref = self.broker.check_injectable(
+            name, requester=Identity.from_env(),
+            consume=consent_proof is None, command_grant=consent_proof,
+        )   # raises on dropped/revoked/gated
         value = self._access(ref)  # the only place a value appears
         self.broker.audit.append("resolve", ref.sm_name, "ok")
         if ref.secret_type == totp_mod.SECRET_TYPE_RECOVERY_CODE:
@@ -125,7 +132,7 @@ class Resolver:
         self.broker.audit.append("otp", ref.sm_name, "issued")
         return result
 
-    def _substitute(self, text: str) -> str:
+    def _substitute(self, text: str, consent_proof=None) -> str:
         """Return `text` with every placeholder replaced by its live value.
 
         Private on purpose: the plaintext result must only flow into a boundary
@@ -136,7 +143,7 @@ class Resolver:
         def repl(match: "re.Match[str]") -> str:
             name = match.group(1)
             if name not in cache:
-                cache[name] = self._fetch(name)
+                cache[name] = self._fetch(name, consent_proof)
             return cache[name]
 
         return PLACEHOLDER_RE.sub(repl, text)
@@ -158,16 +165,21 @@ class Resolver:
         self,
         argv: Sequence[str],
         runner: Optional[Callable[[Sequence[str]], object]] = None,
+        consent_proof=None,
     ) -> object:
         """Resolve placeholders inside argv, then exec (default) or run.
 
         Plaintext exists only in the argv of the replacement process. With the
         default runner this call does not return (``os.execvp`` replaces the
         process); tests pass a fake runner that captures argv.
-        """
+
+        `consent_proof` (PANT-1792) carries the exact-command consent the
+        caller already verified and consumed; each placeholder's gate check
+        rechecks it per reference. None (every pre-PANT-1792 caller) keeps
+        the classic lifecycle/approval/roles path byte-identical."""
         if not argv:
             raise ValueError("resolve_exec requires a non-empty argv")
-        resolved = [self._substitute(arg) for arg in argv]
+        resolved = [self._substitute(arg, consent_proof) for arg in argv]
         if runner is not None:
             return runner(resolved)
         os.execvp(resolved[0], resolved)  # noqa: does not return

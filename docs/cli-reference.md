@@ -668,6 +668,41 @@ A re-drop (rotation or request fulfil) over a gated reference keeps its gate; on
 
 ---
 
+### `consent`
+
+Exact-command secret consent (PANT-1792): a human approves **one exact invocation**, not a reference name in general. Every grant is bound to the caller, the resolved executable identity (canonical path + SHA-256 of its bytes), the exact ordered argv (with `{{secret:NAME}}` placeholders intact), the canonical working directory, the runtime identity (host, uid, interpreter) and the exact set of secret references. A change to any of them requires fresh consent. Values never enter the preview, the grant record or the audit log — they are substituted only into the exec'd child's argv.
+
+```
+portunus consent request --exec cmd args... {{secret:NAME}} [--scope once|task|persistent] [--task <id>] [--ttl <duration>] [--purpose "<what for>"] [--json]
+portunus consent approve <grant-id> [--code <code>]
+portunus consent deny <grant-id>
+portunus consent exec --exec cmd args... {{secret:NAME}}
+portunus consent list [--status <status>] [--json]
+portunus consent show <grant-id> [--json]
+portunus consent revoke <grant-id>
+portunus consent end-task <task-id>
+```
+
+| Command | Description |
+|---|---|
+| `request` | The agent's ask. Builds the binding from the ACTUAL environment (caller, PATH-resolved executable, cwd, runtime), prints a value-free preview and records a pending grant. Wildcard arguments (`*`, `?`, `[`, `]`) and opaque shell evaluation (a shell with `-c`) are refused. Unknown references are refused. Pending requests expire after 15 minutes |
+| `approve` | **Humans only** (agent markers refused, same as `approve`). Needs a valid authenticator code when a factor is enrolled. Activates the grant exactly as requested — the binding is never recomputed from the approver's environment. The use window starts at approval: `once` defaults to 10 minutes, `--ttl` overrides any scope |
+| `deny` | **Humans only.** Refuses a pending grant |
+| `exec` | The execution boundary. Rebuilds the binding from the actual environment, requires an exact-match live grant, rechecks vault policy (lifecycle, roles, gate) per reference, consumes the grant, then execs the canonical executable path with values substituted only into the child's argv. With no matching grant it prints the value-free preview and exit 1 |
+| `list` / `show` | Grant inventory and one grant's binding + state. Metadata only, never values |
+| `revoke` | Revokes a pending or active grant (narrowing access is always allowed) |
+| `end-task` | The task ended: revokes every pending/active grant bound to that task id |
+
+Scopes:
+
+- **`once`** (default) — consumed atomically: of N concurrent attempts exactly one delivers. A failed delivery does not restore it.
+- **`task`** — repeated exact matches while `DOSTAL_TASK` (or `--task`) names the grant's task, until `consent end-task`, revocation or expiry. Needs a task id.
+- **`persistent`** — exact matches until revoked, or **invalidated permanently** when the executable's bytes or the runtime change under the same path (restoring the old binary does not resurrect it).
+
+When several grants match, the narrowest scope wins (once before task before persistent). Audit actions: `consent_request`, `consent_approve`, `consent_deny`, `consent_exec` (`ok grant:<id> scope:<scope>` / `denied:<reason>`), `consent_revoke`, `consent_end_task`, `consent_invalidated` — actor, task, secret names and grant id only, never a value. A consent proof satisfies a gated reference's approval gate only through `consent exec`; the classic name-scoped `approve` token is neither consulted nor consumed there, and plain `resolve` still needs the classic approval.
+
+---
+
 ### `grant`
 
 Record an access widening to a named member in the audit log only. No IAM change is made; apply the real permission at the provider yourself.

@@ -135,6 +135,36 @@ Without an enrolled factor, `portunus approve` keeps working at a human's termin
 
 ---
 
+## Exact-command consent (`portunus consent`)
+
+An approval window is scoped to a reference name: while it is live, any matching resolve passes. **Exact-command consent** (PANT-1792) is the narrower grant: a human approves one exact invocation, and Portunus enforces the binding at the execution boundary.
+
+Each grant binds:
+
+- the **caller** (the same requester identity approval windows use),
+- the **resolved executable identity** — canonical path plus SHA-256 of the file's bytes, so editing or swapping the binary invalidates the grant,
+- the **exact ordered argument vector**, with `{{secret:NAME}}` placeholders intact,
+- the **canonical working directory**,
+- the **runtime identity** (hostname, uid, interpreter), and
+- the **exact set of secret references** the argv names.
+
+```bash
+# agent: ask for one exact command (prints a value-free preview)
+portunus consent request --scope once --exec vercel deploy --token {{secret:vercel-token}}
+# human: review the preview, then approve (authenticator code when enrolled)
+portunus consent approve <grant-id>
+# agent: run it — values enter only the child's argv
+portunus consent exec --exec vercel deploy --token {{secret:vercel-token}}
+```
+
+Scopes: `once` is consumed atomically (of concurrent attempts exactly one delivers); `task` permits repeated exact matches until `consent end-task <id>` revokes them; `persistent` permits exact matches until revoked or invalidated by an identity change. Changed arguments, executable, directory, runtime, caller or secret references all require fresh consent. Wildcard arguments and opaque shell evaluation (`sh -c '...'`) are refused in this path — what the human reviewed must be exactly what runs.
+
+The same human-only rules apply: an agent marker refuses `consent approve`/`deny`, and an enrolled TOTP factor is required to approve. Before delivery, Portunus rechecks the binding and the existing vault policy (lifecycle state, roles enforcement) per reference; a consent proof satisfies a gated reference's approval gate only through `consent exec`, never through plain `resolve`. Previews, grant records and the audit chain hold placeholders, names, hashes and grant ids — never a resolved value.
+
+The same limits as above apply: this is a boundary against honest mistakes and prompt-injected instructions, not against an adversarial co-resident process with raw access to `~/.portunus`.
+
+---
+
 ## Grant
 
 `portunus grant` records an intended widening of access for a named member **in the audit log only**. It makes no IAM change: nothing is sent to GCP (no `add-iam-policy-binding`) or any other provider, and `roles.json` is not touched. Apply the real permission yourself:

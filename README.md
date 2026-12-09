@@ -101,7 +101,10 @@ That's portunus.
       *(a real, named gap — not started; portunus-petitio-rbac design-discussion.md's self-grill)*
 - [ ] Approval tokens (`portunus approve`) are scoped to a reference name only, not to the
       identity that requested it — a different concurrently-running agent can walk through the
-      same approval window *(also a real, named gap, same source)*
+      same approval window *(also a real, named gap, same source)*. For secret use bound to one
+      exact invocation, `portunus consent` (PANT-1792) ships the narrower grant: caller,
+      executable identity, exact argv, directory, runtime and secret references, with
+      once/task/persistent scopes — see [docs/access-control.md](docs/access-control.md)
 
 ## Honest scope
 
@@ -850,6 +853,18 @@ portunus state shared-anthropic revoked  # emergency: blocks all injection
 portunus status shared-anthropic
 ```
 
+For secret use bound to ONE exact command rather than a reference name, `portunus consent`
+(PANT-1792) binds a grant to the caller, executable identity (path + SHA-256), exact argv,
+directory, runtime and secret references — once/task/persistent scopes, atomic single-use,
+revocation, and a value-free preview and audit:
+
+```bash
+# agent asks; human reviews the value-free preview and approves; agent runs it
+portunus consent request --scope once --exec vercel deploy --token {{secret:vercel-token}}
+portunus consent approve <grant-id>
+portunus consent exec --exec vercel deploy --token {{secret:vercel-token}}
+```
+
 ### Audit
 
 ```bash
@@ -1359,6 +1374,9 @@ src/portunus/
                  requester feeds real, opt-in access-control enforcement (`roles enforce on`)
   roles.py       PolicyRecord store (org/project/env/repo scope + principal) + roles.evaluate()
                  -- the single seam all scope/precedence logic lives in, per check_injectable()
+  command_consent.py  exact-command secret consent (PANT-1792) -- grants bound to caller,
+                 executable identity (path + SHA-256), exact argv, directory, runtime and
+                 secret refs; once/task/persistent scopes, atomic single-use, value-free audit
   audit.py       tamper-evident hash-chain access log
   resolver.py    OSTIARIUS — boundary-only {{secret:NAME}} resolution  ← the core
   adapters.py    boundary injection adapters (env var, file) -- see Roadmap for HTTP-client
