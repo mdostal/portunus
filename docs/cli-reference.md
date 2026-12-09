@@ -175,6 +175,26 @@ portunus state anthropic-key enabled
 
 ---
 
+### `requests`
+
+List every `state=requested` reference — a secret an agent asked a human to add that nobody has fulfilled yet — with how many times agents tried to resolve it (the ask count) and its age. `fill` fulfills one by routing the human through `portunus prompt`, so the value never enters the agent's context and the reference is promoted to `enabled`.
+
+```
+portunus requests list [--json]
+portunus requests fill <name> [--surface auto] [--gate] [--timeout N]
+```
+
+| Flag | Description |
+|---|---|
+| `--json` | (`list`) print one JSON object per requested reference: `name`, `sm_name`, `ask_count`, `first_ts`, `last_asked_ts`, `last_actor` |
+| `--surface` | (`fill`) the prompt surface (`auto` picks; see [`prompt`](#prompt)) |
+| `--gate` | (`fill`) require `portunus approve` before the filled reference resolves |
+| `--timeout` | (`fill`) human-prompt timeout in seconds (default `300`) |
+
+`fill` only works on a reference still in `state=requested`. It carries the reference's own metadata (provider/project/env/tags/description) into the prompt, so the collision/`routing` guards from [`prompt`](#prompt) still apply. `portunus health` also reports stuck requested references: an advisory warning listing each one and its ask count, escalating to a degraded status once a reference has been asked for three or more times.
+
+---
+
 ### `list`
 
 List every registered reference for a project — metadata only, never a value.
