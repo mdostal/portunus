@@ -3100,6 +3100,358 @@ class SentryRotationAdapter:
         )
 
 
+_CONVEX_MANAGEMENT_API = "https://api.convex.dev/v1"
+_CONVEX_DEPLOYMENT_NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
+
+# ConvexTransport: (method, url, headers, body_or_none, timeout) -> (status, parsed_json_dict)
+ConvexTransport = Callable[
+    [str, str, Dict[str, str], Optional[dict], float], Tuple[int, dict]
+]
+
+
+def _default_convex_transport(
+    method: str, url: str, headers: Dict[str, str], body: Optional[dict], timeout: float
+) -> Tuple[int, dict]:
+    return _json_http(method, url, headers, body, timeout, "Convex Management API")
+
+
+def _convex_deployment_from_url(url: str) -> str:
+    """Extract deployment name from ``https://<name>.convex.cloud`` (or ``""``)."""
+    url = (url or "").strip().rstrip("/")
+    for prefix in ("https://", "http://"):
+        if url.startswith(prefix):
+            host = url[len(prefix):].split("/", 1)[0]
+            if host.endswith(".convex.cloud"):
+                name = host[:-len(".convex.cloud")]
+                if name and set(name) <= _CONVEX_DEPLOYMENT_NAME_CHARS:
+                    return name
+    return ""
+
+
+def _convex_deployment_from_key(value: str) -> Tuple[str, bool]:
+    """Inspect only the public prefix before ``|`` of a Convex key.
+
+    Returns ``(deployment_name, is_admin_key)``:
+    - ``prod:<name>|...`` or ``dev:<name>|...`` -> ``(name, False)``
+    - ``<name>|...`` (irrevocable admin key) -> ``(name, True)``
+    - anything else (preview/project/malformed) -> ``("", False)``
+    """
+    head, sep, _ = (value or "").strip().partition("|")
+    if not sep:
+        return "", False
+    parts = head.split(":")
+    if len(parts) == 1:
+        name = parts[0]
+        if name and set(name) <= _CONVEX_DEPLOYMENT_NAME_CHARS:
+            return name, True
+        return "", False
+    if len(parts) == 2 and parts[0] in ("prod", "dev"):
+        name = parts[1]
+        if name and set(name) <= _CONVEX_DEPLOYMENT_NAME_CHARS:
+            return name, False
+    return "", False
+
+
+class ConvexRotationAdapter:
+    """Real Convex deploy-key rotation via the Management API
+    (https://docs.convex.dev/management-api/create-deploy-key,
+    https://docs.convex.dev/management-api/delete-deploy-key).
+
+    Convex has no regenerate endpoint, and admin keys are irrevocable.
+    Rotation creates a new deploy key, verifies it with the PANT-1151
+    liveness probe (``GET <deployment>/api/check_admin_key``), stores it,
+    and optionally deletes the old key.
+
+    Phases (in order):
+    1. create  -- ``POST /v1/deployments/{deployment}/create_deploy_key``
+                  with the team/personal access token; returns ``{deployKey}``
+    2. verify  -- ``GET <deployment>/api/check_admin_key`` with
+                  ``Authorization: Convex <new_key>``; must return 200
+    3. store   -- write the new deploy key to the local backend, then record
+                  the new key's non-secret name in
+                  ``tags["convex_deploy_key_name"]``
+    4. retire  -- OPT-IN ONLY via ``retire_old=True``:
+                  ``POST /v1/deployments/{deployment}/delete_deploy_key``
+                  with ``{"id": old_key_name}``. Convex has no disable, so
+                  this is an irreversible delete.
+
+    The ref's tags drive the adapter:
+    - ``convex_token_ref`` -- name of a separate reference holding a Convex
+      Team Access Token or Personal Access Token (required unless
+      ``token_credential_ref`` is passed to the constructor; deploy keys
+      cannot mint other deploy keys).
+    - ``convex_deployment`` -- deployment name (e.g. ``happy-otter-123``).
+      If omitted, derived from ``tags["convex_url"]`` or the stored deploy
+      key's public ``prod:<name>|`` / ``dev:<name>|`` prefix.
+    - ``convex_url`` -- optional override for the deployment's base URL
+      used by the verify probe (defaults to
+      ``https://<deployment>.convex.cloud``).
+    - ``convex_deploy_key_name`` -- non-secret name of the currently stored
+      deploy key; required for ``--retire-old``.
+
+    Neither the team token nor the deploy key is ever returned, logged, or
+    put in an error message.
+    """
+
+    def __init__(
+        self,
+        transport: Optional[ConvexTransport] = None,
+        local_backend=None,
+        audit=None,
+        registry=None,
+        token_credential_ref: Optional[str] = None,
+        timeout: float = 30.0,
+    ):
+        self._transport = transport or _default_convex_transport
+        self._local_backend = local_backend
+        self._audit = audit
+        self._registry = registry
+        self._token_credential_ref = token_credential_ref
+        self._timeout = timeout
+
+    def capability(self) -> str:
+        return "auto"
+
+    def rotate(
+        self,
+        ref,
+        resolver=None,
+        retire_old: bool = False,
+    ) -> RotationResult:
+        if hasattr(ref, "sm_name"):
+            sm_name = ref.sm_name
+            ref_name = getattr(ref, "name", sm_name)
+            tags = dict(getattr(ref, "tags", None) or {})
+        else:
+            sm_name = str(ref)
+            ref_name = sm_name
+            tags = {}
+
+        if resolver is None:
+            raise RotationAdapterError(
+                f"ConvexRotationAdapter: rotating {ref_name!r} needs a resolver to "
+                "resolve the Convex team/personal access token"
+            )
+
+        token_template = self._token_template(ref_name, tags)
+        deployment = self._resolve_deployment(ref_name, tags, resolver)
+
+        old_key_name = tags.get("convex_deploy_key_name", "")
+        if retire_old and not old_key_name:
+            raise RotationAdapterError(
+                f"ConvexRotationAdapter: --retire-old needs tags['convex_deploy_key_name'] "
+                f"on {ref_name!r} -- the name of the deploy key currently stored"
+            )
+
+        local_backend = self._local_backend
+        if local_backend is None:
+            from .localvault import LocalEncryptedBackend
+            local_backend = LocalEncryptedBackend()
+
+        # --- 1. CREATE --------------------------------------------------------
+        new_key_name = f"portunus-{ref_name}-{int(time.time())}"
+        status, created = self._mgmt_call(
+            resolver,
+            token_template,
+            "POST",
+            f"/deployments/{deployment}/create_deploy_key",
+            {"name": new_key_name},
+        )
+        new_key = created.get("deployKey", "") if status in (200, 201) else ""
+        if not new_key:
+            raise RotationAdapterError(
+                f"Convex create_deploy_key failed for {ref_name!r}: "
+                f"{self._describe(status, created)}"
+            )
+
+        try:
+            # --- 2. VERIFY ----------------------------------------------------
+            if not self._verify(new_key, deployment, tags.get("convex_url", "")):
+                if self._audit:
+                    self._audit.append("rotate:convex-deploy-key", sm_name, "warn:verify-failed")
+                try:
+                    self._mgmt_call(
+                        resolver,
+                        token_template,
+                        "POST",
+                        f"/deployments/{deployment}/delete_deploy_key",
+                        {"id": new_key_name},
+                    )
+                except Exception:
+                    pass  # best-effort cleanup of never-stored key
+                raise RotationAdapterError(
+                    f"Convex deploy key verification failed for {ref_name!r} -- "
+                    "rotation aborted; old credential left intact"
+                )
+
+            # --- 3. STORE -----------------------------------------------------
+            local_backend.store(sm_name, new_key)
+        finally:
+            del new_key
+
+        self._record_key_name(resolver, ref_name, tags, new_key_name)
+        if old_key_name:
+            update_rotation_bindings(lambda b: _add_superseded(b, "convex", old_key_name))
+
+        # --- 4. RETIRE (opt-in): DELETE -- Convex has no disable --------------
+        retired = False
+        if retire_old:
+            status, deleted = self._mgmt_call(
+                resolver,
+                token_template,
+                "POST",
+                f"/deployments/{deployment}/delete_deploy_key",
+                {"id": old_key_name},
+            )
+            if status not in (200, 204, 404):
+                if self._audit:
+                    self._audit.append(
+                        "rotate:convex-deploy-key", sm_name, f"warn:retire-failed:new={new_key_name}"
+                    )
+                raise RotationAdapterError(
+                    f"Convex delete_deploy_key of old key {old_key_name!r} failed for "
+                    f"{ref_name!r} ({self._describe(status, deleted)}) -- the new key IS "
+                    "stored; the old one stays listed as superseded"
+                )
+            update_rotation_bindings(lambda b: _drop_superseded(b, "convex", old_key_name))
+            retired = True
+
+        if self._audit:
+            self._audit.append("rotate:convex-deploy-key", sm_name, f"ok:new={new_key_name}")
+
+        return RotationResult(
+            provider="convex",
+            ref_name=ref_name,
+            key_id=new_key_name,
+            phase="stored",
+            retired_old=retired,
+        )
+
+    # --- hooks for `portunus rotation roll` (rollout.py) ----------------------
+
+    def old_key_id(self, ref) -> str:
+        return dict(getattr(ref, "tags", None) or {}).get("convex_deploy_key_name", "")
+
+    def delete_key(self, ref, resolver, key_id: str) -> bool:
+        """``POST /v1/deployments/{deployment}/delete_deploy_key`` with the team
+        token. True when the key is gone (404 counts: already the goal state)."""
+        tags = dict(getattr(ref, "tags", None) or {})
+        ref_name = getattr(ref, "name", str(ref))
+        token_template = self._token_template(ref_name, tags)
+        deployment = self._resolve_deployment(ref_name, tags, resolver)
+        status, _ = self._mgmt_call(
+            resolver,
+            token_template,
+            "POST",
+            f"/deployments/{deployment}/delete_deploy_key",
+            {"id": key_id},
+        )
+        return status in (200, 204, 404)
+
+    def restore_key_id(self, ref, resolver) -> None:
+        tags = dict(getattr(ref, "tags", None) or {})
+        ref_name = getattr(ref, "name", str(ref))
+        registry = self._registry or getattr(resolver, "registry", None)
+        if registry is not None and hasattr(registry, "retag") and ref_name in registry:
+            registry.retag(ref_name, tags=tags)
+        key_id = tags.get("convex_deploy_key_name", "")
+        if key_id:
+            update_rotation_bindings(lambda b: _drop_superseded(b, "convex", key_id))
+
+    def mark_retired(self, key_id: str) -> None:
+        update_rotation_bindings(lambda b: _drop_superseded(b, "convex", key_id))
+
+    # --- helpers --------------------------------------------------------------
+
+    def _token_template(self, ref_name: str, tags: dict) -> str:
+        if self._token_credential_ref:
+            return self._token_credential_ref
+        token_ref = tags.get("convex_token_ref", "")
+        if not token_ref:
+            raise RotationAdapterError(
+                f"ConvexRotationAdapter: rotating {ref_name!r} needs tags['convex_token_ref'] "
+                "(a separate reference holding a Convex Team Access Token or PAT)"
+            )
+        return "{{secret:%s}}" % token_ref
+
+    def _resolve_deployment(self, ref_name: str, tags: dict, resolver) -> str:
+        explicit = (tags.get("convex_deployment") or "").strip()
+        if explicit:
+            if not set(explicit) <= _CONVEX_DEPLOYMENT_NAME_CHARS:
+                raise RotationAdapterError(
+                    f"ConvexRotationAdapter: invalid tags['convex_deployment'] {explicit!r}"
+                )
+            return explicit
+        from_url = _convex_deployment_from_url(tags.get("convex_url", ""))
+        if from_url:
+            return from_url
+
+        def _inspect(current_key: str) -> Tuple[str, bool]:
+            return _convex_deployment_from_key(current_key)
+
+        try:
+            name, is_admin = resolver.resolve_call("{{secret:%s}}" % ref_name, _inspect)
+        except Exception:
+            name, is_admin = "", False
+        if is_admin:
+            raise RotationAdapterError(
+                f"ConvexRotationAdapter: {ref_name!r} is a Convex admin key, which is "
+                "irrevocable and cannot be rotated via the Management API"
+            )
+        if not name:
+            raise RotationAdapterError(
+                f"ConvexRotationAdapter: cannot determine Convex deployment name for "
+                f"{ref_name!r} -- set tags['convex_deployment'] or tags['convex_url']"
+            )
+        return name
+
+    def _mgmt_call(self, resolver, token_template: str, method: str, path: str, body: dict):
+        def _boundary(token: str):
+            return self._transport(
+                method,
+                _CONVEX_MANAGEMENT_API + path,
+                {
+                    "Authorization": f"Bearer {token.strip()}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "portunus-rotation",
+                },
+                body,
+                self._timeout,
+            )
+
+        return resolver.resolve_call(token_template, _boundary)
+
+    def _verify(self, deploy_key: str, deployment: str, url_override: str = "") -> bool:
+        from .liveness import convex_deployment_url
+
+        base = convex_deployment_url(deploy_key, url_override) or f"https://{deployment}.convex.cloud"
+        try:
+            status, _ = self._transport(
+                "GET",
+                base + "/api/check_admin_key",
+                {"Authorization": f"Convex {deploy_key.strip()}", "User-Agent": "portunus-rotation"},
+                None,
+                self._timeout,
+            )
+        except RotationAdapterError:
+            return False
+        return status == 200
+
+    @staticmethod
+    def _describe(status: int, resp: dict) -> str:
+        # Only Convex's error code/message -- never the full response body,
+        # which on success carries the new deployKey.
+        code = str(resp.get("code", ""))[:60]
+        message = str(resp.get("message", ""))[:200]
+        return f"HTTP {status}" + (f" {code}: {message}" if code or message else "")
+
+    def _record_key_name(self, resolver, ref_name: str, tags: dict, new_key_name: str) -> None:
+        registry = self._registry or getattr(resolver, "registry", None)
+        if registry is None or not hasattr(registry, "retag") or ref_name not in registry:
+            return
+        registry.retag(ref_name, tags={**tags, "convex_deploy_key_name": new_key_name})
+
+
 def _stripe_adapter():
     # Lazy: stripe_rotation.py builds on this module.
     from .stripe_rotation import StripeRotationAdapter
@@ -3138,6 +3490,7 @@ _ADAPTERS = {
     "upstash": UpstashRotationAdapter,
     "stripe": _stripe_adapter,
     "sentry": SentryRotationAdapter,
+    "convex": ConvexRotationAdapter,
     "zernio": _zernio_adapter,
     "github-password": _github_password_adapter,
 }
