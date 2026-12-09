@@ -91,6 +91,7 @@ def run_health(runner: Optional[Callable] = None) -> dict:
     _check_audit(report, base)
     _check_requests(report, base, refs)
     bindings = _check_bindings(report, base)
+    _check_user_accounts(report, bindings, runner)
     _check_backends(report, base, refs, bindings, runner)
     _check_routing(report, base, refs, bindings)
     _check_sm_path_shape(report, refs, bindings)
@@ -431,6 +432,22 @@ def _check_local(report: _Report, base: Path) -> None:
             report.add("backend:local", False, f"master.key is not a valid key: {exc}")
             return
     report.add("backend:local", True, f"{len(data)} encrypted values, master key present")
+
+
+def _check_user_accounts(report, bindings, runner) -> None:
+    from .user_reauth import account_states
+    if shutil.which("gcloud") is None:
+        report.add("gcp-user-accounts", True, "gcloud CLI not found; user-account probe skipped")
+        return
+    rows = account_states(bindings, runner=runner)
+    if not rows:
+        report.add("gcp-user-accounts", True, "no human user-account GCP bindings")
+        return
+    detail = "; ".join(
+        f"{row['account']}: {row['state']} (last ok at {row['last_ok_at']})" for row in rows
+    )
+    ok = all(row["state"] == "ok" for row in rows)
+    report.add("gcp-user-accounts", ok, detail)
 
 
 def _check_gcp(report, refs, bindings, runner) -> None:

@@ -230,7 +230,7 @@ def test_access_passes_impersonate_service_account_flag_alongside_account(home, 
     backend = GcloudBackend(bindings=bindings, runner=runner, audit=AuditChain())
     backend.access("sm-x", project="demo")
 
-    cmd = observed[0]
+    cmd = next(c for c in observed if "secrets" in c)
     assert "--account=user@example.com" in cmd
     assert "--impersonate-service-account=deployer@demo.iam.gserviceaccount.com" in cmd
 
@@ -266,7 +266,7 @@ def test_latest_version_also_passes_impersonate_service_account_flag(home, monke
     backend = GcloudBackend(bindings=bindings, runner=runner, audit=AuditChain())
     backend.latest_version("sm-x", project="demo")
 
-    cmd = observed[0]
+    cmd = next(c for c in observed if "secrets" in c)
     assert "--impersonate-service-account=deployer@demo.iam.gserviceaccount.com" in cmd
 
 
@@ -303,8 +303,9 @@ def test_two_accounts_in_same_process_each_use_own_account(home, monkeypatch, gc
     backend.access("secret-a", project="project-a")
     backend.access("secret-b", project="project-b")
 
-    assert "--account=a@example.com" in observed[0]
-    assert "--account=b@example.com" in observed[1]
+    access = [c for c in observed if "secrets" in c]
+    assert "--account=a@example.com" in access[0]
+    assert "--account=b@example.com" in access[1]
 
 
 def test_build_wires_bindings_into_gcloud_backend(home, monkeypatch):
