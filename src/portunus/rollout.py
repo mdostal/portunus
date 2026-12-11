@@ -515,8 +515,13 @@ def _resend_factory(local_backend, audit):
     return ResendRotationAdapter(local_backend=local_backend, audit=audit)
 
 
+def _sanity_factory(local_backend, audit):
+    from .sanity_rotation import SanityRotationAdapter
+    return SanityRotationAdapter(local_backend=local_backend, audit=audit)
+
+
 # Providers whose adapter supports the rollback hooks roll_everywhere needs.
-ROLLABLE: Dict[str, Callable] = {"resend": _resend_factory}
+ROLLABLE: Dict[str, Callable] = {"resend": _resend_factory, "sanity": _sanity_factory}
 
 
 def describe_plan(ref, plan: RollPlan, keep_old: bool) -> List[str]:
