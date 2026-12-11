@@ -404,6 +404,12 @@ def roll_everywhere(ref, adapter, plan: RollPlan, resolver, local_backend, audit
 
     `adapter` must support rotate(), old_key_id(), delete_key() and
     restore_key_id() -- see ResendRotationAdapter."""
+    if ref.provider == "sanity":
+        if not plan.targets:
+            raise RolloutError("Sanity roll requires at least one rotation target")
+        if not keep_old and any(isinstance(target, VercelEnvTarget) for target in plan.targets):
+            raise RolloutError("Sanity rolls to Vercel require --keep-old until redeployments are verified")
+
     before = _snapshot(ref)
     old_key_id = adapter.old_key_id(before)
     if not keep_old and not old_key_id:
