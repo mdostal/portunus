@@ -357,10 +357,14 @@ def build_plan(ref, registry, resolver, transport: Optional[Transport] = None,
             spec, resolver, key_ref, path, args, tags.get(VERIFY_EXPECT_TAG, "sent"), send,
         ))
 
-    hook_name = tags.get(VERCEL_HOOK_TAG, "")
-    if hook_name and any(isinstance(t, VercelEnvTarget) for t in plan.targets):
-        need_ref(VERCEL_HOOK_TAG, hook_name, "deploy hook")
-        plan.hooks.append(DeployHook(resolver, hook_name, send))
+    if any(isinstance(t, VercelEnvTarget) for t in plan.targets):
+        hook_names = _specs(ref, "vercel_deploy_hook_refs")
+        legacy_hook = tags.get(VERCEL_HOOK_TAG, "")
+        if legacy_hook:
+            hook_names = [legacy_hook, *hook_names]
+        for hook_name in dict.fromkeys(hook_names):
+            need_ref(VERCEL_HOOK_TAG, hook_name, "deploy hook")
+            plan.hooks.append(DeployHook(resolver, hook_name, send))
     return plan
 
 
@@ -404,6 +408,12 @@ def roll_everywhere(ref, adapter, plan: RollPlan, resolver, local_backend, audit
 
     `adapter` must support rotate(), old_key_id(), delete_key() and
     restore_key_id() -- see ResendRotationAdapter."""
+    if ref.provider == "sanity":
+        if not plan.targets:
+            raise RolloutError("Sanity roll requires at least one rotation target")
+        if not keep_old and any(spec.startswith("vercel:") for spec in _specs(ref, TARGETS_TAG)):
+            raise RolloutError("Sanity rolls to Vercel require --keep-old until redeployments are verified")
+
     before = _snapshot(ref)
     old_key_id = adapter.old_key_id(before)
     if not keep_old and not old_key_id:
@@ -515,8 +525,13 @@ def _resend_factory(local_backend, audit):
     return ResendRotationAdapter(local_backend=local_backend, audit=audit)
 
 
+def _sanity_factory(local_backend, audit):
+    from .sanity_rotation import SanityRotationAdapter
+    return SanityRotationAdapter(local_backend=local_backend, audit=audit)
+
+
 # Providers whose adapter supports the rollback hooks roll_everywhere needs.
-ROLLABLE: Dict[str, Callable] = {"resend": _resend_factory}
+ROLLABLE: Dict[str, Callable] = {"resend": _resend_factory, "sanity": _sanity_factory}
 
 
 def describe_plan(ref, plan: RollPlan, keep_old: bool) -> List[str]:

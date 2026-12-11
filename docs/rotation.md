@@ -42,6 +42,7 @@ new one).
 | `github-password` | Web account password (sign-in) | **auto** | `InboxResetRotationAdapter` / `portunus reset <name>`: request GitHub's reset email → read the link from the account's AgentMail inbox → store a new password → submit it headless. Stops before changing anything on a captcha. See [inbox-reset.md](inbox-reset.md). |
 | `stripe` | Secret (`sk_`), restricted (`rk_`) and publishable (`pk_`) API key | **auto** | `StripeRotationAdapter`: roll through Stripe's v2 IAM API (**public preview**) with a grace window → decrypt the new secret locally → verify (key metadata must be `active`; a secret key must authenticate `GET /v1/balance`) → store. `--retire-old` **expires** the old key right after the new one is stored; without it the old key expires on its own when the grace window ends. Needs the `stripe_key_id` tag; see [Stripe API keys](#stripe-api-keys). Liveness: the `stripe` probe, which also reports each key's type from its prefix. |
 | `linear` (personal API key) | Personal API key | **manual** | Linear's rotation API covers OAuth *application* tokens only — personal API keys have no programmatic rotation path. Human re-issue required: generate a new key in Linear settings, update the stored credential via `portunus oauth store` (if OAuth-shaped) or `portunus drop --backend local`. |
+| `sanity` | Sanity project API token | **auto** | Creates and verifies a viewer or editor token using a separate project management reference. Supports `rotation roll` with Vercel and Secret Manager. See [Sanity project tokens](#sanity-project-tokens). |
 | `resend` | API key (`re_...`) | **auto** | `ResendRotationAdapter`: create → verify (read-only `GET /api-keys`, sends no email) → store. `--retire-old` **deletes** the old key — Resend has no disable. Needs `tags["resend_api_key_id"]` for `--retire-old`; see [Resend API keys](#resend-api-keys) below. |
 | `convex` | Deploy key (`prod:` / `dev:`) | **auto** | `ConvexRotationAdapter`: create (`POST /v1/deployments/{deployment}/create_deploy_key`) → verify (`GET <deployment>/api/check_admin_key`) → store. `--retire-old` **deletes** the old key (`POST /v1/deployments/{deployment}/delete_deploy_key`). Needs `tags["convex_token_ref"]` (team/personal access token) and `tags["convex_deploy_key_name"]` for `--retire-old`. Admin keys are irrevocable and cannot be rotated. |
 | `grafana-cloud` (org access policy token) | Grafana Cloud access policy token (`glc_...`) | **auto** | `GrafanaCloudRotationAdapter`: create a sibling token under the same access policy → verify (read-only GET with the new token) → store. `--retire-old` **deletes** the old token — the API has no disable. Needs `grafana_access_policy_id` + `grafana_region` tags; see [Grafana Cloud access policy tokens](#grafana-cloud-access-policy-tokens). **Not** a self-hosted Grafana admin password (manual) or a stack data-source credential (unknown). |
@@ -331,6 +332,21 @@ Phases:
 and need their own research.
 
 ---
+
+## Sanity project tokens
+
+Set provider `sanity` on the local-vault reference. Configure `sanity_project_id`,
+`sanity_management_ref` (a second reference with token management permissions),
+and `sanity_role` (`viewer` by default, or `editor` for write access). Record the
+current token's ID in `sanity_token_id` before retiring it. The adapter records
+the replacement ID when it stores the new key.
+
+Use `rotation_targets` with Vercel and Secret Manager specs as described below.
+For multiple Vercel projects, `vercel_deploy_hook_refs` accepts a space-separated
+list of hook URL reference names. Use `rotation roll <ref> --dry-run --keep-old`
+to review the full plan. Vercel rolls require `--keep-old`. Once all deployments
+are serving with the replacement, delete the former token by its recorded ID
+in Sanity.
 
 ## Resend API keys
 
