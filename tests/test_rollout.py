@@ -424,3 +424,73 @@ def test_cli_resolve_stdin_warns_it_prints_a_path(home, capsys, monkeypatch):
             assert fh.read() == "fake-value\n"
     finally:
         os.unlink(path)
+
+
+@pytest.mark.parametrize("role", ["viewer", "editor"])
+@pytest.mark.parametrize("fail", [False, True])
+def test_sanity_roll_vercel_and_secret_manager(home, role, fail):
+    from portunus.localvault import LocalEncryptedBackend
+    from portunus.sanity_rotation import SanityRotationAdapter
+    from portunus.rotation import rotation_adapter_for
+
+    registry = Registry()
+    registry.add(REF, REF, provider="sanity", tags={
+        "sanity_project_id": "example1",
+        "sanity_management_ref": "flayr-resend-admin",
+        "sanity_token_id": OLD_ID,
+        "sanity_role": role,
+        "rotation_targets": ("vercel:ffe-vercel-token:one:SANITY_TOKEN "
+                             "vercel:ffe-vercel-token:two:SANITY_TOKEN gcp:test:content"),
+    })
+    for name in AUTH:
+        registry.add(name, name, project="test-auth", tags={"n": name})
+    local = LocalEncryptedBackend()
+    local.store(REF, OLD)
+    resolver = FakeResolver(registry, local)
+    gcp = FakeGcp(fail=fail)
+    calls = []
+    env = {}
+    project_url = "https://api.sanity.io/v2021-06-07/projects/example1"
+
+    def sanity(method, url, headers, body, timeout, service):
+        calls.append((method, url))
+        assert headers["Authorization"] == f"Bearer {NEW if method == 'GET' else ADMIN}"
+        if method == "POST":
+            assert url == project_url + "/tokens"
+            assert body["roleName"] == role
+            return 201, {"id": NEW_ID, "key": NEW, "roles": [{"name": role}]}
+        if method == "GET":
+            assert url == project_url + "/permissions"
+            return 200, {}
+        assert (method, url) == ("DELETE", project_url + "/tokens/" + NEW_ID)
+        return 200, {"deleted": True}
+
+    def vercel(method, url, headers, body, timeout):
+        assert method == "POST"
+        assert headers["Authorization"] == f"Bearer {VERCEL_TOKEN}"
+        env[url] = body["value"]
+        return 201, {}
+
+    ref = registry.get(REF)
+    plan = build_plan(ref, registry, resolver, transport=vercel, gcp_backend_for=lambda _: gcp)
+    adapter = SanityRotationAdapter(local_backend=local, transport=sanity)
+    assert isinstance(rotation_adapter_for("sanity"), SanityRotationAdapter)
+    assert "sanity" in rollout.ROLLABLE
+    with pytest.raises(RolloutError, match="require --keep-old"):
+        roll_everywhere(ref, adapter, plan, resolver, local)
+    assert calls == []
+    if fail:
+        with pytest.raises(RolloutError, match="Rolled back"):
+            roll_everywhere(ref, adapter, plan, resolver, local, keep_old=True)
+        assert calls[-1] == ("DELETE", project_url + "/tokens/" + NEW_ID)
+        assert set(env.values()) == {OLD}
+        assert local.access(REF) == OLD
+        assert registry.get(REF).tags["sanity_token_id"] == OLD_ID
+    else:
+        result = roll_everywhere(ref, adapter, plan, resolver, local, keep_old=True)
+        assert set(env.values()) == {NEW}
+        assert len(env) == 2
+        assert result.verified == ["gcp:test:content"]
+        assert local.access(REF) == gcp.access("content", project="test") == NEW
+        assert registry.get(REF).tags["sanity_token_id"] == NEW_ID
+        assert [method for method, _ in calls] == ["POST", "GET"]
