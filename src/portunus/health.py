@@ -90,6 +90,7 @@ def run_health(runner: Optional[Callable] = None) -> dict:
     refs = _check_registry(report, base)
     _check_audit(report, base)
     _check_requests(report, base, refs)
+    _check_liveness(report, base)
     bindings = _check_bindings(report, base)
     _check_user_accounts(report, bindings, runner)
     _check_backends(report, base, refs, bindings, runner)
@@ -264,6 +265,46 @@ def _check_requests(report: _Report, base: Path, refs) -> None:
         report.add("requests", False, f"{detail} -- repeatedly asked, a human must fulfill")
     else:
         report.warn("requests", detail)
+
+
+def _check_liveness(report: _Report, base: Path) -> None:
+    """Surface dead or near-expiry credentials from persisted liveness-status.json.
+    Read-only: never probes the network or creates files."""
+    path = base / "liveness-status.json"
+    if not path.exists():
+        report.add("liveness", True, "no liveness status recorded yet")
+        return
+    try:
+        raw = json.loads(path.read_text() or "{}")
+        if not isinstance(raw, dict):
+            raise ValueError("not a JSON object")
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        report.add("liveness", False, f"liveness-status.json does not parse: {exc}")
+        return
+    if not raw:
+        report.add("liveness", True, "no liveness status recorded yet")
+        return
+    dead: List[str] = []
+    expiring: List[str] = []
+    for name, entry in sorted(raw.items()):
+        if not isinstance(entry, dict):
+            report.add("liveness", False, f"liveness-status.json entry {name!r} is not an object")
+            return
+        status = str(entry.get("status") or "")
+        detail = str(entry.get("detail") or "")
+        if status == "dead":
+            dead.append(f"{name} ({detail})" if detail else name)
+        elif status == "live" and "EXPIRES " in detail:
+            expiring.append(f"{name} ({detail})")
+    if dead:
+        msg = f"dead credential(s): {'; '.join(dead)}"
+        if expiring:
+            msg += f"; near expiry: {'; '.join(expiring)}"
+        report.add("liveness", False, msg)
+    elif expiring:
+        report.warn("liveness", f"near-expiry credential(s): {'; '.join(expiring)}")
+    else:
+        report.add("liveness", True, f"{len(raw)} credentials checked; none dead or near expiry")
 
 
 def _check_bindings(report: _Report, base: Path) -> Dict[str, VaultBinding]:
