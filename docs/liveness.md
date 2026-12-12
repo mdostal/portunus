@@ -221,6 +221,22 @@ It's in private beta and needs a Platform API access token, not the instance
 secret key, so auto-rotation isn't built. Rotate in the Clerk Dashboard
 (**API keys**) and re-sync every copy.
 
+**Platform config changes (CLI fallback, PANT-1433 / PANT-1435).** Operations
+that require the Clerk Platform API (such as changing production `sign_up_mode`)
+are not backed by a private-beta Platform API key in Portunus. Use the human-driven
+Clerk CLI fallback instead: `clerk auth login` (browser OAuth) followed by
+`clerk config patch` (or `clerk api /platform/... --platform`). Do not store a
+Clerk CLI browser session in `OAuthBackend`.
+
+## Vercel
+
+Agents must resolve a scoped Vercel access token (`vcp_...`) through Portunus
+rather than running `vercel login` or `vercel env pull`. Token liveness and
+14-day expiry warnings are probed by the `vercel` adapter (`GET /v5/user/tokens/current`)
+and surfaced in `portunus health` from `liveness-status.json` (dead tokens
+degrade health; near-expiry tokens emit an advisory warning with the
+`portunus rotation run <ref>` command).
+
 ## Autumn
 
 Autumn (PANT-1150, GH #143) is the key from the 2026-09-13 incident:

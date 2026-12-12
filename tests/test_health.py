@@ -345,3 +345,86 @@ def test_repeated_asks_escalate_requested_ref_to_degraded(healthy, monkeypatch, 
     check = _check(result, "requests")
     assert check["ok"] is False
     assert str(health_mod.ESCALATION_ASK_THRESHOLD) in check["detail"]
+
+
+# --- credential liveness & expiry (PANT-1435) ---------------------------------
+class _FakeResolver:
+    def __init__(self, secret: str = "vcp_fake_token"):
+        self._secret = secret
+
+    def resolve_call(self, placeholder, boundary):
+        return boundary(self._secret)
+
+
+def test_liveness_dead_credential_degrades_health(healthy, capsys):
+    from portunus.liveness import VercelLivenessAdapter, record_results
+    from portunus.registry import Reference
+
+    def fake_transport(method, url, headers, timeout):
+        return 403, {"invalid_token": True, "expires_at": None}
+
+    adapter = VercelLivenessAdapter(transport=fake_transport)
+    ref = Reference(name="vercel-deploy-token", sm_name="vercel-deploy-token", provider="vercel")
+    record_results([adapter.check(ref, _FakeResolver())])
+
+    rc, result = _run_cli(capsys)
+    assert rc == 1
+    assert result["status"] == health_mod.DEGRADED
+    check = _check(result, "liveness")
+    assert check["ok"] is False
+    assert "vercel-deploy-token" in check["detail"]
+    assert "dead credential(s)" in check["detail"]
+
+
+def test_liveness_near_expiry_credential_warns_in_health(healthy, capsys):
+    from portunus.liveness import VercelLivenessAdapter, record_results
+    from portunus.registry import Reference
+
+    now = 1_800_000_000.0
+    five_days_ms = int((now + 5 * 86400) * 1000)
+
+    def fake_transport(method, url, headers, timeout):
+        return 200, {"invalid_token": False, "expires_at": five_days_ms}
+
+    adapter = VercelLivenessAdapter(transport=fake_transport, now=lambda: now)
+    ref = Reference(name="vercel-deploy-token", sm_name="vercel-deploy-token", provider="vercel")
+    record_results([adapter.check(ref, _FakeResolver())])
+
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    check = _check(result, "liveness")
+    assert check["ok"] is True
+    assert check.get("warning") is True
+    assert "vercel-deploy-token" in check["detail"]
+    assert "EXPIRES " in check["detail"]
+
+
+def test_liveness_healthy_credential_passes_without_warning(healthy, capsys):
+    from portunus.liveness import VercelLivenessAdapter, record_results
+    from portunus.registry import Reference
+
+    now = 1_800_000_000.0
+    sixty_days_ms = int((now + 60 * 86400) * 1000)
+
+    def fake_transport(method, url, headers, timeout):
+        return 200, {"invalid_token": False, "expires_at": sixty_days_ms}
+
+    adapter = VercelLivenessAdapter(transport=fake_transport, now=lambda: now)
+    ref = Reference(name="vercel-deploy-token", sm_name="vercel-deploy-token", provider="vercel")
+    record_results([adapter.check(ref, _FakeResolver())])
+
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    check = _check(result, "liveness")
+    assert check["ok"] is True
+    assert not check.get("warning")
+
+
+def test_liveness_corrupt_status_file_degrades_health(healthy, capsys):
+    (healthy / "liveness-status.json").write_text("{not valid json")
+    (healthy / "liveness-status.json").chmod(0o600)
+    rc, result = _run_cli(capsys)
+    assert rc == 1
+    check = _check(result, "liveness")
+    assert check["ok"] is False
+    assert "does not parse" in check["detail"]
