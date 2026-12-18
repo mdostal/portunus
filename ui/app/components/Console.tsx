@@ -33,7 +33,11 @@ export default function Console({
   approvals = {},
   query = "",
   onQueryChange = () => {},
+  waitingCount = 0,
+  onOpenRequests,
 }: {
+  waitingCount?: number;
+  onOpenRequests?: () => void;
   refs: PortunusReference[];
   onSelect: (ref: PortunusReference) => void;
   leakMap?: Record<string, LeakSummary>;
@@ -45,6 +49,12 @@ export default function Console({
   const [stateFilter, setStateFilter] = useState<string | null>(null);
   const [completenessFilter, setCompletenessFilter] = useState<"complete" | "missing" | null>(null);
   const [leakedFilter, setLeakedFilter] = useState(false);
+  // Facets sit in a side rail on wide screens and fold away on phones,
+  // where they would otherwise push the list below the fold.
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 720px)").matches) setFiltersOpen(false);
+  }, []);
 
   // Custom views (portunus-vault-trust-and-access Slice 4) -- task-shaped
   // clustering ("everything for the Shindig deploy"), orthogonal to the
@@ -138,8 +148,47 @@ export default function Console({
       (!activeViewRefNames || activeViewRefNames.has(r.name)),
   );
 
+  const enabledCount = refs.filter((r) => r.state === "enabled").length;
+
   return (
     <div className="console-wrap">
+      {refs.length > 0 && (
+        <ul className="summary-strip" aria-label="Vault summary">
+          <li>
+            <span className="summary-n">{refs.length}</span> references
+          </li>
+          <li>
+            <span className="summary-n">{enabledCount}</span> enabled
+          </li>
+          <li className={waitingCount > 0 ? "attn" : ""}>
+            {waitingCount > 0 && onOpenRequests ? (
+              <button type="button" className="summary-link" onClick={onOpenRequests}>
+                <span className="summary-n">{waitingCount}</span> waiting on you →
+              </button>
+            ) : (
+              <>
+                <span className="summary-n">0</span> waiting on you
+              </>
+            )}
+          </li>
+          <li className={completenessCounts.missing > 0 ? "attn" : ""}>
+            {completenessCounts.missing > 0 ? (
+              <button
+                type="button"
+                className="summary-link"
+                aria-pressed={completenessFilter === "missing"}
+                onClick={() => setCompletenessFilter(completenessFilter === "missing" ? null : "missing")}
+              >
+                <span className="summary-n">{completenessCounts.missing}</span> missing metadata
+              </button>
+            ) : (
+              <>
+                <span className="summary-n">0</span> missing metadata
+              </>
+            )}
+          </li>
+        </ul>
+      )}
       <form
         className="console-filter"
         role="search"
@@ -151,7 +200,7 @@ export default function Console({
           name="q"
           data-testid="console-filter"
           aria-label="filter references"
-          placeholder="Filter by name, project, tag, description…"
+          placeholder="Filter by name, project, tag, description…  ( / )"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
         />
@@ -160,18 +209,31 @@ export default function Console({
             clear
           </button>
         )}
-        <span className="console-count">
+        <span className="console-count" aria-live="polite">
           {filtered.length} of {refs.length}
         </span>
       </form>
     <div className="console">
-      <aside className="console-rail">
+      <details
+        className="console-rail-wrap"
+        open={filtersOpen}
+        onToggle={(e) => setFiltersOpen((e.currentTarget as HTMLDetailsElement).open)}
+      >
+      <summary className="rail-summary">
+        Filters
+        {[providerFilter, stateFilter, completenessFilter, viewFilter].filter(Boolean).length +
+          (gatedFilter ? 1 : 0) +
+          (leakedFilter ? 1 : 0) >
+          0 && <span className="tab-count">on</span>}
+      </summary>
+      <aside className="console-rail" aria-label="Filters">
         <div className="rail-group">
           <span className="k">Provider</span>
           {providers.map(([p, n]) => (
             <button
               key={p}
               className={`rail-facet ${providerFilter === p ? "active" : ""}`}
+              aria-pressed={providerFilter === p}
               onClick={() => setProviderFilter(providerFilter === p ? null : p)}
             >
               <span>{p}</span>
@@ -185,6 +247,7 @@ export default function Console({
             <button
               key={s}
               className={`rail-facet ${stateFilter === s ? "active" : ""}`}
+              aria-pressed={stateFilter === s}
               onClick={() => setStateFilter(stateFilter === s ? null : s)}
             >
               <span>{s}</span>
@@ -197,6 +260,7 @@ export default function Console({
             <span className="k">Gate</span>
             <button
               className={`rail-facet ${gatedFilter ? "active" : ""}`}
+              aria-pressed={gatedFilter}
               onClick={() => setGatedFilter((v) => !v)}
             >
               <span>🔒 gated</span>
@@ -209,6 +273,7 @@ export default function Console({
             <span className="k">Leaked</span>
             <button
               className={`rail-facet ${leakedFilter ? "active" : ""}`}
+              aria-pressed={leakedFilter}
               onClick={() => setLeakedFilter((v) => !v)}
             >
               <span>⚠ leaked</span>
@@ -221,6 +286,7 @@ export default function Console({
             <span className="k">Metadata</span>
             <button
               className={`rail-facet ${completenessFilter === "missing" ? "active" : ""}`}
+              aria-pressed={completenessFilter === "missing"}
               onClick={() => setCompletenessFilter(completenessFilter === "missing" ? null : "missing")}
             >
               <span>⚠ missing</span>
@@ -228,6 +294,7 @@ export default function Console({
             </button>
             <button
               className={`rail-facet ${completenessFilter === "complete" ? "active" : ""}`}
+              aria-pressed={completenessFilter === "complete"}
               onClick={() => setCompletenessFilter(completenessFilter === "complete" ? null : "complete")}
             >
               <span>complete</span>
@@ -241,6 +308,7 @@ export default function Console({
             <button
               key={v.name}
               className={`rail-facet ${viewFilter === v.name ? "active" : ""}`}
+              aria-pressed={viewFilter === v.name}
               onClick={() => setViewFilter(viewFilter === v.name ? null : v.name)}
               title={v.description}
             >
@@ -251,6 +319,7 @@ export default function Console({
           <form className="view-create-form" onSubmit={createView}>
             <input
               className="field"
+              aria-label="new view name"
               placeholder="new view name"
               value={newViewName}
               disabled={viewsBusy}
@@ -262,9 +331,10 @@ export default function Console({
           </form>
         </div>
       </aside>
+      </details>
 
       <div className="console-main">
-        <div className="console-table-head">
+        <div className="console-table-head" aria-hidden="true">
           <span>reference</span>
           <span>provider</span>
           <span>project</span>
@@ -277,10 +347,10 @@ export default function Console({
               <span className="ref-name">{r.name}</span>
               {r.description && <span className="ref-desc">{r.description}</span>}
             </span>
-            <span>{r.provider || "—"}</span>
-            <span>{r.project || "—"}</span>
-            <span>{r.env || "—"}</span>
-            <span>
+            <span className="cell-meta" data-label="provider">{r.provider || "—"}</span>
+            <span className="cell-meta" data-label="project">{r.project || "—"}</span>
+            <span className="cell-meta" data-label="env">{r.env || "—"}</span>
+            <span className="cell-state">
               <StatePill state={r.state} />
               <GateBadge reference={r} status={approvals[r.name]} />
               <RotationBadge reference={r} />
@@ -289,7 +359,21 @@ export default function Console({
             </span>
           </button>
         ))}
-        {filtered.length === 0 && <p className="inline-status">no references match these filters</p>}
+        {filtered.length === 0 && refs.length > 0 && (
+          <div className="empty-state" role="status">
+            <p className="empty-title">No references match</p>
+            <p className="empty-body">Clear the filter text or a facet on the left to see more.</p>
+          </div>
+        )}
+        {refs.length === 0 && (
+          <div className="empty-state">
+            <p className="empty-title">No secrets yet</p>
+            <p className="empty-body">
+              Use <strong>+ Add secret</strong> above, or let an agent request one with <code>portunus ask &quot;add …&quot;</code>.
+              It will wait under Requests until you fill in the value.
+            </p>
+          </div>
+        )}
       </div>
     </div>
     </div>

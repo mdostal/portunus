@@ -17,6 +17,17 @@ export default function AboutPage() {
       </section>
 
       <section className="settings-section">
+        <h2>How a request moves</h2>
+        <ol className="flow-steps">
+          <li>An agent asks for <code>{"{{secret:name}}"}</code>, never the value.</li>
+          <li>OSTIARIUS looks the reference up by name or metadata.</li>
+          <li>Petitio checks its state, gate and approvals, and records the decision.</li>
+          <li>ARCA fetches the value only if Petitio said yes.</li>
+          <li>The value is injected into the command, file or env var, and the agent gets the result.</li>
+        </ol>
+      </section>
+
+      <section className="settings-section">
         <h2>The three parts</h2>
         <ul className="wizard-explain-list">
           <li>
@@ -45,8 +56,8 @@ export default function AboutPage() {
       <section className="settings-section">
         <h2>Organizing a large vault</h2>
         <p className="about-p">
-          <code>org</code> groups several projects under one umbrella (e.g. "Firefly Events"
-          spanning several apps' projects) -- set it when you add a secret, or backfill it later
+          <code>org</code> groups several projects under one umbrella (e.g. "Acme" spanning
+          several apps' projects) -- set it when you add a secret, or backfill it later
           via <code>retag</code>/the detail drawer's Move form. Vault Map's org → project
           drill-down uses it directly: pick an org, then a project, and the view scopes to just
           that slice instead of one flat list. <strong>Custom views</strong> (Console's "My

@@ -568,7 +568,7 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
           </select>
           <input
             className="field"
-            placeholder="scope value, e.g. firefly-events"
+            placeholder="scope value, e.g. acme"
             value={draft.scope_value}
             disabled={busy}
             onChange={(e) => setDraft((d) => ({ ...d, scope_value: e.target.value }))}
