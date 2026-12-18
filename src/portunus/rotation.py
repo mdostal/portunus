@@ -3853,7 +3853,13 @@ def _github_password_adapter():
     return InboxResetRotationAdapter()
 
 
+def _sanity_adapter():
+    from .sanity_rotation import SanityRotationAdapter
+    return SanityRotationAdapter()
+
+
 _ADAPTERS = {
+    "sanity": _sanity_adapter,
     "oauth": OAuthRefreshRotationAdapter,
     "gcp": GCPServiceAccountKeyRotationAdapter,
     "google-api-key": GoogleCloudAPIKeyRotationAdapter,
