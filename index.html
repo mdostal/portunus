@@ -4,13 +4,15 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Portunus — a secret broker that never lets an LLM see the secret</title>
-<meta name="description" content="Portunus is a standalone, boundary-only secret broker. Reference a secret by name; the value is injected only at the execution boundary — never inside an LLM or agent context. Free and open source." />
+<meta name="description" content="Portunus is a free, open-source secret broker for AI agents. Agents ask for a secret by name; Portunus injects the value at the execution boundary, so it never enters the model's context, logs or tool output." />
 <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png" />
 <link rel="icon" href="assets/favicon-16.png" sizes="16x16" type="image/png" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+<meta name="theme-color" content="#f4eee0" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#14120f" media="(prefers-color-scheme: dark)" />
 <meta property="og:title" content="Portunus" />
-<meta property="og:description" content="A secret broker that finds secrets by metadata and injects them — without them ever touching your LLM. Free & open source." />
-<meta property="og:image" content="assets/hero-key.png" />
+<meta property="og:description" content="A secret broker that finds secrets by metadata and injects them — without them ever touching your LLM. Free &amp; open source." />
+<meta property="og:image" content="https://mdostal.github.io/portunus/assets/hero-key.png" />
 <meta property="og:type" content="website" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,294 +20,521 @@
 <style>
   :root {
     --bg: #f4eee0;
-    --bg-raised: #ffffff;
+    --bg-raised: #fffdf8;
     --ink: #241f1a;
-    --ink-muted: #6b6156;
+    --ink-muted: #574e44;
     --border: #ddd2bd;
-    --accent: #9c7a2e;
-    --accent-strong: #7c5f22;
+    --accent: #7f5418;
+    --accent-ink: #fff8ea;
     --accent-soft: #efe0bd;
+    --verdigris: #235e55;
+    --deny: #9a2f26;
+    --deny-soft: #f6e3e0;
+    --allow: #21664a;
+    --allow-soft: #e0eee6;
     --code-bg: #ece3cf;
-    --shadow: 0 1px 2px rgba(36,31,26,0.06), 0 8px 24px rgba(36,31,26,0.06);
+    --shadow: 0 1px 2px rgba(36,31,26,0.06), 0 8px 24px rgba(36,31,26,0.07);
+    --radius: 12px;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: light dark;
   }
-
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #14120f;
       --bg-raised: #1c1916;
       --ink: #ede8e0;
-      --ink-muted: #9c9284;
-      --border: #2e2a24;
-      --accent: #cb9b4c;
-      --accent-strong: #e6bd6c;
-      --accent-soft: #2a2318;
+      --ink-muted: #c7bdaf;
+      --border: #554b3f;
+      --accent: #d7a866;
+      --accent-ink: #1b1408;
+      --accent-soft: #2a2216;
+      --verdigris: #7bb5aa;
+      --deny: #ec9389;
+      --deny-soft: #2d1d1b;
+      --allow: #6fc49a;
+      --allow-soft: #1a2a22;
       --code-bg: #100e0c;
       --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 12px 32px rgba(0,0,0,0.35);
     }
   }
 
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
+    margin: 0; background: var(--bg); color: var(--ink);
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    -webkit-font-smoothing: antialiased;
-    line-height: 1.6;
+    -webkit-font-smoothing: antialiased; line-height: 1.6;
+  }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  code, pre, .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+  code { font-size: 0.92em; }
+  .display { font-family: "Cinzel", "Cormorant Garamond", Georgia, serif; letter-spacing: 0.02em; text-wrap: balance; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .skip { position: absolute; left: 12px; top: -48px; background: var(--bg-raised); color: var(--accent); padding: 8px 12px; border: 1px solid var(--accent); z-index: 20; }
+  .skip:focus { top: 12px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* header */
+  header.site { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid transparent; }
+  header.site.scrolled { border-bottom-color: var(--border); }
+  .site-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1040px; margin: 0 auto; padding: 12px 24px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink); text-decoration: none; flex: 0 0 auto; }
+  .brand img { width: 28px; height: 28px; border-radius: 7px; }
+  .brand span { font-size: 17px; }
+  nav.site { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  nav.site::-webkit-scrollbar { display: none; }
+  nav.site a { color: var(--ink-muted); text-decoration: none; font-size: 14px; padding: 10px 10px; white-space: nowrap; border-radius: 8px; }
+  nav.site a:hover { color: var(--ink); background: var(--accent-soft); }
+  nav.site a[aria-current="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+  @media (max-width: 640px) {
+    .site-inner { flex-wrap: wrap; padding: 8px 16px 0; gap: 0; }
+    nav.site { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; overflow: visible; padding: 4px 0; }
+    nav.site a { padding: 0 6px; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14.5px; }
   }
 
-  .display {
-    font-family: "Cinzel", "Cormorant Garamond", Georgia, serif;
-    letter-spacing: 0.02em;
-    text-wrap: balance;
-  }
-
-  a { color: var(--accent-strong); }
-  @media (prefers-color-scheme: dark) { a { color: var(--accent); } }
-
-  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
-
-  header.site {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 20px 24px; max-width: 980px; margin: 0 auto;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
-  .brand img { width: 26px; height: 26px; border-radius: 7px; }
-  nav.site a { color: var(--ink-muted); text-decoration: none; font-size: 14px; margin-left: 22px; }
-  nav.site a:hover { color: var(--ink); }
-
-  .hero {
-    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center;
-    padding: 56px 0 72px;
-  }
-  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; padding-top: 24px; } }
-
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--accent-strong); font-weight: 600; margin-bottom: 18px;
-  }
-  @media (prefers-color-scheme: dark) { .eyebrow { color: var(--accent); } }
-
-  h1.display { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; margin: 0 0 20px; }
-  .lede { font-size: 18px; color: var(--ink-muted); max-width: 46ch; margin: 0 0 28px; }
-
-  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 11px 20px; border-radius: 9px; font-size: 14px; font-weight: 600;
-    text-decoration: none; border: 1px solid transparent; transition: transform 0.1s ease;
-  }
-  .btn:active { transform: translateY(1px); }
-  .btn.solid { background: var(--accent-strong); color: #fff8ea; }
-  @media (prefers-color-scheme: dark) { .btn.solid { background: var(--accent); color: #1a1509; } }
+  /* hero */
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; padding: 56px 0 64px; }
+  @media (max-width: 800px) { .hero { grid-template-columns: 1fr; gap: 28px; padding: 28px 0 48px; } .hero-art { order: -1; } }
+  .hero > *, .qs > *, .qs ol > li, .grid > *, .scope > *, .lanes > * { min-width: 0; }
+  .eyebrow { display: inline-block; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 16px; }
+  h1.display { font-size: clamp(32px, 4.4vw, 46px); line-height: 1.08; margin: 0 0 18px; }
+  .for { margin: -6px 0 14px; font-size: 15px; color: var(--ink-muted); }
+  .lede { font-size: 18px; color: var(--ink-muted); max-width: 48ch; margin: 0 0 24px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border-radius: 10px; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid transparent; }
+  .btn.solid { background: var(--accent); color: var(--accent-ink); }
   .btn.quiet { border-color: var(--border); color: var(--ink); background: var(--bg-raised); }
+  .text-link { font-size: 15px; font-weight: 500; }
+  .hero-art { position: relative; }
+  .hero-art .frame { border-radius: 14px; border: 1px solid var(--border); background: var(--bg-raised); box-shadow: var(--shadow); overflow: hidden; }
+  .hero-art .frame-bar { display: flex; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--ink-muted); align-items: center; }
+  .hero-art .frame-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--border); display: inline-block; }
+  .hero-art .frame img { display: block; width: 100%; height: auto; }
+  .hero-art .mark { position: absolute; left: -18px; bottom: -18px; width: 72px; height: 72px; border-radius: 16px; box-shadow: var(--shadow); }
+  .hero-art figcaption { font-size: 13px; color: var(--ink-muted); margin-top: 26px; text-align: right; }
+  @media (max-width: 800px) { .hero-art { order: 0; } .hero-art .mark { display: none; } .hero-art figcaption { margin-top: 10px; text-align: left; } }
+  .hero-install { margin-top: 22px; max-width: 560px; }
+  .hero-note { font-size: 13.5px; color: var(--ink-muted); margin: 8px 0 0; }
 
-  .hero-art { display: flex; justify-content: center; }
-  .hero-art img {
-    width: min(320px, 80%); border-radius: 28px; box-shadow: var(--shadow);
+  /* code blocks with copy */
+  .code { position: relative; background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); }
+  .code pre { margin: 0; padding: 14px 16px; padding-right: 96px; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: normal; word-break: normal; overflow-x: auto; }
+  .code .c { color: var(--ink-muted); }
+  .copy { position: absolute; top: 6px; right: 6px; min-height: 44px; min-width: 72px; padding: 4px 12px; font: 600 12px/1 "Inter", sans-serif; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-raised); color: var(--ink); cursor: pointer; }
+  .copy[data-done] { color: var(--allow); border-color: var(--allow); }
+  /* phones: Copy sits under the command instead of over it */
+  @media (max-width: 640px) {
+    .code { display: flex; flex-direction: column; }
+    .code pre { padding-right: 16px; }
+    .copy { position: static; align-self: flex-end; margin: 0 8px 8px; }
   }
 
-  .install-card {
-    background: var(--code-bg); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px 18px; font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 13.5px; margin: 22px 0; overflow-x: auto; white-space: pre;
-  }
-  .install-card .comment { color: var(--ink-muted); }
+  /* sections */
+  section { padding: 64px 0; border-top: 1px solid var(--border); }
+  section h2.display { font-size: clamp(24px, 3.4vw, 32px); margin: 0 0 10px; }
+  .section-lede { color: var(--ink-muted); max-width: 62ch; margin: 0 0 32px; font-size: 16px; }
 
-  section { padding: 56px 0; border-top: 1px solid var(--border); }
-  section > h2.display { font-size: 28px; margin: 0 0 10px; }
-  section > .section-lede { color: var(--ink-muted); max-width: 60ch; margin: 0 0 36px; font-size: 15.5px; }
+  /* preview tabs */
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-raised); color: var(--ink); font: 600 14px/1 "Inter", sans-serif; cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .panel { background: var(--bg-raised); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .panel[hidden] { display: none; }
+  .term-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--ink-muted); }
+  .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); display: inline-block; }
+  .term-bar span { margin-left: 8px; }
+  .term { margin: 0; padding: 18px 20px; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: normal; overflow-x: auto; background: var(--code-bg); }
+  .term .p { color: var(--accent); }
+  .term .c { color: var(--ink-muted); }
+  .term .ok { color: var(--allow); }
+  .term .no { color: var(--deny); }
+  .shot { display: block; width: 100%; height: auto; }
+  .caption { font-size: 13.5px; color: var(--ink-muted); padding: 12px 18px; margin: 0; border-top: 1px solid var(--border); }
 
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  @media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } }
-
-  .card {
-    background: var(--bg-raised); border: 1px solid var(--border); border-radius: 14px;
-    padding: 22px; box-shadow: var(--shadow);
-  }
-  .card .kicker {
-    font-family: "Cinzel", serif; letter-spacing: 0.06em; font-size: 13px;
-    text-transform: uppercase; color: var(--accent-strong); margin-bottom: 8px; font-weight: 600;
-  }
-  @media (prefers-color-scheme: dark) { .card .kicker { color: var(--accent); } }
-  .card h3 { margin: 0 0 10px; font-size: 18px; }
+  /* capabilities */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--bg-raised); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: var(--shadow); }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
   .card p { margin: 0; color: var(--ink-muted); font-size: 14.5px; }
+  .card code { font-size: 12.5px; }
+  .kicker { font-family: "Cinzel", serif; letter-spacing: 0.06em; font-size: 13px; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; font-weight: 600; }
 
-  .flow {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px;
+  /* how it works */
+  .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 36px; }
+  @media (max-width: 760px) { .parts { grid-template-columns: 1fr; } }
+  .lanes { display: grid; gap: 16px; }
+  .lane { background: var(--bg-raised); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .lane h3 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .badge { font: 600 12px/1 "IBM Plex Mono", monospace; padding: 5px 9px; border-radius: 999px; }
+  .badge.allow { color: var(--allow); background: var(--allow-soft); }
+  .badge.deny { color: var(--deny); background: var(--deny-soft); }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 10px; counter-reset: s; }
+  .steps li { flex: 1; position: relative; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); font-size: 13.5px; line-height: 1.45; }
+  .steps li::before { counter-increment: s; content: counter(s); display: block; font: 600 11px/1 "IBM Plex Mono", monospace; color: var(--ink-muted); margin-bottom: 6px; }
+  .steps li + li::after { content: ""; position: absolute; left: -10px; top: 50%; width: 10px; height: 2px; background: var(--border); }
+  .steps li.end-allow { border-color: var(--allow); color: var(--allow); background: var(--allow-soft); }
+  .steps li.end-deny { border-color: var(--deny); color: var(--deny); background: var(--deny-soft); }
+  @media (max-width: 760px) {
+    .steps { flex-direction: column; gap: 10px; }
+    .steps li + li::after { left: 22px; top: -10px; width: 2px; height: 10px; }
   }
-  .flow .step {
-    padding: 8px 14px; border-radius: 8px; background: var(--bg-raised);
-    border: 1px solid var(--border);
-  }
-  .flow .sep { color: var(--ink-muted); }
-  .flow .step.blocked { border-color: #a1493f; color: #a1493f; }
 
-  .support-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-  .support-list li { padding: 14px 16px; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; font-size: 14.5px; }
-  .support-list strong { display: block; margin-bottom: 2px; }
+  /* quickstart */
+  .qs { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  @media (max-width: 860px) { .qs { grid-template-columns: 1fr; } }
+  .qs h3 { font-size: 17px; margin: 0 0 12px; }
+  .qs ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; counter-reset: q; }
+  .qs ol > li > p { margin: 0 0 6px; font-size: 14.5px; }
+  .qs ol > li > p::before { counter-increment: q; content: counter(q) ". "; font-weight: 700; color: var(--accent); }
+  .muted { color: var(--ink-muted); font-size: 14px; }
 
-  footer.site {
-    padding: 40px 0 60px; color: var(--ink-muted); font-size: 13.5px;
-    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  /* honest scope */
+  .scope { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  @media (max-width: 760px) { .scope { grid-template-columns: 1fr; } }
+
+  /* Motion. One hero moment: each lane lights its steps in order the first
+     time it scrolls into view. Everything else is small feedback. All of it
+     is removed under prefers-reduced-motion. */
+  .btn, .tab, .copy, .card, nav.site a { transition: background-color .16s ease, color .16s ease, border-color .16s ease, transform .16s var(--ease), box-shadow .16s ease; }
+  .btn:active, .tab:active, .copy:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn.solid:hover { filter: brightness(1.08); }
+    .btn.quiet:hover { border-color: var(--accent); }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(36,31,26,0.08), 0 14px 32px rgba(36,31,26,0.10); }
   }
-  footer.site a { color: var(--ink-muted); }
+  [role="tabpanel"]:not([hidden]) { animation: panel-in .22s var(--ease); }
+  @keyframes panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .lane.play .steps li { animation: step-lit .5s var(--ease) both; animation-delay: calc(var(--i) * 260ms); }
+  @keyframes step-lit {
+    0% { box-shadow: 0 0 0 0 transparent; transform: translateY(4px); opacity: .35; }
+    60% { box-shadow: 0 0 0 4px var(--accent-soft); transform: none; opacity: 1; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+  footer.site { border-top: 1px solid var(--border); padding: 36px 0 48px; color: var(--ink-muted); font-size: 14px; }
+  .foot { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 24px; }
+  @media (max-width: 760px) { .foot { grid-template-columns: 1fr; } }
+  .foot h4 { margin: 0 0 8px; color: var(--ink); font-size: 14px; }
+  .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .foot a { color: var(--ink-muted); }
+  .foot a:hover { color: var(--ink); }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="live" class="sr" aria-live="polite"></div>
 
-<header class="site">
-  <div class="brand">
-    <img src="assets/favicon-32.png" alt="" />
-    <span class="display" style="font-size:17px;">PORTUNUS</span>
+<header class="site" id="top">
+  <div class="site-inner">
+    <a class="brand" href="#top" aria-label="Portunus home">
+      <img src="assets/favicon-32.png" alt="" width="28" height="28" />
+      <span class="display">PORTUNUS</span>
+    </a>
+    <nav class="site" aria-label="Site">
+      <a href="#preview">Preview</a>
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#install">Install</a>
+      <a href="docs/">Docs</a>
+      <a href="https://github.com/mdostal/portunus">GitHub</a>
+    </nav>
   </div>
-  <nav class="site">
-    <a href="#how-it-works">How it works</a>
-    <a href="#install">Install</a>
-    <a href="docs/">Docs</a>
-    <a href="https://github.com/mdostal/portunus">GitHub</a>
-    <a href="#support">Support</a>
-  </nav>
 </header>
 
+<main id="main">
 <div class="wrap">
   <div class="hero">
     <div>
-      <div class="eyebrow">A secret broker, not a secret leak</div>
-      <h1 class="display">Your agents ask for a secret by name.<br />They never see the value.</h1>
+      <div class="eyebrow">Free, open-source secret broker for AI agents</div>
+      <p class="for">For anyone who lets Claude Code, Codex or another MCP agent run real commands with real credentials.</p>
+      <h1 class="display">Your agents ask for a secret by name. They never see the value.</h1>
       <p class="lede">
-        Portunus is a standalone, boundary-only secret broker. Reference
-        <code>{{secret:stripe-key}}</code> by metadata — Portunus resolves and injects the
-        real value only at the actual execution boundary. It is structurally incapable of
-        returning a value into an LLM or agent context.
+        An agent writes <code>{{secret:deploy-token}}</code>. Portunus checks the gate, fetches the
+        value from your vault and injects it <strong>only where the command runs</strong>. The agent
+        gets a success signal, and the value never reaches its context, logs or tool output.
       </p>
       <div class="cta-row">
         <a class="btn solid" href="#install">Get started</a>
         <a class="btn quiet" href="docs/">Read the docs</a>
-        <a class="btn quiet" href="https://github.com/mdostal/portunus">View on GitHub</a>
-        <a class="btn quiet" href="https://github.com/mdostal/portunus/releases">Desktop app (macOS)</a>
+        <a class="text-link" href="https://github.com/mdostal/portunus">View on GitHub →</a>
+      </div>
+      <div class="hero-install">
+        <div class="code"><pre>curl -fsSL https://mdostal.github.io/portunus/install.sh | bash</pre><button class="copy" type="button">Copy</button></div>
+        <p class="hero-note">Installs the CLI and MCP server, then wires it into Claude Code and Codex CLI if they're installed. <a href="install.sh">Read the script first</a>.</p>
       </div>
     </div>
-    <div class="hero-art">
-      <img src="assets/hero-key.png" alt="Portunus key mark" />
-    </div>
+    <figure class="hero-art" style="margin:0">
+      <div class="frame">
+        <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span style="margin-left:6px">127.0.0.1 · vault console</span></div>
+        <picture>
+          <source srcset="assets/vault-console-dark.webp" media="(prefers-color-scheme: dark)" />
+          <img src="assets/vault-console-light.webp" alt="The Portunus vault console: five example references with provider, project, environment and state, and a summary of what is waiting on you. No values are shown." width="1200" height="583" fetchpriority="high" />
+        </picture>
+      </div>
+      <img class="mark" src="assets/hero-key.webp" alt="" width="72" height="72" />
+      <figcaption>The local console lists names and state. Values never appear.</figcaption>
+    </figure>
   </div>
 </div>
 
-<section id="how-it-works">
+<section id="preview" aria-labelledby="preview-title">
   <div class="wrap">
-    <h2 class="display">Three names, one rule</h2>
-    <p class="section-lede">
-      Every component is named for what it actually does — Roman gatekeeping, not marketing.
-      The rule underneath all three: a plaintext value only ever exists at the one boundary
-      call that needs it, and is never returned, logged, or printed anywhere upstream of that.
-    </p>
-    <div class="grid3">
-      <div class="card">
-        <div class="kicker">Ostiarius</div>
-        <h3>The gatekeeper</h3>
-        <p>One implementation, three entry points — the CLI, the standalone UI's API routes,
-           and an MCP server so any agent/harness can query and inject without a second
-           privileged path to keep in sync.</p>
-      </div>
-      <div class="card">
-        <div class="kicker">Arca</div>
-        <h3>The vault</h3>
-        <p>Pluggable backends, chosen per reference or per project — local-encrypted and GCP
-           Secret Manager are real today; AWS, Vault, Infisical, Doppler, 1Password, and Azure
-           are honest stubs with a one-click request link, never a silent mis-route.</p>
-      </div>
-      <div class="card">
-        <div class="kicker">Petitio</div>
-        <h3>The gate check</h3>
-        <p>Every request passes an approval gate before Arca ever gives up a value — lifecycle
-           state, time-boxed approvals, opt-in per-agent access control (scoped by
-           org/project/env/repo), and a tamper-evident audit chain recording every
-           decision, allowed or denied.</p>
-      </div>
+    <h2 class="display" id="preview-title">See it work</h2>
+    <p class="section-lede">Three views of one request. Every name below is an example.</p>
+    <div class="tabs" role="tablist" aria-label="Preview">
+      <button class="tab" role="tab" id="t-agent" aria-controls="p-agent" aria-selected="true">The agent's view</button>
+      <button class="tab" role="tab" id="t-gate" aria-controls="p-gate" aria-selected="false" tabindex="-1">A gated secret</button>
+      <button class="tab" role="tab" id="t-ui" aria-controls="p-ui" aria-selected="false" tabindex="-1">The vault console</button>
     </div>
+    <div class="panel" role="tabpanel" id="p-agent" aria-labelledby="t-agent">
+      <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>agent session</span></div>
+<pre class="term"><span class="c"># the agent finds the reference by what it is, not by its value</span>
+<span class="p">$</span> portunus search vercel --env preview --json
+[{"name": "demo-deploy", "provider": "Vercel", "env": "preview", "state": "enabled"}]
 
-    <div style="margin-top:40px;">
-      <div class="flow">
-        <span class="step">agent asks for <code>{{secret:X}}</code></span>
-        <span class="sep">→</span>
-        <span class="step">Ostiarius</span>
-        <span class="sep">→</span>
-        <span class="step">Petitio checks</span>
-        <span class="sep">→</span>
-        <span class="step blocked">✗ denied, no value ever released</span>
-      </div>
-      <div class="flow" style="margin-top:10px;">
-        <span class="step">agent asks for <code>{{secret:X}}</code></span>
-        <span class="sep">→</span>
-        <span class="step">Ostiarius</span>
-        <span class="sep">→</span>
-        <span class="step">Petitio allows</span>
-        <span class="sep">→</span>
-        <span class="step">Arca fetches</span>
-        <span class="sep">→</span>
-        <span class="step">injected at the boundary — env var, file, or exec argv</span>
-        <span class="sep">→</span>
-        <span class="step">agent gets a success signal, never the value</span>
-      </div>
+<span class="c"># it runs the command with a placeholder; Portunus injects at the boundary</span>
+<span class="p">$</span> portunus resolve --exec vercel deploy --token "{{secret:demo-deploy}}"
+<span class="ok">✓ Deployment ready</span>  https://lighthouse-example.vercel.app
+
+<span class="c"># the transcript, the logs and the audit chain only ever hold the name</span>
+<span class="p">$</span> portunus audit 1
+2026-12-17T21:04:11Z  inject  demo-deploy  allowed</pre>
+    </div>
+    <div class="panel" role="tabpanel" id="p-gate" aria-labelledby="t-gate" hidden>
+      <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>agent session, then you</span></div>
+<pre class="term"><span class="p">$</span> portunus resolve --exec stripe charges list --api-key "{{secret:demo-billing}}"
+<span class="no">✗ demo-billing needs a human approval before it resolves. No value was released.</span>
+
+<span class="c"># you review what is being asked for, then approve a time box</span>
+<span class="p">$</span> portunus approve demo-billing --ttl 15m
+<span class="ok">✓ approved for 15 minutes</span>
+
+<span class="p">$</span> portunus resolve --exec stripe charges list --api-key "{{secret:demo-billing}}"
+<span class="ok">✓ exit 0</span>  <span class="c">— the agent sees the command's output, never the key</span></pre>
+    </div>
+    <div class="panel" role="tabpanel" id="p-ui" aria-labelledby="t-ui" hidden>
+      <picture>
+        <source srcset="assets/vault-console-dark.webp" media="(prefers-color-scheme: dark)" />
+        <img class="shot" src="assets/vault-console-light.webp" alt="The Portunus vault console listing five example references with their provider, project, environment and state. No values are shown." width="1200" height="583" loading="lazy" />
+      </picture>
+      <p class="caption">The local vault console (<code>portunus ui</code>) shows names, metadata and state, and never a value. Requests, approvals, leak findings and rotation all live here.</p>
     </div>
   </div>
 </section>
 
-<section id="install">
+<section id="features" aria-labelledby="features-title">
   <div class="wrap">
-    <h2 class="display">Install</h2>
-    <p class="section-lede">Run it as a CLI/MCP tool, a local web UI, or a native macOS menu-bar app.</p>
-
-    <div class="install-card"><span class="comment"># CLI + MCP server + agent skills, one shot</span>
-curl -fsSL https://mdostal.github.io/portunus/install.sh | bash
-portunus reg add my-secret sm-my-secret --project my-proj
-portunus resolve "Authorization: Bearer {{secret:my-secret}}"</div>
-
-    <div class="install-card"><span class="comment"># standalone Vault UI</span>
-git clone https://github.com/mdostal/portunus
-cd portunus/ui && npm install && npm run dev</div>
-
-    <div class="install-card"><span class="comment"># macOS desktop app — menu-bar, self-updating</span>
-cd ui && npm run build && cargo tauri build
-cp -r src-tauri/target/release/bundle/macos/Portunus.app /Applications/
-open /Applications/Portunus.app</div>
-
-    <p class="section-lede" style="margin-top:8px;">
-      Full docs, MCP tool reference, and architecture diagrams live in the
-      <a href="https://github.com/mdostal/portunus#readme">README</a> and
-      <a href="https://github.com/mdostal/portunus/blob/main/docs/architecture.md">docs/architecture.md</a>.
-    </p>
+    <h2 class="display" id="features-title">What it does today</h2>
+    <p class="section-lede">One core, three doors: an MCP server, a CLI and a local web console, plus a macOS menu-bar app.</p>
+    <div class="grid">
+      <div class="card"><div class="kicker">Inject</div><h3>Values only at the boundary</h3><p>Into an env var, a file, a subprocess argument or a <code>0600</code> temp file. Tests assert the value never appears in a return value, output or the audit log, including on failure.</p></div>
+      <div class="card"><div class="kicker">Find</div><h3>Ask by metadata</h3><p>Search by provider, project, env or plain language. An ambiguous match refuses and lists candidates instead of guessing.</p></div>
+      <div class="card"><div class="kicker">Gate</div><h3>Approvals and consent</h3><p>Lifecycle states, time-boxed approvals, exact-command consent bound to one invocation, and opt-in per-agent roles.</p></div>
+      <div class="card"><div class="kicker">Request</div><h3>Agents ask, you fill</h3><p>An agent requests a secret it needs. You type the value into a private prompt or the console. It never passes through the chat.</p></div>
+      <div class="card"><div class="kicker">Vaults</div><h3>Bring your own</h3><p>Local encrypted vault, GCP Secret Manager (keyless via WIF), Infisical and the OS keychain. Other backends are honest stubs that fail closed.</p></div>
+      <div class="card"><div class="kicker">Rotate</div><h3>Rotation and liveness</h3><p>Rotation adapters for OAuth, GCP keys, Resend, Vercel, Stripe and more, a roll-everywhere command, and liveness probes that flag dead credentials.</p></div>
+      <div class="card"><div class="kicker">Watch</div><h3>Leak scanning</h3><p>Scan the paths you choose for exposed values. Findings record a file and a line, never the value, until you mark the secret rotated.</p></div>
+      <div class="card"><div class="kicker">Map</div><h3>Blast radius and inventory</h3><p><code>portunus impact</code> shows what a rotation touches. The inventory lines up the same credential across every machine.</p></div>
+      <div class="card"><div class="kicker">Prove</div><h3>Tamper-evident audit</h3><p>A hash-chained log of every decision, allowed or denied, keyed by name. <code>portunus verify</code> proves the chain.</p></div>
+    </div>
   </div>
 </section>
 
-<section id="support">
+<section id="how-it-works" aria-labelledby="how-title">
   <div class="wrap">
-    <h2 class="display">Support this project</h2>
-    <p class="section-lede">Free and open source, always. A few ways to help — or just say hi.</p>
-    <ul class="support-list">
-      <li><strong>Use it, star it, file an issue.</strong> Honestly the best support an open-source project can get. <a href="https://github.com/mdostal/portunus">github.com/mdostal/portunus</a></li>
-      <li><strong>Hire me.</strong> Fractional-CTO and consulting work — fixing and scaling tech stacks. <a href="https://mdostal.com/contact">mdostal.com/contact</a></li>
-      <li><strong>Buy me a coffee</strong> if it saved you time. <a href="https://www.buymeacoffee.com/mdostal">buymeacoffee.com/mdostal</a></li>
-      <li><strong>More tools like this</strong> → <a href="https://tools.mdostal.com">tools.mdostal.com</a></li>
-      <li><strong>Life outside the terminal</strong> → <a href="https://life.mdostal.com">life.mdostal.com</a></li>
-      <li><strong>What we're building at Firefly Events</strong> — event discovery, 8,000+ events/day from 7+ sources → <a href="https://ff.events">ff.events</a></li>
-    </ul>
+    <h2 class="display" id="how-title">How it works</h2>
+    <p class="section-lede">Three parts, each named for its Roman job. The rule under all three: a plaintext value exists only inside the one boundary call that needs it.</p>
+    <div class="parts">
+      <div class="card"><div class="kicker">Ostiarius · the doorkeeper (engine)</div><h3>One engine, three doors</h3><p>The CLI, the console's API routes and the MCP server all call the same resolver, so a fix in one is a fix everywhere.</p></div>
+      <div class="card"><div class="kicker">Petitio · the request (gate)</div><h3>The gate check</h3><p>Every resolve passes one chokepoint first: lifecycle state, approvals, consent and roles. Every decision is written to the audit chain.</p></div>
+      <div class="card"><div class="kicker">Arca · the strongbox (vault)</div><h3>The vault</h3><p>Pluggable backends, chosen per reference or per project. Values are fetched only after Petitio says yes.</p></div>
+    </div>
+    <div class="lanes">
+      <div class="lane" aria-labelledby="lane-allow">
+        <h3 id="lane-allow"><span class="badge allow">allowed</span> An enabled reference</h3>
+        <ol class="steps">
+          <li>Agent sends <code>{{secret:X}}</code></li>
+          <li>Ostiarius resolves the name</li>
+          <li>Petitio allows and audits</li>
+          <li>Arca fetches the value</li>
+          <li class="end-allow">Injected into the command; the agent gets the result</li>
+        </ol>
+      </div>
+      <div class="lane" aria-labelledby="lane-deny">
+        <h3 id="lane-deny"><span class="badge deny">denied</span> A gated or disabled reference</h3>
+        <ol class="steps">
+          <li>Agent sends <code>{{secret:X}}</code></li>
+          <li>Ostiarius resolves the name</li>
+          <li>Petitio refuses and audits</li>
+          <li class="end-deny">No value is fetched; the agent is told who can approve</li>
+        </ol>
+      </div>
+    </div>
   </div>
 </section>
 
-<footer class="site wrap">
-  <span>MIT © 2026 Mathew Dostal</span>
-  <span>
-    <a href="https://github.com/mdostal/portunus">GitHub</a> ·
-    <a href="https://github.com/mdostal/portunus/releases">Releases</a> ·
-    <a href="https://mdostal.com">mdostal.com</a>
-  </span>
+<section id="install" aria-labelledby="install-title">
+  <div class="wrap">
+    <h2 class="display" id="install-title">Quickstart</h2>
+    <p class="section-lede">Needs Python 3.10 or later. The default vault is local and encrypted, so there's no cloud setup.</p>
+    <div class="qs">
+      <div>
+        <h3>From the command line</h3>
+        <ol>
+          <li><p>Install the CLI, the MCP server and the agent skills.</p>
+            <div class="code"><pre>curl -fsSL https://mdostal.github.io/portunus/install.sh | bash</pre><button class="copy" type="button">Copy</button></div></li>
+          <li><p>Store a secret from stdin (never as an inline flag), then enable it.</p>
+            <div class="code"><pre>portunus drop demo-api demo-api --stdin &lt; ./token.txt
+portunus state demo-api enabled</pre><button class="copy" type="button">Copy</button></div></li>
+          <li><p>Use it at the boundary. Check it worked: the output is the API's, never the key.</p>
+            <div class="code"><pre>portunus resolve --exec curl -H "Authorization: Bearer {{secret:demo-api}}" https://api.example.com/me</pre><button class="copy" type="button">Copy</button></div></li>
+        </ol>
+      </div>
+      <div>
+        <h3>Connect your agent (MCP)</h3>
+        <div class="tabs" role="tablist" aria-label="MCP client">
+          <button class="tab" role="tab" id="m-auto" aria-controls="mp-auto" aria-selected="true">Any supported</button>
+          <button class="tab" role="tab" id="m-claude" aria-controls="mp-claude" aria-selected="false" tabindex="-1">Claude Code</button>
+          <button class="tab" role="tab" id="m-codex" aria-controls="mp-codex" aria-selected="false" tabindex="-1">Codex CLI</button>
+          <button class="tab" role="tab" id="m-json" aria-controls="mp-json" aria-selected="false" tabindex="-1">Other clients</button>
+        </div>
+        <div role="tabpanel" id="mp-auto" aria-labelledby="m-auto">
+          <div class="code"><pre>portunus agent init     <span class="c"># wires every harness it finds; safe to re-run</span>
+portunus agent status   <span class="c"># shows what's wired, changes nothing</span></pre><button class="copy" type="button">Copy</button></div>
+        </div>
+        <div role="tabpanel" id="mp-claude" aria-labelledby="m-claude" hidden>
+          <div class="code"><pre>claude mcp add --scope user portunus -- portunus mcp</pre><button class="copy" type="button">Copy</button></div>
+        </div>
+        <div role="tabpanel" id="mp-codex" aria-labelledby="m-codex" hidden>
+          <div class="code"><pre>codex mcp add portunus -- portunus mcp</pre><button class="copy" type="button">Copy</button></div>
+        </div>
+        <div role="tabpanel" id="mp-json" aria-labelledby="m-json" hidden>
+          <div class="code"><pre>{
+  "mcpServers": {
+    "portunus": { "command": "portunus", "args": ["mcp"] }
+  }
+}</pre><button class="copy" type="button">Copy</button></div>
+        </div>
+        <p class="muted">The MCP tools return metadata, paths and command results, never a value. <a href="docs/">Tool reference →</a></p>
+        <h3 style="margin-top:24px">The vault console</h3>
+        <div class="code"><pre>git clone https://github.com/mdostal/portunus &amp;&amp; cd portunus/ui
+npm install &amp;&amp; npm run dev   <span class="c"># local only: http://127.0.0.1:7781</span></pre><button class="copy" type="button">Copy</button></div>
+        <p class="muted">Prefer a menu-bar app? The macOS desktop app is on the <a href="https://github.com/mdostal/portunus/releases">releases page</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="scope" aria-labelledby="scope-title">
+  <div class="wrap">
+    <h2 class="display" id="scope-title">Honest scope</h2>
+    <div class="scope">
+      <div class="card"><h3>What Portunus guarantees</h3><p>Its own paths never return, log or print a value: the resolver, every MCP tool and every backend's failure path are tested for it.</p></div>
+      <div class="card"><h3>What it can't</h3><p>A command you wrap can still echo its own argument. <code>echo {{secret:X}}</code> prints the secret, and that's the command's doing. Found a leak in Portunus itself? <a href="https://github.com/mdostal/portunus/issues">Open an issue</a>.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site">
+  <div class="wrap foot">
+    <div>
+      <h4>Portunus</h4>
+      <p style="margin:0">The Roman god of keys and doors. MIT licensed, © 2026 Mathew Dostal.</p>
+    </div>
+    <div>
+      <h4>Project</h4>
+      <ul>
+        <li><a href="https://github.com/mdostal/portunus">GitHub</a></li>
+        <li><a href="docs/">Documentation</a></li>
+        <li><a href="https://github.com/mdostal/portunus/releases">Releases</a></li>
+        <li><a href="https://github.com/mdostal/portunus/issues">Issues</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Support</h4>
+      <ul>
+        <li><a href="https://www.buymeacoffee.com/mdostal">Buy me a coffee</a></li>
+        <li><a href="https://mdostal.com/contact">Hire me (fractional CTO)</a></li>
+        <li><a href="https://tools.mdostal.com">More tools</a></li>
+        <li><a href="https://mdostal.com">mdostal.com</a></li>
+      </ul>
+    </div>
+  </div>
 </footer>
 
+<script>
+  // Tabs: click or arrow keys; one tab stop per tab list (WAI-ARIA tabs pattern).
+  document.querySelectorAll('[role="tablist"]').forEach(function (list) {
+    var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+    function select(tab) {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { select(t); });
+      t.addEventListener('keydown', function (e) {
+        var n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+        if (n === null) return;
+        e.preventDefault();
+        var next = tabs[(n + tabs.length) % tabs.length]; select(next); next.focus();
+      });
+    });
+  });
+  // Copy buttons copy the command text only (comments stripped).
+  var live = document.getElementById('live');
+  document.querySelectorAll('.copy').forEach(function (b) {
+    var first = (b.parentNode.querySelector('pre').textContent.trim().split('\n')[0] || '').slice(0, 48);
+    b.setAttribute('aria-label', 'Copy: ' + first);
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre').cloneNode(true);
+      pre.querySelectorAll('.c').forEach(function (c) { c.remove(); });
+      var text = pre.textContent.replace(/[ \t]+$/gm, '').trim();
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+        b.textContent = '✓ Copied'; b.setAttribute('data-done', ''); live.textContent = 'Copied to the clipboard';
+        setTimeout(function () { b.textContent = 'Copy'; b.removeAttribute('data-done'); }, 1600);
+      }, function () { b.textContent = 'Select & copy'; });
+    });
+  });
+  // How it works: light each lane's steps in order, once, when it is first seen.
+  var lanes = document.querySelectorAll('.lane');
+  lanes.forEach(function (lane) {
+    lane.querySelectorAll('.steps li').forEach(function (li, i) { li.style.setProperty('--i', i); });
+  });
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('play'); io.unobserve(e.target); } });
+    }, { threshold: 0.5 });
+    lanes.forEach(function (l) { io.observe(l); });
+  }
+  // Scroll-spy: the nav marks the section in view.
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('nav.site a[href^="#"]'));
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        navLinks.forEach(function (a) {
+          if (a.getAttribute('href') === '#' + e.target.id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        });
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    navLinks.forEach(function (a) { var t = document.querySelector(a.getAttribute('href')); if (t) spy.observe(t); });
+  }
+  // Header gets a hairline once the page scrolls.
+  var hdr = document.querySelector('header.site');
+  addEventListener('scroll', function () { hdr.classList.toggle('scrolled', scrollY > 8); }, { passive: true });
+</script>
 </body>
 </html>
