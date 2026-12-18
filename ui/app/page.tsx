@@ -179,6 +179,45 @@ function HomeInner() {
     replaceParams({ q: q || null });
   }, []);
   const [askOpen, setAskOpen] = useState(false);
+
+  // Theme: follow the system unless the human picks one (kept in localStorage).
+  type ThemePref = "system" | "light" | "dark";
+  const [theme, setTheme] = useState<ThemePref>("system");
+  useEffect(() => {
+    const saved = window.localStorage.getItem("portunus-theme");
+    if (saved === "light" || saved === "dark") setTheme(saved);
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "system") delete root.dataset.theme;
+    else root.dataset.theme = theme;
+  }, [theme]);
+  const cycleTheme = useCallback(() => {
+    setTheme((t) => {
+      const next: ThemePref = t === "system" ? "light" : t === "light" ? "dark" : "system";
+      if (next === "system") window.localStorage.removeItem("portunus-theme");
+      else window.localStorage.setItem("portunus-theme", next);
+      return next;
+    });
+  }, []);
+
+  // Phones: keep the active tab in view in the scrolling strip, and drop the
+  // edge fade once the strip is scrolled to its end.
+  const navRef = useRef<HTMLElement>(null);
+  const [navAtEnd, setNavAtEnd] = useState(false);
+  const onNavScroll = useCallback(() => {
+    const n = navRef.current;
+    if (n) setNavAtEnd(n.scrollLeft + n.clientWidth >= n.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    const active = navRef.current?.querySelector('[aria-current="page"]') as HTMLElement | null;
+    const n = navRef.current;
+    if (active && n && n.scrollWidth > n.clientWidth) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      n.scrollTo({ left: Math.max(0, active.offsetLeft - 24), behavior: reduce ? "auto" : "smooth" });
+    }
+    onNavScroll();
+  }, [tab, onNavScroll]);
   const [refs, setRefs] = useState<PortunusReference[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -365,7 +404,7 @@ function HomeInner() {
             <span className="eyebrow">Vault console</span>
           </div>
         </div>
-        <nav className="tabs" aria-label="Vault sections">
+        <nav className={`tabs ${navAtEnd ? "at-end" : ""}`} aria-label="Vault sections" ref={navRef} onScroll={onNavScroll}>
           {TAB_LABELS.map(([t, label]) => (
             <button
               key={t}
@@ -395,6 +434,14 @@ function HomeInner() {
             onClick={() => setAskOpen((v) => !v)}
           >
             Ask
+          </button>
+          <button
+            className="btn quiet theme-btn"
+            onClick={cycleTheme}
+            aria-label={`Theme: ${theme}. Change theme`}
+            title={`Theme: ${theme} (click to change)`}
+          >
+            <span aria-hidden="true">{theme === "dark" ? "☾" : theme === "light" ? "☀" : "◐"}</span>
           </button>
         </div>
       </header>

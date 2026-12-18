@@ -801,8 +801,14 @@ body { font-variant-numeric: tabular-nums; }
   .topbar-actions { margin-left: auto; flex-wrap: nowrap; }
   .topbar-actions .btn { min-height: 40px; }
   .topbar-actions .long-label { display: none; }
-  .layout { padding: 0.6rem; }
+  .layout { padding: 0.6rem; align-items: stretch; }
+  .main { width: 100%; }
   .form-row { flex-direction: column; }
+  /* the tab strip scrolls sideways: fade its right edge so the cut-off tab reads as "more" */
+  .tabs { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); scroll-snap-type: x proximity; }
+  .tabs.at-end { -webkit-mask-image: none; mask-image: none; }
+  .tab-btn { scroll-snap-align: start; }
+  .settings-policy-form .form-field { flex: 1 1 100%; }
   .modal-backdrop { padding: 0; align-items: stretch; }
   .modal { width: 100%; max-height: 100vh; min-height: 100vh; }
   .console-rail-wrap { flex: 0 0 auto; display: block; border-bottom: 1px solid var(--hair); }
@@ -870,3 +876,30 @@ body { font-variant-numeric: tabular-nums; }
 }
 .flow-steps li::before { content: counter(step); font-family: var(--font-mono); font-weight: 600; color: var(--brass); }
 .flow-steps li:last-child { border-color: var(--ok); }
+
+/* Settings: advanced sections fold, with their status in the summary line */
+.settings-page .inline-status { font-family: var(--font-body); font-size: 0.82rem; color: var(--ink-soft); }
+.settings-disclosure > summary {
+  display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap; cursor: pointer; list-style: none;
+  padding: 0.3rem 0;
+}
+.settings-disclosure > summary::-webkit-details-marker { display: none; }
+.settings-disclosure > summary::before { content: "▸"; color: var(--brass); transition: transform var(--dur-fast) ease; display: inline-block; }
+.settings-disclosure[open] > summary::before { transform: rotate(90deg); }
+.settings-disclosure > summary h2 { display: inline; }
+.summary-meta { font-size: 0.78rem; color: var(--steel); }
+.settings-disclosure[open] { gap: 0.6rem; }
+.settings-policy-form { align-items: flex-end; }
+.settings-policy-form .form-field { flex: 1 1 8rem; }
+.code-wrap, .about-p code { overflow-wrap: anywhere; }
+
+.theme-btn { min-width: 2.2rem; font-size: 0.95rem; line-height: 1; }
+.sort-field { display: flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; color: var(--ink-soft); }
+.sort-field .field { padding: 0.3rem 0.4rem; }
+
+/* Legibility floor: no small-caps label under ~11px */
+.rail-group .k, .console-table-head, .suggestion-row .k, .metadata-line .k { font-size: 0.72rem; }
+.state-pill, .gate-badge, .completeness-badge, .leak-badge, .rotation-badge { font-size: 0.7rem; }
+.rail-facet { font-size: 0.8rem; }
+.ref-desc, .card-desc, .scope-card-meta { font-size: 0.76rem; }
+.eyebrow { font-size: 0.72rem; }

@@ -137,7 +137,8 @@ export default function Console({
   const gatedCount = useMemo(() => refs.filter((r) => r.approval === "required").length, [refs]);
   const [gatedFilter, setGatedFilter] = useState(false);
 
-  const filtered = refs.filter(
+  const [sortKey, setSortKey] = useState<"name" | "state" | "provider" | "project">("name");
+  const filteredUnsorted = refs.filter(
     (r) =>
       matchesQuery(r, query) &&
       (!gatedFilter || r.approval === "required") &&
@@ -146,6 +147,9 @@ export default function Console({
       matchesCompletenessFilter(r) &&
       (!leakedFilter || Boolean(leakMap[r.name]?.severity)) &&
       (!activeViewRefNames || activeViewRefNames.has(r.name)),
+  );
+  const filtered = [...filteredUnsorted].sort(
+    (a, b) => (a[sortKey] || "~").localeCompare(b[sortKey] || "~") || a.name.localeCompare(b.name),
   );
 
   const enabledCount = refs.filter((r) => r.state === "enabled").length;
@@ -209,6 +213,19 @@ export default function Console({
             clear
           </button>
         )}
+        <label className="sort-field">
+          <span>Sort</span>
+          <select
+            className="field"
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as typeof sortKey)}
+          >
+            <option value="name">name</option>
+            <option value="state">state</option>
+            <option value="provider">provider</option>
+            <option value="project">project</option>
+          </select>
+        </label>
         <span className="console-count" aria-live="polite">
           {filtered.length} of {refs.length}
         </span>
