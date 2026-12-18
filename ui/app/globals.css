@@ -893,7 +893,7 @@ body { font-variant-numeric: tabular-nums; }
 .settings-policy-form .form-field { flex: 1 1 8rem; }
 .code-wrap, .about-p code { overflow-wrap: anywhere; }
 
-.theme-btn { min-width: 2.2rem; font-size: 0.95rem; line-height: 1; }
+.theme-btn { min-width: 2.4rem; display: inline-flex; align-items: center; justify-content: center; }
 .sort-field { display: flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; color: var(--ink-soft); }
 .sort-field .field { padding: 0.3rem 0.4rem; }
 
