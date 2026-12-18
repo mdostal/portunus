@@ -532,7 +532,7 @@ function HomeInner() {
           {tab === "search" && (
             <SearchBar
               onSelect={(r) => setSelected(refs.find((x) => x.name === r.name) || r)}
-              examples={[...new Set(refs.flatMap((r) => [r.provider, r.project]).filter(Boolean))].slice(0, 4)}
+              examples={[...new Set([...refs.map((r) => r.project), ...refs.map((r) => r.name)].filter(Boolean))].slice(0, 4)}
             />
           )}
           {tab === "about" && <AboutPage />}

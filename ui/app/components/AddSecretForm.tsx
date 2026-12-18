@@ -98,6 +98,21 @@ export default function AddSecretForm({
       draft.group || draft.related || draft.repo || draft.source_files,
   );
 
+  const valueField = (
+    <label className="form-field">
+      <span>value</span>
+      <input
+        className="field"
+        required
+        type="password"
+        autoComplete="off"
+        autoFocus={fulfilling}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+    </label>
+  );
+
   return (
     // A click outside the form does NOT close it (GH #257): in a narrow
     // embedded preview a stray click on the page lost a half-filled
@@ -119,6 +134,8 @@ export default function AddSecretForm({
           Lands in <code>state=dropped</code> (fail closed) — enable it separately once you've
           confirmed it. The value never leaves this form except to <code>portunus drop</code>.
         </p>
+        {/* Filling a request: the metadata is already there, so the value comes first. */}
+        {fulfilling && valueField}
         <div className="form-row">
           <label className="form-field">
             <span>name</span>
@@ -222,17 +239,7 @@ export default function AddSecretForm({
             </div>
           </div>
         </details>
-        <label className="form-field">
-          <span>value</span>
-          <input
-            className="field"
-            required
-            type="password"
-            autoComplete="off"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </label>
+        {!fulfilling && valueField}
         <label className="oauth-source-choice">
           <input
             type="checkbox"
