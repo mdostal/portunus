@@ -9,6 +9,7 @@ import inspect
 import json
 import os
 import subprocess
+from functools import partial
 
 import pytest
 
@@ -288,7 +289,12 @@ def test_unpinned_gcp_binding_warns(healthy, capsys):
     assert "single mutable active account" in check["detail"]
 
 
-def test_pinned_gcp_bindings_have_no_pinning_warning(healthy, tmp_path, capsys):
+def test_pinned_gcp_bindings_have_no_pinning_warning(
+    healthy, tmp_path, capsys, gcloud_on_path, monkeypatch,
+):
+    # Exercise the user-account check without relying on a real gcloud login.
+    runner = _Runner(stdout="")
+    monkeypatch.setattr(health_mod, "run_health", partial(health_mod.run_health, runner=runner))
     key = tmp_path / "sa.json"
     key.write_text("{}")
     save_vault_bindings({
@@ -299,6 +305,7 @@ def test_pinned_gcp_bindings_have_no_pinning_warning(healthy, tmp_path, capsys):
     rc, result = _run_cli(capsys)
     assert rc == 0
     assert all(c["name"] != "bindings:gcp-pinning" for c in result["checks"])
+    assert runner.calls == [["gcloud", "auth", "print-access-token", "--account=me@example.com"]]
 
 
 # --- requested references (PANT-1431) -----------------------------------------
