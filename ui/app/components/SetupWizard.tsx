@@ -146,7 +146,7 @@ export default function SetupWizard({ onDone }: { onDone: () => void }) {
               <span>project name</span>
               <input
                 className="field"
-                placeholder="e.g. mdostal.com, demo-cicd, shindig"
+                placeholder="e.g. example-site, demo-cicd"
                 value={projectName}
                 disabled={bindingBusy}
                 onChange={(e) => setProjectName(e.target.value)}

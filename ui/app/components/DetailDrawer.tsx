@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApprovalStatus, AuditEntry, LeakFindingDetail, LeakSummary, PortunusReference, PortunusView } from "../types";
 import { cardDisplay } from "../types";
 import StatePill from "./StatePill";
@@ -291,10 +291,19 @@ export default function DetailDrawer({
     }
   }
 
+  // Opening (or switching) the drawer moves keyboard focus to its title, so
+  // a keyboard or screen-reader user lands on what they just picked.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true });
+  }, [reference.name]);
+
   return (
-    <aside className="drawer">
+    <aside className="drawer" aria-label={`Details for ${reference.name}`}>
       <div className="drawer-head">
-        <span className="ref-name">{reference.name}</span>
+        <h2 className="ref-name drawer-title" tabIndex={-1} ref={titleRef}>
+          {reference.name}
+        </h2>
         <button className="btn quiet" onClick={onClose}>
           Close
         </button>
@@ -600,7 +609,7 @@ export default function DetailDrawer({
                 className="field"
                 value={moveDraft.org}
                 onChange={(e) => setMoveDraft((d) => ({ ...d, org: e.target.value }))}
-                placeholder="firefly-events"
+                placeholder="acme"
               />
             </label>
             <label className="form-field">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 // Cross-instance inventory (PANT-1675): which Portunus instance holds which
 // credential, how each resolves it, and what uses it. Renders
@@ -42,7 +42,7 @@ interface Merged {
   warnings: Warning[];
 }
 
-export default function InventoryPage() {
+export default function InventoryPage({ skeleton = null }: { skeleton?: ReactNode } = {}) {
   const [data, setData] = useState<Merged | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
@@ -57,8 +57,14 @@ export default function InventoryPage() {
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  if (error) return <p className="inline-status error">✗ {error}</p>;
-  if (!data) return <p className="inline-status">loading inventory…</p>;
+  if (error)
+    return (
+      <div className="empty-state error" role="alert">
+        <p className="empty-title">The inventory did not load</p>
+        <p className="empty-body">{error}</p>
+      </div>
+    );
+  if (!data) return <>{skeleton ?? <p className="inline-status" role="status">loading inventory…</p>}</>;
 
   const hosts = data.hosts.map((h) => h.host);
   const q = filter.trim().toLowerCase();
@@ -94,6 +100,8 @@ export default function InventoryPage() {
         )}
         <input
           className="field"
+          type="search"
+          aria-label="filter inventory"
           placeholder="filter by credential, provider or consumer"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}

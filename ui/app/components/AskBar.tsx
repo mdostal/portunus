@@ -46,7 +46,7 @@ export default function AskBar({
       <form onSubmit={ask} className="ask-form">
         <input
           className="field mono"
-          placeholder='"the vercel secret for mdostal.com in prod"'
+          placeholder='"the vercel secret for example.com in prod"'
           value={request}
           onChange={(e) => setRequest(e.target.value)}
         />

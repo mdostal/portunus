@@ -42,13 +42,13 @@ export default function RequestsView({
       <section className="request-section">
         <h3>Requested secrets ({requested.length})</h3>
         <p className="modal-note">An agent asked for these. Fill in the value to store it.</p>
-        {requested.length === 0 && <p className="inline-status">nothing requested</p>}
+        {requested.length === 0 && <p className="empty-line">Nothing requested. When an agent runs <code>portunus ask &quot;add …&quot;</code>, it appears here.</p>}
         {requested.map((r) => (
           <div className="request-card" key={r.name} data-testid={`request-${r.name}`}>
             {head(r)}
             {(r.purpose || r.description) && <p className="ref-desc-full">{r.purpose || r.description}</p>}
-            <button className="btn solid" onClick={() => onFill(r)}>
-              Fill…
+            <button className="btn solid request-fill" onClick={() => onFill(r)}>
+              Fill value…
             </button>
           </div>
         ))}
@@ -57,7 +57,7 @@ export default function RequestsView({
       <section className="request-section">
         <h3>Waiting for approval ({pending.length})</h3>
         <p className="modal-note">Gated secrets something tried to use. Approve for a time box.</p>
-        {pending.length === 0 && <p className="inline-status">no pending approvals</p>}
+        {pending.length === 0 && <p className="empty-line">No approvals waiting.</p>}
         {pending.map((r) => (
           <div className="request-card" key={r.name} data-testid={`approval-${r.name}`}>
             {head(r)}
@@ -69,7 +69,7 @@ export default function RequestsView({
       <section className="request-section">
         <h3>Stored, not enabled ({dropped.length})</h3>
         <p className="modal-note">These hold a value but will not inject until enabled.</p>
-        {dropped.length === 0 && <p className="inline-status">none</p>}
+        {dropped.length === 0 && <p className="empty-line">Every stored value is enabled.</p>}
         {dropped.map((r) => (
           <div className="request-card" key={r.name} data-testid={`dropped-${r.name}`}>
             {head(r)}

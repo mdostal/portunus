@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const request = String(body.request || "").trim();
   if (!request) {
-    return NextResponse.json({ error: "describe what you need, e.g. \"the vercel secret for mdostal.com\"" }, { status: 400 });
+    return NextResponse.json({ error: "describe what you need, e.g. \"the vercel secret for example.com\"" }, { status: 400 });
   }
 
   const result = await runPortunus(["ask", request, "--json"]);

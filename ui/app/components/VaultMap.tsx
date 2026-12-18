@@ -51,7 +51,11 @@ export default function VaultMap({
   onAdd: (provider: string) => void;
   leakMap?: Record<string, LeakSummary>;
 }) {
-  const [org, setOrg] = useState<string | null>(null);
+  // One org (often "no org set") is not a choice: open it straight away.
+  const [org, setOrg] = useState<string | null>(() => {
+    const orgs = new Set(refs.map((r) => r.org || NO_ORG));
+    return orgs.size === 1 ? [...orgs][0] : null;
+  });
   const [project, setProject] = useState<string | null>(null);
 
   const orgSummaries = useMemo(() => summarize(refs, (r) => r.org || NO_ORG), [refs]);
@@ -89,12 +93,20 @@ export default function VaultMap({
   }
 
   if (refs.length === 0) {
-    return <p className="inline-status">no references yet — add one to get started</p>;
+    return (
+      <div className="empty-state">
+        <p className="empty-title">The vault is empty</p>
+        <p className="empty-body">Add a secret, or let an agent request one with <code>portunus ask</code>.</p>
+        <button className="btn solid" onClick={() => onAdd("")}>
+          + Add secret
+        </button>
+      </div>
+    );
   }
 
   return (
     <div className="vault-map">
-      <nav className="map-breadcrumb">
+      <nav className="map-breadcrumb" aria-label="Vault Map location">
         <button className="breadcrumb-crumb" onClick={goToRoot} disabled={org === null}>
           All orgs
         </button>
@@ -128,6 +140,11 @@ export default function VaultMap({
         </div>
       )}
 
+      {org === NO_ORG && project === null && (
+        <p className="hint-line">
+          These references have no org. Set one from a reference&apos;s Move form to group projects under it.
+        </p>
+      )}
       {org !== null && project === null && (
         <div className="scope-cards">
           {projectSummaries.map((s) => (
