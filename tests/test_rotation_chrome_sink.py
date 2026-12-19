@@ -258,6 +258,27 @@ def test_roll_dry_run_names_the_chrome_step_and_writes_nothing(profile, deliver,
     assert roll == [] and deliver.calls == [] and _writeback_entries() == []
 
 
+def test_roll_dry_run_needs_no_consent_without_a_terminal(profile, deliver, roll, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    rc = main(["rotation", "roll", REF, "--also-update-chrome", TARGET, "--user-data-dir", str(profile),
+               "--dry-run"])
+    out, err = capsys.readouterr()
+    assert rc == 0, err
+    assert f"then Chrome   {TARGET}" in out
+    assert roll == [] and deliver.calls == [] and _writeback_entries() == []
+
+
+def test_retry_command_is_shell_quoted_and_keeps_chrome(tmp_path, deliver, adapter, readback, capsys):
+    profile = _make_profile(tmp_path / "test profile")
+    readback(OLD)
+    rc = main(["rotation", "run", REF, "--also-update-chrome", TARGET, "--user-data-dir", str(profile),
+               "--yes", "--chrome", "/opt/my chrome"])
+    err = capsys.readouterr().err
+    assert rc == 0
+    assert (f"Retry: portunus browser update {TARGET} --from {REF} --user-data-dir '{profile}' "
+            "--chrome '/opt/my chrome'") in err
+
+
 def test_roll_chrome_failure_keeps_the_roll(profile, deliver, readback, roll, capsys):
     readback(OLD)
     rc = main(["rotation", "roll", REF, "--also-update-chrome", TARGET, "--user-data-dir", str(profile), "--yes"])

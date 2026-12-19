@@ -768,9 +768,9 @@ portunus rotation roll <ref> --also-update-chrome work-login --user-data-dir ~/p
 
 `--also-update-chrome` takes a registered chrome reference or a raw `chrome:<profile>:<origin>:<username>`. It needs `--user-data-dir`, because real Chrome profiles have no write-back driver. `--chrome` picks the Chrome binary. The step runs `portunus browser update <chrome-ref> --from <rotated-ref>` for you, with the same consent, digest check and single `chrome.writeback` audit entry:
 
-- **Before the rotation:** the flags, the profile, the saved login and the driver are checked first. If any of them is wrong, the run stops and nothing is rotated. Without a terminal you have to pass `--yes`, which also counts as the Chrome consent. In a terminal without `--yes`, you're asked before Chrome is touched. `roll --dry-run` lists the Chrome step.
+- **Before the rotation:** the flags, the profile, the saved login and the driver are checked first. If any of them is wrong, the run stops and nothing is rotated. Without a terminal you have to pass `--yes`, which also counts as the Chrome consent. `--dry-run` writes nothing, so it doesn't need `--yes`. In a terminal without `--yes`, you're asked before Chrome is touched. `roll --dry-run` lists the Chrome step.
 - **After the rotation:** the new value goes into Chrome and is checked by reading it back and comparing SHA-256 digests. Neither value is printed.
-- **A Chrome failure never fails or undoes the rotation.** A delivery error, a failed check, a declined confirm or a crash is reported on stderr as `rotation kept; Chrome not updated: ...`, along with the exact `portunus browser update ...` retry command. The exit code is still the rotation's own, so check stderr or the `chrome.writeback` audit entry.
+- **A Chrome failure never fails or undoes the rotation.** A delivery error, a failed check, a declined confirm or a crash is reported on stderr as `rotation kept; Chrome not updated: ...`, along with the exact `portunus browser update ...` retry command, shell-quoted and including `--chrome` if you passed it. The exit code is still the rotation's own, so check stderr or the `chrome.writeback` audit entry.
 
 To update Chrome after a rotation that ran without the flag, run the standalone command:
 

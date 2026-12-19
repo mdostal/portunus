@@ -15,6 +15,7 @@ import argparse
 import getpass
 import json
 import os
+import shlex
 import shutil
 import socket
 import stat
@@ -1070,13 +1071,14 @@ def _chrome_sink_plan(args, registry, source_ref: str):
     """Preflight `--also-update-chrome` BEFORE the rotation starts, so a typo
     or a missing test profile stops the run while nothing has changed.
     Returns (write_plan, user_data_dir), or (None, None) without the flag.
-    Raises ValueError. Metadata only: ``source_ref`` is not resolved."""
+    Raises ValueError. Metadata only: ``source_ref`` is not resolved. A dry
+    run writes nothing, so it needs no consent."""
     if not getattr(args, "also_update_chrome", ""):
         return None, None
     if not args.user_data_dir:
         raise ValueError("--also-update-chrome needs --user-data-dir <test-profile>: write-back only "
                          "works on Portunus-owned Chrome test profiles")
-    if not getattr(args, "yes", False) and not sys.stdin.isatty():
+    if not getattr(args, "yes", False) and not getattr(args, "dry_run", False) and not sys.stdin.isatty():
         raise ValueError("--also-update-chrome: Chrome applies an update without asking, so Portunus asks "
                          "instead -- re-run in a terminal to confirm, or pass --yes. Nothing was changed.")
     target = _chrome_target(registry, args.also_update_chrome)
@@ -1101,8 +1103,9 @@ def _chrome_sink_push(args, write_plan, user_data_dir, resolver, audit) -> bool:
               f"(profile {plan.profile}) to the new value of {plan.source_ref}?", file=sys.stderr)
         return input("overwrite this saved password? [y/N] ").strip().lower() in ("y", "yes")
 
-    retry = f"portunus browser update {args.also_update_chrome} --from {write_plan.source_ref} " \
-            f"--user-data-dir {args.user_data_dir}"
+    retry = shlex.join(["portunus", "browser", "update", args.also_update_chrome,
+                        "--from", write_plan.source_ref, "--user-data-dir", args.user_data_dir]
+                       + (["--chrome", args.chrome] if args.chrome else []))
     try:
         result = chrome_writeback_update.update(
             resolver, write_plan, user_data_dir, audit,
