@@ -64,12 +64,37 @@ def test_chrome_backend_access_happy_path_macos(user_data_dir, monkeypatch):
     )
 
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(chrome_crypto, "macos_key", lambda: key)
+    monkeypatch.setattr(chrome_crypto, "macos_key", lambda version=b"v10": key)
 
     backend = ChromeBackend(audit=AuditChain(), user_data_dir=user_data_dir)
     result = backend.access("chrome:Default:https://example.com:alice@example.com")
 
     assert result == "fixture-password-123"
+
+
+def test_chrome_backend_asks_macos_key_for_the_blob_version(user_data_dir, monkeypatch):
+    """PANT-2975: macOS Chrome writes v11 (salt "pepper") for a non-default
+    --user-data-dir, so the key must be derived for the row's own prefix."""
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    keys = {b"v10": b"0123456789abcdef", b"v11": b"fedcba9876543210"}
+    padder = padding.PKCS7(algorithms.AES.block_size).padder()
+    padded = padder.update(b"fixture-password-123") + padder.finalize()
+    encryptor = Cipher(algorithms.AES(keys[b"v11"]), modes.CBC(b" " * 16)).encryptor()
+    blob = b"v11" + encryptor.update(padded) + encryptor.finalize()
+    _write_login_data(
+        user_data_dir / "Default" / "Login Data",
+        [("https://example.com", "alice@example.com", blob)],
+    )
+    asked = []
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(chrome_crypto, "macos_key", lambda version=b"v10": asked.append(version) or keys[version])
+
+    backend = ChromeBackend(audit=AuditChain(), user_data_dir=user_data_dir)
+
+    assert backend.access("chrome:Default:https://example.com:alice@example.com") == "fixture-password-123"
+    assert asked == [b"v11"]
 
 
 @pytest.mark.parametrize("platform_name, key_fn", [("darwin", "macos_key"), ("linux", "linux_key")])

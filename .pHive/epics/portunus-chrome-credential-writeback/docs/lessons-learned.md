@@ -63,6 +63,21 @@ routes failed:
 3. **In-browser digest.** `chrome.passwordsPrivate.requestCredentialsDetails` was refused, so the
    in-page hash could not run. This most likely means macOS requires OS reauth.
 
+**Update (PANT-2975, 2026-12-19): `v11` explained, digest proven with the mock Keychain.**
+On macOS, `v11` is not a new cipher. Chromium's `KeychainKeyProvider` with
+`kKeychainKeyProviderUserDataDirProtection` (on by default) encrypts rows in any non-default
+`--user-data-dir` as `v11`, with PBKDF2 salt `pepper` instead of `saltysalt`. The Keychain item,
+the 1003 iterations, AES-128-CBC and the fixed IV are unchanged. Rows in the default user data
+directory stay `v10`. The mock Keychain's password is `mock_password`. Route 2 failed only because
+of the salt. Sources: `components/os_crypt/async/browser/keychain_key_provider.mm`,
+`chrome/browser/browser_process_impl.cc`, `chrome/common/chrome_features.cc`, and
+`crypto/apple/fake_keychain_v2.mm` in Chromium main. `chrome_crypto.macos_key(version)` now picks
+the salt from the row's prefix.
+`proof/macos-chrome159-mock-keychain.json` (Chrome 159.0.8154.112, hive): the stored row is `v11`.
+Decrypted with the mock key, its SHA-256 equals the new value's and not the old one's.
+Still open: `ChromeBackend`'s read-back against a real, unlocked login Keychain. That needs a
+logged-in GUI session. The default-directory `v10` path is the one that has always worked.
+
 **Linux: Chrome for Testing 147.0.7727.15, linux-x86_64 (example-host). Verified.**
 `proof/linux-cft147.json` (default store, `--no-sandbox`) and `proof/linux-cft147-basic-store.json`
 (plus `--password-store=basic`):

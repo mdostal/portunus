@@ -840,7 +840,7 @@ class ChromeBackend:
                 # a desktop keyring is running (PANT-1427 live proof on example-host).
                 key = None
             else:
-                key = self._key(profile)
+                key = self._key(profile, blob[:3])
         except chrome_crypto.ChromeCryptoError as exc:
             # e.g. a locked login Keychain: still a BackendError, never a raw crash.
             raise BackendError(f"chrome backend: {exc}") from exc
@@ -861,9 +861,10 @@ class ChromeBackend:
             raise BackendError(f"chrome backend: {exc}") from exc
 
     @staticmethod
-    def _key(profile):
+    def _key(profile, version: bytes = b"v10"):
         if sys.platform == "darwin":
-            return chrome_crypto.macos_key()
+            # The prefix picks the salt: v11 is a non-default --user-data-dir.
+            return chrome_crypto.macos_key(version)
         if sys.platform.startswith("linux"):
             return chrome_crypto.linux_key(profile.user_data_dir / profile.dir_name)
         raise BackendError(
