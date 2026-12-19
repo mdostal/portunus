@@ -21,6 +21,7 @@ import logging
 import os
 import re
 import secrets
+import socket
 import sqlite3
 import time
 from pathlib import Path
@@ -233,6 +234,68 @@ def test_profile_in_use_is_refused_before_launch_or_resolve(test_profile):
     assert resolver.calls == []
 
 
+class _Reaped:
+    def __init__(self, pid, returncode=-11):
+        self.pid = pid
+        self.returncode = returncode
+
+
+def _lock(profile, target):
+    (profile / "SingletonLock").symlink_to(target)
+
+
+def test_own_reaped_chrome_lock_is_cleared(test_profile):
+    _lock(test_profile, f"{socket.gethostname()}-4242")
+    (test_profile / "Login Data").write_bytes(b"x")
+    assert drv._clear_own_stale_lock(str(test_profile), _Reaped(4242)) is True
+    assert not os.path.lexists(test_profile / "SingletonLock")
+    assert (test_profile / "Login Data").read_bytes() == b"x"
+
+
+@pytest.mark.parametrize("target,proc", [
+    (f"{socket.gethostname()}-4242", _Reaped(4242, returncode=None)),  # still running
+    (f"{socket.gethostname()}-4243", _Reaped(4242)),                   # another PID
+    ("otherhost-4242", _Reaped(4242)),                                  # another host
+])
+def test_any_other_lock_is_left_alone(test_profile, target, proc):
+    _lock(test_profile, target)
+    assert drv._clear_own_stale_lock(str(test_profile), proc) is False
+    assert os.path.islink(test_profile / "SingletonLock")
+
+
+def test_a_plain_file_named_singletonlock_is_left_alone(test_profile):
+    (test_profile / "SingletonLock").write_text("not a symlink")
+    assert drv._clear_own_stale_lock(str(test_profile), _Reaped(4242)) is False
+    assert (test_profile / "SingletonLock").exists()
+
+
+def test_stop_clears_the_lock_its_chrome_left_after_exiting(test_profile):
+    class Proc(_Reaped):
+        def poll(self):
+            return self.returncode
+
+    chrome = drv.LaunchedChrome.__new__(drv.LaunchedChrome)
+    chrome.user_data_dir = str(test_profile)
+    chrome.proc = Proc(31337, returncode=-10)  # the Browser.close crash
+    _lock(test_profile, f"{socket.gethostname()}-31337")
+    chrome.stop()
+    assert not os.path.lexists(test_profile / "SingletonLock")
+
+
+def test_stale_lock_from_a_dead_local_pid_says_so(test_profile, monkeypatch):
+    monkeypatch.setattr(drv, "_pid_alive", lambda pid: False)
+    _lock(test_profile, f"{socket.gethostname()}-4242")
+    with pytest.raises(drv.ProfileInUse, match="stale SingletonLock.*4242.*no longer running"):
+        drv.deliver_value(test_profile, ORIGIN, "user", SENTINEL, connect=_never, launcher=_never)
+    assert os.path.islink(test_profile / "SingletonLock")  # preflight deletes nothing
+
+
+def test_lock_held_by_a_live_local_chrome_says_running(test_profile):
+    _lock(test_profile, f"{socket.gethostname()}-{os.getpid()}")
+    with pytest.raises(drv.ProfileInUse, match=f"PID {os.getpid()}, which is running"):
+        drv.deliver_value(test_profile, ORIGIN, "user", SENTINEL, connect=_never, launcher=_never)
+
+
 def test_missing_user_data_dir_is_an_error(tmp_path):
     with pytest.raises(chrome_writeback.WritebackError, match="does not exist"):
         drv.deliver_value(tmp_path / "nope", ORIGIN, "user", SENTINEL, connect=_never, launcher=_never)
@@ -425,14 +488,32 @@ def test_structural_never_imports_sqlite_crypto_or_backends():
 
 
 def test_structural_every_open_is_read_only_and_nothing_writes_files():
-    for node in ast.walk(_tree()):
+    # The one exception: _clear_own_stale_lock may unlink SingletonLock (#300).
+    tree = _tree()
+    allowed = {id(n) for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)
+               and f.name == "_clear_own_stale_lock" for n in ast.walk(f)}
+    unlinks = 0
+    for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             fn = node.func
             name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
-            assert name not in {"write_bytes", "write_text", "unlink", "remove", "rmtree"}, name
+            if name == "unlink" and id(node) in allowed:
+                unlinks += 1
+                continue
+            assert name not in {"write_bytes", "write_text", "unlink", "remove", "rmtree",
+                                "rename", "rmdir"}, name
             if name == "open":
                 mode = node.args[1].value if len(node.args) > 1 else "r"
                 assert mode == "r", mode
+    assert unlinks == 1
+
+
+def test_structural_the_only_unlink_targets_singletonlock_never_login_data():
+    fn = next(f for f in ast.walk(_tree())
+              if isinstance(f, ast.FunctionDef) and f.name == "_clear_own_stale_lock")
+    strings = {n.value for n in ast.walk(ast.Module(body=fn.body[1:], type_ignores=[]))
+               if isinstance(n, ast.Constant) and isinstance(n.value, str)}  # body[0] is the docstring
+    assert strings == {"SingletonLock"}, strings
 
 
 def test_structural_page_functions_never_load_plaintext_or_return_the_value():
