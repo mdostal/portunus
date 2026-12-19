@@ -12,12 +12,24 @@
 <meta name="theme-color" content="#14120f" media="(prefers-color-scheme: dark)" />
 <meta property="og:title" content="Portunus" />
 <meta property="og:description" content="A secret broker that finds secrets by metadata and injects them — without them ever touching your LLM. Free &amp; open source." />
+<link rel="canonical" href="https://mdostal.github.io/portunus/" />
 <meta property="og:image" content="https://mdostal.github.io/portunus/assets/hero-key.png" />
+<meta property="og:image:alt" content="A brass key, the Portunus mark." />
 <meta property="og:type" content="website" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<meta property="og:site_name" content="Portunus" />
+<meta property="og:url" content="https://mdostal.github.io/portunus/" />
+<meta name="twitter:card" content="summary" />
+<link rel="preload" href="assets/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/cinzel-var.woff2" as="font" type="font/woff2" crossorigin />
 <style>
+  /* Self-hosted latin subsets (see assets/fonts/NOTICE.txt). The fallback faces match the web fonts' metrics so the swap does not move the layout. */
+  @font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url(assets/fonts/inter-var.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Cinzel"; font-style: normal; font-weight: 500 700; font-display: swap; src: url(assets/fonts/cinzel-var.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url(assets/fonts/ibm-plex-mono-400.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url(assets/fonts/ibm-plex-mono-500.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter Fallback"; src: local("Arial"), local("Helvetica"), local("Liberation Sans"); size-adjust: 107.4%; ascent-override: 90.5%; descent-override: 22.6%; line-gap-override: 0%; }
+  @font-face { font-family: "Cinzel Fallback"; src: local("Georgia"), local("Times New Roman"), local("Liberation Serif"); size-adjust: 112%; ascent-override: 87%; descent-override: 25%; line-gap-override: 0%; }
+
   :root {
     --bg: #f4eee0;
     --bg-raised: #fffdf8;
@@ -39,7 +51,7 @@
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --bg: #14120f;
       --bg-raised: #1c1916;
       --ink: #ede8e0;
@@ -57,20 +69,39 @@
       --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 12px 32px rgba(0,0,0,0.35);
     }
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #14120f;
+    --bg-raised: #1c1916;
+    --ink: #ede8e0;
+    --ink-muted: #c7bdaf;
+    --border: #554b3f;
+    --accent: #d7a866;
+    --accent-ink: #1b1408;
+    --accent-soft: #2a2216;
+    --verdigris: #7bb5aa;
+    --deny: #ec9389;
+    --deny-soft: #2d1d1b;
+    --allow: #6fc49a;
+    --allow-soft: #1a2a22;
+    --code-bg: #100e0c;
+    --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 12px 32px rgba(0,0,0,0.35);
+  }
+  :root[data-theme="light"] { color-scheme: light; }
 
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  html { scroll-padding-top: 72px; }
+  @media (prefers-reduced-motion: no-preference) { html:not([data-motion="reduce"]) { scroll-behavior: smooth; } }
   body {
     margin: 0; background: var(--bg); color: var(--ink);
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Inter", "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased; line-height: 1.6;
   }
   a { color: var(--accent); text-underline-offset: 3px; }
   a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
   code, pre, .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
   code { font-size: 0.92em; }
-  .display { font-family: "Cinzel", "Cormorant Garamond", Georgia, serif; letter-spacing: 0.02em; text-wrap: balance; }
+  .display { font-family: "Cinzel", "Cinzel Fallback", "Cormorant Garamond", Georgia, serif; letter-spacing: 0.02em; text-wrap: balance; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
   .skip { position: absolute; left: 12px; top: -48px; background: var(--bg-raised); color: var(--accent); padding: 8px 12px; border: 1px solid var(--accent); z-index: 20; }
   .skip:focus { top: 12px; }
@@ -93,6 +124,12 @@
     nav.site { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; overflow: visible; padding: 4px 0; }
     nav.site a { padding: 0 6px; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14.5px; }
   }
+
+  /* theme button: auto, light, dark (motion.js; the wipe is the kit's themeWipe) */
+  .theme-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 12px; margin-left: 4px; flex: 0 0 auto; background: transparent; color: var(--ink); border: 1px solid var(--border); border-radius: 10px; font: 600 13px/1 "Inter", "Inter Fallback", sans-serif; cursor: pointer; }
+  .theme-btn:hover { background: var(--accent-soft); }
+  .theme-btn svg { width: 18px; height: 18px; flex: none; }
+  @media (max-width: 640px) { .theme-btn .lbl { display: none; } .site-inner > .theme-btn { margin-left: auto; order: 1; } .site-inner > nav.site { order: 2; } }
 
   /* hero */
   .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; padding: 56px 0 64px; }
@@ -215,9 +252,17 @@
     60% { box-shadow: 0 0 0 4px var(--accent-soft); transform: none; opacity: 1; }
     100% { box-shadow: 0 0 0 0 transparent; }
   }
+  /* scroll reveal: motion.js adds rv-wait only to cards that start below the fold, never under reduced motion */
+  .rv-wait { opacity: 0; transform: translateY(14px); }
+  .rv-in { opacity: 1; transform: none; transition: opacity var(--mk-slow) var(--mk-ease-out), transform var(--mk-slow) var(--mk-ease-out); }
+  /* the allowed lane ends on a check that draws once, after its steps have lit */
+  .step-check { display: inline-block; width: 1.1em; height: 1.1em; margin-left: 6px; vertical-align: -0.2em; color: var(--allow); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
+    .rv-wait { opacity: 1; transform: none; }
   }
+  html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation: none !important; transition: none !important; }
+  html[data-motion="reduce"] .rv-wait { opacity: 1; transform: none; }
 
   footer.site { border-top: 1px solid var(--border); padding: 36px 0 48px; color: var(--ink-muted); font-size: 14px; }
   .foot { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 24px; }
@@ -227,6 +272,8 @@
   .foot a { color: var(--ink-muted); }
   .foot a:hover { color: var(--ink); }
 </style>
+<link rel="stylesheet" href="assets/motion-kit.css" />
+<script>try{var t=localStorage.getItem('portunus-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -235,7 +282,7 @@
 <header class="site" id="top">
   <div class="site-inner">
     <a class="brand" href="#top" aria-label="Portunus home">
-      <img src="assets/favicon-32.png" alt="" width="28" height="28" />
+      <img src="assets/brand-84.png" alt="" width="28" height="28" />
       <span class="display">PORTUNUS</span>
     </a>
     <nav class="site" aria-label="Site">
@@ -246,6 +293,10 @@
       <a href="docs/">Docs</a>
       <a href="https://github.com/mdostal/portunus">GitHub</a>
     </nav>
+    <button class="theme-btn" type="button" data-theme-btn aria-label="Colour theme: auto. Change theme">
+      <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg>
+      <span class="lbl">Theme: auto</span>
+    </button>
   </div>
 </header>
 
@@ -365,7 +416,7 @@
           <li>Ostiarius resolves the name</li>
           <li>Petitio allows and audits</li>
           <li>Arca fetches the value</li>
-          <li class="end-allow">Injected into the command; the agent gets the result</li>
+          <li class="end-allow">Injected into the command; the agent gets the result<span class="step-check" data-check></span></li>
         </ol>
       </div>
       <div class="lane" aria-labelledby="lane-deny">
@@ -454,7 +505,6 @@ npm install &amp;&amp; npm run dev   <span class="c"># local only: http://127.0.
       <h4>Project</h4>
       <ul>
         <li><a href="https://github.com/mdostal/portunus">GitHub</a></li>
-        <li><a href="docs/">Documentation</a></li>
         <li><a href="https://github.com/mdostal/portunus/releases">Releases</a></li>
         <li><a href="https://github.com/mdostal/portunus/issues">Issues</a></li>
       </ul>
@@ -513,7 +563,7 @@ npm install &amp;&amp; npm run dev   <span class="c"># local only: http://127.0.
   lanes.forEach(function (lane) {
     lane.querySelectorAll('.steps li').forEach(function (li, i) { li.style.setProperty('--i', i); });
   });
-  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'reduce') {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('play'); io.unobserve(e.target); } });
     }, { threshold: 0.5 });
@@ -536,5 +586,6 @@ npm install &amp;&amp; npm run dev   <span class="c"># local only: http://127.0.
   var hdr = document.querySelector('header.site');
   addEventListener('scroll', function () { hdr.classList.toggle('scrolled', scrollY > 8); }, { passive: true });
 </script>
+<script type="module" src="assets/motion.js"></script>
 </body>
 </html>
