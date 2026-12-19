@@ -1,0 +1,3024 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A standalone, boundary-only secret broker — reference a secret by name; the value is injected only at the execution boundary, never inside an LLM or agent context.">
+      
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/portunus/docs/process/records/oauth-token-broker/">
+      
+      
+        <link rel="prev" href="../metadata-crawl/">
+      
+      
+        <link rel="next" href="../petitio-rbac/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>OAuth token broker - Portunus</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#generic-oauth-20-refresh-access-token-broker-store-a-user-bootstrapped-refresh-token-mint-short-lived-access-tokens-at-the-boundary" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Portunus
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              OAuth token broker
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../../assets/logo.png" alt="logo">
+
+    </a>
+    Portunus
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../backends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backends & Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Access Control (Petitio)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../provider-rotation-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider Rotation Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_16">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cli-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server & Agent Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#design-discussion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design discussion
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design discussion">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#0-goal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. Goal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1-three-shapes-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Three shapes considered
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-shape-b-in-concrete-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Shape B in concrete terms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-self-grill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Self-grill
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-what-this-analysis-is-not-recommending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. What this analysis is NOT recommending
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lessons-learned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lessons learned
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lessons learned">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-gcloud-auth-login-and-gcloud-auth-application-default-login-are-two-different-credential-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. gcloud auth login and gcloud auth application-default login are two different credential stores
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-dont-trust-a-project-namequota-project-hint-to-infer-which-google-account-authenticated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Don't trust a project-name/quota-project hint to infer which Google account authenticated
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-a-stock-pythonorg-macos-install-cant-verify-tls-certs-out-of-the-box" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. A stock python.org macOS install can't verify TLS certs out of the box
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-a-boolean-comparison-bug-briefly-printed-a-live-access-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. A boolean-comparison bug briefly printed a live access token
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost-benefit-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost-benefit analysis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Cost-benefit analysis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#framing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Framing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-0-do-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option 0 — Do nothing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-a-portunus-runs-its-own-oauth-consent-flow-design-discussionmd-1a" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option A — Portunus runs its own OAuth consent flow (design-discussion.md §1.A)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-b-storage-minting-only-user-bootstraps-via-existing-tools-design-discussionmd-1b2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option B — storage + minting only; user bootstraps via existing tools (design-discussion.md §1.B/§2)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-c-no-shared-mechanism-per-provider-hand-rolled-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option C — no shared mechanism, per-provider hand-rolled scripts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recommendation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommendation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#design-discussion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design discussion
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design discussion">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#0-goal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. Goal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1-three-shapes-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Three shapes considered
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-shape-b-in-concrete-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Shape B in concrete terms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-self-grill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Self-grill
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-what-this-analysis-is-not-recommending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. What this analysis is NOT recommending
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lessons-learned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lessons learned
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lessons learned">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-gcloud-auth-login-and-gcloud-auth-application-default-login-are-two-different-credential-stores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. gcloud auth login and gcloud auth application-default login are two different credential stores
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-dont-trust-a-project-namequota-project-hint-to-infer-which-google-account-authenticated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Don't trust a project-name/quota-project hint to infer which Google account authenticated
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-a-stock-pythonorg-macos-install-cant-verify-tls-certs-out-of-the-box" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. A stock python.org macOS install can't verify TLS certs out of the box
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-a-boolean-comparison-bug-briefly-printed-a-live-access-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. A boolean-comparison bug briefly printed a live access token
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cost-benefit-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cost-benefit analysis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Cost-benefit analysis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#framing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Framing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-0-do-nothing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option 0 — Do nothing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-a-portunus-runs-its-own-oauth-consent-flow-design-discussionmd-1a" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option A — Portunus runs its own OAuth consent flow (design-discussion.md §1.A)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-b-storage-minting-only-user-bootstraps-via-existing-tools-design-discussionmd-1b2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option B — storage + minting only; user bootstraps via existing tools (design-discussion.md §1.B/§2)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-c-no-shared-mechanism-per-provider-hand-rolled-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option C — no shared mechanism, per-provider hand-rolled scripts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recommendation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommendation
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="generic-oauth-20-refresh-access-token-broker-store-a-user-bootstrapped-refresh-token-mint-short-lived-access-tokens-at-the-boundary">Generic OAuth 2.0 refresh-&gt;access token broker -- store a user-bootstrapped refresh token, mint short-lived access tokens at the boundary<a class="headerlink" href="#generic-oauth-20-refresh-access-token-broker-store-a-user-bootstrapped-refresh-token-mint-short-lived-access-tokens-at-the-boundary" title="Permanent link">&para;</a></h1>
+<p>Follow-on to the portunus-oauth-token-broker research (.pHive/epics/portunus-oauth-token-broker/
+docs/{research-brief,design-discussion,cost-benefit-analysis}.md) -- user confirmed "reasonable
+enough, we can grow it later" on the CBA's recommended scope (Option B): Portunus is storage +
+minting only. The OAuth consent flow (the one-time bootstrap that obtains a refresh token)
+happens OUTSIDE Portunus, through whatever mechanism already legitimately covers the target
+scope -- <code>gcloud auth application-default login --scopes=...</code> for GCP-adjacent access today
+(the same delegation precedent <code>portunus auth login</code> already established for <code>gcloud auth
+login</code>). Portunus's job starts once the user hands it a <code>(client_id, client_secret,
+refresh_token, token_endpoint)</code> bundle: store it encrypted, mint short-lived access tokens on
+demand via the standard OAuth 2.0 refresh_token grant, inject only at the boundary through the
+exact same resolve/resolve_exec/resolve_to_tempfile paths every other secret already uses.
+Explicitly NOT in scope (design-discussion.md §4): Portunus running any OAuth consent/redirect
+flow itself; anything resembling browser-session-cookie capture; Google's own
+verification/CASA process for restricted scopes (not solvable by engineering). The live proof
+(Story 04) is deliberately run against a GCP-adjacent scope via <code>gcloud auth
+application-default login</code>, never a Gmail-restricted scope, so the mechanism is validated
+independently of the one part of this Google gates rather than Portunus.</p>
+<p><strong>Epic:</strong> <code>portunus-oauth-token-broker</code> · <strong>Stories:</strong> 5 · <strong>Full planning folder:</strong> <a href="https://github.com/mdostal/portunus/tree/dev/.pHive/epics/portunus-oauth-token-broker"><code>.pHive/epics/portunus-oauth-token-broker</code></a></p>
+<div class="admonition note">
+<p class="admonition-title">Planning artifact</p>
+<p>The design discussion from <a href="https://github.com/mdostal/portunus/blob/dev/.pHive/epics/portunus-oauth-token-broker/docs/design-discussion.md"><code>.pHive/epics/portunus-oauth-token-broker/docs/design-discussion.md</code></a>, written by the Hive planning
+process before and during the build. It records intent and reasoning at
+the time; where it disagrees with the usage docs, the usage docs and the
+code are authoritative.</p>
+</div>
+<h2 id="design-discussion">Design discussion<a class="headerlink" href="#design-discussion" title="Permanent link">&para;</a></h2>
+<h3 id="0-goal">0. Goal<a class="headerlink" href="#0-goal" title="Permanent link">&para;</a></h3>
+<p>If built: let Portunus hold a provider-issued OAuth refresh token (obtained by the user through
+their own one-time, provider-legitimate consent flow) and mint short-lived access tokens from it
+on demand, injected only at the execution boundary — the same safety shape every other secret
+already gets, generalized to a token type that expires and must be refreshed rather than a
+static value.</p>
+<h3 id="1-three-shapes-considered">1. Three shapes considered<a class="headerlink" href="#1-three-shapes-considered" title="Permanent link">&para;</a></h3>
+<p><strong>A. Portunus runs the OAuth consent flow itself</strong> (registers its own OAuth client per provider,
+opens a browser, runs a local loopback redirect handler, captures the resulting refresh token).
+This is what <code>gcloud</code>/<code>gh</code>/<code>rclone</code> all do for their own scopes. Cost: real engineering (a local
+HTTP server for the redirect, PKCE handling, per-provider client registration) <em>plus</em>, for any
+Google sensitive/restricted scope, the full Google verification/CASA burden research-brief.md §4
+describes — a cost that doesn't shrink no matter how well this is engineered, since it's Google's
+gate, not Portunus's. For non-Google providers with lighter verification models, engineering-only
+cost is more reasonable, but building a bespoke consent-flow runner <em>for Portunus's own OAuth
+client</em> is still a meaningfully larger, higher-blast-radius surface than the alternative below.</p>
+<p><strong>B. Portunus is storage + minting only; the user bootstraps the refresh token themselves.</strong> The
+one-time consent flow happens OUTSIDE Portunus, through whatever mechanism already legitimately
+covers the target scope (<code>gcloud auth application-default login --scopes=...</code> for GCP-adjacent
+access — already how <code>portunus auth login</code> works today; a provider's own CLI/OAuth playground for
+others). The user hands Portunus the resulting <code>(client_id, client_secret, refresh_token,
+token_endpoint, scope)</code> bundle once; Portunus's job starts there. This reuses
+<code>LocalEncryptedBackend.store_session()</code>'s exact existing shape (research-brief.md §3) and adds
+only the refresh-mint step.</p>
+<p><strong>C. Don't build anything — tell users to run their own token-refresh script per provider.</strong>
+Zero Portunus engineering cost, but no shared boundary-safety discipline, no audit trail, no
+single place a human manages these credentials alongside everything else in the vault — every
+provider's refresh logic gets hand-rolled per project, the exact fragmentation Portunus exists to
+prevent for static secrets.</p>
+<p><strong>Recommendation: B.</strong> It's the smallest real addition (research-brief.md §3: storage and
+boundary-safe retrieval already exist; only the mint step is new), it doesn't take on Google's
+consent-flow verification burden as Portunus's own problem, and it matches this codebase's
+already-established, already-working precedent (<code>portunus auth login</code> delegating the actual OAuth
+dance to <code>gcloud</code>, never reimplementing it) rather than introducing a new posture.</p>
+<h3 id="2-shape-b-in-concrete-terms">2. Shape B in concrete terms<a class="headerlink" href="#2-shape-b-in-concrete-terms" title="Permanent link">&para;</a></h3>
+<p><strong>Storage.</strong> Reuse <code>store_session()</code>/<code>load_session()</code> directly — an OAuth credential bundle is
+already exactly what that function stores (an arbitrary JSON-serializable payload, TTL-aware,
+namespaced by site/account). No new storage primitive needed.</p>
+<p><strong>Self-grill: reuse the <code>session:</code> namespace as-is, or add a distinct <code>oauth:</code> one?</strong> A distinct
+prefix (e.g. <code>oauth:&lt;provider&gt;:&lt;account&gt;</code>) is worth the small cost — <code>list_sessions()</code>/
+<code>cmd_session_list</code> currently present everything under one undifferentiated "sessions" label; a
+human scanning <code>portunus session list</code> shouldn't have to guess whether an entry is a Playwright
+<code>storageState</code> or an OAuth credential bundle. This is a few lines (a second <code>key_prefix</code> param
+threaded through the existing methods, or a thin sibling method) — not a new storage engine.</p>
+<p><strong>Minting.</strong> A new <code>GoogleOAuthRefresh</code>-shaped class (or provider-generic
+<code>OAuthRefreshTokenAuth</code>, parameterized by <code>token_endpoint</code>/<code>client_id</code>/<code>client_secret</code>), mirroring
+<code>GCPWorkloadIdentityAuth.mint()</code>'s exact existing shape in <code>auth.py</code>: POST
+<code>grant_type=refresh_token</code> to the provider's token endpoint, parse <code>access_token</code>/<code>expires_in</code>
+from the response, return a short-lived token object. Same <code>transport</code> dependency-injection
+pattern the existing WIF classes already use (real HTTP by default, a fake in tests) — no new
+testing pattern to invent.</p>
+<p><strong>Boundary injection.</strong> A new <code>SecretBackend</code>-shaped adapter (call it <code>OAuthBackend</code>, alongside
+<code>GcloudBackend</code>/<code>AWSSecretsManagerBackend</code> in backend.py) whose <code>.access(sm_name, project="")</code>
+loads the stored refresh bundle, mints a fresh access token (or reuses a cached one if not yet
+expired — mirroring <code>GCPWorkloadIdentityAuth</code>'s own <code>expired()</code> skew logic), and returns the
+access token string. From the <code>Resolver</code>'s point of view this is just another backend — a
+reference with <code>backend="oauth"</code> (or a project's <code>VaultBinding.backend="oauth"</code>) routes through
+it via the existing <code>_make_backend_router()</code> precedence, completely unchanged. <code>{{secret:my-
+gmail-token}}</code> then resolves to a live, auto-refreshed access token through the exact same
+<code>resolve</code>/<code>resolve_exec</code>/<code>resolve_to_tempfile</code> boundary paths every other secret already uses —
+zero new boundary-safety code, because the existing one already covers this once the value
+<em>is</em> a string, which an access token is.</p>
+<p><strong>Bootstrap (out of Portunus's own scope).</strong> A new <code>portunus oauth store &lt;provider&gt; &lt;account&gt;</code>
+command (mirroring <code>session store</code>'s exact CLI shape: <code>--stdin</code>/<code>--value-file</code>, never inline
+argv) that takes the JSON bundle the user obtained via their own one-time consent flow and calls
+the (renamed/generalized) storage method. The command's own help text and README documentation
+point at the provider-appropriate bootstrap mechanism (<code>gcloud auth application-default login
+--scopes=...</code> for GCP-adjacent access today; documented guidance for other providers as they're
+added) — Portunus never runs a browser redirect itself.</p>
+<h3 id="3-self-grill">3. Self-grill<a class="headerlink" href="#3-self-grill" title="Permanent link">&para;</a></h3>
+<p><strong>Does this reintroduce the "capture a session" risk the original ask was steered away from?</strong>
+No — an OAuth access token is scoped (specific permissions, not full-account), short-lived
+(minutes to an hour, not an indefinite browser session), and revocable independently of the
+account's actual login session. It's the same trust shape as every other secret Portunus already
+brokers (a GCP access token minted via WIF is exactly this same shape) — not a new risk class.</p>
+<p><strong>What happens when the refresh token itself expires or is revoked (e.g. the 7-day Testing-mode
+expiry for an unverified Google app)?</strong> <code>OAuthBackend.access()</code> raises <code>BackendError</code> on a failed
+refresh grant, exactly like <code>GcloudBackend</code>'s existing IAM-failure path — <code>portunus vault access
+verify</code> (portunus-vault-transfer, already shipped) already translates a <code>BackendError</code> into an
+actionable hint; the same mechanism applies here with a hint pointing back at the bootstrap
+command. No new failure-handling pattern needed, the existing one already generalizes.</p>
+<p><strong>Should minted access tokens be cached, or re-minted on every resolve?</strong> Cache with the same
+expiry-skew check <code>GCPWorkloadIdentityAuth</code>/<code>GCPAccessToken</code> already use (<code>expired(skew=30)</code>) —
+re-minting on every single resolve when many calls happen in a short window would be wasteful and
+puts unnecessary load on the provider's token endpoint. Cache lives in memory for the process
+lifetime only (never written to disk unencrypted) — mirrors how <code>SyncingBackend</code>'s cached mode
+already treats "don't hit the network more than needed" without ever persisting anything beyond
+what's already encrypted at rest.</p>
+<p><strong>Does this need a UI surface (Standalone UI) in v1?</strong> No — <code>portunus session store/list</code> already
+has no UI surface either (CLI-only, matching the "a human directly runs this bootstrap step"
+posture), and an OAuth credential bundle is exactly as sensitive as a session, so the same
+CLI-only precedent applies without needing a fresh justification.</p>
+<p><strong>Version bump if built:</strong> minor — new backend kind, new CLI command, additive; nothing existing
+changes shape.</p>
+<h3 id="4-what-this-analysis-is-not-recommending">4. What this analysis is NOT recommending<a class="headerlink" href="#4-what-this-analysis-is-not-recommending" title="Permanent link">&para;</a></h3>
+<p>Not recommending: Portunus running any OAuth consent/redirect flow itself (shape A); anything
+that touches a live browser session/cookie (research-brief.md §2); solving Google's
+verification/CASA requirement (not solvable by engineering — see cost-benefit-analysis.md).</p>
+<h2 id="lessons-learned">Lessons learned<a class="headerlink" href="#lessons-learned" title="Permanent link">&para;</a></h2>
+<p>Written after Story 04's live proof against two real Google accounts (personal +
+Firefly Events). Four real things happened during that proof that are worth recording in one
+place, not scattered across commit messages and <code>docs/architecture.md</code> §20's own summary. None
+of these involved committing a secret to the repo — confirmed directly by grepping the full
+commit history for this epic; only test-fixture placeholder strings ("CLIENT-SECRET-do-not-leak"
+etc.) ever appear.</p>
+<h3 id="1-gcloud-auth-login-and-gcloud-auth-application-default-login-are-two-different-credential-stores">1. <code>gcloud auth login</code> and <code>gcloud auth application-default login</code> are two different credential stores<a class="headerlink" href="#1-gcloud-auth-login-and-gcloud-auth-application-default-login-are-two-different-credential-stores" title="Permanent link">&para;</a></h3>
+<p>Easy to conflate, genuinely different underneath:</p>
+<ul>
+<li><strong><code>gcloud auth login &lt;email&gt;</code></strong> authenticates the <code>gcloud</code> CLI <em>itself</em>. The resulting tokens
+  live in an internal SQLite database (<code>~/.config/gcloud/credentials.db</code>), read only by <code>gcloud</code>
+  commands. This is what Portunus's existing <code>portunus auth login</code> already wraps
+  (<code>GcloudBackend</code> shells out to <code>gcloud</code>, so it never needs the raw credential).</li>
+<li><strong><code>gcloud auth application-default login</code></strong> authenticates <strong>Application Default Credentials</strong>
+  — a separate, portable JSON file
+  (<code>~/.config/gcloud/application_default_credentials.json</code>) containing a plain
+  <code>client_id</code>/<code>client_secret</code>/<code>refresh_token</code>. Designed to be read directly by <em>any</em> code, not
+  just <code>gcloud</code> — which is exactly why it's the right source for <code>portunus oauth store</code>: the
+  broker does the OAuth refresh grant itself via a direct HTTPS call, generalized across
+  providers, never shelling out to <code>gcloud</code>.</li>
+</ul>
+<p>Running the first command when the second is needed produces no error — it just authenticates
+the wrong thing, silently. First real confusion of the proof: an initial <code>gcloud auth login</code> was
+run, which updated the CLI's own store but left the ADC file untouched (confirmed by checking
+its mtime — still Feb 2024, unchanged). Documented in README.md's OAuth section so the next
+person doesn't lose the same few minutes.</p>
+<h3 id="2-dont-trust-a-project-namequota-project-hint-to-infer-which-google-account-authenticated">2. Don't trust a project-name/quota-project hint to infer which Google account authenticated<a class="headerlink" href="#2-dont-trust-a-project-namequota-project-hint-to-infer-which-google-account-authenticated" title="Permanent link">&para;</a></h3>
+<p><code>gcloud auth application-default login</code>'s own success output only ever names a <em>quota project</em>
+(from the CLI's active <code>gcloud config</code>, if one is set) — it does <strong>not</strong> print which Google
+account was actually picked in the browser consent screen. During this proof, a credential was
+initially labeled <code>"personal"</code> based on an assumption from the quota-project warning text
+(<code>personalsites-487021</code>, a project name that sounds personal) — wrong. The account was actually
+Firefly Events (<code>@ff.events</code>); the quota-project hint was unrelated to which account got
+consent.</p>
+<p><strong>The reliable fix</strong>: mint an access token from the stored credential, then call Google's own
+<code>tokeninfo</code> endpoint (<code>https://oauth2.googleapis.com/tokeninfo?access_token=...</code>) — its response
+includes the actual <code>email</code> the token belongs to. This is the only way to <em>know</em>, not guess,
+which account a bootstrapped ADC credential represents. Worth surfacing as a real, reusable
+verification technique for anyone setting up multiple accounts under one Portunus vault — guess
+the label, then verify it with <code>tokeninfo</code> before trusting it.</p>
+<h3 id="3-a-stock-pythonorg-macos-install-cant-verify-tls-certs-out-of-the-box">3. A stock python.org macOS install can't verify TLS certs out of the box<a class="headerlink" href="#3-a-stock-pythonorg-macos-install-cant-verify-tls-certs-out-of-the-box" title="Permanent link">&para;</a></h3>
+<p>The very first mint attempt failed with <code>[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify
+failed: unable to get local issuer certificate</code>. Confirmed this was environmental, not a
+Portunus/code bug, by testing <code>curl</code> against the same endpoint (worked fine — the system trust
+store is intact) while Python's own <code>urllib</code> failed (its default <code>ssl.get_default_verify_paths()</code>
+pointed at an empty/non-existent <code>cert.pem</code> under the Python.framework install). This is a
+well-known python.org installer gap: the interpreter doesn't automatically inherit the macOS
+system CA trust store, and its own <code>Install Certificates.command</code> (shipped alongside the
+installer, under <code>/Applications/Python &lt;version&gt;/</code>) is needed once to populate it — or point
+<code>SSL_CERT_FILE</code> at <code>certifi</code>'s bundle (<code>python3 -c "import certifi; print(certifi.where())"</code>) as
+a lighter, install-scoped fix, which is what unblocked this proof. Documented as a README
+troubleshooting note rather than worked around in Portunus's own code, since it's a prerequisite
+for <em>any</em> Python HTTPS client on an affected install, not something specific to this feature.</p>
+<h3 id="4-a-boolean-comparison-bug-briefly-printed-a-live-access-token">4. A boolean-comparison bug briefly printed a live access token<a class="headerlink" href="#4-a-boolean-comparison-bug-briefly-printed-a-live-access-token" title="Permanent link">&para;</a></h3>
+<p>The real mistake of this proof. A verification script meant to report <em>whether</em> two minted
+tokens were different wrote:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="s2">"the two tokens are genuinely different values:"</span><span class="p">,</span> <span class="n">v1</span> <span class="o">!=</span> <span class="n">v2</span> <span class="ow">and</span> <span class="n">v1</span> <span class="ow">and</span> <span class="n">v2</span><span class="p">)</span>
+</code></pre></div>
+<p>In Python, <code>and</code> returns the last truthy operand, not a boolean — <code>v1 != v2 and v1 and v2</code>
+evaluates to <code>v2</code> (the raw token string) whenever the comparison is true, not <code>True</code>. The
+intended boolean check silently became "print the token." It printed directly into this
+session's own terminal output.</p>
+<p><strong>What limited the damage</strong>: it was a short-lived (~1 hour) OAuth <em>access</em> token for the
+<code>cloud-platform</code> scope — not the refresh token, not the client secret, neither of which was ever
+printed. It expired on its own well before this write-up.</p>
+<p><strong>What happened next, deliberately</strong>: caught immediately on re-reading the output; disclosed to
+the user in the same turn, without minimizing it or waiting to be asked; the resolved tempfile
+holding the value was located and deleted; the check was rewritten to compare <code>hashlib.sha256</code>
+digests of the two values instead of ever comparing or printing them raw:</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">digest</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">"tokens are distinct:"</span><span class="p">,</span> <span class="nb">bool</span><span class="p">(</span><span class="n">digest</span><span class="p">(</span><span class="n">p1</span><span class="p">)</span> <span class="o">!=</span> <span class="n">digest</span><span class="p">(</span><span class="n">p2</span><span class="p">)))</span>
+</code></pre></div>
+<p><strong>The general lesson</strong>: any ad-hoc verification script that touches a real secret value —
+even one written to prove a <em>security</em> mechanism works — needs the same "never print/return the
+raw value" discipline as the production code it's testing. A quick diagnostic one-liner is not
+exempt from the boundary-safety invariant just because it's disposable; if anything, it deserves
+more scrutiny, since it's exactly the kind of code that gets written fast and reviewed less.</p>
+<h2 id="cost-benefit-analysis">Cost-benefit analysis<a class="headerlink" href="#cost-benefit-analysis" title="Permanent link">&para;</a></h2>
+<h3 id="framing">Framing<a class="headerlink" href="#framing" title="Permanent link">&para;</a></h3>
+<p>Three options, evaluated against the same axes: engineering cost, ongoing/non-engineering cost,
+security risk, and benefit delivered. "Do nothing" is a real fourth option and is included.</p>
+<h3 id="option-0-do-nothing">Option 0 — Do nothing<a class="headerlink" href="#option-0-do-nothing" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Engineering cost:</strong> zero.</li>
+<li><strong>Ongoing cost:</strong> zero.</li>
+<li><strong>Risk:</strong> zero (no new surface).</li>
+<li><strong>Benefit:</strong> zero — the underlying friction (re-entering tokens, no shared audit trail for
+  OAuth-backed access, hand-rolled per-project refresh scripts) stays exactly as it is today.</li>
+<li><strong>When this is the right call:</strong> if OAuth-backed access isn't actually a recurring pain point
+  yet — worth confirming before spending the engineering budget below.</li>
+</ul>
+<h3 id="option-a-portunus-runs-its-own-oauth-consent-flow-design-discussionmd-1a">Option A — Portunus runs its own OAuth consent flow (design-discussion.md §1.A)<a class="headerlink" href="#option-a-portunus-runs-its-own-oauth-consent-flow-design-discussionmd-1a" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Engineering cost:</strong> medium-high. A local-loopback redirect handler, PKCE, per-provider OAuth
+  client registration and secret management, a new interactive/browser-launch UX distinct from
+  everything Portunus does today (closer to the <code>portunus ui open</code> shape from
+  portunus-secure-entry than to anything auth-related that exists now).</li>
+<li><strong>Ongoing/non-engineering cost:</strong> high, and <strong>outside Portunus's control</strong>. For any Google
+  sensitive/restricted scope (Gmail chief among them): Testing-mode 7-day refresh-token expiry
+  <em>or</em> full verification (2–6 week turnaround) + CASA Tier 2 security assessment for restricted
+  scopes, plus periodic re-verification — a recurring administrative burden, not a one-time
+  unlock. This cost is identical whether Portunus's engineering is excellent or mediocre; better
+  code does not reduce it.</li>
+<li><strong>Risk:</strong> medium. A bespoke consent-flow runner is new attack surface (a local HTTP listener
+  during the flow, client-secret handling) that doesn't exist anywhere else in this codebase
+  today.</li>
+<li><strong>Benefit:</strong> highest ceiling — genuinely one-command OAuth login for any provider, no external
+  tool dependency. But the benefit is gated by the Google verification cost above for exactly
+  the use case (Gmail) that motivated this ask in the first place.</li>
+<li><strong>Verdict: not recommended.</strong> The cost is dominated by a fee Portunus's own engineering cannot
+  pay down, for the specific provider/scope the user actually asked about.</li>
+</ul>
+<h3 id="option-b-storage-minting-only-user-bootstraps-via-existing-tools-design-discussionmd-1b2">Option B — storage + minting only; user bootstraps via existing tools (design-discussion.md §1.B/§2)<a class="headerlink" href="#option-b-storage-minting-only-user-bootstraps-via-existing-tools-design-discussionmd-1b2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Engineering cost: low.</strong> Storage and boundary-safe retrieval already exist and are already
+  production-tested (<code>store_session</code>/<code>load_session</code>, research-brief.md §3) — reusing them is
+  wiring, not new construction. New work is genuinely small: one <code>mint()</code>-shaped class mirroring
+  <code>GCPWorkloadIdentityAuth</code>'s existing pattern (~50-80 lines, same transport-injection testing
+  approach already used), one thin <code>SecretBackend</code> adapter (<code>OAuthBackend</code>), one new CLI command
+  (<code>portunus oauth store</code>, a near-clone of <code>session store</code>'s existing shape), and documentation
+  pointing at the provider-appropriate bootstrap mechanism. Rough order of magnitude: comparable
+  to one of the smaller stories already shipped this session (e.g. <code>portunus-vault-transfer</code>
+  Story 03), not a multi-week epic.</li>
+<li><strong>Ongoing/non-engineering cost: low for what it actually covers.</strong> GCP-resource-scoped access
+  already works today through <code>gcloud</code>'s already-verified client (<code>portunus auth login</code>'s
+  existing precedent) — Option B extends that same, already-paid-for trust to any scope
+  <code>gcloud auth application-default login --scopes=...</code> can request <em>that isn't itself
+  sensitive/restricted</em>. For Gmail/Workspace-restricted scopes specifically, the same Google
+  verification cost from Option A still applies to the bootstrap step — Option B doesn't make
+  that cost disappear, it just correctly places it outside Portunus's own engineering effort,
+  where it already, unavoidably lives.</li>
+<li><strong>Risk: low.</strong> No new consent-flow surface; the new code is a <code>.access()</code> implementation
+  following an already-established pattern, and injection reuses 100% of the existing
+  boundary-safety machinery (§2 of design-discussion.md) with zero new sink types.</li>
+<li><strong>Benefit:</strong> a real, shared, audited home for OAuth-backed credentials — one place to see
+  what's stored, one boundary-safety discipline instead of per-project hand-rolled refresh
+  scripts, and immediate value for any already-lightly-verified provider/scope (most non-Google
+  APIs, and GCP-resource scopes today). For Gmail specifically: removes the <em>storage/refresh</em>
+  friction, but the user still re-bootstraps every 7 days unless/until they personally complete
+  Google's verification — a real, bounded improvement, not the full "log in once, forget it"
+  outcome the original ask envisioned for Gmail specifically.</li>
+<li><strong>Verdict: recommended</strong>, scoped honestly: build it as a generic OAuth broker; document the
+  Gmail-specific 7-day-Testing-mode reality rather than promising more than Google's own policy
+  allows.</li>
+</ul>
+<h3 id="option-c-no-shared-mechanism-per-provider-hand-rolled-scripts">Option C — no shared mechanism, per-provider hand-rolled scripts<a class="headerlink" href="#option-c-no-shared-mechanism-per-provider-hand-rolled-scripts" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Engineering cost:</strong> zero to Portunus; ongoing hand-rolled cost is spread across every project
+  that needs this instead.</li>
+<li><strong>Risk:</strong> highest of the three real options — no shared audit trail, no consistent
+  encryption-at-rest guarantee, no boundary-safety discipline unless each script reinvents it.</li>
+<li><strong>Benefit:</strong> whatever each ad-hoc script delivers, with none of the consolidation Portunus
+  exists to provide.</li>
+<li><strong>Verdict: not recommended</strong> — this is the status quo Portunus's own north star (a standalone,
+  metadata-indexed secret manager consolidating exactly this kind of fragmentation) argues
+  against by design.</li>
+</ul>
+<h3 id="recommendation">Recommendation<a class="headerlink" href="#recommendation" title="Permanent link">&para;</a></h3>
+<p><strong>Build Option B, scoped as design-discussion.md §2 describes, if and when OAuth-backed access
+becomes a real recurring need</strong> — it's cheap, low-risk, reuses already-proven primitives, and
+delivers real value for GCP-adjacent and most non-Google-restricted-scope providers immediately.</p>
+<p><strong>Set expectations correctly for the Gmail case that prompted this ask</strong>: even with Option B
+fully built, personal Gmail/Workspace-restricted-scope access still requires either re-bootstrapping
+every 7 days (Testing mode) or the user personally completing Google's verification + CASA
+process (weeks, non-engineering) to get an indefinite-lifetime token — that reality doesn't
+change based on what Portunus builds. If the 7-day cadence is acceptable, Option B still removes
+essentially all of the <em>ongoing</em> friction (auto-refresh between bootstraps, one shared place to
+re-bootstrap from, audited access) even though the human still has to re-run the bootstrap
+command weekly.</p>
+<p><strong>Suggested next step, if this gets a go-ahead</strong>: a standard <code>/plan</code> pass with real TDD stories
+(mirroring <code>portunus-vault-transfer</code>'s 4-story shape: mint-class + tests, <code>OAuthBackend</code> +
+router wiring, <code>portunus oauth store</code> CLI + docs, closeout/live-proof against a real GCP-scoped
+token via <code>gcloud auth application-default login</code>) — deliberately proven first against a
+scope/provider that has no Google-verification friction, before ever touching Gmail-specific
+scopes, so the mechanism is validated independently of the one part of this that Portunus's own
+engineering can't fix.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

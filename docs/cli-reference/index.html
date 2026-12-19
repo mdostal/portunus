@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://mdostal.github.io/portunus/docs/cli-reference/">
       
       
-        <link rel="prev" href="../provider-rotation-matrix/">
+        <link rel="prev" href="../liveness/">
       
       
         <link rel="next" href="../mcp-server/">
@@ -22,8 +22,8 @@
         
       
       
-      <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <link rel="icon" href="../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -48,12 +48,14 @@
         
         
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+      <link rel="stylesheet" href="../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -69,7 +71,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-orange" data-md-color-accent="orange">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -96,8 +98,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../assets/logo.png" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -127,7 +128,7 @@
     
     
     
-    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-orange" data-md-color-accent="orange"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
     
       <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
@@ -137,7 +138,7 @@
     
     
     
-    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-orange" data-md-color-accent="orange"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
     
       <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
@@ -234,8 +235,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../assets/logo.png" alt="logo">
 
     </a>
     Portunus
@@ -396,6 +396,60 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
     
     
     
@@ -410,10 +464,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
             
   
   
@@ -431,8 +485,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -485,6 +539,34 @@
     
   
     Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
   
 
     
@@ -563,6 +645,141 @@
       
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
     
   
   
@@ -581,10 +798,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" checked>
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
             
   
   
@@ -602,8 +819,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -714,6 +931,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        prompt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#otp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        otp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#drop-bulk" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -729,6 +968,17 @@
     <span class="md-ellipsis">
       
         state
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        requests
       
     </span>
   </a>
@@ -773,6 +1023,17 @@
     <span class="md-ellipsis">
       
         tree
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#impact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        impact
       
     </span>
   </a>
@@ -946,6 +1207,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#keepalive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        keepalive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bindings" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -996,6 +1279,50 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#approval" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        approval
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#request-approval" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        request-approval
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#approvals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        approvals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#consent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        consent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grant" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1011,6 +1338,84 @@
     <span class="md-ellipsis">
       
         roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#account-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Account profiles
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Account profiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mcp-headers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mcp-headers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anthropic-workload-identity-federation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anthropic Workload Identity Federation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Anthropic Workload Identity Federation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#identity-token-mint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        identity-token mint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#anthropic-federation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        anthropic-federation
       
     </span>
   </a>
@@ -1073,6 +1478,89 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#t3-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T3 Code
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="T3 Code">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#t3-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-enable-t3-disable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 enable / t3 disable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-install-shim" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 install-shim
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-uninstall-shim" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 uninstall-shim
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-ref" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 ref
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-op" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 op
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rotation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1096,10 +1584,76 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#rotation-roll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rotation roll
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rotate-zernio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rotate zernio
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reset
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#rotation-audit" class="md-nav__link">
     <span class="md-ellipsis">
       
         rotation audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#liveness-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        liveness check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#liveness-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        liveness status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#parity-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parity check
       
     </span>
   </a>
@@ -1245,6 +1799,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#browser-field-fill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser field fill
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Browser field fill">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browser-allow-browser-disallow-browser-origins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        browser allow / browser disallow / browser origins
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#browser-fill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        browser fill
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#gcp" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1283,6 +1876,17 @@
     <span class="md-ellipsis">
       
         auth status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gcp-add-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gcp add-version
       
     </span>
   </a>
@@ -1357,6 +1961,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#diagnose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        diagnose
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#verify" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1372,6 +1987,17 @@
     <span class="md-ellipsis">
       
         health
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doctor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        doctor
       
     </span>
   </a>
@@ -1471,6 +2097,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#reference-consumers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reference consumers
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1503,6 +2140,1243 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" >
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1576,6 +3450,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#prompt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        prompt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#otp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        otp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#drop-bulk" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1591,6 +3487,17 @@
     <span class="md-ellipsis">
       
         state
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        requests
       
     </span>
   </a>
@@ -1635,6 +3542,17 @@
     <span class="md-ellipsis">
       
         tree
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#impact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        impact
       
     </span>
   </a>
@@ -1808,6 +3726,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#keepalive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        keepalive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        inventory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bindings" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1858,6 +3798,50 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#approval" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        approval
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#request-approval" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        request-approval
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#approvals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        approvals
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#consent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        consent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grant" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1873,6 +3857,84 @@
     <span class="md-ellipsis">
       
         roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#account-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Account profiles
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Account profiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mcp-headers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        mcp-headers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anthropic-workload-identity-federation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anthropic Workload Identity Federation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Anthropic Workload Identity Federation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#identity-token-mint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        identity-token mint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#anthropic-federation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        anthropic-federation
       
     </span>
   </a>
@@ -1935,6 +3997,89 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#t3-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        T3 Code
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="T3 Code">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#t3-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-enable-t3-disable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 enable / t3 disable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-install-shim" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 install-shim
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-uninstall-shim" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 uninstall-shim
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-ref" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 ref
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3-op" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        t3 op
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#rotation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1958,10 +4103,76 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#rotation-roll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rotation roll
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rotate-zernio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rotate zernio
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        reset
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#rotation-audit" class="md-nav__link">
     <span class="md-ellipsis">
       
         rotation audit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#liveness-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        liveness check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#liveness-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        liveness status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#parity-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parity check
       
     </span>
   </a>
@@ -2107,6 +4318,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#browser-field-fill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser field fill
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Browser field fill">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browser-allow-browser-disallow-browser-origins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        browser allow / browser disallow / browser origins
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#browser-fill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        browser fill
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#gcp" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2145,6 +4395,17 @@
     <span class="md-ellipsis">
       
         auth status
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gcp-add-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gcp add-version
       
     </span>
   </a>
@@ -2219,6 +4480,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#diagnose" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        diagnose
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#verify" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2234,6 +4506,17 @@
     <span class="md-ellipsis">
       
         health
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#doctor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        doctor
       
     </span>
   </a>
@@ -2333,6 +4616,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#reference-consumers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reference consumers
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2354,7 +4648,7 @@
 
 
 <h1 id="cli-reference">CLI Reference<a class="headerlink" href="#cli-reference" title="Permanent link">&para;</a></h1>
-<p>Full reference for the <code>portunus</code> CLI. Every command is metadata-only by design — no command ever prints a secret value to stdout; <code>resolve</code> either execs a command with the value in argv or writes a 0600 temp file and prints its <em>path</em>.</p>
+<p>Full reference for the <code>portunus</code> CLI. Every command is metadata-only by design — no command ever prints a secret value to stdout; <code>resolve</code> either execs a command with the value in argv or writes a 0600 temp file and prints its <em>path</em>. The one exception is <a href="#t3-op"><code>t3 op</code></a>, which the T3 Code server runs to read a value over a pipe; it is off until <code>portunus t3 enable</code>.</p>
 <p><strong>Global flags</strong> (any command):</p>
 <table>
 <thead>
@@ -2404,12 +4698,18 @@ portunus resolve --exec &lt;cmd&gt; [args...]
 </tr>
 </tbody>
 </table>
+<p><code>resolve [text]</code> and <code>resolve --stdin</code> print the <strong>path</strong> of the temp file, not the value, and
+the file keeps the template text as given, including the trailing newline <code>echo</code> adds. Piping
+that output into another command (<code>... | portunus resolve --stdin | vercel env add</code>) hands it
+the path. When stdout is not a terminal, <code>resolve</code> says so on stderr. To give a value to a
+command, use <code>--exec</code>.</p>
 <p><strong>Example:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>resolve<span class="w"> </span>--exec<span class="w"> </span>psql<span class="w"> </span>postgres://user:<span class="o">{{</span>secret:db-pass<span class="o">}}</span>@host/db
 </code></pre></div></p>
 <hr />
 <h3 id="drop"><code>drop</code><a class="headerlink" href="#drop" title="Permanent link">&para;</a></h3>
-<p>Put a new secret into the local-encrypted vault. Lands at <code>state=dropped</code>; run <code>portunus state &lt;name&gt; enabled</code> to make it injectable.</p>
+<p>Put a new secret into the local-encrypted vault. Lands at <code>state=dropped</code>; run <code>portunus state &lt;name&gt; enabled</code> to make it injectable.
+The reference is pinned to <code>backend=local</code>. A drop whose org/provider/project/env/repo/tags exactly match an existing reference is refused (exit 4) so lookups stay unambiguous. <code>drop-bulk</code>, <code>prompt</code> and the MCP tools behave the same way.</p>
 <div class="highlight"><pre><span></span><code>portunus drop &lt;name&gt; &lt;sm_name&gt; [--stdin | --value-file &lt;path&gt;] [flags]
 </code></pre></div>
 <table>
@@ -2474,14 +4774,101 @@ portunus resolve --exec &lt;cmd&gt; [args...]
 </tr>
 <tr>
 <td><code>--backend</code></td>
-<td>Per-reference backend override (local/gcp/aws/…)</td>
+<td>Where the reference resolves from. Defaults to <code>local</code>, which is where <code>drop</code> writes the value, so a project binding to GCP never reroutes it (#246). Pass <code>gcp</code>/<code>aws</code>/… only when the value is pushed there too; until then it resolves from the local copy with a warning</td>
+</tr>
+<tr>
+<td><code>--keep-whitespace</code></td>
+<td>Keep leading/trailing whitespace (only the final newline is removed). Implied by <code>--kind password</code></td>
+</tr>
+<tr>
+<td><code>--type secret\|totp\|recovery-code</code></td>
+<td><code>totp</code>: the value is an <code>otpauth://totp</code> URI or a base32 setup key, read back only as the current code by <code>otp</code>. <code>recovery-code</code>: a one-time 2FA recovery code, gated, <code>state=used</code> after one resolve. See <a href="../concepts/#totp-seeds-and-recovery-codes">TOTP seeds</a></td>
+</tr>
+<tr>
+<td><code>--qr IMAGE</code></td>
+<td>Import a totp seed from an authenticator-setup QR image (needs <code>zbarimg</code>). Implies <code>--type totp</code>; the URI is never printed</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Examples:</strong>
 <div class="highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s2">"sk-ant-..."</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>portunus<span class="w"> </span>drop<span class="w"> </span>anthropic-key<span class="w"> </span>dostal-anthropic<span class="w"> </span>--provider<span class="w"> </span>anthropic<span class="w"> </span>--project<span class="w"> </span>dostal<span class="w"> </span>--stdin
 portunus<span class="w"> </span>drop<span class="w"> </span>stripe-live<span class="w"> </span>dostal-stripe-live<span class="w"> </span>--value-file<span class="w"> </span>/tmp/stripe.txt<span class="w"> </span>--project<span class="w"> </span>dostal.com<span class="w"> </span>--env<span class="w"> </span>prod
+portunus<span class="w"> </span>drop<span class="w"> </span>gh-2fa<span class="w"> </span>dostal-gh-2fa<span class="w"> </span>--qr<span class="w"> </span>~/Downloads/github-2fa.png<span class="w"> </span>--provider<span class="w"> </span>github
 </code></pre></div></p>
+<hr />
+<h3 id="prompt"><code>prompt</code><a class="headerlink" href="#prompt" title="Permanent link">&para;</a></h3>
+<p>Have the <strong>human</strong> enter a secret through an out-of-band surface and store it directly. Built for agents: the caller can run it from a non-interactive tool channel but only ever gets metadata back, never the value, its length or a hash. Prints one JSON object.</p>
+<div class="highlight"><pre><span></span><code>portunus prompt &lt;name&gt; &lt;sm_name&gt; [--provider ..] [--project ..] [--kind password] [--enable] [--gate] [--confirm] [--surface auto|kdialog|zenity|osascript|pinentry|konsole|gnome-terminal|xterm|terminal-app|ui|t3] [--value-file &lt;path&gt;] [--timeout 300]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--kind</code></td>
+<td>Default <code>password</code>, which keeps surrounding whitespace</td>
+</tr>
+<tr>
+<td><code>--description</code></td>
+<td>Shown to the human in the prompt</td>
+</tr>
+<tr>
+<td><code>--enable</code></td>
+<td>Set <code>state=enabled</code> after storing (default: lands <code>state=dropped</code>)</td>
+</tr>
+<tr>
+<td><code>--gate</code></td>
+<td>Require <code>portunus approve</code> before each use</td>
+</tr>
+<tr>
+<td><code>--confirm</code></td>
+<td>Ask twice in dialog surfaces (terminal windows always ask twice)</td>
+</tr>
+<tr>
+<td><code>--surface</code></td>
+<td><code>auto</code> (default) picks <code>t3</code> inside a T3 Code thread (<code>T3CODE_THREAD_ID</code> is set), otherwise the first available: <code>osascript</code> on macOS; <code>kdialog</code>, <code>zenity</code>, GUI <code>pinentry</code>, then a terminal window on Linux (needs <code>DISPLAY</code>/<code>WAYLAND_DISPLAY</code>). <code>ui</code> creates a <code>requested</code> placeholder and opens the dashboard's fulfill page. <code>t3</code> returns a handoff for a T3 Code secret card</td>
+</tr>
+<tr>
+<td><code>--value-file</code></td>
+<td>Finish a <code>t3</code> prompt: the absolute path the T3 Code card returned. The value is stored and the file is deleted. Only valid with <code>--surface auto</code> or <code>t3</code></td>
+</tr>
+<tr>
+<td><code>--timeout</code></td>
+<td>Seconds to wait for the human</td>
+</tr>
+<tr>
+<td><code>--type totp\|recovery-code</code></td>
+<td>Ask for a 2FA setup key (otpauth URI or base32) or a recovery code. An invalid seed stores nothing. <code>recovery-code</code> is always gated. Not available with <code>--surface ui</code></td>
+</tr>
+</tbody>
+</table>
+<p>Plus the metadata flags from <code>drop</code> (<code>--org</code>, <code>--project</code>, <code>--env</code>, <code>--scope</code>, <code>--tags</code>, <code>--purpose</code>, <code>--group</code>, <code>--repo</code>).</p>
+<p>Results: <code>{"name", "state", "stored": true, "gated", "surface"}</code> (exit 0), <code>{"cancelled": true}</code> (exit 2), <code>{"error": ...}</code> (exit 1), or for <code>--surface ui</code> <code>{"name", "state": "requested", "stored": false, "pending": true, "url"}</code> (exit 0). A terminal window passes the value back to <code>prompt</code> over a FIFO in a private 0700 directory, never argv, env or a regular file. MCP form elicitation is not a surface, because most clients route the answer through the model.</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>prompt<span class="w"> </span>sudo-pw<span class="w"> </span>dostal-sudo<span class="w"> </span>--provider<span class="w"> </span>linux<span class="w"> </span>--description<span class="w"> </span><span class="s2">"sudo on workstation"</span><span class="w"> </span>--enable<span class="w"> </span>--gate
+</code></pre></div>
+<p><strong>The <code>t3</code> surface.</strong> Portunus cannot show a T3 Code secret card itself; only the agent can call T3 Code's <code>request_secret</code> tool. So this surface takes two runs:</p>
+<ol>
+<li><code>portunus prompt &lt;name&gt; &lt;sm_name&gt; --surface t3</code> stores nothing and prints a handoff (exit 0): <code>{"stored": false, "pending": true, "surface": "t3", "name", "card": {"tool": "mcp__t3-code__request_secret", "arguments": {"label", "reason", "delivery": "file"}}, "then": {"tool": "portunus_prompt", "arguments": {...}, "cli": [...]}, "note"}</code>. The agent calls the card tool with <code>card.arguments</code>; the card returns the path of a 0600 file holding what the human typed.</li>
+<li><code>portunus prompt &lt;name&gt; &lt;sm_name&gt; --value-file &lt;path&gt;</code> (with the same metadata flags) stores the value and deletes the file: <code>{"name", "state", "stored": true, "gated", "surface": "t3", "file_removed": true}</code>.</li>
+</ol>
+<p><code>--value-file</code> must be an absolute path to a regular file (not a symlink) owned by the current user, with no group or other permission bits, between 1 byte and 64 KiB. Otherwise the command prints <code>{"error"}</code>, stores nothing and leaves the file alone. One trailing newline is removed from the value. If storing fails the file is kept; if the file cannot be deleted after a successful store the result has <code>"file_removed": false</code> and a <code>warning</code>.</p>
+<p><strong><code>--kind card</code>.</strong> A payment card is asked for as fields (number, expiry, CVC, and optionally the name on the card and the billing postal code) and stored as <strong>one</strong> reference whose value is a small JSON object (<code>{"number", "exp_month", "exp_year", "cvc", "name"?, "postal"?}</code>). Before anything is stored the number must pass the Luhn check and the expiry must be this month or later; the CVC must be 3 digits (4 on American Express). <code>zenity</code> shows one form; <code>kdialog</code>, <code>osascript</code> and <code>pinentry</code> ask one field at a time; a terminal window asks field by field. A field that fails a check is asked again (up to 3 tries). Only the brand and last four digits are kept outside the vault, and that is all <code>list</code>, <code>status</code>, the MCP tools and the UI ever show: <code>visa ••••4242</code>. The stored result adds <code>"kind": "card", "card": "visa ••••4242"</code>. <code>--surface ui</code> cannot take a card.</p>
+<p>With <code>--surface t3</code> the handoff has a <code>cards</code> list instead of one <code>card</code>: one T3 Code card per field (<code>{"field", "required", "tool", "arguments"}</code>), because a T3 Code card holds one value. Finish with one <code>--value-file FIELD=PATH</code> per field the human filled in (<code>portunus prompt visa-work dostal-visa-work --kind card --value-file number=/p1 --value-file expiry=/p2 --value-file cvc=/p3</code>), or a single <code>--value-file card=PATH</code> holding every field as JSON or <code>field: value</code> lines. A card that fails a check is not stored and its files are deleted.</p>
+<p><code>PORTUNUS_PROMPT_SURFACE=&lt;surface&gt;</code> changes what <code>auto</code> picks (for example <code>kdialog</code> to keep the desktop dialog inside T3 Code). An explicit <code>--surface</code> wins over it. See <a href="../t3-code/">Portunus with T3 Code</a>.</p>
+<hr />
+<h3 id="otp"><code>otp</code><a class="headerlink" href="#otp" title="Permanent link">&para;</a></h3>
+<p>Print the current code of a <code>totp</code> reference and how long it stays valid. Never the seed or the URI. Gated like a resolve (state, roles, <code>approve</code>) and audited (<code>otp … issued</code>) for every code.</p>
+<div class="highlight"><pre><span></span><code>portunus otp &lt;name&gt; [--json]
+</code></pre></div>
+<p>Text output is <code>123456  (17s left)</code>. <code>--json</code> gives <code>{"code", "seconds_left", "period", "digits"}</code>. A non-totp reference is an error.</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>prompt<span class="w"> </span>gh-2fa<span class="w"> </span>dostal-gh-2fa<span class="w"> </span>--type<span class="w"> </span>totp<span class="w"> </span>--provider<span class="w"> </span>github<span class="w"> </span>--enable<span class="w"> </span>--gate
+portunus<span class="w"> </span>approve<span class="w"> </span>gh-2fa<span class="w"> </span>--ttl<span class="w"> </span><span class="m">1</span><span class="w">      </span><span class="c1"># one code; use --ttl 2h for a session</span>
+portunus<span class="w"> </span>otp<span class="w"> </span>gh-2fa
+</code></pre></div>
 <hr />
 <h3 id="drop-bulk"><code>drop-bulk</code><a class="headerlink" href="#drop-bulk" title="Permanent link">&para;</a></h3>
 <p>Put many secrets into the local vault at once from a JSON file.</p>
@@ -2496,10 +4883,43 @@ portunus<span class="w"> </span>drop<span class="w"> </span>stripe-live<span cla
 <p>Set a reference's lifecycle state.</p>
 <div class="highlight"><pre><span></span><code>portunus state &lt;name&gt; &lt;state&gt;
 </code></pre></div>
-<p>Valid states: <code>enabled</code> | <code>locked</code> | <code>dropped</code> | <code>revoked</code></p>
+<p>Valid states: <code>enabled</code> | <code>locked</code> | <code>dropped</code> | <code>revoked</code> | <code>used</code> (a recovery code that was handed out; set automatically)</p>
 <p><strong>Example:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>state<span class="w"> </span>anthropic-key<span class="w"> </span>enabled
 </code></pre></div></p>
+<hr />
+<h3 id="requests"><code>requests</code><a class="headerlink" href="#requests" title="Permanent link">&para;</a></h3>
+<p>List every <code>state=requested</code> reference — a secret an agent asked a human to add that nobody has fulfilled yet — with how many times agents tried to resolve it (the ask count) and its age. <code>fill</code> fulfills one by routing the human through <code>portunus prompt</code>, so the value never enters the agent's context and the reference is promoted to <code>enabled</code>.</p>
+<div class="highlight"><pre><span></span><code>portunus requests list [--json]
+portunus requests fill &lt;name&gt; [--surface auto] [--gate] [--timeout N]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--json</code></td>
+<td>(<code>list</code>) print one JSON object per requested reference: <code>name</code>, <code>sm_name</code>, <code>ask_count</code>, <code>first_ts</code>, <code>last_asked_ts</code>, <code>last_actor</code></td>
+</tr>
+<tr>
+<td><code>--surface</code></td>
+<td>(<code>fill</code>) the prompt surface (<code>auto</code> picks; see <a href="#prompt"><code>prompt</code></a>)</td>
+</tr>
+<tr>
+<td><code>--gate</code></td>
+<td>(<code>fill</code>) require <code>portunus approve</code> before the filled reference resolves</td>
+</tr>
+<tr>
+<td><code>--timeout</code></td>
+<td>(<code>fill</code>) human-prompt timeout in seconds (default <code>300</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>fill</code> only works on a reference still in <code>state=requested</code>. It carries the reference's own metadata (provider/project/env/tags/description) into the prompt, so the collision/<code>routing</code> guards from <a href="#prompt"><code>prompt</code></a> still apply. <code>portunus health</code> also reports stuck requested references: an advisory warning listing each one and its ask count, escalating to a degraded status once a reference has been asked for three or more times.</p>
 <hr />
 <h3 id="list"><code>list</code><a class="headerlink" href="#list" title="Permanent link">&para;</a></h3>
 <p>List every registered reference for a project — metadata only, never a value.</p>
@@ -2534,12 +4954,45 @@ portunus<span class="w"> </span>drop<span class="w"> </span>stripe-live<span cla
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>tree<span class="w"> </span>--project<span class="w"> </span>ffe-cicd<span class="w"> </span>--json
 </code></pre></div></p>
 <hr />
+<h3 id="impact"><code>impact</code><a class="headerlink" href="#impact" title="Permanent link">&para;</a></h3>
+<p>Show a reference's blast radius: what a rotation of it touches. Metadata only, never a value, never a write.</p>
+<div class="highlight"><pre><span></span><code>portunus impact &lt;name&gt; [--depth N] [--no-suggest] [--json]
+</code></pre></div>
+<p>Follows <code>related</code> transitively in both directions: references this one lists, and references that list it. For every reference it reaches it shows the <code>project</code>, <code>env</code>, <code>group</code>, <code>repo</code>, <code>source_files</code> and <code>injected_as</code> targets, then a flat summary of the projects, repos, files, envs and injection targets involved. A <code>related</code> name that is not in the registry is listed as unresolved. <code>--depth 1</code> stops at direct links.</p>
+<p>The command also lists <strong>suggested related</strong> references: ones that share a source file (same repo or project), the same group, a group parent at least two segments deep, or the same repo, but that aren't linked either way. They are shown with their reason. They are never walked, counted or written. To link one, edit <code>related</code> (<code>portunus retag &lt;name&gt; --related a,b,...</code> replaces the whole list).</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>impact<span class="w"> </span>supabase-service-key
+portunus<span class="w"> </span>impact<span class="w"> </span>supabase-service-key<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>--json
+</code></pre></div></p>
+<hr />
 <h3 id="inject"><code>inject</code><a class="headerlink" href="#inject" title="Permanent link">&para;</a></h3>
 <p>Resolve a reference by tags and inject its value at a boundary target.</p>
 <div class="highlight"><pre><span></span><code>portunus inject --tags &lt;k=v,...&gt; --target env|file [--var &lt;name&gt;] [--path &lt;path&gt;] [--format env|json|yaml] [--key &lt;key&gt;]
+                [--mode 0600|0640|0660] [--group &lt;name|gid&gt;] [--replace] [--json]
 </code></pre></div>
-<p><strong>Example:</strong>
+<p>A <code>file</code> target must not exist yet. Inject creates it with <code>O_CREAT|O_EXCL|O_NOFOLLOW</code>. If
+anything is already at the path, the inject fails and writes nothing. That covers a file, a
+directory, and a symlink, including a dangling symlink. <code>--replace</code> (CLI only, never sent by
+<code>POST /api/inject</code>) refreshes a regular file you own. It writes a new temp file beside the
+target and renames it into place. Even with <code>--replace</code>, a symlink is refused.</p>
+<p>A <code>file</code> target is written <code>0600</code>, owned by the uid Portunus runs as. A caller running as a
+different uid can't read that file, and can't delete it unless the directory is writable for
+it. To share it, pass <code>--mode 0640</code> (or <code>0660</code>) and <code>--group</code> for a group the caller belongs
+to. Portunus can only set a group it is a member of, or the group the file already has from
+a setgid directory, so the usual setup is a shared directory with mode <code>2770</code> owned by that
+group. Mode and group are applied before the value is written. If they can't be applied, the
+inject fails and no file is left behind. World-readable and executable modes are rejected.</p>
+<p><code>--json</code> prints <code>{"message": ..., "file": {"path", "uid", "gid", "mode", "readable_by"}}</code>.
+<code>POST /api/inject</code> takes <code>mode</code> and <code>group</code> in the body and returns the same <code>file</code> object
+next to <code>ok</code>. <code>ok: true</code> means Portunus wrote the file; check <code>file</code> to see who can read it.</p>
+<p>A structured key (<code>scope</code>, <code>kind</code>, <code>env</code>, ...) given in <code>--tags</code> matches the reference's
+structured field. When that field is empty, it matches the same key in the reference's open
+<code>tags</code> instead.</p>
+<p><strong>Examples:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>inject<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>vercel,project<span class="o">=</span>mdostal.com<span class="w"> </span>--target<span class="w"> </span>env<span class="w"> </span>--var<span class="w"> </span>VERCEL_TOKEN
+portunus<span class="w"> </span>inject<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>flayr,account<span class="o">=</span>mdostal<span class="w"> </span>--target<span class="w"> </span>file<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--path<span class="w"> </span>/pantheon-secrets/flayr.env<span class="w"> </span>--format<span class="w"> </span>env<span class="w"> </span>--key<span class="w"> </span>FLAYR_API_KEY<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--mode<span class="w"> </span><span class="m">0640</span><span class="w"> </span>--group<span class="w"> </span>pantheon-secrets<span class="w"> </span>--json
 </code></pre></div></p>
 <hr />
 <h3 id="ask"><code>ask</code><a class="headerlink" href="#ask" title="Permanent link">&para;</a></h3>
@@ -2558,17 +5011,25 @@ portunus<span class="w"> </span>ask<span class="w"> </span><span class="s2">"add
 <p>Manage the reference registry directly.</p>
 <div class="highlight"><pre><span></span><code>portunus reg show
 portunus reg add &lt;name&gt; &lt;sm_name&gt; [--scope &lt;s&gt;] [--kind &lt;k&gt;] [--org &lt;o&gt;] [--project &lt;p&gt;] [--description &lt;d&gt;] [--purpose &lt;p&gt;] [--tags &lt;k=v,...&gt;] [--group &lt;g&gt;] [--related &lt;r,...&gt;] [--repo &lt;repo&gt;]
-portunus reg rm &lt;name&gt;
-portunus reg json
+portunus reg rm &lt;name&gt; [--purge-value]
+portunus reg json [--with-backend]
 </code></pre></div>
+<p><code>reg show</code> includes the effective backend and its source, for example
+<code>backend: local (global-fallback)</code>. The source is <code>ref-override</code>,
+<code>binding:&lt;project&gt;</code>, or <code>global-fallback</code>. <code>reg json --with-backend</code>,
+<code>search --json</code>, <code>tree --json</code>, and fetch previews from <code>ask --json</code> expose
+these as <code>resolved_backend</code> and <code>backend_source</code>. Routing uses registry and
+binding metadata. The <code>sm_path</code> field is informational.</p>
+<p><code>reg rm</code> removes the registry entry only; the stored value is kept. <code>--purge-value</code> also deletes the stored value (local vault only), and is refused while any other reference shares the same backend + sm_name; those references are listed. <code>reg add</code> warns when a new reference shares an sm_name with an existing one in the same backend.</p>
 <p><strong>Example:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reg<span class="w"> </span>add<span class="w"> </span>linear-api<span class="w"> </span>dostal-linear<span class="w"> </span>--provider<span class="w"> </span>linear<span class="w"> </span>--project<span class="w"> </span>mdostal.com<span class="w"> </span>--description<span class="w"> </span><span class="s2">"Linear API key"</span><span class="w"> </span>--purpose<span class="w"> </span><span class="s2">"CI issue sync"</span>
 </code></pre></div></p>
 <hr />
 <h3 id="retag"><code>retag</code><a class="headerlink" href="#retag" title="Permanent link">&para;</a></h3>
 <p>Update a reference's routing/metadata in place — never touches a value.</p>
-<div class="highlight"><pre><span></span><code>portunus retag &lt;name&gt; [--org &lt;o&gt;] [--provider &lt;p&gt;] [--project &lt;p&gt;] [--env &lt;e&gt;] [--tags &lt;k=v,...&gt;] [--description &lt;d&gt;] [--purpose &lt;p&gt;] [--group &lt;g&gt;] [--related &lt;r,...&gt;] [--repo &lt;repo&gt;] [--source-files &lt;f,...&gt;]
+<div class="highlight"><pre><span></span><code>portunus retag &lt;name&gt; [--org &lt;o&gt;] [--provider &lt;p&gt;] [--project &lt;p&gt;] [--env &lt;e&gt;] [--tags &lt;k=v,...&gt;] [--description &lt;d&gt;] [--purpose &lt;p&gt;] [--group &lt;g&gt;] [--related &lt;r,...&gt;] [--repo &lt;repo&gt;] [--source-files &lt;f,...&gt;] [--backend &lt;kind&gt;|default]
 </code></pre></div>
+<p><code>--backend</code> pins where the reference resolves from; <code>default</code> clears the pin so it follows the project's binding again.</p>
 <p><strong>Example:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag<span class="w"> </span>linear-api<span class="w"> </span>--group<span class="w"> </span>ffe-cicd/notifications<span class="w"> </span>--source-files<span class="w"> </span>src/ci/notify.ts
 </code></pre></div></p>
@@ -2583,9 +5044,11 @@ portunus reg json
 <hr />
 <h2 id="vault-management">Vault management<a class="headerlink" href="#vault-management" title="Permanent link">&para;</a></h2>
 <h3 id="vault-status"><code>vault status</code><a class="headerlink" href="#vault-status" title="Permanent link">&para;</a></h3>
-<p>Check whether this <code>PORTUNUS_HOME</code> has ever been initialized.</p>
+<p>Check whether this <code>PORTUNUS_HOME</code> has ever been initialized, and run the routing check from
+<code>portunus health</code>. The installer runs it at the end.</p>
 <div class="highlight"><pre><span></span><code>portunus vault status [--json]
 </code></pre></div>
+<p><code>--json</code> prints <code>{"initialized": bool, "routing": {"ok": bool, "mismatches": [names], "detail": str}}</code>.</p>
 <hr />
 <h3 id="vault-export"><code>vault export</code><a class="headerlink" href="#vault-export" title="Permanent link">&para;</a></h3>
 <p>Export a passphrase-locked snapshot of the vault (registry, master key, encrypted values, bindings, audit log). CLI-only — never triggerable via MCP.</p>
@@ -2624,12 +5087,75 @@ portunus reg json
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>sync<span class="w"> </span>ffe-cicd
 </code></pre></div></p>
 <hr />
+<h3 id="keepalive"><code>keepalive</code><a class="headerlink" href="#keepalive" title="Permanent link">&para;</a></h3>
+<p>Keeps GCP-backed references live (PANT-1553). Every output is metadata only (names, states, accounts). No value is ever printed.</p>
+<div class="highlight"><pre><span></span><code>portunus keepalive run [--project P]... [--dry-run] [--no-refresh] [--every SECONDS] [--json]
+portunus keepalive report [--peer FILE]... [--json]
+</code></pre></div>
+<p><code>run</code> makes one pass over the registry:</p>
+<ul>
+<li><strong>Promote.</strong> A <code>state=requested</code> reference routed to GCP whose copy exists and is readable is promoted to <code>enabled</code>. Cached-mode projects sync the value into the local cache first. Direct-mode projects only read-check it. <code>--dry-run</code> reports these as <code>requested-available-upstream</code> instead. A reference tagged <code>auto_promote=false</code> is never promoted.</li>
+<li><strong>Refresh.</strong> Every <code>enabled</code> cached-mode reference is recency-checked and re-synced when stale (skip with <code>--no-refresh</code>).</li>
+<li><strong>Alert.</strong> When GCP refuses because a sign-in expired (or the identity lost access), the account is named and <strong>one</strong> alert is raised per account per outage, with the one command that fixes it (e.g. <code>gcloud auth login me@example.com --no-activate</code>). The alert is sent to stderr, to <code>PORTUNUS_ALERT_CMD</code> (if set, it receives the message on stdin; use it to post to chat), and to a desktop notification (<code>osascript</code>/<code>notify-send</code>; turn this off with <code>PORTUNUS_NO_DESKTOP_NOTIFY=1</code>). It clears itself the next time that account reads successfully.</li>
+</ul>
+<p>Per-entry statuses: <code>promoted</code>, <code>requested-available-upstream</code>, <code>upstream-unreadable</code>, <code>missing-upstream</code>, <code>unbound-project</code> (provider <code>gcp</code> but no binding for the project), <code>requested-no-upstream</code> (not routed to GCP; a human supplies it via <code>drop</code>), <code>stale</code>, <code>error</code>, <code>synced</code>, <code>fresh</code>, <code>live</code>. Exits <code>1</code> when anything is unreadable, stale or errored.</p>
+<p><code>--every SECONDS</code> (minimum 60) repeats forever. Run it from a launchd agent or systemd user timer, or just call <code>portunus keepalive run</code> from cron.</p>
+<p><code>report</code> lists every requested or stale entry on this host (from the last <code>run</code>) and any open alerts. Hosts are labelled by <code>PORTUNUS_HOST_NAME</code>, or by the short hostname when that is unset. To compare hosts, export one host's report and pass it to the other:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># on dragon</span>
+portunus<span class="w"> </span>keepalive<span class="w"> </span>report<span class="w"> </span>--json<span class="w"> </span>&gt;<span class="w"> </span>dragon.json
+<span class="c1"># on the Mac</span>
+portunus<span class="w"> </span>keepalive<span class="w"> </span>report<span class="w"> </span>--peer<span class="w"> </span>dragon.json
+</code></pre></div>
+<p>The comparison lists, in both directions, the references one host has and the other lacks, and those enabled on one host but not the other.</p>
+<hr />
+<h3 id="inventory"><code>inventory</code><a class="headerlink" href="#inventory" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>portunus inventory export [--out FILE] [--host LABEL] [--json]
+portunus inventory merge [FILE]... [--dir DIR] [--self] [--strict] [--json]
+</code></pre></div>
+<p>Answers "which of my Portunus instances holds which credential, and what uses
+it?" across instances on different hosts (PANT-1675). File-based, no network
+broker, and metadata only: no value is read or written.</p>
+<p><code>export</code> writes this instance's manifest (default
+<code>./portunus-inventory-&lt;host&gt;.json</code>): the <code>vault access export</code> bundle plus the
+host label (<code>--host</code>, else <code>PORTUNUS_HOST_NAME</code>, else the short hostname), each
+reference's effective backend and its source, its consumers and its last
+keepalive status.</p>
+<p><code>merge</code> combines manifests into a credential x instance table. Two references
+on different instances are the same credential when their <code>sm_name</code> and
+<code>provider</code> match; nothing is derived from a value, so a renamed copy shows up
+as a separate credential. With no FILE it reads every <code>*.json</code> in
+<code>PORTUNUS_INVENTORY_DIR</code> (default <code>~/.portunus/inventory</code>); <code>--self</code> adds this
+instance live. A consumer without a <code>host</code> runs on the instance that declares
+it.</p>
+<p>It warns (<code>local-only-consumed-elsewhere</code>) when every instance holding a
+credential resolves it from a non-remote store and a consumer runs on a host
+with no copy, which is the case that otherwise ends in a manual copy between
+hosts. <code>--strict</code> exits 1 when a warning fires.</p>
+<div class="highlight"><pre><span></span><code># on hive
+portunus inventory export --out hive.json
+# on the Mac, after copying hive.json into ~/.portunus/inventory/
+portunus inventory merge --self
+</code></pre></div>
+<p>The UI's Inventory tab shows the same merge (<code>GET /api/inventory</code>).</p>
 <h3 id="bindings"><code>bindings</code><a class="headerlink" href="#bindings" title="Permanent link">&para;</a></h3>
 <p>Configure per-project vault bindings (which backend serves a project's secrets).</p>
-<div class="highlight"><pre><span></span><code>portunus bindings set &lt;project&gt; [--backend local|gcp|aws|...] [--sync-mode direct|cached] [--account &lt;email&gt;] [--wif-audience &lt;audience&gt;]
+<div class="highlight"><pre><span></span><code>portunus bindings set &lt;project&gt; [--backend local|gcp|aws|...] [--sync-mode direct|cached] [--account &lt;email&gt;] [--wif-audience &lt;audience&gt;] [--impersonate-service-account &lt;sa-email&gt;] [--credential-file &lt;path&gt;|none]
 portunus bindings show [&lt;project&gt;] [--json]
 </code></pre></div>
-<p><code>sync-mode=cached</code> enables a pull-only local cache; <code>direct</code> (default) fetches live on every access.</p>
+<p>With no bindings configured, plain <code>bindings show</code> includes the number of
+references that use the global fallback.</p>
+<p>If the change would send references in that project to a remote store while their values are in
+the local vault (they follow the binding and were written by <code>drop</code>/<code>prompt</code>), <code>bindings set</code>
+lists them and refuses, exits 1 and saves nothing, unless you pass one of:
+<code>--pin-local</code> (pin them to <code>backend=local</code>), <code>--push</code> (gcp only: copy each value into GCP, verify
+it by reading it back, then bind) or <code>--force</code>.</p>
+<p><code>sync-mode=cached</code> enables a pull-only local cache; <code>direct</code> (default) fetches live on every access.
+<code>--impersonate-service-account</code> makes every call act as that service account: through the IAM
+Credentials API after a WIF mint, or as gcloud's <code>--impersonate-service-account</code> alongside
+<code>--account</code>. <code>--credential-file</code> points gcloud at a service account key or <code>external_account</code>
+config JSON through <code>CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE</code>. This is a non-interactive identity
+that never hits a reauth prompt. Only the absolute path is stored, and <code>none</code> clears it. See
+<a href="../gcp-keyless/">Keyless GCP access</a>.</p>
 <p><strong>Example:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>bindings<span class="w"> </span><span class="nb">set</span><span class="w"> </span>ffe-cicd<span class="w"> </span>--backend<span class="w"> </span>gcp<span class="w"> </span>--sync-mode<span class="w"> </span>cached<span class="w"> </span>--account<span class="w"> </span>me@example.com
 portunus<span class="w"> </span>bindings<span class="w"> </span>show
@@ -2642,10 +5168,121 @@ portunus<span class="w"> </span>bindings<span class="w"> </span>show
 </code></pre></div>
 <hr />
 <h3 id="approve"><code>approve</code><a class="headerlink" href="#approve" title="Permanent link">&para;</a></h3>
-<p>Grant a time-boxed approval for a gated reference.</p>
-<div class="highlight"><pre><span></span><code>portunus approve &lt;name&gt; [--ttl &lt;N&gt;]
+<p>Grant a time-boxed approval for a gated reference. <strong>Humans only:</strong> run inside an agent (any of <code>DOSTAL_AGENT</code>, <code>PORTUNUS_AGENT</code>, <code>AI_AGENT</code>, <code>CLAUDECODE</code>, <code>CLAUDE_CODE_ENTRYPOINT</code>, <code>T3CODE_THREAD_ID</code>, <code>MULTICA_AGENT_ID</code> is set) it is refused with exit 1 and an audited <code>refused:agent</code> line.</p>
+<div class="highlight"><pre><span></span><code>portunus approve &lt;name&gt; [--ttl &lt;N | duration&gt;] [--once] [--request &lt;id&gt;] [--code &lt;code&gt;]
 </code></pre></div>
-<p><code>--ttl</code> is the number of accesses to allow (default: 3).</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--ttl</code></td>
+<td>A number of audit-clock ticks (roughly accesses; default 3) or a wall-clock duration such as <code>90s</code>, <code>30m</code>, <code>2h</code> or <code>1d</code>. <code>portunus approve sudo-pw --ttl 2h</code> gives a two-hour window</td>
+</tr>
+<tr>
+<td><code>--once</code></td>
+<td>The approval lets exactly one resolve through</td>
+</tr>
+<tr>
+<td><code>--request</code></td>
+<td>Approve an agent's pending request (see <code>request-approval</code>): one resolve, only by that requester, within 10 minutes. The request's purpose, amount and merchant are printed first</td>
+</tr>
+<tr>
+<td><code>--code</code></td>
+<td>The authenticator code. When an approval factor is enrolled (<code>portunus approval enroll</code>) a valid code is required and is asked for when omitted; a wrong or reused code is refused and audited. Without a factor, <code>approve</code> works as before but warns</td>
+</tr>
+</tbody>
+</table>
+<p>The audit line records <code>approved:&lt;approver&gt;</code> plus <code>requester:</code>, <code>channel:</code>, <code>request:</code>, <code>factor:</code> and <code>uses:1</code> where they apply.</p>
+<hr />
+<h3 id="approval"><code>approval</code><a class="headerlink" href="#approval" title="Permanent link">&para;</a></h3>
+<p>The human's approval factor and the queue of pending requests.</p>
+<div class="highlight"><pre><span></span><code>portunus approval enroll [--replace]
+portunus approval status [--json]
+portunus approval remove [--code &lt;code&gt;]
+</code></pre></div>
+<p><code>enroll</code> prints a new TOTP secret and <code>otpauth://</code> URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. <code>--replace</code> and <code>remove</code> need a current code. <code>enroll</code> and <code>remove</code> are refused inside an agent. <code>status</code> lists pending requests with the command that approves each.</p>
+<hr />
+<h3 id="request-approval"><code>request-approval</code><a class="headerlink" href="#request-approval" title="Permanent link">&para;</a></h3>
+<p>Ask the human to allow <strong>one</strong> use of a gated reference. This is what an agent runs instead of <code>approve</code>. Never returns a value. Prints one JSON object.</p>
+<div class="highlight"><pre><span></span><code>portunus request-approval &lt;name&gt; --purpose "&lt;what for&gt;" [--amount "$12.00"] [--merchant "&lt;who is paid&gt;"] [--surface auto|t3|cli|osascript|kdialog|zenity|pinentry]
+portunus request-approval &lt;name&gt; --request &lt;id&gt; --code-file &lt;path&gt;
+</code></pre></div>
+<p>The human sees <code>&lt;requester&gt; asks to pay &lt;amount&gt; to &lt;merchant&gt; for &lt;purpose&gt; (with &lt;name&gt;)</code> and approves with a code from their authenticator app:</p>
+<ul>
+<li><strong>t3</strong> (picked by <code>auto</code> inside a T3 Code thread): returns <code>{"pending": true, "request_id", "card": {...}, "then": {...}}</code>. The agent raises the card; the human types the code into it; the agent finishes with <code>--request &lt;id&gt; --code-file &lt;path&gt;</code>. The file is deleted. Three wrong codes deny the request.</li>
+<li><strong>a desktop dialog</strong>: the human types the code (up to 3 tries) or cancels, which denies the request. Channel <code>dialog:&lt;surface&gt;</code>.</li>
+<li><strong>cli</strong>, or when no factor is enrolled: returns <code>{"pending": true, "request_id", "ask_human_to_run": "portunus approve &lt;name&gt; --request &lt;id&gt;"}</code>.</li>
+</ul>
+<p>A request expires after 15 minutes; an approval from it must be used within 10. Exit 0 when approved or pending, 1 otherwise.</p>
+<hr />
+<h3 id="approvals"><code>approvals</code><a class="headerlink" href="#approvals" title="Permanent link">&para;</a></h3>
+<p>Show approval-gate status: which references are gated, whether an approval is live and until when, and which have an access waiting for approval. Read-only: it never consumes or deletes an approval.</p>
+<div class="highlight"><pre><span></span><code>portunus approvals [--name &lt;name&gt;] [--pending] [--json]
+</code></pre></div>
+<p>With no flags it lists every gated reference. <code>--name</code> shows one reference, gated or not. <code>--pending</code> keeps only gated references with no live approval whose last access was refused. <code>--json</code> prints a list of objects with <code>name</code>, <code>sm_name</code>, <code>state</code>, <code>gated</code>, <code>approved</code>, <code>approved_by</code>, <code>expires_at</code> (epoch seconds, wall-clock approvals), <code>ticks_left</code> (tick approvals), <code>single_use</code> and <code>approved_for</code> (a one-use approval, and the only requester it works for), <code>pending</code>, <code>last_requested_seq</code>, <code>last_requested_ts</code>, <code>request</code> (an agent's open <code>request-approval</code>: <code>id</code>, <code>requester</code>, <code>summary</code>, <code>expires_in_seconds</code>, or null) and <code>factor_required</code> (whether <code>approve</code> needs an authenticator code). A reference with an open request counts as pending. The vault UI's gate controls and Requests tab read this.</p>
+<p>A re-drop (rotation or request fulfil) over a gated reference keeps its gate; only <code>portunus gate &lt;name&gt; --off</code> removes it.</p>
+<hr />
+<h3 id="consent"><code>consent</code><a class="headerlink" href="#consent" title="Permanent link">&para;</a></h3>
+<p>Exact-command secret consent (PANT-1792): a human approves <strong>one exact invocation</strong>, not a reference name in general. Every grant is bound to the caller, the resolved executable identity (canonical path + SHA-256 of its bytes), the exact ordered argv (with <code>{{secret:NAME}}</code> placeholders intact), the canonical working directory, the runtime identity (host, uid, interpreter) and the exact set of secret references. A change to any of them requires fresh consent. Values never enter the preview, the grant record or the audit log — they are substituted only into the exec'd child's argv.</p>
+<div class="highlight"><pre><span></span><code>portunus consent request --exec cmd args... {{secret:NAME}} [--scope once|task|persistent] [--task &lt;id&gt;] [--ttl &lt;duration&gt;] [--purpose "&lt;what for&gt;"] [--json]
+portunus consent approve &lt;grant-id&gt; [--code &lt;code&gt;]
+portunus consent deny &lt;grant-id&gt;
+portunus consent exec --exec cmd args... {{secret:NAME}}
+portunus consent list [--status &lt;status&gt;] [--json]
+portunus consent show &lt;grant-id&gt; [--json]
+portunus consent revoke &lt;grant-id&gt;
+portunus consent end-task &lt;task-id&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>request</code></td>
+<td>The agent's ask. Builds the binding from the ACTUAL environment (caller, PATH-resolved executable, cwd, runtime), prints a value-free preview and records a pending grant. Wildcard arguments (<code>*</code>, <code>?</code>, <code>[</code>, <code>]</code>) and opaque shell evaluation (a shell with <code>-c</code>) are refused. Unknown references are refused. Pending requests expire after 15 minutes</td>
+</tr>
+<tr>
+<td><code>approve</code></td>
+<td><strong>Humans only</strong> (agent markers refused, same as <code>approve</code>). Needs a valid authenticator code when a factor is enrolled. Activates the grant exactly as requested — the binding is never recomputed from the approver's environment. The use window starts at approval: <code>once</code> defaults to 10 minutes, <code>--ttl</code> overrides any scope</td>
+</tr>
+<tr>
+<td><code>deny</code></td>
+<td><strong>Humans only.</strong> Refuses a pending grant</td>
+</tr>
+<tr>
+<td><code>exec</code></td>
+<td>The execution boundary. Rebuilds the binding from the actual environment, requires an exact-match live grant, rechecks vault policy (lifecycle, roles, gate) per reference, consumes the grant, then execs the canonical executable path with values substituted only into the child's argv. With no matching grant it prints the value-free preview and exit 1</td>
+</tr>
+<tr>
+<td><code>list</code> / <code>show</code></td>
+<td>Grant inventory and one grant's binding + state. Metadata only, never values</td>
+</tr>
+<tr>
+<td><code>revoke</code></td>
+<td>Revokes a pending or active grant (narrowing access is always allowed)</td>
+</tr>
+<tr>
+<td><code>end-task</code></td>
+<td>The task ended: revokes every pending/active grant bound to that task id</td>
+</tr>
+</tbody>
+</table>
+<p>Scopes:</p>
+<ul>
+<li><strong><code>once</code></strong> (default) — consumed atomically: of N concurrent attempts exactly one delivers. A failed delivery does not restore it.</li>
+<li><strong><code>task</code></strong> — repeated exact matches while <code>DOSTAL_TASK</code> (or <code>--task</code>) names the grant's task, until <code>consent end-task</code>, revocation or expiry. Needs a task id.</li>
+<li><strong><code>persistent</code></strong> — exact matches until revoked, or <strong>invalidated permanently</strong> when the executable's bytes or the runtime change under the same path (restoring the old binary does not resurrect it).</li>
+</ul>
+<p>When several grants match, the narrowest scope wins (once before task before persistent). Audit actions: <code>consent_request</code>, <code>consent_approve</code>, <code>consent_deny</code>, <code>consent_exec</code> (<code>ok grant:&lt;id&gt; scope:&lt;scope&gt;</code> / <code>denied:&lt;reason&gt;</code>), <code>consent_revoke</code>, <code>consent_end_task</code>, <code>consent_invalidated</code> — actor, task, secret names and grant id only, never a value. A consent proof satisfies a gated reference's approval gate only through <code>consent exec</code>; the classic name-scoped <code>approve</code> token is neither consulted nor consumed there, and plain <code>resolve</code> still needs the classic approval.</p>
 <hr />
 <h3 id="grant"><code>grant</code><a class="headerlink" href="#grant" title="Permanent link">&para;</a></h3>
 <p>Record an access widening to a named member in the audit log only. No IAM change is made; apply the real permission at the provider yourself.</p>
@@ -2664,6 +5301,65 @@ portunus roles enforce on|off|status
 portunus<span class="w"> </span>roles<span class="w"> </span>enforce<span class="w"> </span>on
 </code></pre></div></p>
 <hr />
+<h2 id="account-profiles">Account profiles<a class="headerlink" href="#account-profiles" title="Permanent link">&para;</a></h2>
+<p>Several logins for the same service, one active at a time. <code>profiles.json</code> in the Portunus
+home holds names, account emails and reference names, never a value.</p>
+<h3 id="profile"><code>profile</code><a class="headerlink" href="#profile" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>profile<span class="w"> </span>add<span class="w"> </span>gcloud<span class="w"> </span>personal<span class="w"> </span>--account<span class="w"> </span>me@example.com
+portunus<span class="w"> </span>profile<span class="w"> </span>add<span class="w"> </span>gcloud<span class="w"> </span>work<span class="w"> </span>--account<span class="w"> </span>me@work.example<span class="w"> </span>--note<span class="w"> </span><span class="s2">"work org"</span>
+portunus<span class="w"> </span>profile<span class="w"> </span>use<span class="w"> </span>gcloud<span class="w"> </span>work<span class="w">          </span><span class="c1"># also runs: gcloud config set account me@work.example</span>
+portunus<span class="w"> </span>profile<span class="w"> </span>add<span class="w"> </span>posthog<span class="w"> </span>personal<span class="w"> </span>--ref<span class="w"> </span>posthog-personal-key
+portunus<span class="w"> </span>profile<span class="w"> </span>add<span class="w"> </span>posthog<span class="w"> </span>work<span class="w"> </span>--ref<span class="w"> </span>posthog-work-key
+portunus<span class="w"> </span>profile<span class="w"> </span>use<span class="w"> </span>posthog<span class="w"> </span>work<span class="w">         </span><span class="c1"># then reconnect the PostHog MCP server (/mcp)</span>
+portunus<span class="w"> </span>profile<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>gcloud<span class="p">|</span>posthog<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+portunus<span class="w"> </span>profile<span class="w"> </span>remove<span class="w"> </span>&lt;provider&gt;<span class="w"> </span>&lt;name&gt;
+</code></pre></div>
+<p>The first profile added for a provider becomes active. <code>use gcloud</code> refuses an account that
+isn't logged in to gcloud (<code>portunus auth login &lt;email&gt;</code> first). Per-project bindings still
+pass their own <code>--account</code>; a gcloud profile sets the account plain <code>gcloud</code> commands use.</p>
+<h3 id="mcp-headers"><code>mcp-headers</code><a class="headerlink" href="#mcp-headers" title="Permanent link">&para;</a></h3>
+<p>A Claude Code MCP <code>headersHelper</code>. It prints the active profile's headers as JSON to stdout,
+for example <code>{"Authorization": "Bearer &lt;key&gt;"}</code> for PostHog:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">"posthog"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://mcp.posthog.com/mcp"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"headersHelper"</span><span class="p">:</span><span class="w"> </span><span class="s2">"portunus mcp-headers posthog"</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>This is a boundary sink. It refuses to write when stdout is a terminal or when
+<code>CLAUDE_CODE_MCP_SERVER_NAME</code> isn't set, so running it by hand never shows a key. Each use is
+audited as <code>mcp-headers posthog:&lt;profile&gt;</code>. Use a PostHog personal API key made with the
+"MCP Server" scope preset, not an all-access key.</p>
+<h2 id="anthropic-workload-identity-federation">Anthropic Workload Identity Federation<a class="headerlink" href="#anthropic-workload-identity-federation" title="Permanent link">&para;</a></h2>
+<p>Keyless Claude access: a Google-signed identity token in a 0600 file, kept fresh, plus the env
+vars that point Claude Code or an Anthropic SDK at it. See <a href="../anthropic-wif/">Keyless Claude access</a>.
+Tokens are never printed.</p>
+<h3 id="identity-token-mint"><code>identity-token mint</code><a class="headerlink" href="#identity-token-mint" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>identity-token<span class="w"> </span>mint<span class="w"> </span>--audience<span class="w"> </span>https://api.anthropic.com<span class="w"> </span>--out<span class="w"> </span>FILE<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="o">[</span>--source<span class="w"> </span>gcloud<span class="p">|</span>metadata<span class="p">|</span>wif<span class="o">]</span><span class="w"> </span><span class="o">[</span>--service-account<span class="w"> </span>SA<span class="o">]</span><span class="w"> </span><span class="o">[</span>--account<span class="w"> </span>LOGIN<span class="o">]</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="o">[</span>--wif-audience<span class="w"> </span>AUD<span class="o">]</span><span class="w"> </span><span class="o">[</span>--watch<span class="o">]</span><span class="w"> </span><span class="o">[</span>--refresh-margin<span class="w"> </span>SECONDS<span class="o">]</span>
+</code></pre></div>
+<p>Writes the JWT atomically at 0600 and prints its non-secret claims (aud, email, sub, exp).
+<code>--watch</code> keeps refreshing at half-life, or <code>--refresh-margin</code> seconds before <code>exp</code> if that
+comes first, until interrupted.</p>
+<h3 id="anthropic-federation"><code>anthropic-federation</code><a class="headerlink" href="#anthropic-federation" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span><span class="nb">set</span><span class="w"> </span>NAME<span class="w"> </span>--organization-id<span class="w"> </span>UUID<span class="w"> </span>--rule-id<span class="w"> </span>fdrl_…<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="o">[</span>--service-account-id<span class="w"> </span>svac_…<span class="o">]</span><span class="w"> </span><span class="o">[</span>--workspace-id<span class="w"> </span>wrkspc_…<span class="o">]</span><span class="w"> </span><span class="o">[</span>--impersonate-service-account<span class="w"> </span>SA<span class="o">]</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="o">[</span>--gcloud-account<span class="w"> </span>LOGIN<span class="o">]</span><span class="w"> </span><span class="o">[</span>--source<span class="w"> </span>gcloud<span class="p">|</span>metadata<span class="p">|</span>wif<span class="o">]</span><span class="w"> </span><span class="o">[</span>--wif-audience<span class="w"> </span>AUD<span class="o">]</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="o">[</span>--token-file<span class="w"> </span>PATH<span class="o">]</span><span class="w"> </span><span class="o">[</span>--audience<span class="w"> </span>AUD<span class="o">]</span><span class="w"> </span><span class="o">[</span>--refresh-margin<span class="w"> </span>S<span class="o">]</span><span class="w"> </span><span class="o">[</span>--note<span class="w"> </span>TEXT<span class="o">]</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>list<span class="p">|</span>show<span class="w"> </span>NAME<span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>remove<span class="w"> </span>NAME
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>env<span class="w"> </span>NAME<span class="w"> </span><span class="o">[</span>--json<span class="o">]</span><span class="w">      </span><span class="c1"># unset conflicting creds, export ANTHROPIC_*</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>refresh<span class="w"> </span>NAME<span class="w"> </span><span class="o">[</span>--watch<span class="o">]</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span><span class="w"> </span><span class="o">[</span>--strict<span class="o">]</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>verify<span class="w"> </span>NAME<span class="w">            </span><span class="c1"># one live exchange; expiry/scope only</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>NAME<span class="w"> </span>--<span class="w"> </span>CMD<span class="w"> </span>ARGS…
+</code></pre></div>
+<p><code>exec</code> mints the token and refreshes it for the life of the child. It strips <code>ANTHROPIC_API_KEY</code>,
+<code>ANTHROPIC_AUTH_TOKEN</code>, <code>CLAUDE_CODE_OAUTH_TOKEN</code>, <code>ANTHROPIC_PROFILE</code>, <code>ANTHROPIC_IDENTITY_TOKEN</code>
+and <code>CLAUDE_CODE_USE_*</code>, which would otherwise outrank federation. It returns the child's exit
+code. <code>status</code> names (never shows) conflicting env vars and reports any <code>apiKeyHelper</code> in
+Claude settings.</p>
 <h2 id="mcp-agent">MCP / agent<a class="headerlink" href="#mcp-agent" title="Permanent link">&para;</a></h2>
 <h3 id="mcp"><code>mcp</code><a class="headerlink" href="#mcp" title="Permanent link">&para;</a></h3>
 <p>Start the Portunus MCP stdio server for other agents and harnesses.</p>
@@ -2684,14 +5380,150 @@ portunus<span class="w"> </span>agent<span class="w"> </span>init<span class="w"
 <div class="highlight"><pre><span></span><code>portunus agent status [--json]
 </code></pre></div>
 <hr />
+<h2 id="t3-code">T3 Code<a class="headerlink" href="#t3-code" title="Permanent link">&para;</a></h2>
+<p>Let T3 Code's secret-provider slot read from the vault. Setup, guard rails and troubleshooting: <a href="../t3-code/">Portunus with T3 Code</a>. For the other direction (a T3 Code card as the input surface) see <a href="#prompt"><code>prompt</code></a>.</p>
+<h3 id="t3-status"><code>t3 status</code><a class="headerlink" href="#t3-status" title="Permanent link">&para;</a></h3>
+<p>Show whether the reader is enabled, which <code>op</code> is first on <code>PATH</code> and whether it is the Portunus launcher, whether this shell is inside a T3 Code thread (<code>T3CODE_THREAD_ID</code>), the reference format, and what to type into T3 Code (Settings → Secrets → Add provider: name <code>Portunus</code>, account <code>portunus</code>). Never mutates anything.</p>
+<div class="highlight"><pre><span></span><code>portunus t3 status [--json]
+</code></pre></div>
+<p><code>--json</code> prints <code>{"enabled", "launcher": {"installed", "path", "ours"}, "ready", "in_t3_thread", "prompt_surface", "reference_format", "provider": {"kind", "name", "account"}, "allowed_parents"}</code>.</p>
+<hr />
+<h3 id="t3-enable-t3-disable"><code>t3 enable</code> / <code>t3 disable</code><a class="headerlink" href="#t3-enable-t3-disable" title="Permanent link">&para;</a></h3>
+<p>Turn the reader on or off. The flag is a 0600 file, <code>t3.json</code>, in the Portunus home. Until <code>enable</code> has run, the launcher refuses every read. Both are audited as <code>t3_config_changed</code>.</p>
+<div class="highlight"><pre><span></span><code>portunus t3 enable
+portunus t3 disable
+</code></pre></div>
+<hr />
+<h3 id="t3-install-shim"><code>t3 install-shim</code><a class="headerlink" href="#t3-install-shim" title="Permanent link">&para;</a></h3>
+<p>Write the <code>op</code> launcher that T3 Code's 1Password provider runs. The launcher is a short shell script that execs <code>portunus t3 op "$@"</code> by absolute path and carries the marker line <code># portunus-t3-op-shim</code>.</p>
+<div class="highlight"><pre><span></span><code>portunus t3 install-shim [--dir &lt;dir&gt;] [--force]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--dir</code></td>
+<td>Where to write <code>op</code>. Default: the directory of the <code>portunus</code> executable, else <code>~/.local/bin</code>. It must be on the <code>PATH</code> of the T3 Code server</td>
+</tr>
+<tr>
+<td><code>--force</code></td>
+<td>Install even when <code>&lt;dir&gt;/op</code> exists and is not the Portunus launcher, or another <code>op</code> (the 1Password CLI) is on <code>PATH</code></td>
+</tr>
+</tbody>
+</table>
+<p>Without <code>--force</code> it exits 1 and changes nothing in both of those cases: T3 Code runs whichever <code>op</code> comes first on <code>PATH</code>, so a real 1Password CLI and the launcher cannot share one.</p>
+<hr />
+<h3 id="t3-uninstall-shim"><code>t3 uninstall-shim</code><a class="headerlink" href="#t3-uninstall-shim" title="Permanent link">&para;</a></h3>
+<p>Remove the launcher. Only a file that carries the Portunus marker is removed; any other <code>op</code> is left alone (exit 1 if <code>--dir</code> points at one).</p>
+<div class="highlight"><pre><span></span><code>portunus t3 uninstall-shim [--dir &lt;dir&gt;]
+</code></pre></div>
+<hr />
+<h3 id="t3-ref"><code>t3 ref</code><a class="headerlink" href="#t3-ref" title="Permanent link">&para;</a></h3>
+<p>Print the reference to type into a T3 Code card or settings field for one Portunus reference. Exits 1 if the reference does not exist, or if its name has characters T3 Code does not accept in a reference.</p>
+<div class="highlight"><pre><span></span><code>portunus t3 ref &lt;name&gt;
+</code></pre></div>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code>$<span class="w"> </span>portunus<span class="w"> </span>t3<span class="w"> </span>ref<span class="w"> </span>sudo-pw
+op://portunus/sudo-pw/value
+</code></pre></div></p>
+<hr />
+<h3 id="t3-op"><code>t3 op</code><a class="headerlink" href="#t3-op" title="Permanent link">&para;</a></h3>
+<p>Internal: what the <code>op</code> launcher runs. It accepts the two calls T3 Code makes and nothing else.</p>
+<div class="highlight"><pre><span></span><code>portunus t3 op [--cache=false] read --account=portunus --no-newline op://portunus/&lt;name&gt;/value
+portunus t3 op [--cache=false] inject --account=portunus -i &lt;template-file&gt;
+</code></pre></div>
+<p><code>read</code> writes the value to stdout with no trailing newline. <code>inject</code> writes the template with every <code>{{ op://portunus/&lt;name&gt;/value }}</code> replaced, and writes nothing if any one reference cannot be read. A template may be at most 256 KiB and hold at most 64 references.</p>
+<p>This is the only command that writes a value to stdout. It refuses unless all of these hold: the reader is enabled; stdout is not a terminal; the parent process is the T3 Code server (<code>t3code</code>, <code>t3</code>, <code>node</code>, <code>electron</code>, or a name in <code>PORTUNUS_T3_PARENTS</code>) and not a shell or an agent CLI; <code>--account</code> is <code>portunus</code>; the reference has the form above and exists; and the reference passes the same state, approval and role checks as <code>resolve</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Value (or filled template) on stdout</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Refused. One line on stderr, nothing on stdout, and a <code>t3_provider_read</code> audit entry with <code>denied:&lt;reason&gt;</code></td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Not one of the two calls above</td>
+</tr>
+</tbody>
+</table>
+<hr />
 <h2 id="rotation">Rotation<a class="headerlink" href="#rotation" title="Permanent link">&para;</a></h2>
 <h3 id="rotation-run"><code>rotation run</code><a class="headerlink" href="#rotation-run" title="Permanent link">&para;</a></h3>
 <p>Run a real rotation for a single reference: create → verify → store cycle. Only works for providers with an <code>auto</code> capability adapter.</p>
-<div class="highlight"><pre><span></span><code>portunus rotation run &lt;ref_name&gt; [--retire-old]
+<div class="highlight"><pre><span></span><code>portunus rotation run &lt;ref_name&gt; [--retire-old] [--yes]
 </code></pre></div>
-<p><code>--retire-old</code> disables the superseded credential after storing the new one (never deletes in the same call).</p>
+<p>Before anything runs, it prints the blast radius to stderr ("rotating X touches N other references in M projects", see <a href="#impact"><code>impact</code></a>). When a real (<code>auto</code>) rotation reaches other references through <code>related</code>, it prints the full tree and asks <code>continue? [y/N]</code>. If stdin is not a terminal it exits 1 without rotating. Pass <code>--yes</code> to skip the prompt. A reference with no <code>related</code> links in either direction never prompts.</p>
+<p><code>--retire-old</code> retires the superseded credential after storing the new one. GCP keys are disabled, never deleted in the same call. Resend keys are deleted, because Resend has no disable (see <a href="../rotation/#resend-api-keys">rotation.md</a>). Google Cloud API keys are deleted too, but Google can undelete them for 30 days (see <a href="../rotation/#google-cloud-api-keys">rotation.md</a>).</p>
 <p><strong>Example:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>ffe-cicd-sa-key<span class="w"> </span>--retire-old
+</code></pre></div></p>
+<hr />
+<h3 id="rotation-roll"><code>rotation roll</code><a class="headerlink" href="#rotation-roll" title="Permanent link">&para;</a></h3>
+<p>Rotate a reference and push the new value to every consumer in its <code>rotation_targets</code> tag (Convex env, Vercel env + deploy hook, GCP Secret Manager). Then verify every copy, delete the old key, and roll everything back if a push or check fails. Resend only, for now. See <a href="../rotation/#roll-everywhere-portunus-rotation-roll">rotation.md</a>.</p>
+<div class="highlight"><pre><span></span><code>portunus rotation roll &lt;ref_name&gt; [--dry-run] [--keep-old] [--skip-target SPEC]... [--yes]
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--dry-run</code></td>
+<td>Print the plan (targets, deploy hooks, checks); change nothing</td>
+</tr>
+<tr>
+<td><code>--keep-old</code></td>
+<td>Don't delete the old key after a verified roll</td>
+</tr>
+<tr>
+<td><code>--skip-target SPEC</code></td>
+<td>Leave one <code>rotation_targets</code> entry out (repeatable)</td>
+</tr>
+<tr>
+<td><code>--yes</code></td>
+<td>Skip the confirm prompt; required when stdin is not a terminal</td>
+</tr>
+</tbody>
+</table>
+<p>Prints spec names and key ids only, never a value. It exits 1 if the roll was rolled back, or if
+the new key is live everywhere but the old key couldn't be deleted.</p>
+<hr />
+<h3 id="rotate-zernio"><code>rotate zernio</code><a class="headerlink" href="#rotate-zernio" title="Permanent link">&para;</a></h3>
+<p>Rotate a Zernio webhook signing secret or API key, and push the new value to every env-var target it is injected into (Vercel, Convex) in order: receivers first, Zernio last for a webhook secret; the old key retired last for an API key. See <a href="../zernio-rotation/">zernio-rotation.md</a>.</p>
+<div class="highlight"><pre><span></span><code>portunus rotate zernio [--webhook &lt;id&gt; | --webhook-secret | --api-key] [--ref &lt;name&gt;] [--env &lt;e&gt;]
+                       [--target &lt;spec&gt; ...] [--push-only | --rollback] [--dry-run] [--retire-old]
+                       [--no-redeploy] [--yes] [--json]
+</code></pre></div>
+<p>It always runs a read-only preflight first and prints the plan. Without <code>--yes</code> it asks before changing anything, and if stdin is not a terminal it exits 1. <code>--dry-run</code> stops after the plan. <code>--push-only</code> writes the local vault's current value to the targets and mints nothing. <code>--rollback</code> (webhook secret only) puts the stashed previous secret back everywhere. Targets come from the <code>zernio_targets</code> tag or <code>--target</code>: <code>convex:&lt;deploy-key-ref&gt;:&lt;VAR&gt;</code> or <code>vercel:&lt;token-ref&gt;:&lt;project&gt;[@&lt;team&gt;]:&lt;VAR&gt;[:&lt;target&gt;+...]</code>. A Vercel production target is redeployed and waited on. Any other Vercel target, or any Vercel target with <code>--no-redeploy</code>, needs you to confirm a manual redeploy.</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotate<span class="w"> </span>zernio<span class="w"> </span>--webhook<span class="w"> </span>6a73653a0ce2dee3dc80b152<span class="w"> </span>--dry-run
+</code></pre></div></p>
+<hr />
+<h3 id="reset"><code>reset</code><a class="headerlink" href="#reset" title="Permanent link">&para;</a></h3>
+<p>Reset a web account's password through the account's own inbox (GitHub, via an AgentMail inbox). Portunus requests the reset email, reads the link with the inbox's API key, stores a new password, then submits it headless. See <a href="../inbox-reset/">inbox-reset.md</a>.</p>
+<div class="highlight"><pre><span></span><code>portunus reset &lt;name&gt; [--dry-run] [--yes] [--force] [--json]
+</code></pre></div>
+<p>The reference needs the <code>reset_email</code> and <code>reset_inbox_ref</code> tags. <code>reset_provider</code> defaults to the reference's provider. A read-only preflight always runs first and prints the plan. Without <code>--yes</code> it asks before changing anything, and if stdin is not a terminal it exits 1. <code>--force</code> starts even though an earlier reset of this reference did not finish. It exits 2 when the provider shows a captcha or another human check. Output carries metadata only, never the password or the reset link.</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reset<span class="w"> </span>skewbald-io-github-password<span class="w"> </span>--dry-run
 </code></pre></div></p>
 <hr />
 <h3 id="rotation-audit"><code>rotation audit</code><a class="headerlink" href="#rotation-audit" title="Permanent link">&para;</a></h3>
@@ -2699,13 +5531,36 @@ portunus<span class="w"> </span>agent<span class="w"> </span>init<span class="w"
 <div class="highlight"><pre><span></span><code>portunus rotation audit [--json]
 </code></pre></div>
 <hr />
+<h3 id="liveness-check"><code>liveness check</code><a class="headerlink" href="#liveness-check" title="Permanent link">&para;</a></h3>
+<p>Probe stored credentials against their provider's own API with one cheap, read-only call. See <a href="../liveness/#registered-providers">Liveness &amp; Parity</a> for the registered providers. Exits <code>0</code> when all are live, <code>2</code> if any is dead, <code>1</code> if any check could not reach a verdict. Never prints a value or a response body.</p>
+<div class="highlight"><pre><span></span><code>portunus liveness check &lt;name&gt; [&lt;name&gt; ...] [--json]
+portunus liveness check --all [--json]
+</code></pre></div>
+<hr />
+<h3 id="liveness-status"><code>liveness status</code><a class="headerlink" href="#liveness-status" title="Permanent link">&para;</a></h3>
+<p>Show the last recorded verdict per reference. <code>--failing</code> lists only non-live references, oldest failure first.</p>
+<div class="highlight"><pre><span></span><code>portunus liveness status [--failing] [--json]
+</code></pre></div>
+<hr />
+<h3 id="parity-check"><code>parity check</code><a class="headerlink" href="#parity-check" title="Permanent link">&para;</a></h3>
+<p>Compare a reference's value across the places it is supposed to live: its own resolved value,
+its copy in GCP Secret Manager or the local vault, an env var on a Convex deployment. Values are
+compared as per-call HMACs and never printed; the output says which targets agree. Targets come
+from the reference's <code>parity_targets</code> tag, or from <code>--target</code> (repeatable, replaces the tag).
+Exits <code>0</code> when every reference is in sync, <code>2</code> if any has drifted, <code>1</code> if a target could not be
+read. See <a href="../liveness/#parity">Liveness &amp; Parity</a>.</p>
+<div class="highlight"><pre><span></span><code>portunus parity check &lt;name&gt; [&lt;name&gt; ...] [--target SPEC ...] [--json]
+portunus parity check --all [--json]
+</code></pre></div>
+<p><code>SPEC</code> is <code>ref</code>, <code>gcp[:&lt;project&gt;]</code>, <code>local</code> or <code>convex:&lt;deploy-key-ref&gt;[:&lt;VAR&gt;]</code>.</p>
+<hr />
 <h3 id="rotation-bindings"><code>rotation-bindings</code><a class="headerlink" href="#rotation-bindings" title="Permanent link">&para;</a></h3>
 <p>Configure per-provider rotation provenance.</p>
 <div class="highlight"><pre><span></span><code>portunus rotation-bindings set &lt;provider&gt; [--status real|stub|manual] [--account &lt;hint&gt;]
 portunus rotation-bindings show [&lt;provider&gt;] [--json]
 </code></pre></div>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation-bindings<span class="w"> </span><span class="nb">set</span><span class="w"> </span>vercel<span class="w"> </span>--status<span class="w"> </span>stub
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation-bindings<span class="w"> </span><span class="nb">set</span><span class="w"> </span>vercel<span class="w"> </span>--status<span class="w"> </span>real<span class="w"> </span>--account<span class="w"> </span>my-team-slug
 portunus<span class="w"> </span>rotation-bindings<span class="w"> </span>show
 </code></pre></div></p>
 <hr />
@@ -2749,10 +5604,46 @@ portunus<span class="w"> </span>rotation-bindings<span class="w"> </span>show
 <div class="highlight"><pre><span></span><code>portunus session remove &lt;site&gt; &lt;account&gt;
 </code></pre></div>
 <hr />
+<h2 id="browser-field-fill">Browser field fill<a class="headerlink" href="#browser-field-fill" title="Permanent link">&para;</a></h2>
+<p>Type a secret into a field of an open browser tab over the Chrome DevTools Protocol, without the
+value passing through the caller. Output is only how many characters were typed into which origin.
+Works with any Chrome/Chromium started with <code>--remote-debugging-port</code>, and with any embedded
+browser that exposes a CDP endpoint. The endpoint must be on loopback.</p>
+<h3 id="browser-allow-browser-disallow-browser-origins"><code>browser allow</code> / <code>browser disallow</code> / <code>browser origins</code><a class="headerlink" href="#browser-allow-browser-disallow-browser-origins" title="Permanent link">&para;</a></h3>
+<p>Set the exact origins (scheme, host, port; no wildcards) a reference may be typed into. With an
+empty list nothing is typed. These are human controls: there is no MCP tool for them.</p>
+<div class="highlight"><pre><span></span><code>portunus browser allow &lt;name&gt; &lt;origin&gt;...
+portunus browser disallow &lt;name&gt; [&lt;origin&gt;...] [--all]
+portunus browser origins &lt;name&gt; [--json]
+</code></pre></div>
+<h3 id="browser-fill"><code>browser fill</code><a class="headerlink" href="#browser-fill" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>portunus browser fill &lt;name&gt;[#key] --field KEY=SELECTOR[@ORIGIN] [--field ...] [--tab &lt;id|url/title substring&gt;] [--cdp &lt;url&gt;] [--json]
+</code></pre></div>
+<ul>
+<li><code>KEY</code> picks a field of a JSON-object secret (a card: <code>number</code>, <code>exp_month</code>, <code>exp_year</code>, <code>cvc</code>,
+  <code>name</code>, <code>postal</code>; aliases <code>postal_code</code>/<code>zip</code>, <code>cvv</code>; derived <code>expiry</code> (MM/YY), <code>exp_mm</code>,
+  <code>exp_yy</code>, <code>exp_yyyy</code>). An empty <code>KEY</code> (<code>=#password</code>) types the key from <code>&lt;name&gt;#key</code>, or the
+  whole value.</li>
+<li><code>SELECTOR</code> is a CSS selector that must match exactly one element across the tab and all its
+  frames, including cross-origin iframes such as Stripe's. <code>@ORIGIN</code> restricts it to one frame.</li>
+<li>The tab's top-level origin and the origin of every target frame must be on the allow-list. Both
+  are checked before the value is fetched, and each frame's origin is checked again right before
+  and after typing.</li>
+<li>A gated reference needs <code>portunus approve</code> first. Each field is recorded in the audit log as
+  <code>browser_fill</code> with the frame and top-level origins.</li>
+<li><code>--cdp</code> defaults to <code>$PORTUNUS_BROWSER_CDP</code>, then <code>http://127.0.0.1:9222</code>.</li>
+</ul>
+<div class="highlight"><pre><span></span><code>portunus browser allow free-reign-card-1 https://shop.example https://js.stripe.com
+portunus browser fill free-reign-card-1 --tab shop.example \
+  --field number='input[name=cardnumber]' --field expiry='input[name=exp-date]' --field cvc='input[name=cvc]'
+</code></pre></div>
+<hr />
 <h2 id="gcp">GCP<a class="headerlink" href="#gcp" title="Permanent link">&para;</a></h2>
 <h3 id="auth-gcp"><code>auth gcp</code><a class="headerlink" href="#auth-gcp" title="Permanent link">&para;</a></h3>
-<p>Mint a GCP Workload Identity Federation access token and report identity/scope/expiry — never the token.</p>
-<div class="highlight"><pre><span></span><code>portunus auth gcp [--project &lt;p&gt;] [--audience &lt;audience&gt;]
+<p>Mint a GCP Workload Identity Federation access token and report identity/scope/expiry — never the token.
+If the project's binding (or <code>--service-account</code>) names a service account, the federated token is
+then exchanged for that service account's token. No gcloud login and no key file are involved.</p>
+<div class="highlight"><pre><span></span><code>portunus auth gcp [--project &lt;p&gt;] [--audience &lt;audience&gt;] [--service-account &lt;sa-email&gt;]
 </code></pre></div>
 <hr />
 <h3 id="auth-login"><code>auth login</code><a class="headerlink" href="#auth-login" title="Permanent link">&para;</a></h3>
@@ -2761,8 +5652,27 @@ portunus<span class="w"> </span>rotation-bindings<span class="w"> </span>show
 </code></pre></div>
 <hr />
 <h3 id="auth-status"><code>auth status</code><a class="headerlink" href="#auth-status" title="Permanent link">&para;</a></h3>
-<p>Cross-reference every configured GCP binding's account against <code>gcloud auth list</code>.</p>
-<div class="highlight"><pre><span></span><code>portunus auth status [--json]
+<p>Report for each configured GCP binding whether Portunus can get a credential for it right now.
+Modes:</p>
+<ul>
+<li><code>wif</code>: reports <code>ready</code>, or <code>no-oidc-token</code> / <code>oidc-expired</code> / <code>oidc-unreadable</code> for the
+  harness OIDC token. Checked locally, with no network call.</li>
+<li><code>account</code>: <code>ok</code>, <code>missing</code> (not in <code>gcloud auth list</code>), or <code>EXPIRED</code>. <code>EXPIRED</code> means the
+  account is listed but a real token mint fails, e.g. a reauth policy. The status output prints
+  the <code>gcloud auth login &lt;account&gt; --no-activate</code> fix.</li>
+<li><code>ambient</code>: no account configured, so nothing is checked.</li>
+</ul>
+<p><code>--strict</code> exits 1 if any binding is unusable, so you can use it as a gate before a write. No
+token is ever printed.</p>
+<div class="highlight"><pre><span></span><code>portunus auth status [--json] [--strict]
+</code></pre></div>
+<hr />
+<h3 id="gcp-add-version"><code>gcp add-version</code><a class="headerlink" href="#gcp-add-version" title="Permanent link">&para;</a></h3>
+<p>Add a new version of an existing Secret Manager secret through the project's binding (WIF →
+service account, or <code>--account</code> with optional impersonation). The binding's credential is
+checked first. The value is read from stdin or a file and passed to gcloud on stdin. It never
+appears in argv, output, or the audit log.</p>
+<div class="highlight"><pre><span></span><code>portunus gcp add-version &lt;project&gt; &lt;secret&gt; (--stdin | --value-file &lt;path&gt;) [--keep-whitespace] [--skip-preflight]
 </code></pre></div>
 <hr />
 <h3 id="discover"><code>discover</code><a class="headerlink" href="#discover" title="Permanent link">&para;</a></h3>
@@ -2776,7 +5686,7 @@ portunus<span class="w"> </span>discover<span class="w"> </span>--provider<span 
 <hr />
 <h2 id="ui-desktop">UI / desktop<a class="headerlink" href="#ui-desktop" title="Permanent link">&para;</a></h2>
 <h3 id="ui-open"><code>ui open</code><a class="headerlink" href="#ui-open" title="Permanent link">&para;</a></h3>
-<p>Open the vault web dashboard in a browser. Fire-and-forget — safe for an agent's own tool call. Set <code>PORTUNUS_UI_URL</code> to override the default <code>http://localhost:3000</code>.</p>
+<p>Open the vault web dashboard in a browser. Fire-and-forget — safe for an agent's own tool call. Set <code>PORTUNUS_UI_URL</code> to override the default <code>http://127.0.0.1:7781</code>, or <code>PORTUNUS_UI_PORT</code> to change only the port (the UI's npm scripts read the same variable).</p>
 <div class="highlight"><pre><span></span><code>portunus ui open [--fulfill &lt;ref_name&gt;]
 </code></pre></div>
 <p><code>--fulfill &lt;ref_name&gt;</code> deep-links straight into the pre-filled Fulfill form for a <code>state=requested</code> reference.</p>
@@ -2787,11 +5697,35 @@ portunus<span class="w"> </span>discover<span class="w"> </span>--provider<span 
 <h2 id="maintenance">Maintenance<a class="headerlink" href="#maintenance" title="Permanent link">&para;</a></h2>
 <h3 id="audit"><code>audit</code><a class="headerlink" href="#audit" title="Permanent link">&para;</a></h3>
 <p>View the tamper-evident access log. Entries are hash-chained; use <code>verify</code> to confirm integrity.</p>
-<div class="highlight"><pre><span></span><code>portunus audit [N] [--secret &lt;sm_name&gt;] [--json]
+<div class="highlight"><pre><span></span><code>portunus audit [N] [--secret &lt;sm_name&gt;] [--since &lt;when&gt;] [--until &lt;when&gt;]
+               [--project &lt;project&gt;] [--changes] [--json]
 </code></pre></div>
-<p><code>N</code> is the number of most-recent entries to show (default: 25).</p>
+<p><code>N</code> is the number of most-recent entries to show (default: 25, or every match inside a
+<code>--since</code>/<code>--until</code> window). <code>&lt;when&gt;</code> is a date (<code>2026-10-15</code>; a bare date for <code>--until</code>
+covers that whole day), a datetime (<code>2026-10-15T09:30</code>, UTC unless an offset is given), epoch
+seconds, or an age (<code>36h</code>, <code>14d</code>, <code>2w</code>). <code>--project</code> keeps entries for references whose
+project, repo or group root matches. <code>--changes</code> keeps only events that change a credential
+(<code>rotate*</code>, <code>drop</code>, <code>retag</code>, OAuth/session store and remove, vault imports).</p>
 <p><strong>Example:</strong>
 <div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>audit<span class="w"> </span><span class="m">50</span><span class="w"> </span>--secret<span class="w"> </span>dostal-stripe-live
+portunus<span class="w"> </span>audit<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-10-16<span class="w"> </span>--project<span class="w"> </span>shop.mdostal.com<span class="w"> </span>--changes
+</code></pre></div></p>
+<hr />
+<h3 id="diagnose"><code>diagnose</code><a class="headerlink" href="#diagnose" title="Permanent link">&para;</a></h3>
+<p>Run the audit log backwards from a symptom: "this stopped working around time X, what
+changed near then?" Lists every credential change in the window, grouped by reference and
+ranked by proximity to <code>--project</code>: its own references first, then references linked to them
+through <code>related</code> or sharing their group root, then everything else. No secret name needed.</p>
+<div class="highlight"><pre><span></span><code>portunus diagnose --since &lt;when&gt; [--until &lt;when&gt;] [--project &lt;project&gt;] [--check]
+                  [--all-actions] [--json]
+</code></pre></div>
+<p><code>--check</code> re-runs <code>liveness check</code> on the project and related candidates (all candidates
+when no <code>--project</code> is given). The run is recorded in the audit log and the liveness status
+file. For a candidate that comes back dead, it prints the <code>injected_as</code> targets where the
+fixed value has to be re-injected. Exit <code>2</code> if any re-checked candidate is dead, otherwise <code>0</code>.
+<code>--all-actions</code> includes reads and gates as well as changes.</p>
+<p><strong>Example:</strong>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>diagnose<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--project<span class="w"> </span>shop.mdostal.com<span class="w"> </span>--check
 </code></pre></div></p>
 <hr />
 <h3 id="verify"><code>verify</code><a class="headerlink" href="#verify" title="Permanent link">&para;</a></h3>
@@ -2847,6 +5781,16 @@ Exit code: <code>0</code> ok, <code>1</code> degraded, <code>2</code> down.</p>
 <td><code>vault-bindings.json</code> parses (only when present)</td>
 </tr>
 <tr>
+<td><code>routing</code></td>
+<td>degraded</td>
+<td>no reference follows its binding to a remote store (gcp/aws/…) while its value is in the local vault. It reads key names only. Fix with <code>portunus doctor --fix-routing</code></td>
+</tr>
+<tr>
+<td><code>sm-path-shape</code></td>
+<td>advisory</td>
+<td>lists reference names with GCP-shaped <code>sm_path</code> metadata that route outside GCP. Skipped in mock mode. Warnings carry <code>"warning": true</code> in JSON and leave status and exit code unchanged.</td>
+</tr>
+<tr>
 <td><code>backend:&lt;kind&gt;</code></td>
 <td>degraded</td>
 <td>each backend in use: local vault parses and its master key is present and valid; gcloud is on <code>PATH</code> and a <code>versions describe latest</code> metadata probe on one reference succeeds (WIF-bound references are skipped, since minting writes an audit entry); stub backends fail</td>
@@ -2855,6 +5799,42 @@ Exit code: <code>0</code> ok, <code>1</code> degraded, <code>2</code> down.</p>
 </table>
 <p>The Docker image runs it as its <code>HEALTHCHECK</code>; the UI serves it at <code>GET /api/health</code>; the MCP
 server exposes it as <code>portunus_health</code>.</p>
+<hr />
+<h3 id="doctor"><code>doctor</code><a class="headerlink" href="#doctor" title="Permanent link">&para;</a></h3>
+<p>Run the same read-only checks as <code>health</code> with <code>portunus doctor [--json]</code>.
+<code>--fix-routing</code> finds references that route to a remote backend while their
+value is in the local vault (#246) and pins or migrates them. It is a dry run unless you pass <code>--apply</code>.</p>
+<div class="highlight"><pre><span></span><code>portunus doctor --fix-routing [--apply] [--prefer local|remote] [--push] [--no-probe] [--json]
+</code></pre></div>
+<p>For each mismatch it probes the remote with a metadata-only <code>versions describe</code> (gcp):</p>
+<table>
+<thead>
+<tr>
+<th>Remote</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>not there</td>
+<td>pin <code>backend=local</code></td>
+</tr>
+<tr>
+<td>has a value too</td>
+<td>skip; choose with <code>--prefer local</code> (pin local) or <code>--prefer remote</code> (pin to the remote, local copy stays as fallback)</td>
+</tr>
+<tr>
+<td>can't tell (auth/network, non-gcp, <code>--no-probe</code>)</td>
+<td>skip unless <code>--prefer</code> is given</td>
+</tr>
+</tbody>
+</table>
+<p><code>--push</code> (gcp only) copies each local value into GCP instead, creating the secret if needed. It
+verifies the copy by reading it back, then removes the plain local copy. Each change writes a
+<code>routing-fix</code> audit entry. With <code>--apply</code> it exits 1 if anything was skipped or failed.</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>doctor<span class="w"> </span>--fix-routing<span class="w">            </span><span class="c1"># see what would change</span>
+portunus<span class="w"> </span>doctor<span class="w"> </span>--fix-routing<span class="w"> </span>--apply<span class="w">    </span><span class="c1"># pin the stranded ones local</span>
+</code></pre></div>
 <hr />
 <h3 id="status"><code>status</code><a class="headerlink" href="#status" title="Permanent link">&para;</a></h3>
 <p>Show a reference's current state and approval gate.</p>
@@ -2917,6 +5897,30 @@ portunus leak mark-rotated &lt;name&gt;
 portunus update run [--yes]
 </code></pre></div>
 <p><code>--yes</code> skips the interactive confirmation (for scripts/cron).</p>
+<h2 id="reference-consumers">Reference consumers<a class="headerlink" href="#reference-consumers" title="Permanent link">&para;</a></h2>
+<p>Run <code>portunus consumers &lt;ref&gt;</code> to see the consumers of one reference and
+<code>portunus uses &lt;consumer&gt; [--host &lt;host&gt;]</code> to find its references. The reverse
+lookup matches a case-insensitive name or hyphen-delimited family, so
+<code>uses heimdall</code> includes <code>heimdall-probe</code>. The host filter is exact.</p>
+<p>Use <code>portunus consumers add &lt;ref&gt; &lt;consumer&gt; --kind &lt;kind&gt;</code> with optional
+<code>--host</code>, <code>--via</code>, and <code>--note</code>. Add updates the entry for the same name and
+host. Use <code>portunus consumers rm &lt;ref&gt; &lt;consumer&gt;</code> to remove all entries with
+that name, or pass <code>--host</code>, <code>--kind</code>, or <code>--via</code> to narrow removal. All
+consumer commands support <code>--json</code>. Consumer metadata contains names and
+wiring locations. For <code>--via</code>, use an environment variable name
+(<code>env:VAR</code>), file path (<code>file:path</code>), or <code>exec</code>.</p>
+<p>On the Portunus instance that already holds the Pantheon <code>claude-code-oauth</code>
+reference, record the two known consumers:</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>consumers<span class="w"> </span>add<span class="w"> </span>claude-code-oauth<span class="w"> </span>multica-daemon<span class="w"> </span>--kind<span class="w"> </span>daemon
+portunus<span class="w"> </span>consumers<span class="w"> </span>add<span class="w"> </span>claude-code-oauth<span class="w"> </span>heimdall-probe<span class="w"> </span>--kind<span class="w"> </span>service
+portunus<span class="w"> </span>consumers<span class="w"> </span>claude-code-oauth
+portunus<span class="w"> </span>uses<span class="w"> </span>heimdall
+</code></pre></div>
+<p><code>portunus crawl --json</code> may return <code>suggested.consumers</code> from existing repo
+and injection metadata. Pass a reviewed proposal to MCP
+<code>portunus_suggest_metadata</code> as <code>consumers</code> to save it for review. Promote it
+with <code>portunus metadata confirm &lt;ref&gt; consumers</code> or the reference detail's
+suggestion control. Confirmation adds new entries and keeps existing entries.</p>
 
 
 
@@ -2972,10 +5976,10 @@ portunus update run [--yes]
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

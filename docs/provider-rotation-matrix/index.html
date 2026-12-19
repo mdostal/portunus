@@ -16,14 +16,14 @@
         <link rel="prev" href="../rotation/">
       
       
-        <link rel="next" href="../cli-reference/">
+        <link rel="next" href="../n8n-rotation-runbook/">
       
       
         
       
       
-      <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <link rel="icon" href="../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -48,12 +48,14 @@
         
         
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+      <link rel="stylesheet" href="../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -69,7 +71,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-orange" data-md-color-accent="orange">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -96,8 +98,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../assets/logo.png" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -127,7 +128,7 @@
     
     
     
-    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-orange" data-md-color-accent="orange"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
     
       <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
@@ -137,7 +138,7 @@
     
     
     
-    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-orange" data-md-color-accent="orange"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
     
       <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
@@ -234,8 +235,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../assets/logo.png" alt="logo">
 
     </a>
     Portunus
@@ -396,6 +396,60 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
     
     
     
@@ -410,10 +464,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
             
   
   
@@ -431,8 +485,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -485,6 +539,34 @@
     
   
     Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
   
 
     
@@ -705,10 +787,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#sentry-user-auth-token" class="md-nav__link">
+  <a href="#zernio-api-key-and-webhook-signing-secret" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sentry user auth token
+        Zernio API key and webhook signing secret
       
     </span>
   </a>
@@ -727,10 +809,65 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#multica-workspace-personal-access-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multica workspace personal access token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#posthog-project-token-and-personal-api-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostHog project token and personal API key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grafana-cloud-organization-api-key-access-policy-token" class="md-nav__link">
     <span class="md-ellipsis">
       
         Grafana Cloud organization API key / access policy token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neon-postgres-connection-string-role-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Neon Postgres connection string (role password)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mongodb-atlas-connection-uri-database-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB Atlas connection URI (database user)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#upstash-redis-rest-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstash Redis REST token
       
     </span>
   </a>
@@ -753,6 +890,17 @@
   
     <nav class="md-nav" aria-label="manual — positively confirmed absence of any programmatic rotation path for this credential type">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sentry-auth-tokens-user-organization-internal-integration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sentry auth tokens (user, organization, internal integration)
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#linear-personal-api-key" class="md-nav__link">
@@ -836,6 +984,28 @@
     <span class="md-ellipsis">
       
         Eventbrite personal token and OAuth app credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ticketmaster-consumer-key-and-consumer-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ticketmaster consumer key and consumer secret
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seatgeek-client-id-and-client-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SeatGeek client id and client secret
       
     </span>
   </a>
@@ -971,6 +1141,141 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
     
     
     
@@ -985,10 +1290,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
             
   
   
@@ -1006,8 +1311,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1068,6 +1373,1243 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" >
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1213,10 +2755,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#sentry-user-auth-token" class="md-nav__link">
+  <a href="#zernio-api-key-and-webhook-signing-secret" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sentry user auth token
+        Zernio API key and webhook signing secret
       
     </span>
   </a>
@@ -1235,10 +2777,65 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#multica-workspace-personal-access-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multica workspace personal access token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#posthog-project-token-and-personal-api-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostHog project token and personal API key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grafana-cloud-organization-api-key-access-policy-token" class="md-nav__link">
     <span class="md-ellipsis">
       
         Grafana Cloud organization API key / access policy token
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neon-postgres-connection-string-role-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Neon Postgres connection string (role password)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mongodb-atlas-connection-uri-database-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB Atlas connection URI (database user)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#upstash-redis-rest-token" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstash Redis REST token
       
     </span>
   </a>
@@ -1261,6 +2858,17 @@
   
     <nav class="md-nav" aria-label="manual — positively confirmed absence of any programmatic rotation path for this credential type">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sentry-auth-tokens-user-organization-internal-integration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sentry auth tokens (user, organization, internal integration)
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#linear-personal-api-key" class="md-nav__link">
@@ -1344,6 +2952,28 @@
     <span class="md-ellipsis">
       
         Eventbrite personal token and OAuth app credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ticketmaster-consumer-key-and-consumer-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ticketmaster consumer key and consumer secret
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seatgeek-client-id-and-client-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SeatGeek client id and client secret
       
     </span>
   </a>
@@ -1579,13 +3209,15 @@ gcloud<span class="w"> </span>services<span class="w"> </span>api-keys<span clas
 gcloud<span class="w"> </span>services<span class="w"> </span>api-keys<span class="w"> </span>delete<span class="w"> </span>&lt;OLD_KEY_UID&gt;
 <span class="c1"># REST: DELETE https://apikeys.googleapis.com/v2/projects/{project}/locations/global/keys/{keyId}</span>
 </code></pre></div>
-<p>Note: requires <code>apikeys.googleapis.com</code> enabled on the project and an identity with <code>apikeys.keys.create</code> + <code>apikeys.keys.delete</code> permissions.</p>
-<p>Note on Vertex AI keys (<code>flayr-vertex-ai-*-key</code>): if these are Cloud API keys (<code>AIza...</code>), this <code>auto</code> finding applies. If they are service account keys JSON, the SA key row above applies instead. The naming convention does not confirm which; a one-time inspection of the key format will resolve this.</p>
+<p>Note: requires <code>apikeys.googleapis.com</code> enabled on the project and an identity with <code>apikeys.keys.create</code>, <code>apikeys.keys.get</code>, <code>apikeys.keys.getKeyString</code>, <code>apikeys.keys.lookup</code>, <code>apikeys.keys.delete</code> and <code>serviceusage.operations.get</code> (all in <code>roles/serviceusage.apiKeysAdmin</code>).</p>
+<p><strong>Built (PANT-1136):</strong> <code>GoogleCloudAPIKeyRotationAdapter</code>, provider <code>google-api-key</code> (separate from <code>gcp</code>). It copies the old key's restrictions to the new one. See <a href="../rotation/#google-cloud-api-keys">rotation.md</a>.</p>
+<p>Note on Vertex AI keys (<code>flayr-vertex-ai-*-key</code>): the name does not say which credential type these are. Checked 2026-10-16 against flayr <code>development</code> (<code>1a28fa9</code>): no code or secrets script reads <code>flayr-vertex-ai-*-key</code>. Flayr authenticates to Vertex AI with the service-account JSON in <code>social-engine-{env}-google-service-account-json</code> (<code>GOOGLE_SERVICE_ACCOUNT_JSON</code>), and to the Gemini API with the <code>AIza...</code> key in <code>social-engine-{env}-google-generative-ai-key</code>. The stored values of <code>flayr-vertex-ai-*-key</code> were not inspected (that needs vault access). Instead the adapter checks the format at rotation time: tagged <code>google-api-key</code>, it rotates an <code>AIza...</code> value and refuses a service-account JSON value, which points to <code>gcp</code>. <code>portunus.rotation.classify_google_credential()</code> gives the same answer for a single value.</p>
 <hr />
 <h3 id="resend-api-key">Resend API key<a class="headerlink" href="#resend-api-key" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>event-api-prod-resend-api-key</code>, <code>orchestration-dev-resend-api-key</code>, <code>social-engine-prod-resend-api-key</code>, <code>venues-dev-resend-api-key</code>, <code>venues-prod-resend-api-key</code></p>
 <p><strong>Credential type</strong>: Resend personal API key (<code>re_...</code>), used for transactional email sending.</p>
 <p><strong>Source</strong>: https://resend.com/docs/api-reference/api-keys/create-api-key</p>
+<p><strong>Implemented</strong>: <code>ResendRotationAdapter</code> (PANT-1140). The API shape was re-checked against Resend's docs on 2026-10-16: create returns <code>{id, object, token}</code>, <code>permission</code> is <code>full_access</code> | <code>sending_access</code>. Verify uses a read-only <code>GET /api-keys</code> instead of sending a test email. See <a href="../rotation/#resend-api-keys">rotation.md</a>.</p>
 <p><strong>Concrete call sequence</strong>:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># 1. Create a new key</span>
 POST<span class="w"> </span>https://api.resend.com/api-keys
@@ -1612,71 +3244,259 @@ POST<span class="w"> </span>https://api.vercel.com/v3/user/tokens
 Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;admin-token&gt;
 Body:<span class="w"> </span><span class="o">{</span><span class="s2">"name"</span>:<span class="w"> </span><span class="s2">"replacement-deploy-token"</span><span class="o">}</span>
 
-<span class="c1"># 2. Store new token in ARCA</span>
+<span class="c1"># 2. Verify (read-only; must return the id from step 1)</span>
+GET<span class="w"> </span>https://api.vercel.com/v5/user/tokens/current
+Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;new-token&gt;
 
-<span class="c1"># 3. Verify</span>
+<span class="c1"># 3. Store new token in ARCA</span>
 
 <span class="c1"># 4. Delete old token</span>
 DELETE<span class="w"> </span>https://api.vercel.com/v3/user/tokens/<span class="o">{</span>tokenId<span class="o">}</span>
 Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;admin-token&gt;
 </code></pre></div>
 <hr />
-<h3 id="sentry-user-auth-token">Sentry user auth token<a class="headerlink" href="#sentry-user-auth-token" title="Permanent link">&para;</a></h3>
-<p><strong>Vault examples</strong>: <code>orchestration-dev-sentry-auth-token</code>, <code>monitoring-dev-sentry-org-token</code>, <code>shindig-prod-sentry-auth-token</code></p>
-<p><strong>Credential type</strong>: Sentry user auth token, generated at https://sentry.io/settings/account/api/auth-tokens/ — distinct from Sentry internal integration tokens.</p>
-<p><strong>Source</strong>: https://docs.sentry.io/api/auth/</p>
+<h3 id="zernio-api-key-and-webhook-signing-secret">Zernio API key and webhook signing secret<a class="headerlink" href="#zernio-api-key-and-webhook-signing-secret" title="Permanent link">&para;</a></h3>
+<p><strong>Vault examples</strong>: <code>social-engine-*-zernio-api-key</code>, <code>social-engine-*-zernio-webhook-secret</code></p>
+<p><strong>Credential type</strong>: Zernio (formerly Late, getlate.dev) API key (<code>sk_</code> + 64 hex; <code>zrk_</code> for a key with resource groups switched off), and the HMAC-SHA256 signing secret of one Zernio webhook.</p>
+<p><strong>Source</strong>: https://docs.zernio.com/api/openapi (v1.291.0, read 2026-10-18), https://docs.zernio.com/webhooks</p>
+<p><strong>Implemented</strong>: <code>ZernioRotationAdapter</code> and <code>portunus rotate zernio</code> (PANT-1146). An earlier pass of this matrix listed Zernio as <code>unknown</code> ("no rotation API found"). That was wrong: the OpenAPI spec has <code>/v1/api-keys</code> (list, create, delete), and <code>PUT /v1/webhooks/settings</code> takes a caller-chosen <code>secret</code>. Zernio never generates a webhook secret. <code>zrk_</code> keys can't manage keys. See <a href="../zernio-rotation/">zernio-rotation.md</a>.</p>
 <p><strong>Concrete call sequence</strong>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># 1. Create a replacement token (requires an existing token with `org:admin` scope)</span>
-POST<span class="w"> </span>https://sentry.io/api/0/api-tokens/
-Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;admin-token&gt;
+<div class="highlight"><pre><span></span><code><span class="c1"># API key</span>
+POST<span class="w">   </span>https://zernio.com/api/v1/api-keys<span class="w">        </span><span class="c1"># {name, scope, profileIds, permission, disabledResourceGroups}</span>
+<span class="w">                                                 </span><span class="c1"># 201 {apiKey: {id, key, ...}} -- the key is returned once</span>
+GET<span class="w">    </span>https://zernio.com/api/v1/profiles<span class="w">        </span><span class="c1"># verify with the NEW key: 200 (403 = valid, group off; 401 = invalid)</span>
+<span class="c1"># store, push to every env target, redeploy</span>
+DELETE<span class="w"> </span>https://zernio.com/api/v1/api-keys/<span class="o">{</span>old_id<span class="o">}</span>
 
-<span class="c1"># 2. Store new token in ARCA</span>
-
-<span class="c1"># 3. Verify</span>
-
-<span class="c1"># 4. Delete old token</span>
-DELETE<span class="w"> </span>https://sentry.io/api/0/api-tokens/<span class="o">{</span>tokenId<span class="o">}</span>/
-Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;admin-token&gt;
+<span class="c1"># Webhook signing secret</span>
+PUT<span class="w">    </span>https://zernio.com/api/v1/webhooks/settings<span class="w">   </span><span class="c1"># {webhookId, secret}</span>
+POST<span class="w">   </span>https://zernio.com/api/v1/webhooks/test<span class="w">       </span><span class="c1"># {webhookId}</span>
+GET<span class="w">    </span>https://zernio.com/api/v1/webhooks/logs?webhookId<span class="o">=</span>...<span class="w">   </span><span class="c1"># delivery status + receiver response</span>
+POST<span class="w">   </span>https://zernio.com/api/v1/webhooks/logs/redeliver<span class="w">       </span><span class="c1"># {webhookId, eventId}</span>
 </code></pre></div>
 <hr />
 <h3 id="youtrack-personal-permanent-token-jetbrains-hub">YouTrack personal permanent token (JetBrains Hub)<a class="headerlink" href="#youtrack-personal-permanent-token-jetbrains-hub" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>ffe-orchestration-dev-youtrack-api-key</code></p>
 <p><strong>Credential type</strong>: JetBrains Hub permanent personal token (<code>perm:...</code>), used to authenticate the YouTrack REST API.</p>
-<p><strong>Source</strong>: https://www.jetbrains.com/help/hub/rest-api-reference.html#operation/HubRestApi_getTokens</p>
-<p><strong>Concrete call sequence</strong>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># 1. Create a replacement token</span>
-POST<span class="w"> </span>&lt;hub-base-url&gt;/api/rest/users/me/tokens
+<p><strong>Source</strong>: https://www.jetbrains.com/help/hub/hub-rest-api-users-permanent-tokens-of-user-add-permanent-token-to-permanent-tokens-of-a-user.html</p>
+<p><strong>Adapter</strong>: <code>YouTrackRotationAdapter</code> (<code>provider=youtrack</code>). See <a href="../rotation/#youtrack-hub-permanent-tokens">rotation.md</a>.</p>
+<p><strong>Concrete call sequence</strong> (the resource is <code>permanenttokens</code> under a user id; <code>scope</code> is a list of Hub service objects):</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 0. Resolve the token owner's user id</span>
+GET<span class="w"> </span>&lt;hub-base-url&gt;/api/rest/users/me?fields<span class="o">=</span>id
 Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;existing-token&gt;
-Body:<span class="w"> </span><span class="o">{</span><span class="s2">"name"</span>:<span class="w"> </span><span class="s2">"replacement"</span>,<span class="w"> </span><span class="s2">"scope"</span>:<span class="w"> </span><span class="o">[</span>...<span class="o">]}</span>
 
-<span class="c1"># 2. Store new token in ARCA</span>
-
-<span class="c1"># 3. Verify</span>
-
-<span class="c1"># 4. Delete old token</span>
-DELETE<span class="w"> </span>&lt;hub-base-url&gt;/api/rest/users/me/tokens/<span class="o">{</span>tokenId<span class="o">}</span>
+<span class="c1"># 1. Create a replacement token (scope copied from the existing token)</span>
+POST<span class="w"> </span>&lt;hub-base-url&gt;/api/rest/users/<span class="o">{</span>userId<span class="o">}</span>/permanenttokens?fields<span class="o">=</span>id,token
 Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;existing-token&gt;
+Body:<span class="w"> </span><span class="o">{</span><span class="s2">"name"</span>:<span class="w"> </span><span class="s2">"replacement"</span>,<span class="w"> </span><span class="s2">"scope"</span>:<span class="w"> </span><span class="o">[{</span><span class="s2">"id"</span>:<span class="w"> </span><span class="s2">"&lt;service id&gt;"</span><span class="o">}]}</span>
+
+<span class="c1"># 2. Verify: GET users/me with the new token returns the same id</span>
+
+<span class="c1"># 3. Store new token in ARCA</span>
+
+<span class="c1"># 4. Delete old token (Hub has no disable)</span>
+DELETE<span class="w"> </span>&lt;hub-base-url&gt;/api/rest/users/<span class="o">{</span>userId<span class="o">}</span>/permanenttokens/<span class="o">{</span>tokenId<span class="o">}</span>
+Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;new-token&gt;
+</code></pre></div>
+<hr />
+<h3 id="multica-workspace-personal-access-token">Multica workspace personal access token<a class="headerlink" href="#multica-workspace-personal-access-token" title="Permanent link">&para;</a></h3>
+<p><strong>Vault examples</strong>: <code>dostal-tech-multica-pat-token</code></p>
+<p><strong>Credential type</strong>: Multica personal access token (<code>mul_...</code>), used by Hive planning dispatch. <strong>Not</strong> the per-run <code>mat_</code> agent token, which the server mints and expires on its own.</p>
+<p><strong>Source</strong>: https://multica.ai/docs/auth-tokens, and the open-source server (<code>multica-ai/multica</code>: <code>server/cmd/server/router.go</code>, <code>server/internal/handler/personal_access_token.go</code>), re-checked 2026-11-20 (PANT-1128).</p>
+<p><strong>Status</strong>: listed as <code>unknown</code> in the 2026-09-14 pass ("no public Multica API documentation for programmatic PAT management"). Multica has since published it, so this row moves to <code>auto</code>. Liveness is built (<code>multica</code> probe, <a href="../liveness/#multica">liveness.md</a>). The rotation adapter is <strong>not built yet</strong> (<code>stub</code> in <a href="../rotation/#multica-personal-access-tokens">rotation.md</a>). The <code>/api/tokens</code> routes need a human credential, and a <code>mul_</code> PAT is one, so the stored token can mint its own successor.</p>
+<p><strong>Concrete call sequence</strong> (<code>&lt;api&gt;</code> = <code>https://api.multica.ai</code> or the self-hosted API address):</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Create a replacement token (shown once)</span>
+POST<span class="w"> </span>&lt;api&gt;/api/tokens
+Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;current-pat&gt;
+Body:<span class="w"> </span><span class="o">{</span><span class="s2">"name"</span>:<span class="w"> </span><span class="s2">"portunus-hive-dispatch"</span>,<span class="w"> </span><span class="s2">"expires_in_days"</span>:<span class="w"> </span><span class="m">90</span><span class="o">}</span>
+<span class="c1"># -&gt; 201 {"id", "name", "token_prefix", "expires_at", ..., "token": "mul_..."}</span>
+
+<span class="c1"># 2. Verify</span>
+GET<span class="w"> </span>&lt;api&gt;/api/me
+Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;new-pat&gt;<span class="w">          </span><span class="c1"># 200; 401 = invalid</span>
+
+<span class="c1"># 3. Store new token in Portunus</span>
+
+<span class="c1"># 4. Revoke old token (idempotent 204)</span>
+DELETE<span class="w"> </span>&lt;api&gt;/api/tokens/<span class="o">{</span>old_id<span class="o">}</span><span class="w">         </span><span class="c1"># old_id: match token_prefix in GET /api/tokens</span>
+Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;new-pat&gt;
+</code></pre></div>
+<p><code>POST &lt;api&gt;/api/tokens/current/renew</code> extends the calling PAT in place to 90 days from now, but only once fewer than 7 days remain. Earlier it's a no-op. It's a cheaper alternative to steps 1-4 for a token that only needs to stay alive.</p>
+<hr />
+<h3 id="posthog-project-token-and-personal-api-key">PostHog project token and personal API key<a class="headerlink" href="#posthog-project-token-and-personal-api-key" title="Permanent link">&para;</a></h3>
+<p><strong>Vault examples</strong>: <code>mdostal-com-posthog-project-key</code>, <code>mercatus-liber-posthog-project-token</code>, <code>mdostal-personal-posthog-personal-key</code>, plus <code>*-posthog-api-key</code> / <code>*-posthog-server-key</code> / <code>*-posthog-key</code> in <code>ffe-cicd</code>. <code>*-posthog-host</code> and <code>*-posthog-tracking</code> are config.</p>
+<p><strong>Credential types</strong>: two, and they are not interchangeable.</p>
+<ul>
+<li><strong>Project token</strong> (<code>phc_...</code>, "project API key"): public and write-only. Apps embed it to send events and evaluate flags. The private API rejects it with 401.</li>
+<li><strong>Personal API key</strong> (<code>phx_...</code>): a developer's scoped key for the private API (the PostHog MCP server uses one, see <code>portunus profile ... posthog</code>).</li>
+</ul>
+<p>The stored value's prefix tells them apart. The reference name doesn't reliably say which one a <code>*-posthog-api-key</code> or <code>*-server-key</code> holds. (<code>phs_</code> project secret keys, used for local flag evaluation, are a third type; none were seen by name.)</p>
+<p><strong>Source</strong>: PostHog's open-source server (<code>PostHog/posthog</code>, <code>posthog/api/project.py</code> <code>reset_token</code>, <code>posthog/api/personal_api_key.py</code> <code>roll</code> and <code>PersonalApiKeySelfAccessPermission</code>), read 2026-11-20 (PANT-1130), plus live probes of PostHog Cloud with bogus keys and a public project token the same day.</p>
+<p><strong>Status</strong>:</p>
+<ul>
+<li><strong>Project token: <code>auto</code>-capable, hard cutover.</strong> <code>PATCH /api/projects/{project_id}/reset_token/</code> mints a new token. It needs a personal API key with <code>project:write</code> from a user who is an admin of the project. Read from the source; not run against a real project, because it breaks the old token straight away. There is no overlap window: every app embedding the old token stops sending events until it is redeployed with the new one. So rotating means reset, store, push to every env target and redeploy, in one go. No adapter is built.</li>
+<li><strong>Personal API key: manual.</strong> The 2026-09-14 row cited <code>/api/users/@me/personal_api_keys/</code>; that route doesn't exist (404). The real routes are <code>/api/personal_api_keys/</code> and <code>POST /api/personal_api_keys/{id}/roll/</code>. But a personal API key can only <em>retrieve itself</em> through them (<code>PersonalApiKeySelfAccessPermission</code>); <code>roll</code>, create and delete need a browser session. So a stored personal key cannot roll itself or any other key, and <code>mdostal-personal-posthog-personal-key</code> is <strong>not</strong> <code>auto</code>-capable today. Roll it in PostHog → Settings → Personal API keys and drop the new value into Portunus.</li>
+</ul>
+<p><strong>Liveness</strong> is built for both types (<code>posthog</code> probe, <a href="../liveness/#posthog">liveness.md</a>).</p>
+<p><strong>Project token call sequence</strong> (<code>&lt;host&gt;</code> = <code>https://us.posthog.com</code>, <code>https://eu.posthog.com</code> or self-hosted):</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Reset (destructive: the old token stops working now)</span>
+PATCH<span class="w"> </span>&lt;host&gt;/api/projects/<span class="o">{</span>project_id<span class="o">}</span>/reset_token/
+Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;personal-api-key<span class="w"> </span>with<span class="w"> </span>project:write,<span class="w"> </span>project<span class="w"> </span>admin&gt;
+<span class="c1"># -&gt; 200, project JSON including the new "api_token": "phc_..."</span>
+
+<span class="c1"># 2. Verify</span>
+POST<span class="w"> </span>&lt;host&gt;/flags/?v<span class="o">=</span><span class="m">2</span><span class="w">   </span><span class="o">{</span><span class="s2">"api_key"</span>:<span class="w"> </span><span class="s2">"&lt;new phc_&gt;"</span>,<span class="w"> </span><span class="s2">"distinct_id"</span>:<span class="w"> </span><span class="s2">"portunus-liveness"</span><span class="o">}</span><span class="w">   </span><span class="c1"># 200; 401 = invalid</span>
+
+<span class="c1"># 3. Store in Portunus, push to every env target, redeploy every app that embeds it</span>
 </code></pre></div>
 <hr />
 <h3 id="grafana-cloud-organization-api-key-access-policy-token">Grafana Cloud organization API key / access policy token<a class="headerlink" href="#grafana-cloud-organization-api-key-access-policy-token" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>monitoring-dev-grafana-cloud-api-token</code></p>
 <p><strong>Credential type</strong>: Grafana Cloud organization-level API key or access policy token, used to manage the Grafana Cloud org (create stacks, manage members, etc.). <strong>Not</strong> the same as a Grafana instance admin password or a stack-scoped data-source token (see <code>unknown</code> section).</p>
 <p><strong>Source</strong>: https://grafana.com/docs/grafana-cloud/account-management/authentication-and-permissions/grafana-cloud-access-policies/</p>
-<p><strong>Concrete call sequence</strong> (using Access Policies API, preferred over legacy API keys):</p>
+<p><strong>API reference</strong>: https://grafana.com/docs/grafana-cloud/developer-resources/api-reference/cloud-api/</p>
+<p><strong>Concrete call sequence</strong> (using Access Policies API, preferred over legacy API keys). Implemented by
+<code>GrafanaCloudRotationAdapter</code> (provider <code>grafana-cloud</code>), see <code>docs/rotation.md</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># 1. Create a replacement token under the same access policy</span>
-POST<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{</span>orgSlug<span class="o">}</span>/access-policies/<span class="o">{</span>policyId<span class="o">}</span>/tokens
+POST<span class="w"> </span>https://www.grafana.com/api/v1/tokens?region<span class="o">={</span>region<span class="o">}</span>
 Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;admin-token&gt;
-Body:<span class="w"> </span><span class="o">{</span><span class="s2">"name"</span>:<span class="w"> </span><span class="s2">"replacement"</span><span class="o">}</span>
+Body:<span class="w"> </span><span class="o">{</span><span class="s2">"accessPolicyId"</span>:<span class="w"> </span><span class="s2">"{policyId}"</span>,<span class="w"> </span><span class="s2">"name"</span>:<span class="w"> </span><span class="s2">"replacement"</span><span class="o">}</span>
 
-<span class="c1"># 2. Store new token in ARCA</span>
+<span class="c1"># 2. Verify (read-only, with the NEW token)</span>
+GET<span class="w"> </span>https://www.grafana.com/api/v1/accesspolicies/<span class="o">{</span>policyId<span class="o">}</span>?region<span class="o">={</span>region<span class="o">}</span>
 
-<span class="c1"># 3. Verify</span>
+<span class="c1"># 3. Store new token in ARCA</span>
 
 <span class="c1"># 4. Delete old token</span>
-DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{</span>orgSlug<span class="o">}</span>/access-policies/<span class="o">{</span>policyId<span class="o">}</span>/tokens/<span class="o">{</span>tokenId<span class="o">}</span>
+DELETE<span class="w"> </span>https://www.grafana.com/api/v1/tokens/<span class="o">{</span>tokenId<span class="o">}</span>?region<span class="o">={</span>region<span class="o">}</span>
 </code></pre></div>
 <hr />
+<h3 id="neon-postgres-connection-string-role-password">Neon Postgres connection string (role password)<a class="headerlink" href="#neon-postgres-connection-string-role-password" title="Permanent link">&para;</a></h3>
+<p><strong>Added</strong>: 2026-10-17 (PANT-1120). Neon was not in this vault when the matrix was first researched
+on 2026-09-14; it arrived with the <code>shop-mdostal-com</code> project.</p>
+<p><strong>Vault examples</strong>: <code>shop-mdostal-database-url</code>, <code>shop-mdostal-database-url-dev</code> (one per Neon
+branch, <code>shop-mdostal-com</code> project)</p>
+<p><strong>Credential type</strong>: A full <code>postgresql://role:password@ep-....neon.tech/db?sslmode=require</code> connection
+string. Only the role password rotates; it is per branch, so prod and dev rotate independently.</p>
+<p><strong>Source</strong>: https://api-docs.neon.tech/reference/resetprojectbranchrolepassword,
+https://api-docs.neon.tech/reference/getprojectoperation</p>
+<p><strong>Concrete call sequence</strong>:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Reset the role password (destructive: the old one stops working once</span>
+<span class="c1">#    the returned operations finish; open connections are dropped)</span>
+POST<span class="w"> </span>https://console.neon.tech/api/v2/projects/<span class="o">{</span>project_id<span class="o">}</span>/branches/<span class="o">{</span>branch_id<span class="o">}</span>/roles/<span class="o">{</span>role_name<span class="o">}</span>/reset_password
+Authorization:<span class="w"> </span>Bearer<span class="w"> </span>&lt;neon-api-key&gt;
+<span class="c1"># returns {role: {password, ...}, operations: [{id, status}, ...]}</span>
+
+<span class="c1"># 2. Store the connection string with the new password in ARCA</span>
+
+<span class="c1"># 3. Wait until every returned operation is "finished"</span>
+GET<span class="w"> </span>https://console.neon.tech/api/v2/projects/<span class="o">{</span>project_id<span class="o">}</span>/operations/<span class="o">{</span>operation_id<span class="o">}</span>
+
+<span class="c1"># 4. Verify: connect with the new string and run SELECT 1</span>
+</code></pre></div>
+<p>There is no old-credential retirement step: the reset itself retires the old password. Portunus's
+<code>NeonRotationAdapter</code> therefore requires <code>--retire-old</code> as an acknowledgement, the same posture as a
+GitHub OAuth App token reset.</p>
+<p><strong>Liveness</strong>: the <code>neon</code> liveness probe connects with each stored string and runs <code>SELECT 1</code>. A
+password changed server-side (the 2026-10-16 incident on <code>shop-mdostal-database-url-dev</code>) reads
+<code>dead</code> (SQLSTATE <code>28P01</code>).</p>
+<hr />
+<h3 id="mongodb-atlas-connection-uri-database-user">MongoDB Atlas connection URI (database user)<a class="headerlink" href="#mongodb-atlas-connection-uri-database-user" title="Permanent link">&para;</a></h3>
+<p><strong>Added</strong>: 2026-11-20 (PANT-1131, portunus#198). This was listed under <code>unknown</code> with the Admin API as a
+lead. It moved to <code>auto</code> after checking Atlas's published OpenAPI spec
+(https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2.json, 2026-11-20).</p>
+<p><strong>Vault examples</strong>: <code>mercatus-liber-mongodb-uri</code>, <code>mercatus-liber-mongodb-username</code>,
+<code>mercatus-liber-mongodb-password</code> (<code>mercatus-liber-commerce</code> project). The earlier <code>*-mongo-uri</code>
+pattern in this matrix did not match those names. <code>*-mongo-db-name</code> / <code>*-mongodb-db-name</code> are config,
+not credentials.</p>
+<p><strong>Credential type</strong>: A <code>mongodb+srv://user:password@&lt;cluster&gt;.mongodb.net/...</code> URI for an Atlas
+SCRAM database user, sometimes with the user and password also stored as separate references.</p>
+<p><strong>Source</strong>: https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2/group/endpoint-database-users,
+https://www.mongodb.com/docs/atlas/api/service-accounts-overview/</p>
+<p><strong>Concrete call sequence</strong> (<code>new-user</code>, the non-destructive default):</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 0. Admin auth: service account (recommended) -&gt; 1h Bearer token</span>
+POST<span class="w"> </span>https://cloud.mongodb.com/api/oauth/token<span class="w">      </span><span class="c1"># Basic client_id:client_secret, grant_type=client_credentials</span>
+<span class="c1">#    or a legacy programmatic API key with HTTP Digest auth.</span>
+<span class="c1">#    Required role: Project Database Access Admin (or Project Owner).</span>
+<span class="c1">#    Every call: Accept: application/vnd.atlas.2023-01-01+json</span>
+
+<span class="c1"># 1. Read the current user (roles, scopes)</span>
+GET<span class="w">  </span>/api/atlas/v2/groups/<span class="o">{</span>groupId<span class="o">}</span>/databaseUsers/<span class="o">{</span>authDb<span class="o">}</span>/<span class="o">{</span>username<span class="o">}</span>
+
+<span class="c1"># 2. Create a sibling user with the same roles/scopes and a new password  (201)</span>
+POST<span class="w"> </span>/api/atlas/v2/groups/<span class="o">{</span>groupId<span class="o">}</span>/databaseUsers
+
+<span class="c1"># 3. Wait for the cluster to apply it (new users can't log in while PENDING)</span>
+GET<span class="w">  </span>/api/atlas/v2/groups/<span class="o">{</span>groupId<span class="o">}</span>/clusters/<span class="o">{</span>clusterName<span class="o">}</span>/status<span class="w">   </span><span class="c1"># changeStatus == APPLIED</span>
+
+<span class="c1"># 4. Verify: connect with the new URI and run ping</span>
+<span class="c1"># 5. Store the new URI in the vault (and the companion username/password refs)</span>
+
+<span class="c1"># 6. Retire the old user (opt-in)  (204)</span>
+DELETE<span class="w"> </span>/api/atlas/v2/groups/<span class="o">{</span>groupId<span class="o">}</span>/databaseUsers/<span class="o">{</span>authDb<span class="o">}</span>/<span class="o">{</span>username<span class="o">}</span>
+</code></pre></div>
+<p>There is also an in-place path, <code>PATCH .../databaseUsers/{authDb}/{username}</code> with <code>{"password": ...}</code>.
+It is destructive, so <code>MongoDBAtlasRotationAdapter</code> only takes it with <code>atlas_rotation_mode=password</code> and
+<code>--retire-old</code>.</p>
+<p><strong>Not yet verified against this vault</strong> (needs operator access, since the agent run has no vault or
+Atlas credentials): that the <code>mercatus-liber</code> URI's host is <code>*.mongodb.net</code> (Atlas, not self-hosted),
+which Atlas project id it belongs to, and that a service account with Project Database Access Admin
+exists for it. If the host turns out to be self-hosted Mongo, that ref is <code>manual</code>.</p>
+<h3 id="upstash-redis-rest-token">Upstash Redis REST token<a class="headerlink" href="#upstash-redis-rest-token" title="Permanent link">&para;</a></h3>
+<p><strong>Researched</strong>: 2026-11-20 (PANT-1129). Moved here from <code>unknown</code>.</p>
+<p><strong>Vault examples</strong>: <code>*-upstash-redis-rest-token</code>. <code>*-upstash-redis-rest-url</code> is config and
+<code>orchestration-dev-upstash-email</code> is an account identifier. Both are tag inputs, not rotated.</p>
+<p><strong>Credential type</strong>: The <code>UPSTASH_REDIS_REST_TOKEN</code> of an Upstash Redis database (the <em>Standard</em>
+token), plus its <em>Read Only</em> token. Both are derived from the database's default-user password, so
+from Portunus's point of view the REST token and the Redis password are <strong>the same credential</strong>: one
+reset regenerates all three.</p>
+<p><strong>Source</strong>: https://upstash.com/docs/devops/developer-api/redis/reset_password,
+https://upstash.com/docs/devops/developer-api/redis/get_database,
+https://upstash.com/docs/devops/developer-api/authentication,
+https://upstash.com/docs/redis/features/restapi (Security and Authentication: "You can revoke both
+<em>Standard</em> and <em>Read Only</em> tokens by resetting password of your database").</p>
+<p><strong>Concrete call sequence</strong>:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 0. Check: the stored token is this database's current rest_token, and the API returns tokens</span>
+<span class="c1">#    at all (rest_token is omitted with credential protection on or a read-only API key)</span>
+GET<span class="w"> </span>https://api.upstash.com/v2/redis/database/<span class="o">{</span>id<span class="o">}</span><span class="w">        </span><span class="c1"># -u EMAIL:API_KEY</span>
+
+<span class="c1"># 1. Reset (destructive: old password, REST token and read-only token are revoked at once,</span>
+<span class="c1">#    the database restarts, and open TCP connections are closed)</span>
+POST<span class="w"> </span>https://api.upstash.com/v2/redis/reset-password/<span class="o">{</span>id<span class="o">}</span><span class="w"> </span><span class="c1"># -u EMAIL:API_KEY</span>
+<span class="c1"># returns the Database object with the new password, rest_token and read_only_rest_token</span>
+
+<span class="c1"># 2. Store the new rest_token (and read_only_rest_token if it is vaulted) in ARCA</span>
+
+<span class="c1"># 3. Verify: GET https://&lt;endpoint&gt;/ping  -H "Authorization: Bearer &lt;new rest_token&gt;"  -&gt; {"result":"PONG"}</span>
+</code></pre></div>
+<p>There's no old-credential retirement step: the reset itself retires the old tokens. Portunus's
+<code>UpstashRotationAdapter</code> therefore requires <code>--retire-old</code> as an acknowledgement, the same posture as
+Neon and a GitHub OAuth App token reset. ACL users' passwords and REST tokens are not changed by a
+reset.</p>
+<p><strong>Not verified against a live database yet.</strong> The adapter is built from Upstash's documented API
+and tested with a fake transport only. A reset can't be tried safely on a shared database: it revokes
+the token for every consumer and restarts the database. Before the first real use, run it once
+against a throwaway database.</p>
+<hr />
 <h2 id="manual-positively-confirmed-absence-of-any-programmatic-rotation-path-for-this-credential-type"><code>manual</code> — positively confirmed absence of any programmatic rotation path for this credential type<a class="headerlink" href="#manual-positively-confirmed-absence-of-any-programmatic-rotation-path-for-this-credential-type" title="Permanent link">&para;</a></h2>
+<hr />
+<h3 id="sentry-auth-tokens-user-organization-internal-integration">Sentry auth tokens (user, organization, internal integration)<a class="headerlink" href="#sentry-auth-tokens-user-organization-internal-integration" title="Permanent link">&para;</a></h3>
+<p><strong>Vault examples</strong>: <code>orchestration-dev-sentry-auth-token</code>, <code>monitoring-dev-sentry-org-token</code>, <code>shindig-prod-sentry-auth-token</code>, <code>ffe-cicd-sentry-admin-token</code></p>
+<p><strong>Credential type</strong>: any Sentry API token. Sentry has three families: <strong>user auth tokens</strong> (<code>sntryu_...</code>, Settings &gt; Account &gt; User Auth Tokens), <strong>organization auth tokens</strong> (<code>sntrys_...</code>, Settings &gt; Organization &gt; Auth Tokens, CI-only scopes), and <strong>internal integration tokens</strong> (Settings &gt; Custom Integrations). Tokens created before 2024 have no prefix (64 hex chars).</p>
+<p><strong>Source</strong>: Sentry's own server code, <code>getsentry/sentry</code> <code>master</code> (checked 2026-10-16):
+- <code>src/sentry/api/endpoints/api_tokens.py</code> and <code>api_token_details.py</code>: user auth tokens
+- <code>src/sentry/api/endpoints/organization_auth_tokens.py</code> and <code>organization_auth_token_details.py</code>: org auth tokens
+- <code>src/sentry/sentry_apps/api/endpoints/sentry_internal_app_tokens.py</code> and <code>sentry_internal_app_token_details.py</code>: internal integration tokens</p>
+<p>Every one of these endpoints sets <code>authentication_classes = (SessionNoAuthTokenAuthentication,)</code>, which returns unauthenticated for any request that carries an <code>Authorization</code> header (Bearer, Basic or otherwise), and marks every method <code>ApiPublishStatus.PRIVATE</code>. The user-token endpoint has been session-only since 2023-07-31 (getsentry/sentry#53850); before that it used plain <code>SessionAuthentication</code>, so it never accepted token auth. Since 2026-03-17 these endpoints also refuse impersonated sessions (#110654).</p>
+<p><strong>Correction (PANT-1139)</strong>: this section used to list Sentry user auth tokens as <code>auto</code>, with <code>POST /api/0/api-tokens/</code> authenticated by an <code>org:admin</code> bearer token. That call is rejected whatever the token's scopes are. No admin token can mint or revoke another Sentry token, so no unattended create, verify, retire cycle exists. Scripting a browser session (cookie + CSRF + SSO/2FA) against a private API is not a rotation path Portunus will build.</p>
+<p><strong>Which token is which</strong>: the names don't settle the type, but it doesn't change the result. All three families are manual. <code>*-sentry-org-token</code> is probably an org auth token. <code>*-sentry-auth-token</code> and <code>ffe-cicd-sentry-admin-token</code> could be either a user or an org token. <code>ffe-cicd-sentry-admin-token</code> (<code>state: requested</code>) was presumably meant to be the admin credential for the old <code>auto</code> flow, and since that flow doesn't exist it has no rotation role. A one-time prefix check (<code>sntryu_</code> vs <code>sntrys_</code>) tells you the type if it matters for scope review.</p>
+<p><strong>Human re-issue</strong>:</p>
+<div class="highlight"><pre><span></span><code>1. Create the replacement token in the Sentry UI (same page the old one lives on), same scopes.
+2. Store it in ARCA under the same reference.
+3. Verify with a cheap read the token's scopes allow (e.g. `GET https://sentry.io/api/0/organizations/` for a user token with `org:read`).
+4. Revoke the old token from the same UI page.
+</code></pre></div>
+<p><code>portunus rotation run</code> on a <code>sentry</code> reference prints these instructions (<code>SentryRotationAdapter</code>, capability <code>manual</code>).</p>
 <hr />
 <h3 id="linear-personal-api-key">Linear personal API key<a class="headerlink" href="#linear-personal-api-key" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>event-api-dev-linear-api-key</code>, <code>event-api-prod-linear-api-key</code>, <code>orchestration-dev-linear-api-key</code></p>
@@ -1684,18 +3504,21 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <p><strong>Source</strong>: https://developers.linear.app/docs/graphql/working-with-the-graphql-api#personal-api-keys</p>
 <p>Linear personal API keys are created and managed exclusively through the account settings UI. Linear's GraphQL API and OAuth 2.0 endpoint coverage is limited to <strong>OAuth application tokens</strong> (used when a third-party integration authenticates on behalf of a user). No Linear API endpoint exists for issuing or revoking personal API keys.</p>
 <p><strong>Why the distinction matters</strong>: Linear does document OAuth token management (access tokens, refresh tokens) for registered OAuth applications. Reading that documentation and applying its capabilities to personal API keys would be incorrect. The secrets in <code>ffe-cicd</code> (<code>*-linear-api-key</code>) are personal API keys, not OAuth app tokens.</p>
+<p><strong>Portunus status (PANT-1133)</strong>: rotation is <code>manual</code> for good. Liveness is covered by the <code>linear</code> probe (<code>{ viewer { id } }</code>, 401 = dead); see <a href="../liveness/#linear">liveness.md</a>.</p>
 <hr />
 <h3 id="anthropic-llm-api-key">Anthropic LLM API key<a class="headerlink" href="#anthropic-llm-api-key" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>orchestration-dev-anthropic-api-key</code>, <code>social-engine-dev-anthropic-api-key</code>, <code>social-engine-prod-anthropic-api-key</code>, <code>game-library-dev-anthropic-api-key</code></p>
 <p><strong>Credential type</strong>: Anthropic API key (<code>sk-ant-...</code>) for calling the Claude LLM API — distinct from a Claude Code OAuth setup-token (see next row).</p>
 <p><strong>Source</strong>: https://docs.anthropic.com/en/docs/getting-started/installation</p>
 <p>No Anthropic REST API or SDK endpoint exists for creating, listing, or deleting API keys programmatically. Keys are managed exclusively through the Anthropic Console at https://console.anthropic.com/settings/keys.</p>
+<p><strong>Liveness</strong> (PANT-1132): <code>anthropic</code> probe, <code>GET https://api.anthropic.com/v1/models?limit=1</code> with <code>x-api-key</code>. Free (no tokens billed); 401 is dead. See <a href="../liveness/#anthropic">liveness.md</a>.</p>
 <hr />
 <h3 id="anthropic-claude-code-oauth-setup-token">Anthropic Claude Code OAuth setup-token<a class="headerlink" href="#anthropic-claude-code-oauth-setup-token" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>claude-code-oauth</code>, <code>claude-code-oauth-ffevents-hive</code> (Pantheon local vault)</p>
 <p><strong>Credential type</strong>: Long-lived Claude Code application OAuth setup-token (~1yr); distinct from a standard Anthropic LLM API key. Used for Claude Code CLI authentication, not for direct LLM API calls.</p>
 <p><strong>Source</strong>: https://docs.anthropic.com/en/docs/claude-code/setup</p>
 <p>This token is obtained by running the <code>claude</code> CLI's own OAuth device-code flow. It is not a standard OAuth refresh token bundle (which the <code>OAuthBackend</code> can auto-refresh); it is the OAuth setup-token itself. Re-issue requires re-running the <code>claude</code> CLI authentication flow. No documented API endpoint for silent renewal outside that flow.</p>
+<p><strong>Liveness</strong> (PANT-1132): not probed over the API. The <code>anthropic</code> check reads the reference's <code>expires_at</code> tag and goes <code>unknown</code> 30 days before it, <code>dead</code> after it. See <a href="../liveness/#anthropic">liveness.md</a>.</p>
 <hr />
 <h3 id="github-personal-access-token-gh-cli-oauth-token">GitHub personal access token / gh CLI OAuth token<a class="headerlink" href="#github-personal-access-token-gh-cli-oauth-token" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>github-pat-dostal</code> (Pantheon vault), <code>orchestration-dev-gh-token</code> (ffe-cicd)</p>
@@ -1703,13 +3526,16 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <p><strong>Source</strong>: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens</p>
 <p>Classic GitHub PATs cannot be created via the REST API — creation requires browser-based authentication through GitHub's UI. Fine-grained PATs can be revoked via API but not created via API. The <code>gho_...</code> OAuth token produced by <code>gh auth login</code> requires re-running the device-code consent flow to replace. No silent, programmatic re-issue path exists for either type.</p>
 <p>Note: GitHub App installation tokens rotate automatically (1-hour TTL) and are not in scope here — none of the stored names indicate an installation token.</p>
+<p><strong>Update 2026-10-16 (PANT-1141):</strong> an OAuth App token issued by an OAuth App <em>the operator owns</em> can be reset via <code>PATCH /applications/{client_id}/token</code>. <code>GitHubRotationAdapter</code> now does this. A <code>gh auth login</code> token (like <code>github-pat-dostal</code>) is issued by GitHub CLI's own OAuth App, so it is still manual. See the per-subtype breakdown in <a href="../rotation/#github-per-credential-subtype">rotation.md</a>.</p>
 <hr />
 <h3 id="stripe-standard-api-key-secret-and-publishable">Stripe standard API key (secret and publishable)<a class="headerlink" href="#stripe-standard-api-key-secret-and-publishable" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>stripe-dev-secret-key</code>, <code>stripe-prod-secret-key</code>, <code>stripe-dev-publishable-key</code>, <code>stripe-prod-publishable-key</code>, <code>game-library-dev-stripe-secret-key</code>, <code>venues-dev-secret-stripe-api-key</code>, <code>venues-dev-next-public-stripe-api-key</code>, <code>game-library-dev-react-app-stripe-publishable-key</code></p>
 <p><strong>Credential type</strong>: Stripe standard secret API key (<code>sk_live_...</code> / <code>sk_test_...</code>) and publishable key (<code>pk_live_...</code>). Based on naming convention; stored as standard keys.</p>
 <p><strong>Source</strong>: https://stripe.com/docs/keys#rolling-keys</p>
-<p>Stripe's Dashboard provides a "Roll API key" action for standard keys. No Stripe REST API endpoint exists for creating new standard API keys or rolling existing ones programmatically.</p>
-<p><strong>Stripe restricted keys</strong> (<code>rk_...</code>) are a different credential type with a documented API for creation and deletion (<code>POST /v1/restricted_keys</code>, <code>DELETE /v1/restricted_keys/{id}</code>). None of the stored keys appear to be restricted keys based on naming convention. If any are confirmed to be restricted keys, the finding for that credential changes to <code>auto</code>.</p>
+<p>Stripe's Dashboard provides a "Roll API key" action for standard keys. At the time of this survey, no Stripe REST API endpoint exists for creating new standard API keys or rolling existing ones programmatically.</p>
+<p><strong>Update (PANT-1409, 2026-11):</strong> Stripe's v2 IAM API (public preview, <code>Stripe-Version: 2026-11-18.preview</code>) adds <code>POST /v2/iam/api_keys/{id}/rotate</code> and <code>/expire</code> for secret and publishable keys. Portunus's <code>StripeRotationAdapter</code> uses it, so the capability is now <strong>auto</strong>. Caveat: Stripe documents the API for Stripe Apps with <code>api_key_write</code>; whether a merchant's own secret key may call it is unconfirmed. See <a href="../rotation/#stripe-api-keys">rotation.md § Stripe API keys</a>.</p>
+<p><strong>Correction 2026-11-20 (PANT-1134):</strong> an earlier version of this entry said restricted keys (<code>rk_...</code>) had a documented creation/deletion API (<code>POST /v1/restricted_keys</code>, <code>DELETE /v1/restricted_keys/{id}</code>) and would rotate through it. That's wrong. The Stripe API reference has no such resource (<code>https://docs.stripe.com/api/restricted_keys</code> returns 404). A restricted key is a <code>secret_key</code> to the v2 IAM API, so it rotates through the same <code>POST /v2/iam/api_keys/{id}/rotate</code> call as a standard secret key (with the preview caveat above), or in the Dashboard (<a href="https://docs.stripe.com/keys#rolling-keys">API keys</a>, <a href="https://docs.stripe.com/keys/restricted-api-keys">Restricted API keys</a>). There's no separate restricted-key adapter.</p>
+<p><strong>Liveness</strong> is separate and real: the <code>stripe</code> probe (<code>GET /v1/balance</code>) checks <code>sk_</code>/<code>rk_</code> keys and names the key type from the prefix (for example <code>live restricted key</code>), without logging anything after the prefix. Running <code>portunus liveness check &lt;ref&gt;</code> on each Stripe reference is how to confirm which stored keys are standard and which are restricted.</p>
 <hr />
 <h3 id="slack-incoming-webhook-url">Slack incoming webhook URL<a class="headerlink" href="#slack-incoming-webhook-url" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>event-api-dev-slack-webhook-url</code>, <code>event-api-prod-slack-webhook-url</code>, <code>orchestration-dev-slack-app-token</code>, <code>monitoring-dev-slack-webhook-url</code></p>
@@ -1722,36 +3548,54 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <p><strong>Credential type</strong>: Meetup personal API key (legacy) and OAuth 2.0 application client credentials (client_id + client_secret). Both types stored.</p>
 <p><strong>Source</strong>: https://www.meetup.com/api/</p>
 <p>Personal API keys are managed in Meetup account settings. OAuth application client credentials are issued and managed through the Meetup developer settings UI. No Meetup API endpoint for programmatic management of OAuth app registrations (client_id/secret) or personal API keys.</p>
+<p><strong>Update 2026-10-17 (PANT-1126)</strong>: Meetup retired API-key authentication on 2019-08-15; OAuth 2.0 is the only auth method, and creating OAuth consumers needs an active Meetup Pro subscription (https://help.meetup.com/hc/en-us/articles/41467209211917). The v3 REST endpoints that accepted <code>?key=</code> now return 404. A stored <code>*-meetup-key</code> therefore cannot authenticate anything. Confirm <code>event-api</code> no longer reads it, then drop it rather than re-issuing it. Re-issue runbook: <a href="../rotation/#meetup-oauth-client-and-retired-api-key">rotation.md, Meetup</a>.</p>
 <hr />
 <h3 id="eventbrite-personal-token-and-oauth-app-credentials">Eventbrite personal token and OAuth app credentials<a class="headerlink" href="#eventbrite-personal-token-and-oauth-app-credentials" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>event-api-dev-eventbrite-api-key</code>, <code>event-api-prod-eventbrite-api-key</code>, <code>event-api-dev-eventbrite-private-token</code>, <code>event-api-prod-eventbrite-private-token</code>, <code>event-api-*-eventbrite-oauth-client-id</code>, <code>event-api-*-eventbrite-oauth-client-secret</code></p>
 <p><strong>Credential type</strong>: Eventbrite personal OAuth token (<code>private_token</code>) / API key AND OAuth application client credentials (client_id + client_secret). Multiple credential types stored under this provider.</p>
 <p><strong>Source</strong>: https://www.eventbrite.com/platform/docs/authentication</p>
 <p>Eventbrite's personal API tokens (including <code>private_token</code>) and OAuth app credentials are managed exclusively through the Eventbrite developer portal. No Eventbrite API endpoint for programmatic issuance or rotation of personal tokens or OAuth app client credentials.</p>
+<p>Re-issue runbook: <a href="../rotation/#eventbrite-private-token-and-oauth-app-credentials">rotation.md, Eventbrite</a>.</p>
+<hr />
+<h3 id="ticketmaster-consumer-key-and-consumer-secret">Ticketmaster consumer key and consumer secret<a class="headerlink" href="#ticketmaster-consumer-key-and-consumer-secret" title="Permanent link">&para;</a></h3>
+<p><strong>Vault examples</strong>: <code>event-api-*-ticketmaster-consumer-key</code>, <code>event-api-*-ticketmaster-consumer-secret</code> (<code>*-ticketmaster-callback-url</code> is config)</p>
+<p><strong>Credential type</strong>: Ticketmaster Developer app credentials. The consumer key is the <code>apikey</code> query parameter on the Discovery API. The consumer secret is issued with it.</p>
+<p><strong>Source</strong>: https://developer.ticketmaster.com/products-and-docs/apis/getting-started/</p>
+<p><strong>Researched 2026-10-17 (PANT-1126)</strong>: keys are issued per app on the developer portal (developer-account.ticketmaster.com &gt; <em>My Apps</em>). Ticketmaster's developer docs document no endpoint to create, regenerate or revoke an app's keys. The API gateway is Apigee (an invalid key gets <code>401 {"fault":{"faultstring":"Invalid ApiKey","detail":{"errorcode":"oauth.v2.InvalidApiKey"}}}</code>, observed 2026-10-17). Apigee's key-pair APIs (<code>organizations.developers.apps.keys</code>) are management-plane APIs for the Apigee org owner, which is Ticketmaster, so app developers can't call them. Classified <code>manual</code>: this is a documented absence, not a provider statement that rotation is impossible. Reclassify if Ticketmaster publishes a developer key API. Runbook: <a href="../rotation/#ticketmaster-consumer-key-and-secret">rotation.md, Ticketmaster</a>.</p>
+<hr />
+<h3 id="seatgeek-client-id-and-client-secret">SeatGeek client id and client secret<a class="headerlink" href="#seatgeek-client-id-and-client-secret" title="Permanent link">&para;</a></h3>
+<p><strong>Vault examples</strong>: <code>event-api-*-seatgeek-client-id</code>, <code>event-api-*-seatgeek-client-secret</code></p>
+<p><strong>Credential type</strong>: SeatGeek Platform API client credentials. <code>client_id</code> is sent as a query parameter (or the HTTP Basic username). <code>client_secret</code> is optional on public reads.</p>
+<p><strong>Source</strong>: https://developer.seatgeek.com/ (the API's own error points to the management page: <code>403 "Client is required - visit https://seatgeek.com/account/develop"</code>, observed 2026-10-17)</p>
+<p><strong>Researched 2026-10-17 (PANT-1126)</strong>: clients are created and managed on the SeatGeek account's <em>Develop</em> page (seatgeek.com/account/develop). The Platform API (<code>api.seatgeek.com/2</code>) has read endpoints only (events, performers, venues, taxonomies, recommendations), with no client-management endpoint. An invalid <code>client_id</code> gets <code>403 "Invalid client credentials"</code> (code 40302). Classified <code>manual</code>. <strong>Not verified</strong> (needs a logged-in account): whether the Develop page can regenerate a secret in place or only create a new client. Runbook: <a href="../rotation/#seatgeek-client-credentials">rotation.md, SeatGeek</a>.</p>
 <hr />
 <h3 id="apple-push-notification-service-apns-auth-key">Apple Push Notification Service (APNS) auth key<a class="headerlink" href="#apple-push-notification-service-apns-auth-key" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>apns-authkey-B9FVCQ4GB4</code>, <code>apns-authkey-U22RLFH997</code>, <code>apns-authkey-unknown-jan9</code>, <code>shindig-apns-authkey-p8</code></p>
 <p><strong>Credential type</strong>: APNS token-based auth key (<code>.p8</code> file, 10-character key ID), issued through Apple Developer Portal.</p>
 <p><strong>Source</strong>: https://developer.apple.com/documentation/usernotifications/setting_up_a_remote_notification_server/establishing_a_token-based_connection_to_apns</p>
 <p>Apple provides no public API for programmatic issuance or revocation of APNS auth keys. All management is through the Apple Developer Portal (Certificates, Identifiers &amp; Profiles).</p>
+<p>Runbook: <a href="../mobile-credentials-runbook/#apns-auth-key-p8">mobile-credentials-runbook.md</a>. Liveness: the <code>apns</code> probe (<a href="../liveness/#apns-auth-keys">liveness.md</a>) sends a JWT signed with the key to an undeliverable device token (PANT-1127).</p>
 <hr />
 <h3 id="apple-app-store-connect-api-key">Apple App Store Connect API key<a class="headerlink" href="#apple-app-store-connect-api-key" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>orchestration-prod-apple-asc-api-key-p8</code>, <code>shindig-prod-asc-key-base64</code>, <code>shindig-prod-asc-key-id</code>, <code>shindig-prod-asc-issuer-id</code></p>
 <p><strong>Credential type</strong>: App Store Connect API key (private key in <code>.p8</code> format, with associated key ID and issuer ID), issued through App Store Connect.</p>
 <p><strong>Source</strong>: https://developer.apple.com/documentation/appstoreconnectapi/creating_api_keys_for_app_store_connect_api</p>
 <p>App Store Connect API keys are issued through the App Store Connect web UI. The App Store Connect API authenticates using these keys but provides no endpoint for issuing or revoking them.</p>
+<p>Runbook: <a href="../mobile-credentials-runbook/#app-store-connect-api-key">mobile-credentials-runbook.md</a>.</p>
 <hr />
 <h3 id="apple-code-signing-certificate">Apple code-signing certificate<a class="headerlink" href="#apple-code-signing-certificate" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>apple-developer-cert-cer</code>, <code>shindig-ios-cert-43F7V53843-cer</code>, <code>shindig-ios-cert-43F7V53843-p12</code>, <code>shindig-ios-cert-9JYA8DSMY6-cer</code>, <code>shindig-ios-cert-9JYA8DSMY6-p12</code>, <code>shindig-distribution-cert</code>, <code>shindig-appstore-profile</code></p>
 <p><strong>Credential type</strong>: Apple developer and distribution code-signing certificate (X.509, <code>.cer</code> / <code>.p12</code>).</p>
 <p><strong>Source</strong>: https://developer.apple.com/support/certificates/</p>
 <p>Code-signing certificates are issued by Apple's Certificate Authority through the Developer Portal or Xcode. No public API for programmatic issuance or revocation.</p>
+<p>Runbook: <a href="../mobile-credentials-runbook/#apple-code-signing-certificate-and-provisioning-profile">mobile-credentials-runbook.md</a>.</p>
 <hr />
 <h3 id="android-signing-keystore">Android signing keystore<a class="headerlink" href="#android-signing-keystore" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>shindig-android-keystore-base64</code>, <code>shindig-android-keystore-password</code>, <code>shindig-dev-keystore-base64</code>, <code>shindig-dev-keystore-password</code></p>
 <p><strong>Credential type</strong>: Android Java Keystore file (<code>.jks</code> / <code>.keystore</code>) containing the signing private key, plus associated passwords.</p>
 <p><strong>Source</strong>: https://developer.android.com/studio/publish/app-signing</p>
 <p>Android app signing keystores are locally generated artifacts, not issued by a third-party service. Rotation requires generating a new keystore and updating the Google Play Developer account's upload-key registration — a process that requires explicit Google Play support action once an app is live. No programmatic rotation path.</p>
+<p>Runbook: <a href="../mobile-credentials-runbook/#android-signing-keystore">mobile-credentials-runbook.md</a>.</p>
 <hr />
 <h3 id="grafana-self-hosted-admin-password">Grafana self-hosted admin password<a class="headerlink" href="#grafana-self-hosted-admin-password" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>monitoring-dev-grafana-admin-password</code>, <code>monitoring-dev-grafana-root-url</code></p>
@@ -1764,6 +3608,7 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <p><strong>Credential type</strong>: Self-hosted n8n instance configuration values — an AES encryption key protecting stored workflow credentials, and HTTP basic-auth credentials for accessing the n8n UI.</p>
 <p><strong>Source</strong>: https://docs.n8n.io/hosting/configuration/environment-variables/security/</p>
 <p>These are startup configuration values, not provider-issued tokens. Rotating the encryption key requires decrypting all stored n8n credentials with the old key and re-encrypting with the new one before restart. No automated rotation path.</p>
+<p>Step-by-step procedure, and why basic auth is inert on n8n 1.0+: <a href="../n8n-rotation-runbook/">n8n rotation runbook</a>.</p>
 <hr />
 <h3 id="jwt-secret-symmetric-signing-key">JWT secret / symmetric signing key<a class="headerlink" href="#jwt-secret-symmetric-signing-key" title="Permanent link">&para;</a></h3>
 <p><strong>Vault examples</strong>: <code>event-api-dev-jwt-secret</code>, <code>event-api-prod-jwt-secret</code>, <code>social-engine-dev-cron-secret</code>, <code>social-engine-dev-oauth-token-encryption-key</code>, <code>social-engine-prod-oauth-token-encryption-key</code>, <code>social-engine-dev-byok-master-key</code></p>
@@ -1772,6 +3617,7 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <hr />
 <h2 id="unknown-rotation-story-not-yet-established-from-providers-own-docs"><code>unknown</code> — rotation story not yet established from provider's own docs<a class="headerlink" href="#unknown-rotation-story-not-yet-established-from-providers-own-docs" title="Permanent link">&para;</a></h2>
 <p><code>unknown</code> is the honest default; it does not mean <code>manual</code>. Each row below lists what would be needed to resolve the finding.</p>
+<p>Rotation is still <code>unknown</code> for these rows, but Browserbase, Firecrawl, Healthchecks.io (API key), Pexels, Pixabay, SerpAPI, Shippo, Tremendous and Vercel AI now have liveness probes (PANT-1125, GH #204), so a dead stored key shows up in <code>portunus liveness status --failing</code> instead of sitting undetected. See <a href="../liveness/#registered-providers">liveness.md</a>, which also explains why the other long-tail rows have no probe yet.</p>
 <table>
 <thead>
 <tr>
@@ -1786,7 +3632,7 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <td>Autumn</td>
 <td>App secret key / webhook secret</td>
 <td><code>autumn-sandbox-flayr-secret-key</code>, <code>*-autumn-secret-key</code>, <code>*-autumn-webhook-secret</code></td>
-<td>Autumn (useautumn.com) subscription billing; no rotation API found in public docs at research time</td>
+<td>Autumn (useautumn.com) subscription billing. No API rotates an organization's secret key: the <code>keys</code> API only handles per-customer <code>am_jwt_</code> tokens (checked 2026-11-23, PANT-1150). Regenerate in the dashboard. The secret key has a liveness probe (<code>autumn</code>, see <a href="../liveness/#autumn">liveness.md</a>)</td>
 </tr>
 <tr>
 <td>Browserbase</td>
@@ -1798,7 +3644,7 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <td>Clerk</td>
 <td>Backend secret key / webhook secret</td>
 <td><code>*-clerk-secret-key</code>, <code>*-clerk-webhook-secret</code>, <code>*-clerk-publishable-key</code></td>
-<td>Clerk Dashboard has a "Rotate API key" UI; whether there is a REST API path for rotation was not confirmed from docs</td>
+<td>Clerk Dashboard has a "Rotate API key" UI. The Backend API has no instance-key rotate endpoint. The private-beta Platform API has <code>POST /v1/platform/applications/{id}/rotate_secret_keys</code> (needs a Platform API token; checked 2026-10-18, PANT-1148). The secret key has a liveness probe (<code>clerk</code>, see <a href="../liveness/#clerk">liveness.md</a>)</td>
 </tr>
 <tr>
 <td>Convex</td>
@@ -1837,18 +3683,6 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <td>Healthchecks.io REST API (https://healthchecks.io/docs/api/) covers check management; API key rotation specifics not confirmed</td>
 </tr>
 <tr>
-<td>MongoDB Atlas</td>
-<td>Connection URI (contains DB user credentials)</td>
-<td><code>*-mongo-uri</code>, <code>*-mongo-db-name</code></td>
-<td>MongoDB Atlas Admin API supports programmatic DB user creation/password change (<code>POST /api/atlas/v2/groups/{groupId}/databaseUsers</code>), which would allow updating the credentials in the URI. End-to-end rotation confirmed possible in principle; Atlas API management credential setup not verified against this specific vault. <code>*-mongo-db-name</code> is a config value, not a credential.</td>
-</tr>
-<tr>
-<td>Multica</td>
-<td>Workspace personal access token</td>
-<td><code>dostal-tech-multica-pat-token</code></td>
-<td>No public Multica API documentation for programmatic PAT management confirmed at research time</td>
-</tr>
-<tr>
 <td>Pexels</td>
 <td>API key</td>
 <td><code>social-engine-dev-pexels-api-key</code>, <code>social-engine-prod-pexels-api-key</code></td>
@@ -1861,22 +3695,10 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <td>Stock image API; key management via developer portal; rotation API not confirmed</td>
 </tr>
 <tr>
-<td>PostHog</td>
-<td>Project API key / server API key</td>
-<td><code>*-posthog-api-key</code>, <code>*-posthog-server-key</code>, <code>*-posthog-key</code>, <code>*-posthog-host</code>, <code>*-posthog-tracking</code></td>
-<td>PostHog personal API keys (for personal developer access) ARE manageable via API (<code>/api/users/@me/personal_api_keys/</code>). The keys stored here appear to be project API keys (used by applications), which have a different management path. <code>*-posthog-tracking</code> and <code>*-posthog-host</code> are config values, not credentials. Project API key rotation not confirmed via API.</td>
-</tr>
-<tr>
 <td>Qdrant Cloud</td>
 <td>Cloud API key</td>
 <td><code>qdrant-cloud-api-key</code>, <code>qdrant-cloud-url</code></td>
 <td>Qdrant Cloud management API exists; API key rotation specifics not confirmed; <code>qdrant-cloud-url</code> is a config value.</td>
-</tr>
-<tr>
-<td>SeatGeek</td>
-<td>OAuth app client credentials</td>
-<td><code>*-seatgeek-client-id</code>, <code>*-seatgeek-client-secret</code></td>
-<td>Ticketing API; OAuth app credential management path not confirmed</td>
 </tr>
 <tr>
 <td>SerpAPI</td>
@@ -1897,34 +3719,22 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <td>Slack app-level credentials issued per app registration; rotation requires Slack app reconfiguration; programmatic path not confirmed. <code>monitoring-dev-slack-app-id</code> is a config value, not a credential.</td>
 </tr>
 <tr>
-<td>Ticketmaster</td>
-<td>Consumer key / consumer secret</td>
-<td><code>*-ticketmaster-consumer-key</code>, <code>*-ticketmaster-consumer-secret</code>, <code>*-ticketmaster-callback-url</code></td>
-<td>Ticketmaster API developer credentials; rotation path not confirmed; <code>*-callback-url</code> is a config value.</td>
-</tr>
-<tr>
 <td>Tremendous</td>
 <td>API key / webhook secret</td>
 <td><code>flayr-tremendous-api-key</code>, <code>social-engine-prod-tremendous-webhook-secret</code></td>
 <td>Rewards platform; key management via dashboard; rotation API not confirmed</td>
 </tr>
 <tr>
-<td>Upstash</td>
-<td>Redis REST token / API key</td>
-<td><code>*-upstash-redis-rest-token</code>, <code>*-upstash-redis-rest-url</code>, <code>*-upstash-api-key</code>, <code>orchestration-dev-upstash-email</code></td>
-<td>Upstash management API (<code>/v2/redis</code>) exists with a <code>reset-password</code> endpoint; whether that covers the REST access token specifically is not confirmed. <code>*-upstash-redis-rest-url</code> is a config value. <code>orchestration-dev-upstash-email</code> is an account identifier, not a credential.</td>
+<td>Upstash (Developer API key)</td>
+<td>Management API key</td>
+<td><code>*-upstash-api-key</code></td>
+<td>The Developer API key itself (basic-auth password, paired with the account email in <code>orchestration-dev-upstash-email</code>). Keys are created in the Console; the Developer API docs index lists no API-key management endpoint (checked 2026-11-20). The Redis REST token is now <code>auto</code>, see <a href="#upstash-redis-rest-token">Upstash Redis REST token</a> above.</td>
 </tr>
 <tr>
 <td>Vercel AI</td>
 <td>API key</td>
 <td><code>game-library-dev-vercel-ai-api-key</code></td>
 <td>Vercel AI is a distinct product from Vercel CI/CD (see <code>vercel-deploy-token</code> in <code>auto</code>); Vercel AI API key rotation endpoints not confirmed separately</td>
-</tr>
-<tr>
-<td>Zernio</td>
-<td>API key / webhook secret</td>
-<td><code>social-engine-*-zernio-api-key</code>, <code>social-engine-*-zernio-webhook-secret</code></td>
-<td>Communications API; no rotation API found in public docs</td>
 </tr>
 </tbody>
 </table>
@@ -1954,7 +3764,7 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
 <ul>
 <li><strong>AWS credentials</strong>: No AWS access keys, secret keys, or session tokens. <code>AWSSecretsManagerBackend</code> is a stub (backend.py); no AWS-backed references exist.</li>
 <li><strong>HashiCorp Vault / Infisical / Doppler / 1Password / Azure Key Vault tokens</strong>: All stub backends (backend.py); no references backed by these providers.</li>
-<li><strong>Stripe restricted API keys</strong> (<code>rk_...</code>): Not observed; if present, rotation capability would be <code>auto</code>.</li>
+<li><strong>Stripe restricted API keys</strong> (<code>rk_...</code>): Not observed by name. They rotate the same way as standard secret keys, through <code>StripeRotationAdapter</code> (see the Stripe entry above); there's no separate <code>/v1/restricted_keys</code> API.</li>
 <li><strong>OAuth refresh token bundles</strong> (<code>oauth:*</code> namespace): Not stored via <code>portunus oauth store</code>; the <code>OAuthBackend</code> machinery exists (auth.py, backend.py) but is unused in this vault.</li>
 </ul>
 
@@ -2012,10 +3822,10 @@ DELETE<span class="w"> </span>https://grafana.com/api/v1/orgs/<span class="o">{<
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

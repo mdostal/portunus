@@ -1,0 +1,2758 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A standalone, boundary-only secret broker — reference a secret by name; the value is injected only at the execution boundary, never inside an LLM or agent context.">
+      
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/portunus/docs/t3-code/">
+      
+      
+        <link rel="prev" href="../mcp-server/">
+      
+      
+        <link rel="next" href="../process/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Portunus with T3 Code - Portunus</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#portunus-with-t3-code" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Portunus
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Portunus with T3 Code
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../assets/logo.png" alt="logo">
+
+    </a>
+    Portunus
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backends & Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Access Control (Petitio)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-rotation-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider Rotation Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_16">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server & Agent Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#card-vault-the-t3-prompt-surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Card → vault: the t3 prompt surface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Card → vault: the t3 prompt surface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-card-is-used" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the card is used
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-portunus-checks-before-reading-the-cards-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Portunus checks before reading the card's file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#payment-cards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Payment cards
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approving-a-payment-from-the-thread" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approving a payment from the thread
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vault-card-or-settings-the-op-launcher" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vault → card or settings: the op launcher
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Vault → card or settings: the op launcher">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#set-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set it up
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#guard-rails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guard rails
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#undo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Undo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" >
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#card-vault-the-t3-prompt-surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Card → vault: the t3 prompt surface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Card → vault: the t3 prompt surface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-the-card-is-used" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the card is used
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-portunus-checks-before-reading-the-cards-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Portunus checks before reading the card's file
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#payment-cards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Payment cards
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#approving-a-payment-from-the-thread" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Approving a payment from the thread
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vault-card-or-settings-the-op-launcher" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vault → card or settings: the op launcher
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Vault → card or settings: the op launcher">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#set-it-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set it up
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#guard-rails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Guard rails
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#undo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Undo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="portunus-with-t3-code">Portunus with T3 Code<a class="headerlink" href="#portunus-with-t3-code" title="Permanent link">&para;</a></h1>
+<p>T3 Code is a desktop and web app that runs coding agents such as Claude Code and Codex. It has two features that deal with secrets:</p>
+<ul>
+<li><strong>Secret cards.</strong> An agent calls T3 Code's <code>request_secret</code> tool and a private card appears in the thread. The human types the value into the card; the agent gets a file path or an opaque handle, never the value.</li>
+<li><strong>Secret providers.</strong> A card, and some settings fields, can be answered with a <em>reference</em> to a configured provider instead of a typed value. T3 Code then reads the value itself.</li>
+</ul>
+<p>On their own, cards do not keep anything. The value a human types is used once, the human is asked again next time, and the file the card wrote stays on disk. Portunus connects to both features so that a secret is typed once and kept in the vault:</p>
+<table>
+<thead>
+<tr>
+<th>Direction</th>
+<th>What happens</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Card → vault</td>
+<td>What the human types into a card is stored in the Portunus vault, and the card's file is deleted.</td>
+<td>The <code>t3</code> surface of <a href="../cli-reference/#prompt"><code>portunus prompt</code></a> / <code>portunus_prompt</code></td>
+</tr>
+<tr>
+<td>Vault → card or settings</td>
+<td>The human answers a card, or fills a settings field, with <code>op://portunus/&lt;name&gt;/value</code>, and T3 Code reads the value from the vault.</td>
+<td>The <code>op</code> launcher installed by <a href="../cli-reference/#t3-install-shim"><code>portunus t3 install-shim</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>In both directions the value stays out of the agent's context.</p>
+<p><strong>Which T3 Code builds.</strong> Secret cards are in every T3 Code build, so card → vault works everywhere. Secret providers are a preview feature that is switched on when T3 Code is built (<code>T3CODE_FEATURE_SECRETS=1</code>). T3 Code release builds up to 0.1.9 are built without it: they have no <strong>Settings → Secrets</strong> page and their cards have no provider picker, so vault → card needs a T3 Code build with that feature on. Until your build has it, use card → vault and let agents read stored secrets through Portunus directly (<code>portunus_resolve_to_tempfile</code>, <code>portunus_resolve_exec</code>).</p>
+<h2 id="card-vault-the-t3-prompt-surface">Card → vault: the <code>t3</code> prompt surface<a class="headerlink" href="#card-vault-the-t3-prompt-surface" title="Permanent link">&para;</a></h2>
+<p>Nothing to set up beyond <code>portunus agent init</code>, which registers the MCP server and installs the <code>portunus-prompt</code> skill that teaches agents this flow.</p>
+<p>Portunus cannot show a T3 Code card itself. Only the agent can call T3 Code's tool. So the surface is a handoff in two <code>portunus_prompt</code> calls, with the card in between:</p>
+<ol>
+<li>
+<p>The agent calls <code>portunus_prompt(name, sm_name, ...)</code>. Inside a T3 Code thread this stores nothing and returns a handoff that names the card tool and its arguments:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"stored"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"pending"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"surface"</span><span class="p">:</span><span class="w"> </span><span class="s2">"t3"</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sudo-pw"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"card"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"tool"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mcp__t3-code__request_secret"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"arguments"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"label"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sudo on workstation"</span><span class="p">,</span>
+<span class="w">                        </span><span class="nt">"reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The value is stored in your Portunus vault as 'sudo-pw' and the agent never sees it."</span><span class="p">,</span>
+<span class="w">                        </span><span class="nt">"delivery"</span><span class="p">:</span><span class="w"> </span><span class="s2">"file"</span><span class="p">}},</span>
+<span class="w"> </span><span class="nt">"then"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"tool"</span><span class="p">:</span><span class="w"> </span><span class="s2">"portunus_prompt"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"arguments"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sudo-pw"</span><span class="p">,</span><span class="w"> </span><span class="nt">"sm_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"dostal-sudo"</span><span class="p">,</span>
+<span class="w">                        </span><span class="nt">"value_file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;file path returned by the card&gt;"</span><span class="p">,</span>
+<span class="w">                        </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sudo on workstation"</span><span class="p">}},</span>
+<span class="w"> </span><span class="nt">"note"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Call the card tool, then call portunus_prompt again with value_file set to the path it returned. Do not read, print or copy that file."</span><span class="p">}</span>
+</code></pre></div>
+</li>
+</ol>
+<p>The card's label is the description (or the name). Its reason names the reference and starts with <code>Purpose: ...</code> and <code>Group: ...</code> when those were given, so you can see what you are storing.</p>
+<ol>
+<li>
+<p>The agent calls the card tool. You type the value into the card. T3 Code writes it to a file only you can read and gives the agent the path: <code>{"status": "saved", "file": "&lt;path&gt;"}</code>.</p>
+</li>
+<li>
+<p>The agent calls <code>portunus_prompt</code> again with <code>value_file</code> set to that path. Portunus reads the file, stores the value in the local vault, deletes the file and returns <code>{"name", "state", "stored": true, "gated", "surface": "t3", "file_removed": true}</code>.</p>
+</li>
+</ol>
+<p>The CLI does the same: <code>portunus prompt &lt;name&gt; &lt;sm_name&gt; --surface t3</code> prints the handoff, and <code>portunus prompt &lt;name&gt; &lt;sm_name&gt; --value-file &lt;path&gt;</code> finishes it.</p>
+<h3 id="when-the-card-is-used">When the card is used<a class="headerlink" href="#when-the-card-is-used" title="Permanent link">&para;</a></h3>
+<p><code>--surface auto</code> (the default) picks the card whenever <code>T3CODE_THREAD_ID</code> is set. T3 Code sets that variable for every agent it starts, and the Portunus MCP server and CLI inherit it. T3 Code threads are often driven from a phone or another machine, where a dialog on the server's desktop cannot be reached; the card shows up in the thread you are already reading.</p>
+<p>To change that:</p>
+<ul>
+<li>Set <code>PORTUNUS_PROMPT_SURFACE</code> to a surface name to choose what <code>auto</code> picks. <code>PORTUNUS_PROMPT_SURFACE=kdialog</code> brings back the desktop dialog inside T3 Code. It must be set where the Portunus MCP server runs, which is the agent's environment.</li>
+<li>An explicit <code>--surface</code> / <code>surface=</code> always wins over both.</li>
+</ul>
+<h3 id="what-portunus-checks-before-reading-the-cards-file">What Portunus checks before reading the card's file<a class="headerlink" href="#what-portunus-checks-before-reading-the-cards-file" title="Permanent link">&para;</a></h3>
+<p>The file must be given as an absolute path and must be a regular file (not a symlink), owned by you, with no group or other permission bits, and between 1 byte and 64 KiB. If any of that fails, Portunus returns an error, stores nothing and leaves the file alone.</p>
+<p>One trailing newline is removed from the value. All other whitespace is kept.</p>
+<p>The file is deleted only after the value is in the vault. If storing fails, the file is left in place and the error says so, so that you do not have to type the value again. If the value was stored but the file could not be deleted, the result has <code>"file_removed": false</code> and a <code>warning</code> with the path to delete.</p>
+<h2 id="payment-cards">Payment cards<a class="headerlink" href="#payment-cards" title="Permanent link">&para;</a></h2>
+<p><code>portunus_prompt(..., kind="card")</code> asks for a card. A T3 Code card holds one value, so the handoff lists one card per field (<code>cards</code>: number, expiry, CVC, then the optional name on the card and billing postal code). The agent raises them in order and finishes with one <code>portunus_prompt</code> call whose <code>value_files</code> maps each field to the path its card returned. Portunus checks the number (Luhn) and the expiry (this month or later) before anything is stored, stores the card as one reference and deletes the files. From then on the card is only ever shown as its brand and last four digits, for example <code>visa ••••4242</code>.</p>
+<h2 id="approving-a-payment-from-the-thread">Approving a payment from the thread<a class="headerlink" href="#approving-a-payment-from-the-thread" title="Permanent link">&para;</a></h2>
+<p>Gate the card (<code>gate=True</code>), and enroll an authenticator app once at your own terminal: <code>portunus approval enroll</code>. When the agent needs the card it calls <code>portunus_request_approval(name, purpose=..., amount=..., merchant=...)</code>. In a T3 Code thread that returns a card for you to answer. It reads, for example, "bot asks to pay $12.00 to Porkbun for domain renewal (with visa-work)". Type the 6-digit code from your authenticator app into it to allow one use, or dismiss it to refuse. The agent passes the card's file back to <code>portunus_request_approval</code> and the code is checked. An approval lets exactly one resolve through, by that agent, within 10 minutes, and the audit log records who asked, who approved and that it came through T3 Code. The agent itself cannot run <code>portunus approve</code>.</p>
+<h2 id="vault-card-or-settings-the-op-launcher">Vault → card or settings: the <code>op</code> launcher<a class="headerlink" href="#vault-card-or-settings-the-op-launcher" title="Permanent link">&para;</a></h2>
+<p>Stock T3 Code has one kind of secret provider, 1Password, which it uses by running the <code>op</code> command it finds on <code>PATH</code>. Portunus ships a small launcher named <code>op</code> that answers the two calls T3 Code makes, from the Portunus vault. A T3 Code provider of kind 1Password with the account <code>portunus</code> then reads from Portunus.</p>
+<p>This needs a T3 Code build with the Secrets feature on (see <a href="#portunus-with-t3-code">Which T3 Code builds</a> above). If <strong>Settings → Secrets</strong> is missing in your T3 Code, the launcher installs and works, but T3 Code has no place to use it yet.</p>
+<h3 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>agent<span class="w"> </span>init<span class="w">          </span><span class="c1"># MCP server and skills, if not done already</span>
+portunus<span class="w"> </span>t3<span class="w"> </span><span class="nb">enable</span><span class="w">           </span><span class="c1"># allow T3 Code to read from the vault</span>
+portunus<span class="w"> </span>t3<span class="w"> </span>install-shim<span class="w">     </span><span class="c1"># write the `op` launcher next to `portunus`</span>
+portunus<span class="w"> </span>t3<span class="w"> </span>status<span class="w">           </span><span class="c1"># check, and see what to type into T3 Code</span>
+</code></pre></div>
+<p>Then, in T3 Code, open <strong>Settings → Secrets → Add provider</strong> and enter:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Name</td>
+<td><code>Portunus</code></td>
+</tr>
+<tr>
+<td>Account</td>
+<td><code>portunus</code></td>
+</tr>
+</tbody>
+</table>
+<p>The provider is of T3 Code's 1Password kind, the only kind it has. The name is yours to choose; the account must be exactly <code>portunus</code>.</p>
+<p>The launcher's directory has to be on the <code>PATH</code> of the T3 Code server. <code>install-shim</code> warns when it is not on the <code>PATH</code> of the shell you ran it from. If you had to change <code>PATH</code>, restart T3 Code.</p>
+<p><code>install-shim</code> refuses to run if another <code>op</code> is already on <code>PATH</code>, which normally means the 1Password CLI is installed. T3 Code runs whichever <code>op</code> comes first, so the two cannot share a <code>PATH</code>. <code>--force</code> installs anyway; use <code>--dir</code> to put the launcher in a directory that only T3 Code has on its <code>PATH</code>.</p>
+<h3 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h3>
+<p>A reference has the form:</p>
+<div class="highlight"><pre><span></span><code>op://portunus/&lt;reference-name&gt;/value
+</code></pre></div>
+<p>The first part is always <code>portunus</code> and the last is always <code>value</code>. The middle is the Portunus reference name. <code>portunus t3 ref &lt;name&gt;</code> prints it, ready to paste:</p>
+<div class="highlight"><pre><span></span><code>$<span class="w"> </span>portunus<span class="w"> </span>t3<span class="w"> </span>ref<span class="w"> </span>sudo-pw
+op://portunus/sudo-pw/value
+</code></pre></div>
+<p>T3 Code only accepts letters, digits, <code>.</code>, <code>_</code>, <code>-</code> and inner spaces in each part. A Portunus reference whose name has other characters (a <code>/</code>, for example) cannot be read from T3 Code; <code>portunus t3 ref</code> says so.</p>
+<p>The reference must be <code>enabled</code> to be read. A secret stored with <code>portunus prompt</code> lands <code>dropped</code> unless <code>--enable</code> was given; run <code>portunus state &lt;name&gt; enabled</code>.</p>
+<h3 id="guard-rails">Guard rails<a class="headerlink" href="#guard-rails" title="Permanent link">&para;</a></h3>
+<p>Everywhere else, Portunus hands a value to a command's arguments, a 0600 file or a callable, and never prints it. The launcher is the one place a value is written to stdout, because that is the only way T3 Code's 1Password provider accepts one. It is fenced in:</p>
+<ol>
+<li><strong>Off by default.</strong> Nothing is read until you run <code>portunus t3 enable</code>. <code>portunus t3 disable</code> turns it off again.</li>
+<li><strong>Never to a terminal.</strong> If stdout is a terminal, the launcher refuses.</li>
+<li><strong>Only for T3 Code.</strong> The process that started the launcher must look like the T3 Code server: its executable is <code>t3code</code>, <code>t3</code>, <code>node</code> or <code>electron</code>, or a name you list in <code>PORTUNUS_T3_PARENTS</code> (comma-separated). It must not be a shell or an agent CLI: <code>sh</code>, <code>bash</code>, <code>zsh</code>, <code>fish</code>, <code>dash</code>, <code>claude</code>, <code>codex</code> and any <code>python*</code> are always refused, as is <code>node</code> running Claude Code or Codex. An agent that types <code>op read op://portunus/...</code> in its own shell gets a refusal.</li>
+<li><strong>Only the <code>portunus</code> account.</strong> <code>--account</code> must be exactly <code>portunus</code>. A T3 Code provider that points at a real 1Password account never reaches the vault.</li>
+<li><strong>Only <code>op://portunus/&lt;name&gt;/value</code></strong>, for a name that is in the registry.</li>
+<li><strong>The same policy as every other read.</strong> State, the approval gate and role policy are checked by the same code as <code>portunus resolve</code>. Nothing is cached.</li>
+<li><strong>Audited.</strong> Every value written adds a <code>t3_provider_read</code> entry with result <code>ok</code> to the <a href="../audit/">audit log</a>, next to the usual <code>resolve</code> entry. Every refusal adds <code>t3_provider_read</code> with <code>denied:&lt;reason&gt;</code>, prints one line on stderr and nothing on stdout, and exits 1.</li>
+</ol>
+<div class="admonition warning">
+<p class="admonition-title">The limits of guard rail 3</p>
+<p>Checking the parent process raises the bar against an agent calling the launcher from its own shell. It is not a security boundary. A process that runs as you can arrange for an allowed parent, for example by starting <code>node</code> itself.</p>
+<p>The control that does hold is the approval gate. Gate any reference an agent must not be able to read on its own: <code>portunus gate &lt;name&gt;</code>. A gated reference cannot be read through the launcher, or any other way, until you run <code>portunus approve &lt;name&gt;</code>.</p>
+</div>
+<p>Reads run as the user and environment of the T3 Code server. If you keep the vault somewhere other than <code>~/.portunus</code>, <code>PORTUNUS_HOME</code> must be set for the T3 Code server too.</p>
+<p>Each audit entry advances the audit clock. An approval given as a count (<code>portunus approve &lt;name&gt; --ttl 3</code>) therefore runs out after fewer reads through the launcher than through <code>portunus resolve</code>. For T3 Code, approve by time: <code>portunus approve &lt;name&gt; --ttl 2h</code>.</p>
+<h2 id="undo">Undo<a class="headerlink" href="#undo" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>t3<span class="w"> </span>disable<span class="w">          </span><span class="c1"># the launcher refuses every read</span>
+portunus<span class="w"> </span>t3<span class="w"> </span>uninstall-shim<span class="w">   </span><span class="c1"># remove the launcher (only one Portunus wrote)</span>
+</code></pre></div>
+<p>Then remove the <code>Portunus</code> provider in T3 Code's settings. To stop <code>portunus prompt</code> from using cards, set <code>PORTUNUS_PROMPT_SURFACE</code> as described above. Secrets already stored stay in the vault; remove one with <code>portunus reg rm &lt;name&gt;</code>.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<p><strong>The card or settings field says the provider could not read the value.</strong> T3 Code only records the exit code, so ask Portunus:</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>t3<span class="w"> </span>status
+portunus<span class="w"> </span>audit<span class="w"> </span><span class="m">100</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>t3_provider_read
+</code></pre></div>
+<p><code>status</code> shows whether the reader is enabled, which <code>op</code> is first on <code>PATH</code> and whether it is the Portunus launcher. The last <code>t3_provider_read</code> entry gives the reason for a refusal:</p>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Meaning</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>denied:disabled</code></td>
+<td>The reader is off.</td>
+<td><code>portunus t3 enable</code></td>
+</tr>
+<tr>
+<td><code>denied:approval-required</code></td>
+<td>The reference is gated.</td>
+<td><code>portunus approve &lt;name&gt; --ttl 2h</code></td>
+</tr>
+<tr>
+<td><code>denied:not-injectable</code></td>
+<td>The reference is not <code>enabled</code>.</td>
+<td><code>portunus state &lt;name&gt; enabled</code></td>
+</tr>
+<tr>
+<td><code>denied:unknown-reference</code></td>
+<td>No reference has that name.</td>
+<td><code>portunus search &lt;text&gt;</code>, then <code>portunus t3 ref &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>denied:reference</code></td>
+<td>The reference is not <code>op://portunus/&lt;name&gt;/value</code>.</td>
+<td><code>portunus t3 ref &lt;name&gt;</code></td>
+</tr>
+<tr>
+<td><code>denied:account</code></td>
+<td>The provider's account is not <code>portunus</code>.</td>
+<td>Edit the provider in T3 Code</td>
+</tr>
+<tr>
+<td><code>denied:parent:&lt;name&gt;</code></td>
+<td>The launcher was started by <code>&lt;name&gt;</code>, not by T3 Code.</td>
+<td>If <code>&lt;name&gt;</code> is your T3 Code server, add it to <code>PORTUNUS_T3_PARENTS</code></td>
+</tr>
+<tr>
+<td><code>denied:not-authorized</code></td>
+<td>Role policy denies the read.</td>
+<td><a href="../access-control/">Access control</a></td>
+</tr>
+<tr>
+<td><code>denied:backend-error</code></td>
+<td>The vault has no value under that reference, or could not decrypt it.</td>
+<td><code>portunus health</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>There is no <code>t3_provider_read</code> entry at all.</strong> T3 Code did not run the launcher. Either the launcher's directory is not on the <code>PATH</code> of the T3 Code server (restart T3 Code after installing it), or T3 Code and your shell use different Portunus homes.</p>
+<p><strong><code>portunus t3 status</code> says the launcher is not the Portunus launcher.</strong> Another <code>op</code>, usually the 1Password CLI, comes first on <code>PATH</code>. See <a href="#set-it-up">Set it up</a>.</p>
+<p><strong><code>portunus prompt</code> opens a desktop dialog inside T3 Code, or the card when you wanted the dialog.</strong> Check <code>T3CODE_THREAD_ID</code> and <code>PORTUNUS_PROMPT_SURFACE</code> in the agent's environment; <code>portunus t3 status</code> reports which surface <code>auto</code> picks.</p>
+<p><strong>The agent says the card's file was rejected.</strong> The error names the check that failed (see <a href="#what-portunus-checks-before-reading-the-cards-file">What Portunus checks</a>). The file is still there; delete it once you no longer need it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

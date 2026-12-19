@@ -1,0 +1,2713 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A standalone, boundary-only secret broker — reference a secret by name; the value is injected only at the execution boundary, never inside an LLM or agent context.">
+      
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/portunus/docs/process/petitio-rbac-synthesis/">
+      
+      
+        <link rel="prev" href="../standalone-core-outline/">
+      
+      
+        <link rel="next" href="../visual/portunus-standalone-core-vault-blueprint/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Petitio RBAC: research synthesis - Portunus</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#petitio-rbac-research-synthesis" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Portunus
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Petitio RBAC: research synthesis
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    Portunus
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backends & Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Access Control (Petitio)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../provider-rotation-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider Rotation Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_16">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server & Agent Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#part-a-where-the-three-providers-agreed-and-diverged-topic-by-topic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PART A — Where the three providers agreed and diverged, topic by topic
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PART A — Where the three providers agreed and diverged, topic by topic">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a1-existing-systems-landscape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A1. Existing systems landscape
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a2-portunus-specific-integration-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A2. Portunus-specific integration architecture
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a3-threat-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A3. Threat model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a4-cost-benefit-build-vs-adopt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A4. Cost-benefit / build vs. adopt
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#part-b-final-synthesized-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PART B — Final synthesized report
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PART B — Final synthesized report">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-executive-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Executive summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-landscape-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Landscape verdict
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-integration-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Integration architecture
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-threat-model-summary-ranked" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Threat model summary (ranked)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-v1-scope-recommendation-concrete-staged-rollout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. v1 scope recommendation — concrete, staged rollout
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-explicitly-out-of-scope-for-v1-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Explicitly out of scope for v1, and why
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-confidence-flags-verify-before-committing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Confidence flags — verify before committing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#part-a-where-the-three-providers-agreed-and-diverged-topic-by-topic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PART A — Where the three providers agreed and diverged, topic by topic
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PART A — Where the three providers agreed and diverged, topic by topic">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a1-existing-systems-landscape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A1. Existing systems landscape
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a2-portunus-specific-integration-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A2. Portunus-specific integration architecture
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a3-threat-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A3. Threat model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a4-cost-benefit-build-vs-adopt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A4. Cost-benefit / build vs. adopt
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#part-b-final-synthesized-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PART B — Final synthesized report
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="PART B — Final synthesized report">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-executive-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Executive summary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-landscape-verdict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Landscape verdict
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-integration-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Integration architecture
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-threat-model-summary-ranked" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Threat model summary (ranked)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-v1-scope-recommendation-concrete-staged-rollout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. v1 scope recommendation — concrete, staged rollout
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-explicitly-out-of-scope-for-v1-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Explicitly out of scope for v1, and why
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-confidence-flags-verify-before-committing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Confidence flags — verify before committing
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="petitio-rbac-research-synthesis">Petitio RBAC: research synthesis<a class="headerlink" href="#petitio-rbac-research-synthesis" title="Permanent link">&para;</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Planning artifact</p>
+<p>Published verbatim from <a href="https://github.com/mdostal/portunus/blob/dev/.pHive/research/petitio-rbac-synthesis.md"><code>.pHive/research/petitio-rbac-synthesis.md</code></a>, written by the Hive planning
+process before and during the build. It records intent and reasoning at
+the time; where it disagrees with the usage docs, the usage docs and the
+code are authoritative.</p>
+</div>
+<p><em>Judging 12 research passes (4 topics × Gemini/Codex/Claude) into one buildable plan.</em></p>
+<hr />
+<h2 id="part-a-where-the-three-providers-agreed-and-diverged-topic-by-topic">PART A — Where the three providers agreed and diverged, topic by topic<a class="headerlink" href="#part-a-where-the-three-providers-agreed-and-diverged-topic-by-topic" title="Permanent link">&para;</a></h2>
+<h3 id="a1-existing-systems-landscape">A1. Existing systems landscape<a class="headerlink" href="#a1-existing-systems-landscape" title="Permanent link">&para;</a></h3>
+<p><strong>Agreement (strong, all three):</strong> Casbin (<code>pycasbin</code>) is the best-fit <em>adoptable</em> engine if Portunus were going to adopt one — pure Python, in-process, zero daemon, Apache 2.0, and its policy-row model maps directly onto <code>PolicyRecord</code>. Cedar is a credible #2 (genuine in-process Rust-via-PyO3 bindings, and its principal/action/resource/parent-hierarchy shape is a clean semantic match for org→project→env) but loses to Casbin because it requires authoring real <code>.cedar</code> policy files — a new DSL — where Casbin can be driven off Portunus's existing plain JSON. All three eliminate, for the same reasons: OPA/Rego (needs a sidecar or WASM runtime — friction disqualifies it for a CLI), the Zanzibar family/SpiceDB/OpenFGA/Keto (best conceptual fit for hierarchical scoping, but all are servers — a hard disqualifier), SPIFFE/SPIRE (solves identity, not authorization, and needs a daemon fleet), Vault's ACL engine (not separable from running Vault, now BUSL-licensed, and adopting it would mean becoming a Vault client — the opposite of what Portunus is), Kubernetes RBAC (not a library, only exists inside <code>kube-apiserver</code>), and Teleport/Boundary (full multi-node broker platforms that would <em>replace</em> Portunus's own <code>Broker</code>, not plug into it).</p>
+<p><strong>Divergence (minor, doesn't affect the verdict):</strong> Gemini and Codex both flag Biscuit (capability tokens) as an interesting #3 for a <em>future</em> "hand this agent a scoped, unforgeable grant" flow; Claude ranks OPA-via-subprocess third instead, more skeptical of introducing a bearer-token paradigm that doesn't exist anywhere in Portunus's current lookup-based flow today. This doesn't matter for v1 — see A4, all three independently conclude <em>none of this should be adopted right now anyway.</em></p>
+<p><strong>Judgment:</strong> Treat the landscape survey as answering "what's the fallback if hand-rolling turns out to be wrong" rather than "what to build now." That fallback is Casbin, full stop. File it away; don't build against it yet.</p>
+<h3 id="a2-portunus-specific-integration-architecture">A2. Portunus-specific integration architecture<a class="headerlink" href="#a2-portunus-specific-integration-architecture" title="Permanent link">&para;</a></h3>
+<p><strong>Agreement (strong):</strong>
+- Keep <code>DOSTAL_AGENT</code>/<code>Identity.from_env()</code> as the v1 identity signal. No cryptographic tokens, no per-agent credentials. All three give essentially the same threat-model reasoning: this is a local-OS-process boundary, not a network boundary — a credential stored anywhere the same OS user's agent process can read it is defeated as trivially as the env var is.
+- Extend <code>PolicyRecord</code> with a principal concept rather than build a second store. <code>roles.py</code> stays the single source of truth; the CLI/Settings UI stay the only authoring surface a human ever touches.
+- Each <code>--home</code> gets its own fully independent policy store — no federation, ever. All three agree federation would directly undermine the one guarantee <code>--home</code> exists to provide.
+- <code>check_injectable()</code> stays the enforcement trigger point; the actual matching/decision logic should be a separate, named function so it stays swappable and testable independent of the lifecycle/approval guards already there.</p>
+<p><strong>Divergence #1 — breaking vs. non-breaking schema change:</strong> Codex proposes splitting into <code>principal_kind</code> + <code>principal_name</code> fields and explicitly frames this as an <em>acceptable breaking change</em> requiring policy recreation, since the store is "explicitly unenforced" today. Gemini and Claude both instead add a single <code>principal: str = ""</code> field where empty/<code>"*"</code> means "applies to everyone" — fully backward compatible, every existing <code>roles.json</code> record stays valid and behaves exactly as before. <strong>Judgment: side with Gemini/Claude.</strong> The project's own proven discipline is "byte-identical when inert" — there is no reason to force a breaking migration on a real, populated 393-reference vault when a default value achieves full compatibility for free. A single flexible string field (<code>"agent:claude-ffe"</code> or bare name matching <code>Identity.name</code>) is also simpler than two fields for no loss of expressiveness.</p>
+<p><strong>Divergence #2 — default posture when a scope has no policy at all (the highest-stakes call in this whole synthesis):</strong> Gemini's proposed posture is <em>true default-deny</em>: "if no matching policy is found, it fails closed." Claude's posture is <em>permissive-until-configured</em>: a scope with zero <code>PolicyRecord</code>s behaves exactly as today (allow); enforcement only activates for scopes that have at least one record, denying principals not explicitly listed there. Codex is less explicit but leans toward Claude's side operationally (staged audit-only rollout, deny reserved for the flag-flip stage). <strong>Judgment: Claude's posture is correct as the <em>initial</em> enforcement default, and Gemini's is a legitimate <em>later</em> hardening mode, not the starting point.</strong> With 393 real references and zero populated principal-scoped policies today, true default-deny would functionally lock every agent out of the entire vault the moment enforcement is switched on, forcing a big-bang policy-authoring exercise before the tool is usable at all — exactly the kind of disruptive flip this project's staging discipline exists to avoid. Permissive-until-configured lets the operator lock down one project/repo at a time (start with the new, small one) while everything else keeps working untouched. True default-deny is worth revisiting later as an explicit opt-in "lockdown mode" once policies actually cover what the operator cares about — but conflating the two is the single biggest way this feature could ship in a way that breaks daily work on day one.</p>
+<p><strong>A gap only Claude surfaced, and it changes the plan:</strong> no caller in the codebase today actually passes <code>requester=</code> into <code>check_injectable()</code> — <code>resolver.py</code>, <code>cli.py</code>, <code>mcp_server.py</code>, and <code>leakscan.py</code> all call it bare, per that research pass's direct reading of the source. <code>Identity.from_env()</code> is unit-tested but never invoked at a real call site. If accurate, "wire policy into check_injectable" is really <em>two</em> independently-shippable changes: (1) thread <code>Identity.from_env()</code> through every real call site first, as a pure-plumbing, zero-behavior-change commit, then (2) make <code>check_injectable</code> actually consult it. Neither Gemini nor Codex contradicts this, but neither independently confirms it either — <strong>flagged in Part B's confidence section for verification before scoping the first PR.</strong></p>
+<h3 id="a3-threat-model">A3. Threat model<a class="headerlink" href="#a3-threat-model" title="Permanent link">&para;</a></h3>
+<p><strong>Agreement (strong):</strong> All three land on the same top tier, independently:
+1. <strong>Cross-project accidental resolve</strong> (hallucinated/under-specified reference names, or session/context bleed when an agent is repointed at a different project mid-session) — high likelihood, and with 342 of 393 references under <code>demo-cicd</code>, an under-specified query from a small project is statistically likely to land on the big one.
+2. <strong>Prompt-injection-driven resolve</strong> — an agent reading untrusted repo content (README, issue, fetched URL) that instructs it to fetch an unrelated project's secret. All three call this out as the <em>strongest single argument</em> for real enforcement, because it's structurally invisible to what already exists: audit chain only records after the value is out, and leak-scan never sees it at all when the value goes straight into a subprocess argv/env (as <code>resolve_exec</code>-style flows do) without ever touching disk.
+3. <strong>Broad enumeration</strong> (<code>list</code>/<code>tree</code> defaulting to the whole vault's metadata) — real, but lower severity standalone; valuable mainly as a force-multiplier that feeds scenarios 1–2 by putting hundreds of irrelevant reference names into a confused agent's context.</p>
+<p>All three also agree, equally strongly, on what this work does <strong>not</strong> solve: a genuinely malicious or compromised local process can trivially spoof <code>DOSTAL_AGENT</code>, and no amount of RBAC/ABAC built on a self-reported env var closes that gap — <code>--home</code> isolation is the correct existing tool for a <em>known</em>-untrusted third-party tool, and this work shouldn't be sold as defeating an adversarial co-resident process. Full vault isolation for regulated data is likewise already solved by <code>--home</code> and is not a justification for this feature.</p>
+<p><strong>Divergence (additive, not contradictory):</strong> Codex uniquely names <strong>environment leakage</strong> — <code>DOSTAL_AGENT</code> persisting across a terminal session, tmux pane, or long-running shell and getting inherited by the wrong agent process — as a distinct medium-likelihood scenario neither Gemini nor Claude names explicitly. Claude uniquely surfaces, from direct code reading, an <strong>approval-token scoping gap</strong>: <code>Broker.approve()</code>/<code>gate()</code> write one approval token per reference name, not per requesting identity, so a concurrently-running agent on a different project can walk through an approval window a human intended for a different agent. Codex also uniquely flags that the <em>existing</em> roles CLI/Settings UI already creates <strong>false confidence</strong> — a user can configure and see policy records today and reasonably (wrongly) believe they're doing something. Both additions are real, code-grounded, and worth keeping — see Part B.</p>
+<h3 id="a4-cost-benefit-build-vs-adopt">A4. Cost-benefit / build vs. adopt<a class="headerlink" href="#a4-cost-benefit-build-vs-adopt" title="Permanent link">&para;</a></h3>
+<p><strong>Agreement (unanimous, no meaningful divergence):</strong> Hand-roll a minimal Python evaluator. Do not adopt Casbin, OPA, Cedar, or anything else for v1. All three independently price the actual matching logic at roughly 20–30 lines against data already loaded by <code>roles.py</code>'s existing <code>load_policies()</code>. All three point to the same reason this is right for <em>this</em> project specifically, not authorization work in general: Portunus has exactly one operator who is also the sole policy author (via a CLI they already have), a handful of agents, and three-to-four scope dimensions — the multi-tenant, multi-author, delegated-administration problem that Casbin/OPA/Cedar are actually built for doesn't exist here. All three also converge on the same rollout shape: inert schema extension → audit-only evaluation (log would-allow/would-deny, never block) → opt-in enforcement flag → default-on later. Estimated cost: zero new runtime dependencies, at most one new small module, roughly 6–10 new tests.</p>
+<p><strong>Worth spotlighting:</strong> Claude's pass is the only one to notice, from reading <code>registry.py</code> directly, that <code>Reference</code> already carries a <code>repo</code> field distinct from <code>project</code> — described as "the git repo that consumes this secret" — and that it is currently unused by any policy match and <strong>not</strong> in <code>roles.py</code>'s <code>VALID_SCOPE_TYPES</code>. This maps directly onto the user's own framing of the problem ("bind the right... repo access to the right agents"), and means v1 should add <code>"repo"</code> as a fourth valid <code>scope_type</code>, not just <code>org</code>/<code>project</code>/<code>env</code>. This is a concrete, high-value, low-risk addition that both other passes missed simply because neither read that dataclass as closely — <strong>flag for verification, since only one of three independently confirmed it (see confidence section).</strong></p>
+<hr />
+<h2 id="part-b-final-synthesized-report">PART B — Final synthesized report<a class="headerlink" href="#part-b-final-synthesized-report" title="Permanent link">&para;</a></h2>
+<h3 id="1-executive-summary">1. Executive summary<a class="headerlink" href="#1-executive-summary" title="Permanent link">&para;</a></h3>
+<p>Build a minimal, hand-rolled, in-process authorization evaluator that activates the two seams Portunus already shipped and proved inert: <code>Identity</code> (threaded through <code>check_injectable</code>, currently unused) and <code>roles.py</code>'s <code>PolicyRecord</code> store (persisted, CLI/UI-managed, currently unenforced). Add one field to <code>PolicyRecord</code> (<code>principal</code>), add <code>"repo"</code> as a fourth <code>scope_type</code>, write one new matching function, and call it from inside <code>check_injectable()</code>. No new dependency, no new store, no new process, no daemon. Ship it in the same staged, inert-first-then-flip discipline this codebase already uses for <code>roles.py</code> itself: schema change → audit-only logging → opt-in per-vault enforcement flag, defaulting to <em>permissive for any scope with no policy configured</em> so flipping the switch never breaks existing work on day one. Do not adopt Casbin, OPA, Cedar, or any general authorization engine for v1 — the actual problem (a few agents, one operator, three-to-four scope dimensions, the operator is the sole policy author) is smaller than what any of those tools are built to solve. Do not build cryptographic per-agent identity — the real threat this defends against is honest agent mistakes and prompt-injected instructions, not an adversarial co-resident process, and <code>DOSTAL_AGENT</code> is proportionate to that. <code>--home</code> already solves hard isolation and stays entirely out of this feature's scope.</p>
+<h3 id="2-landscape-verdict">2. Landscape verdict<a class="headerlink" href="#2-landscape-verdict" title="Permanent link">&para;</a></h3>
+<p><strong>No adoption. Hand-roll it.</strong> If a hand-rolled evaluator is later found to be genuinely insufficient (which is unlikely given the actual scope-matching problem here — org/project/env/repo string/glob comparison against a few hundred records), the documented fallback is <strong>Casbin (<code>pycasbin</code>)</strong>: pure Python, in-process, zero daemon, and its tabular policy model is the closest existing thing to <code>PolicyRecord</code>. Cedar is a credible second choice if Casbin's model proves too loose, at the cost of introducing a real policy DSL. Every other system surveyed — OPA, the Zanzibar family, SPIFFE/SPIRE, Vault's ACL engine, Kubernetes RBAC, Teleport/Boundary, capability tokens (Biscuit/Macaroons), OAuth2/OIDC — is eliminated either by requiring a server/daemon Portunus's shape forbids, or by solving a fundamentally different problem (workload identity, not authorization; hard storage isolation, already solved by <code>--home</code>; delegated multi-tenant administration, which doesn't exist here). This verdict is unanimous across all three research providers and is the least contestable finding in the whole pass.</p>
+<h3 id="3-integration-architecture">3. Integration architecture<a class="headerlink" href="#3-integration-architecture" title="Permanent link">&para;</a></h3>
+<p><strong>Where the check lives.</strong> <code>check_injectable()</code> remains the single chokepoint and gains a third guard clause, after the existing lifecycle and approval-gate checks, in the same position and style as those two:</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">check_injectable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">requester</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">registry</span><span class="o">.</span><span class="n">require</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="c1"># ...existing lifecycle guard (unchanged)...</span>
+    <span class="c1"># ...existing approval gate (unchanged)...</span>
+    <span class="n">decision</span> <span class="o">=</span> <span class="n">roles</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_policies</span><span class="p">(),</span> <span class="n">requester</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">decision</span><span class="o">.</span><span class="n">allow</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">audit</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"resolve"</span><span class="p">,</span> <span class="n">ref</span><span class="o">.</span><span class="n">sm_name</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"policy:</span><span class="si">{</span><span class="n">decision</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">enforcement_is_on</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">home</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">NotAuthorized</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">sm_name</span><span class="si">}</span><span class="s2"> is out of scope for </span><span class="si">{</span><span class="n">requester</span><span class="o">.</span><span class="n">name</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">requester</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'unknown'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">ref</span>
+</code></pre></div>
+<p>The matching/decision function (<code>roles.evaluate(policies, requester, ref) -&gt; Decision</code>) belongs in <code>roles.py</code> itself, not a brand-new module — this keeps the "zero new files" cost real (per the unanimous Topic 4 estimate) while still keeping the decision logic out of <code>broker.py</code>'s guard-clause sequence and independently testable. <code>NotAuthorized</code> is a new exception, distinct from <code>NotInjectable</code>/<code>ApprovalRequired</code>, so callers and error messages can tell "wrong lifecycle state," "needs approval," and "wrong identity/scope" apart.</p>
+<p><strong>Prerequisite plumbing, as its own commit.</strong> Before any of the above can matter, every real call site — <code>resolver.py</code>, <code>cli.py</code>, <code>mcp_server.py</code>, <code>leakscan.py</code> — needs to actually pass <code>requester=Identity.from_env()</code> into <code>check_injectable()</code>. One research pass found, from direct code reading, that none of them do this today; the parameter exists and is tested in isolation but is never threaded through in practice. Ship this as a standalone, zero-behavior-change PR before touching policy logic at all — it's exactly the kind of small, low-risk, separately-committable change this project already stages on its own.</p>
+<p><strong>Identity.</strong> Keep <code>DOSTAL_AGENT</code> / <code>Identity.from_env()</code>, unchanged. Do not build tokens, API keys, or cryptographic per-agent credentials for v1. The threat this defends against — honest scope confusion and prompt-injected instructions — doesn't require it, and a credential stored anywhere the same OS-user agent process can read is defeated exactly as easily as the current env var. Revisit only if the trust model changes to a genuinely shared/multi-user machine, which is a different, larger problem than this feature.</p>
+<p><strong>Policy authoring.</strong> Add one field to <code>PolicyRecord</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">PolicyRecord</span><span class="p">:</span>
+    <span class="n">scope_type</span><span class="p">:</span> <span class="nb">str</span>            <span class="c1"># "org" | "project" | "env" | "repo"  (repo is new — see below)</span>
+    <span class="n">scope_value</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">role</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">actions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">principal</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>        <span class="c1"># "" / "*" = applies to everyone (back-compat with every existing record)</span>
+</code></pre></div>
+<p><code>portunus roles set</code> gains an optional <code>--principal</code> flag; the Settings UI gains a matching field. Every existing <code>roles.json</code> record stays valid, unambiguous, and behaves exactly as it does today (wildcard = applies to everyone), so this is a genuinely additive, non-breaking change — no migration tool, no forced policy recreation.</p>
+<p><strong>Add <code>"repo"</code> as a fourth <code>scope_type</code>.</strong> <code>Reference</code> already carries a <code>repo</code> field distinct from <code>project</code> (per one research pass's direct reading of <code>registry.py</code>, described as "the git repo that consumes this secret"), and it's currently absent from <code>roles.py</code>'s <code>VALID_SCOPE_TYPES</code>. This maps directly onto the user's own stated goal — binding "the right repo access to the right agents" — and costs nothing extra to add now alongside the <code>principal</code> field. <strong>Verify this field's exact current shape before implementing</strong> (see §7) since only one of three research passes independently confirmed it.</p>
+<p><strong>Scope precedence — an explicit design decision to nail down before Stage 2 (not before Stage 1):</strong> when a reference could match an org-level policy <em>and</em> a project-level policy <em>and</em> a repo-scoped policy simultaneously, pick and document a rule — most-specific-wins for <code>env &gt; project &gt; org</code>, with <code>repo</code> evaluated as an orthogonal fourth dimension alongside them. Write this once in <code>roles.py</code>'s module docstring, next to its existing shape rationale, so it isn't rediscovered ad hoc later.</p>
+<p><strong>Interaction with <code>--home</code>.</strong> Zero interaction, by design, permanently. Each <code>--home</code> already resolves its own <code>roles.json</code> under <code>home()</code>, the same root as the registry, audit chain, and approvals dir — the policy store and its enforcement flag simply live there too, with no new top-level location. No federation across <code>--home</code> instances, ever: federating an identity's permissions across two hard-separated vaults directly undermines the one guarantee <code>--home</code> exists to provide, and no described use case needs it. Document "no federation, by design" explicitly rather than leaving it as a silent gap.</p>
+<p><strong>Default posture — the highest-stakes decision in this design.</strong> A scope with <strong>zero</strong> <code>PolicyRecord</code>s configured at all behaves exactly as today: allow, unconditionally, regardless of requester. Enforcement only activates <em>within</em> a scope that has at least one <code>PolicyRecord</code>, denying any requester not explicitly named (or covered by a wildcard) among that scope's records. This is what makes the enforcement flag safe to flip on a live, 393-reference vault with zero pre-existing principal-scoped policies: nothing breaks until the operator deliberately configures a scope, one project or repo at a time. A stricter "deny anything not explicitly granted, even with zero policy configured anywhere" posture is a legitimate <em>later</em>, explicitly-named hardening mode (e.g., a distinct <code>portunus roles lockdown on</code>) once the operator has actually covered what they care about — it must not be the starting default, or turning this feature on for the first time will functionally lock every agent out of the entire vault.</p>
+<h3 id="4-threat-model-summary-ranked">4. Threat model summary (ranked)<a class="headerlink" href="#4-threat-model-summary-ranked" title="Permanent link">&para;</a></h3>
+<p><strong>Tier 1 — real prevention needed; nothing existing covers these:</strong>
+1. <strong>Prompt-injection-driven out-of-scope resolve.</strong> An agent ingests untrusted repo content (README, issue, fetched page) instructing it to fetch an unrelated project's secret. This is the single strongest justification for building this feature: it requires no prior machine compromise, can reach the full vault, and is invisible to both the audit chain (records only after the fact) and leak-scan (never touches disk when a value goes straight into a subprocess call).
+2. <strong>Cross-project accidental resolve</strong> — hallucinated/under-specified reference addressing, or an agent's session context bleeding from one project to another after being repointed mid-session. The everyday, non-adversarial failure mode this whole shared-vault setup makes possible; with 342 of 393 references under <code>demo-cicd</code>, an under-specified query from a small project is statistically likely to land on the big one.
+3. <strong>Human mistagging / over-broad grants.</strong> Easy to happen once among hundreds of references; the authoring tools to prevent it (<code>roles.py</code> CLI + Settings UI) already exist and are proven inert. This is the scenario that most directly validates finishing what's half-built rather than starting something new.</p>
+<p><strong>Tier 2 — real, fold into the same design, not independently urgent:</strong>
+4. <strong>Broad enumeration</strong> (<code>list</code>/<code>tree</code> returning full-vault metadata regardless of caller) — low harm alone, but cheaply fixed by the same scoping mechanism and a meaningful force-multiplier for Tier 1 scenarios.
+5. <strong>Environment leakage</strong> — <code>DOSTAL_AGENT</code> inherited by the wrong process across a persistent shell/tmux session, granting the wrong agent's scope by accident.
+6. <strong>Concurrent approval-window sharing</strong> — <code>Broker.approve()</code>/<code>gate()</code> tokens are scoped to a reference name only, not to the identity that requested the approval, so a different concurrently-running agent can walk through the same window. Narrower than the main problem; note it in the design so the fix (scope the approval token to the approving identity too) doesn't get lost, but don't conflate it with the headline case or let it expand v1's estimate.
+7. <strong>Existing roles UI creates false confidence</strong> — a real risk today independent of any new work: a user can configure policy records and reasonably believe they're already enforced. Worth a one-line mitigation (label them clearly as inert until Stage 2 ships) regardless of anything else in this plan.</p>
+<p><strong>Tier 3 — already adequately handled; do not build for these:</strong>
+8. <strong>Malicious/compromised third-party MCP tool spoofing identity.</strong> No RBAC/ABAC built on a self-reported env var stops a genuinely adversarial co-resident process — it can read whatever the legitimate agent process can read, identically. <code>--home</code> is the correct existing tool here: give a known-untrusted client its own isolated vault. Don't oversell this feature as a security boundary against this scenario.
+9. <strong>Full isolation for regulated/highly sensitive data</strong> — already solved by <code>PORTUNUS_HOME</code>/<code>--home</code>. Not a justification for scoping work inside a shared vault.
+10. <strong>Secret mishandled after legitimate resolution</strong> (pasted into logs, committed, etc.) — already the job of leak-scan and the audit chain; enforcement only helps when the fetch itself should have been denied, not what happens after a legitimate one.</p>
+<h3 id="5-v1-scope-recommendation-concrete-staged-rollout">5. v1 scope recommendation — concrete, staged rollout<a class="headerlink" href="#5-v1-scope-recommendation-concrete-staged-rollout" title="Permanent link">&para;</a></h3>
+<p><strong>Stage 0 (already done, no action):</strong> <code>Identity</code> and <code>PolicyRecord</code> exist, are inert, and that inertness is proven by an existing test. Nothing to build.</p>
+<p><strong>Stage 0.5 — plumbing, ship first, zero behavior change:</strong> Thread <code>requester=Identity.from_env()</code> through every real <code>check_injectable()</code> call site (<code>resolver.py</code>, <code>cli.py</code>, <code>mcp_server.py</code>, <code>leakscan.py</code>). No policy logic yet. Prerequisite for everything below; verify against current source before scoping (see §7).</p>
+<p><strong>Stage 1 — schema extension + audit-only evaluation, inert:</strong>
+- Add <code>principal: str = ""</code> to <code>PolicyRecord</code>; add <code>"repo"</code> to <code>VALID_SCOPE_TYPES</code>.
+- Add <code>roles.evaluate(policies, requester, ref) -&gt; Decision</code>.
+- Wire <code>check_injectable()</code> to call it and write <code>would-allow</code>/<code>would-deny</code> to the audit chain whenever <code>requester</code> is present and at least one <code>PolicyRecord</code> matches the reference's scope. <strong>Never raise.</strong> Behavior stays byte-identical for every caller — extend, don't break, the existing "stub, not enforced" test discipline (the test only needs to additionally assert no exception is ever raised by policy evaluation).
+- CLI/Settings UI gain the <code>--principal</code> field.
+- Run this against real daily usage for a real stretch. This is the step that reveals whether the scope-precedence rule (§3) actually matches how the real 393 references are organized, before it can lock anyone out.</p>
+<p><strong>Stage 2 — opt-in, per-vault enforcement flag:</strong>
+- A persisted marker under <code>PORTUNUS_HOME</code> (e.g. <code>portunus roles enforce on|off|status</code>), not a global env var — this keeps enforcement state properly scoped per <code>--home</code>, consistent with how everything else in this store already works.
+- When on: <code>check_injectable</code> raises <code>NotAuthorized</code> under the permissive-if-unconfigured posture from §3 — a scope with any configured <code>PolicyRecord</code> denies unlisted principals; a scope with none stays exactly as before.
+- Default: <strong>off.</strong> Adoptable scope-by-scope/repo-by-repo, never a forced big-bang migration.</p>
+<p><strong>Stage 3 — default-on for newly-initialized vaults only:</strong>
+- Once Stage 2 has run against the real vault for a real stretch without a false-positive lockout, flip the default so a <em>freshly created</em> <code>PORTUNUS_HOME</code> starts with enforcement on. Existing vaults are never silently switched — that would be the first breaking upgrade behavior in a codebase that currently has none. An existing vault only enforces if the operator explicitly turned it on in Stage 2.</p>
+<p><strong>Stage 4 (later, explicitly separate, not v1):</strong> a stricter opt-in "lockdown" posture that denies any scope with zero configured policy, for operators who've actually finished covering everything they care about. Also revisit MCP-session identity hygiene (require an explicit agent identity rather than silently falling back to <code>USER</code>) once the above is stable.</p>
+<h3 id="6-explicitly-out-of-scope-for-v1-and-why">6. Explicitly out of scope for v1, and why<a class="headerlink" href="#6-explicitly-out-of-scope-for-v1-and-why" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Any adopted policy engine (Casbin, OPA, Cedar, or otherwise).</strong> The actual problem — a handful of agents, one operator/policy-author, three-to-four scope dimensions — is smaller than what any of these are built to solve; adopting one now would be carrying a dependency forever to replace a ~30-line function. Revisit only if the hand-rolled evaluator's matching logic genuinely outgrows what a <code>for</code> loop over <code>roles.json</code> can express.</li>
+<li><strong>Cryptographic per-agent identity / tokens / API keys.</strong> Doesn't raise the actual security bar against the threat this feature targets (honest mistakes, prompt injection), only against an adversarial co-resident process — which <code>--home</code> already handles better by giving that process its own isolated vault instead.</li>
+<li><strong>Cross-<code>--home</code> policy federation, in any form.</strong> Directly undermines <code>--home</code>'s reason for existing. If one agent legitimately needs access under two hard-separated vaults, it's invoked twice against two separate <code>--home</code> targets, exactly as today.</li>
+<li><strong>A second policy store separate from <code>roles.json</code>.</strong> Would create two files that must agree to produce one decision, double the CLI/UI surface, and double the test matrix, for a fact (<code>principal</code>) that's a missing field on an existing record, not a new kind of fact.</li>
+<li><strong>True default-deny-for-all-unconfigured-scopes as the <em>initial</em> posture.</strong> Would functionally lock out every agent from the entire vault the moment enforcement is switched on, given zero pre-existing principal-scoped policies today — the opposite of this project's staging discipline. A legitimate later hardening mode, not a v1 default.</li>
+<li><strong>Scoping the <code>list</code>/<code>tree</code> MCP tools and the approval-token identity gap in the same PR as the main enforcement work.</strong> Both are real (Tier 2, §4) and worth designing alongside this feature so they aren't forgotten, but neither should expand the core v1 estimate or block shipping it.</li>
+</ul>
+<h3 id="7-confidence-flags-verify-before-committing">7. Confidence flags — verify before committing<a class="headerlink" href="#7-confidence-flags-verify-before-committing" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The "no caller passes <code>requester=</code> today" claim.</strong> Central to sequencing Stage 0.5 as its own prerequisite commit; sourced from one research pass's direct reading of <code>resolver.py</code>, <code>cli.py</code>, <code>mcp_server.py</code>, <code>leakscan.py</code>, not independently corroborated by the other two. Re-verify against current source before scoping the first PR — if it's stale or only partially true, Stage 0.5's shape changes.</li>
+<li><strong>The <code>Reference.repo</code> field.</strong> Only one of three research passes read <code>registry.py</code> closely enough to surface it, describing it as distinct from <code>project</code> and currently unused by any policy match, absent from <code>VALID_SCOPE_TYPES</code>. This is the detail that most directly operationalizes the user's own "repo access" framing, so it's worth keeping — but confirm its exact current field name/shape in code before writing the <code>scope_type</code> change, since it's uncorroborated by the other two passes.</li>
+<li><strong>MCP server process/identity architecture.</strong> All three passes assume the MCP server is effectively spawned per-agent (inheriting that agent's <code>DOSTAL_AGENT</code> env var), which is what makes env-var-based identity workable at all. None of the twelve answers explicitly confirms this from <code>mcp_server.py</code>'s actual process/connection model. If the MCP server is instead a single long-lived process serving multiple concurrent client connections, reading identity from <em>process</em> env doesn't distinguish between simultaneously-connected agents at all, and identity would need to be established per-session/per-tool-call instead — a materially different (and harder) Stage 0.5. Confirm this before writing any plumbing code.</li>
+<li><strong>Scope precedence rule.</strong> Flagged in §3 as an explicit decision to write down (most-specific-wins, <code>repo</code> orthogonal) — none of the twelve raw answers actually pins this down with full rigor for the four-dimension case (<code>org</code>/<code>project</code>/<code>env</code>/<code>repo</code> all present at once); treat the rule in this report as a reasonable default, not a settled spec, and confirm it covers every real combination in the 393-reference vault before Stage 2 ships.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

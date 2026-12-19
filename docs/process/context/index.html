@@ -1,0 +1,2718 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A standalone, boundary-only secret broker — reference a secret by name; the value is injected only at the execution boundary, never inside an LLM or agent context.">
+      
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/portunus/docs/process/context/">
+      
+      
+        <link rel="prev" href="../">
+      
+      
+        <link rel="next" href="../standalone-core-outline/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Project context & glossary - Portunus</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#project-context-glossary" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Portunus
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Project context & glossary
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    Portunus
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backends & Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Access Control (Petitio)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../provider-rotation-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider Rotation Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_16">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cli-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server & Agent Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#terminology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Terminology
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key paths
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conventions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#canonical-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Canonical references
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../records/vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#terminology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Terminology
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key paths
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conventions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#canonical-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Canonical references
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="project-context-glossary">Project context &amp; glossary<a class="headerlink" href="#project-context-glossary" title="Permanent link">&para;</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Planning artifact</p>
+<p>Published verbatim from <a href="https://github.com/mdostal/portunus/blob/dev/.pHive/CONTEXT.md"><code>.pHive/CONTEXT.md</code></a>, written by the Hive planning
+process before and during the build. It records intent and reasoning at
+the time; where it disagrees with the usage docs, the usage docs and the
+code are authoritative.</p>
+</div>
+<p>Portunus is a secret broker: agents/callers reference secrets by name, and a plaintext
+value is substituted only at the execution boundary — never inside an LLM/agent context.</p>
+<h2 id="terminology">Terminology<a class="headerlink" href="#terminology" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>OSTIARIUS</strong> — the gatekeeper API: the only path to request a secret from the vault or
+  deposit one into it. <strong>Three entry points, one implementation underneath:</strong> <code>resolver.py</code>
+  (boundary substitution) + <code>cli.py</code> (the <code>portunus</code> command, the terminal), the UI's Next.js
+  API routes (shell out to the CLI), and <code>mcp_server.py</code> (<code>portunus mcp</code>, an MCP stdio server so
+  other agents/harnesses — not just this one — can query and inject secrets directly, in-process
+  library calls since it's Python-in-the-same-package). No entry point reimplements gating —
+  <code>Broker.check_injectable</code>/<code>Resolver</code> stay the single implementation everywhere.</li>
+<li><strong>ARCA</strong> — the vault store, behind one <code>SecretBackend</code> interface (a one-method Protocol —
+  <code>access()</code> only; <code>store()</code>/<code>latest_version()</code> are duck-typed extras some concrete classes
+  happen to implement, not part of the Protocol itself). <strong>Actually selected
+  per-Reference/per-project, not one global choice</strong> (portunus-vault-routing closed the gap
+  between this claim and reality): <code>Resolver</code>'s router picks a backend via 3-level precedence —
+  a reference's own <code>backend</code> override, else its project's <code>VaultBinding.backend</code>, else the
+  process-wide <code>PORTUNUS_BACKEND</code> env var as the final fallback. <strong>Real backends:</strong>
+  <code>LocalEncryptedBackend</code> (default, local-encrypted tier), <code>GcloudBackend</code> (GCP Secret Manager,
+  keyless via WIF, multi-project via <code>VaultBinding</code>). <strong>Honest stubs</strong> (portunus-swappable-trio
+  — each <code>access()</code> unconditionally raises <code>BackendError</code> pointing to
+  <code>.github/ISSUE_TEMPLATE/adapter-request.yaml</code>, no real calls, no <code>store()</code>/<code>latest_version()</code>):
+  <code>AWSSecretsManagerBackend</code>, <code>VaultServerBackend</code> (HashiCorp Vault/OpenBao), <code>InfisicalBackend</code>,
+  <code>DopplerBackend</code>, <code>OnePasswordConnectBackend</code>, <code>AzureKeyVaultBackend</code> — researched but deferred
+  until a real validated environment exists for one, same reasoning that made GCP real in the
+  first place. A project's <code>VaultBinding</code> may also set <code>sync_mode="cached"</code> — a recency-aware,
+  pull-only sync-down cache (<code>SyncingBackend</code>, GCP → local only, never the reverse) instead of a
+  live fetch every access; on a real connectivity failure it falls back to the last-known-good
+  local copy (<code>last_sync_result="stale-offline"</code>) rather than hard-failing, without ever marking
+  that copy as verified-fresh. <code>MockBackend</code> is the in-memory test double;
+  <code>PORTUNUS_BACKEND=mock</code> always short-circuits the router entirely, regardless of any
+  configured binding.</li>
+<li><strong>Petitio</strong> — the approval-gate wrapper (<code>broker.py</code>, class <code>Broker</code>). Wraps every OSTIARIUS
+  request so access is always gated: grant / gate / approve + lifecycle guard + (as of
+  portunus-petitio-rbac) real, opt-in per-agent access control. <code>check_injectable(name,
+  requester: Optional[Identity] = None)</code> evaluates <code>requester</code> against <code>roles.py</code>'s
+  <code>PolicyRecord</code> store (<code>scope_type: org|project|env|repo</code>, <code>scope_value</code>, <code>role</code>, <code>actions[]</code>,
+  <code>principal</code> — blank/<code>*</code> = everyone) via <code>roles.evaluate()</code> — the SINGLE seam all scope/
+  precedence logic lives in (flat-OR for v1, a deliberate choice, not an oversight — see
+  design-discussion.md §3). Every resolve with a real <code>requester</code> gets a <code>would-allow</code>/
+  <code>would-deny</code> audit line regardless; that decision only actually raises <code>NotAuthorized</code>
+  (distinct from <code>NotInjectable</code>/<code>ApprovalRequired</code>) when <code>portunus roles enforce on</code> has been
+  explicitly run for that vault (default: off; permissive-if-unconfigured holds even with
+  enforcement on — a scope with zero configured policies always stays open). A brand-new
+  <code>PORTUNUS_HOME</code> defaults to enforcement on; an existing one is never retroactively changed
+  (<code>paths.py::home()</code> stamps this exactly once, at genuine first creation). Not yet built,
+  named explicitly rather than silently missed: scope-aware <code>list</code>/<code>tree</code>, and identity-scoped
+  approval tokens (<code>approve()</code>'s token is keyed on a reference name only today). See
+  <code>docs/architecture.md</code> §3/§17.</li>
+<li><strong>Reference</strong> — a registry entry: <code>name -&gt; Secret Manager location</code>, plus scope, kind,
+  lifecycle <code>state</code>, and approval gate. Never carries the value itself.</li>
+<li><strong>Placeholder</strong> — a <code>{{secret:NAME}}</code> token. <code>Resolver</code> substitutes it with the live value
+  only at the outbound API/tool/build call boundary, after the model has produced its output.</li>
+<li><strong>Lifecycle state</strong> — one of <code>enabled</code>, <code>locked</code> (both injectable), <code>dropped</code>, <code>revoked</code>
+  (both fail closed). See <code>registry.py::VALID_STATES</code>.</li>
+<li><strong>Boundary sink</strong> — the only three places a resolved value may go: a caller-supplied
+  callable, the argv of an exec'd subprocess, or a <code>0600</code> temp file the caller deletes. A
+  resolved value is never returned up the stack and never logged.</li>
+<li><strong>Audit chain</strong> — the tamper-evident hash-chain access log (<code>audit.py</code>) underneath every
+  resolution/gate decision; <code>portunus verify</code> proves it untampered. Records ref/target/when,
+  never the value.</li>
+<li><strong>Tag schema</strong> — <code>Reference</code>'s structured <code>provider</code>/<code>project</code>/<code>env</code> fields plus an open
+  <code>tags{}</code> dict, alongside the legacy <code>scope</code>/<code>kind</code> strings kept for back-compat. Populated
+  via <code>portunus drop --provider/--project/--env/--tags</code> or <code>reg add</code>; migrated additively from
+  legacy references by <code>Registry.migrate_legacy_tags()</code>.</li>
+<li><strong><code>resolve_by_tags()</code></strong> — <code>Registry</code>'s fail-closed metadata lookup: a partial tag query
+  returns exactly one <code>Reference</code> or raises <code>NoMatch</code>/<code>AmbiguousMatch</code> — never a guess. The
+  foundation every other metadata-lookup path (CLI <code>find</code>, <code>ask</code>, the UI) builds on.</li>
+<li><strong>Adapter</strong> (<code>SecretAdapter</code>, <code>adapters.py</code>) — a boundary-only injection sink beyond the
+  original three (callable/temp-file/subprocess-argv): <code>EnvVarAdapter</code> (process env),
+  <code>FileAdapter</code> (templated <code>.env</code>/JSON/YAML), <code>HttpHeaderAdapter</code>/<code>HttpBodyAdapter</code> (outbound
+  HTTP). Every adapter's <code>inject()</code> must never return, log, or print the value, including on
+  its failure path. Dispatched via <code>Resolver.resolve_call</code>'s boundary-callable sink.</li>
+<li><strong><code>parse_intent()</code></strong> (<code>intent.py</code>) — the semantic front door's text-to-tags step: maps a
+  natural-language request to a partial tag dict using deterministic matching against the
+  registry's own known vocabulary (no NLP model). Fails closed (<code>AmbiguousIntent</code>) on anything
+  unrecognized or internally conflicting; downstream ambiguity across multiple still-matching
+  references is <code>resolve_by_tags()</code>'s job, not this function's. Backs <code>portunus ask</code> and the
+  UI's Ask Bar.</li>
+<li><strong><code>intent_kind</code></strong> — <code>classify_intent_kind()</code>'s output (<code>fetch</code> | <code>add</code> | <code>rotate</code> | <code>list</code>),
+  carried on <code>parse_intent()</code>'s return value (<code>ParsedIntent</code>, a dict subclass — still unpacks
+  via <code>**result</code> unchanged). Narrow, whole-word keyword classification; defaults to <code>fetch</code> (the
+  safe default) on anything not recognized. More than one kind's keywords matching raises
+  <code>AmbiguousIntent</code> rather than picking one.</li>
+<li><strong><code>requested</code> state</strong> — an agent-initiated placeholder lifecycle state (<code>Registry.request()</code>):
+  a value-less <code>Reference</code> an agent asked for, fails closed via <code>Broker.check_injectable</code>
+  exactly like <code>dropped</code>/<code>revoked</code>. An agent can only ever <em>request</em> an add/rotate — the actual
+  value still flows exclusively through the harness-side-only <code>drop</code> path, human-originated.</li>
+<li><strong><code>retag</code></strong> — <code>Registry.retag()</code> updates a reference's <code>provider</code>/<code>project</code>/<code>env</code>/<code>tags</code> in
+  place, rejecting any change that would collide with a different existing reference (reuses
+  <code>matches_tag()</code>'s exact-match logic — one collision definition, not two). CLI: <code>portunus
+  retag</code>. UI: the Move action in <code>DetailDrawer</code>.</li>
+<li><strong><code>--home</code></strong> — a per-invocation CLI override for <code>PORTUNUS_HOME</code> (explicit cross-repo vault
+  targeting, not automatic multi-vault federation — that's still out of scope). Implemented as
+  a save/set/restore of the env var around dispatch in <code>cli.py::main()</code>, not a threaded
+  parameter, so every <code>Registry()</code>/<code>AuditChain()</code> construction site is covered automatically.</li>
+<li><strong><code>description</code>/<code>purpose</code>/<code>injected_as</code></strong> — additive <code>Reference</code> metadata (default <code>""</code>/
+  <code>""</code>/<code>{}</code>): what a secret is, what it's for, and <code>{env_name: "env:VAR" | "file:path"}</code>
+  documenting how it's injected per environment. Descriptive only — NOT in
+  <code>_STRUCTURED_TAG_FIELDS</code>, so they never participate in <code>resolve_by_tags()</code> matching.</li>
+<li><strong><code>group</code>/<code>related</code></strong> — additive <code>Reference</code> metadata (default <code>""</code>/<code>[]</code>), also excluded from
+  <code>_STRUCTURED_TAG_FIELDS</code>. <code>group</code> is a hierarchical path (e.g. <code>project-y/supabase/auth</code>)
+  placing a secret in a tree — organizational, distinct from <code>project</code> (which IS tag-matchable
+  identity, used by <code>resolve_by_tags</code>/<code>list_by_project</code>). <code>related</code> is a list of other
+  reference <em>names</em> this one relates to (e.g. an auth key naming the database key it sits next
+  to) — not validated against the registry at write time (forward-declaration is allowed);
+  <code>portunus tree</code>/the UI mark an unresolved name rather than dropping or erroring on it.</li>
+<li><strong><code>portunus tree [--project X] [--json]</code></strong> (<code>cmd_tree</code>, <code>_build_tree()</code>) — the LLM-facing
+  hierarchy/relationship query. Splits each reference's <code>group</code> on <code>/</code> into a nested structure;
+  a reference with no <code>group</code> renders under an <code>(ungrouped)</code> bucket at the root rather than
+  being silently dropped — the common case in practice (a freshly-discovered project has zero
+  grouped references until a human organizes it). Structurally cannot reach a backend/value,
+  same discipline as <code>list_by_project()</code>/<code>discover.py</code>. The Project Explorer UI tab
+  (<code>ProjectExplorer.tsx</code>'s <code>buildTree()</code>) is an independent TypeScript implementation of the
+  same normalization rule (trim, split on <code>/</code>, drop empty segments) — no shared code with the
+  Python side, but a shared, written-down contract; verified to agree byte-for-byte against
+  real vault data (both the <code>demo-project-483920/resend</code> pair and all 342 <code>demo-cicd</code>
+  secrets, grouped into ~20 real apps by naming convention).</li>
+<li><strong><code>list_by_project()</code></strong> — <code>Registry</code>'s metadata-only browse query (zero-to-many, no
+  fail-closed single-match requirement — a sibling method to <code>resolve_by_tags()</code>, not an
+  overload of it). Backs <code>portunus list --project</code> and <code>ask</code>'s <code>list</code> intent
+  ("what secrets are available for X"). Structurally cannot reach a backend/value.</li>
+<li><strong><code>intent_kind</code></strong> now includes <code>list</code>, alongside <code>fetch</code>/<code>add</code>/<code>rotate</code> (see below) —
+  routes to <code>list_by_project()</code> via <code>_cmd_ask_list</code>, fails closed if no project is recognized.</li>
+<li><strong><code>VaultBinding</code></strong> (<code>backend.py</code>, renamed from <code>GcpProjectBinding</code> in portunus-vault-routing) —
+  a project id + <code>backend</code> (<code>local</code>|<code>gcp</code>|<code>aws</code>) + <code>sync_mode</code> (<code>direct</code>|<code>cached</code>) + optional WIF
+  audience + optional <code>account</code>, loaded via <code>load_vault_bindings()</code> from
+  <code>PORTUNUS_HOME/vault-bindings.json</code> (<code>0600</code>) — migration-safe fallback to the legacy
+  <code>gcp-bindings.json</code> (old schema, defaults to <code>backend="gcp", sync_mode="direct"</code>) when the new
+  file doesn't exist yet, then to <code>PORTUNUS_GCP_PROJECT</code>/<code>PORTUNUS_GCP_WIF_AUDIENCE</code> when neither
+  file exists. <code>GcloudBackend</code> mints a short-lived access token per binding on <code>access(sm_name,
+  project=...)</code>, written to a <code>0600</code> tempfile passed via <code>--access-token-file</code> and unlinked in a
+  <code>finally</code> block — the token is a second value-class, alongside secret values themselves, that
+  must never be logged, printed, or returned (see <code>auth.py</code>'s <code>OIDCToken</code>/<code>GCPAccessToken</code> —
+  token fields are <code>repr=False</code>, audit entries carry only identity, never token material).
+  <code>account</code> (an email string) is the practical alternative to WIF for projects with no real
+  workload-identity trust configured yet: <code>GcloudBackend.access()</code> and <code>discover.py</code>'s
+  <code>list_gcp_secrets()</code> pass <code>--account=&lt;email&gt;</code> (mutually exclusive with <code>--access-token-file</code>)
+  so multiple already-locally-authenticated gcloud accounts can be used correctly per project in
+  the same process, independent of gcloud's single mutable "active account" pointer — this
+  fixed a real bug (portunus-gcp-multi-account): authenticating a second GCP account silently
+  broke every project governed by the first, since no code path passed <code>--account=</code> explicitly.
+  <code>portunus bindings set/show</code> is the CLI surface for configuring bindings (previously no
+  command existed at all — only <code>save_gcp_bindings()</code>, called by tests). <code>show</code> prints real
+  <code>account</code>/<code>wif_audience</code> values (a different, deliberate bar than the UI's presence-only
+  <code>wif_configured</code> — a local CLI reading its own <code>0600</code> config is the same trust boundary as
+  <code>cat</code>ing it directly).</li>
+<li><strong><code>discover</code></strong> (<code>discover.py</code>, <code>portunus discover --provider gcp --project &lt;id&gt; [--register]</code>)
+  — read-only enumeration of what already exists in a live GCP Secret Manager project (names +
+  labels + create-time, never a value). Holds no reference to <code>GcloudBackend</code>/any
+  <code>SecretBackend.access()</code> at all — structurally, not just by discipline. <code>--register</code> writes
+  not-yet-registered secrets as <code>state=requested</code> (fails closed automatically); local name is
+  <code>&lt;project&gt;-&lt;sm-name&gt;</code> to avoid collisions across projects that share a secret name; never
+  overwrites an existing reference.</li>
+<li><strong>Session storage</strong> (<code>localvault.py</code>, <code>SESSION_SCHEMA = "portunus.session.v1"</code>) — Arca can
+  persist a Playwright-style <code>storageState</code> or other JSON-serializable session object under a
+  <code>session:&lt;site&gt;:&lt;account&gt;</code> namespace (<code>LocalEncryptedBackend.store_session()</code>), with TTL and
+  rotation metadata. <code>load_session()</code> fails closed with <code>SessionExpired</code> once the TTL elapses
+  (<code>allow_expired=True</code> opts out for metadata-only callers). <code>inspect_session()</code>/
+  <code>list_sessions()</code> return namespace/TTL/rotation/<code>expired</code> metadata only, never the session
+  payload. CLI-exposed as <code>portunus session store|load|inspect|list|remove</code> — <code>load</code> mirrors <code>resolve</code>'s tempfile-only-out discipline exactly (0600 file, path only, never the record on stdout). No UI exposure yet.</li>
+<li><strong><code>org</code></strong> (<code>registry.py</code>, portunus-vault-trust-and-access) — an organizational umbrella one
+  level above <code>project</code> (e.g. <code>firefly-events</code> spanning <code>demo-cicd</code>/<code>shindig</code>), IS in
+  <code>_STRUCTURED_TAG_FIELDS</code> (tag-matchable, participates in <code>retag()</code>'s collision check
+  alongside <code>provider</code>/<code>project</code>/<code>env</code>/<code>repo</code>) — unlike <code>group</code>, which stays free-text/
+  organizational-only and unrelated to identity. Vault Map's org → project drill-down is built
+  entirely on this field (no new store) — the fix for a flat card wall becoming unmanageable
+  past ~30 repos.</li>
+<li><strong>Custom views</strong> (<code>views.py</code>, <code>PORTUNUS_HOME/views.json</code>) — named, human-curated lists of
+  reference <em>names</em> (not a saved query) for task-shaped clustering that doesn't map onto org/
+  project/env ("everything for a specific deploy"). Deliberately orthogonal to the structural
+  hierarchy. Every mutator (<code>create_view</code>/<code>add_to_view</code>/<code>remove_from_view</code>/<code>delete_view</code>) wraps
+  its own load→mutate→save in one <code>flock</code> acquisition — locked from day one, unlike
+  <code>vault-bindings.json</code>'s own still-unfixed retrofitted save-only lock. CLI: <code>portunus views
+  create/add/remove/delete/show</code>. UI: Console's "My views" panel + per-reference add/remove in
+  <code>DetailDrawer</code>.</li>
+<li><strong><code>suggested</code> / <code>portunus_suggest_metadata</code></strong> (<code>registry.py</code>'s <code>Reference.suggested</code> sidecar,
+  <code>Registry.suggest_metadata()</code>/<code>clear_suggestion()</code>, the MCP tool of the same name) — an agent
+  proposes <code>description</code>/<code>purpose</code>/<code>tags</code>/<code>group</code> (<code>SUGGESTIBLE_FIELDS</code> — routing fields are
+  structurally rejected, never suggestible: they carry resolution-time consequences an agent
+  shouldn't redirect); the proposal lands ONLY in the sidecar, never the live field.
+  <code>portunus metadata confirm &lt;name&gt; &lt;field&gt;</code> applies it via the SAME <code>retag()</code> a manual edit
+  would use (no second write path), then clears the sidecar entry; <code>reject</code> just clears it,
+  never touching the live field. UI: <code>DetailDrawer</code> shows a "suggested by \&lt;agent&gt;: '...'
+  [Confirm] [Reject]" block per pending field.</li>
+<li><strong><code>portunus vault status</code> / first-run detection</strong> — reports whether <code>PORTUNUS_HOME</code> has EVER
+  been initialized (absence of BOTH
+  <code>registry.json</code> and <code>vault-bindings.json</code>), checked in Python against <code>paths.home()</code>'s own
+  resolution rather than duplicated as filesystem logic in TypeScript. Drives the Standalone
+  UI's first-run <code>SetupWizard</code> — an already-used vault, however empty it looks, never sees it
+  again.</li>
+<li><strong><code>crawl_candidates()</code> / <code>portunus crawl</code></strong> (<code>crawl.py</code>, <code>portunus_crawl_candidates</code> MCP
+  tool) — a discovery bundler, NOT a writer and NOT an LLM caller. For every reference missing
+  description/purpose/org, bundles everything already known (<code>sm_name</code>, <code>group</code>, <code>project</code>,
+  <code>org</code>, <code>repo</code>, <code>source_files</code>, its project's <code>VaultBinding</code>, its provider's
+  <code>RotationBinding</code>) into one JSON object, for an external LLM/agent/human to read and act on
+  via the already-shipped <code>portunus_suggest_metadata</code>. Portunus has zero LLM-API-key
+  infrastructure anywhere — this bundles context rather than inventing that. Real vault data
+  (393 references, checked during planning) showed <code>repo</code> filled on &lt;1% of references —
+  <code>sm_name</code>/<code>group</code> are the strongest signals actually available today; real repo-cloning stays
+  deferred until that fill rate rises.</li>
+<li><strong><code>generate_report()</code> / <code>portunus report</code></strong> (<code>crawl.py</code>) — renders current vault state as
+  Markdown (org → project structure, each reference's known metadata, an explicit <code>## Gaps</code>
+  section). Independent of <code>crawl_candidates()</code> — a real "deploy docs" starting point whether
+  or not any crawl-sourced metadata has ever been confirmed.</li>
+<li><strong><code>leakscan.py</code> / <code>portunus leak-scan</code> / leak detection</strong> — detects whether a managed
+  secret's actual decrypted value shows up somewhere it shouldn't (logs, <code>.claude</code>
+  conversation transcripts, shell history, or any human-configured local path). The strictest
+  secret-boundary-invariant instance in the codebase: it MUST call <code>Backend.access()</code> to get
+  values to search FOR, then guarantees those values never escape beyond an in-memory per-line
+  comparison — <code>Finding(ref_name, path, line_number, byte_offset)</code> structurally cannot hold a
+  value. Line-based, incremental (per-file <code>Watermark</code>: byte offset + <code>(size, mtime)</code>
+  fingerprint + consumed line count) — real scale data (3.4 GB / 4,421 files under one
+  <code>~/.claude</code>) ruled out naive full-rescan-every-run. Three separate locked JSON stores
+  (<code>leak-scan-config.json</code>, <code>leak-status.json</code>, <code>leak-scan-watermarks.json</code>), deliberately not
+  one, split by write frequency. Severity (<code>warn</code>/<code>urgent</code>/<code>critical</code>) is DERIVED at read time
+  from elapsed days since a reference's earliest finding (0–2/3–6/7+), never stored
+  redundantly. Advisory only — proven, not asserted, that <code>check_injectable()</code>/<code>resolve()</code>
+  behave byte-identically regardless of leak status, mirroring the <code>roles.json</code> stub precedent.
+  <code>portunus leak mark-rotated &lt;name&gt;</code> is a documented human assertion Portunus can't verify;
+  it also invalidates the watermark for every file where that reference had a finding, so a
+  premature mark-rotated still gets caught by the next scan (a real gap the epic's own
+  live-proof pass caught and fixed before shipping). MCP surface has full CLI parity
+  (<code>portunus_run_leak_scan</code>, config tools, <code>portunus_leak_mark_rotated</code>) by explicit user
+  decision reversing the epic's own initial "status-query only" boundary — recorded in
+  <code>.pHive/epics/portunus-leak-scan/docs/design-discussion.md</code> §2's addendum, not silently
+  overwritten; widening WHO can trigger a scan never widened WHAT can be scanned (still only
+  human-configured paths).</li>
+<li><strong>Container deployment / <code>Dockerfile</code></strong> (<code>portunus-container-image</code>) — packages the CLI + MCP
+  server only (not the UI) as a non-root, <code>PORTUNUS_HOME</code>-volume-declared image. Deliberately
+  targets same-pod/same-host reachability (<code>docker exec</code>/<code>kubectl exec</code>, a shared pod volume, or
+  Portunus starting the consumer via <code>resolve --exec</code>) rather than a network-reachable shared
+  broker service — the MCP server is stdio-only today, and a genuinely shared service would need
+  per-agent RBAC (<code>roles.py</code>, enforced via <code>portunus roles enforce on</code>) switched on plus
+  scope-aware <code>list</code>/<code>tree</code> and identity-scoped approvals, explicitly deferred future work.
+  <code>PORTUNUS_HOME</code> must be a real persistent volume for the local-encrypted backend specifically
+  (self-bootstrapping master key means an unmounted/removed volume silently and permanently loses
+  every secret); GCP-backend-only usage is unaffected. GKE Workload Identity is the recommended
+  production auth path (already keyless). One image ships with the <code>gcloud</code> CLI included rather
+  than a slim/full split — a deliberate v1 tradeoff, not an oversight.</li>
+<li><strong><code>LeakBadge</code> / leak visibility across the UI</strong> (<code>portunus-leak-visibility</code>) — an independent
+  signal from <code>RotationBadge</code>/<code>tags.rotation_requested</code> (design decision: reusing that tag would
+  mean leak-scan calling <code>retag()</code> on every new finding, a write path the engine was never
+  designed for, and would collapse "agent asked to rotate" and "leak detected" into one
+  indistinguishable boolean). Driven by a <code>ref_name -&gt; LeakSummary</code> map fetched once per page
+  load, rendered next to <code>RotationBadge</code>/<code>CompletenessBadge</code> wherever a reference's name already
+  appears (Console + a "Leaked" facet, Vault Map, Project Explorer, DetailDrawer's full
+  expandable history + Mark rotated action). <code>summarize(..., detail=True)</code> (leakscan.py) is the
+  backend extension this all sits on — adds <code>findings</code> (raw path/line list) and <code>distinct_files</code>
+  (unique file count, the "leaked in N conversations" headline number — NOT raw finding count,
+  since one transcript can match the same secret on many lines) to the existing aggregate-only
+  shape, <code>detail</code> defaulting to False so no existing caller's output changes.</li>
+<li><strong><code>renderReportMarkdown.tsx</code></strong> — a small custom Markdown-to-React renderer for
+  <code>generate_report()</code>'s exact, narrow output shape, not a markdown-parsing dependency
+  (<code>ui/package.json</code> stays at 3 runtime dependencies). Settings' "View report" button renders
+  the report in-app; "Download report" still saves it as a file.</li>
+<li><strong>Git-repo scan targets / source classification</strong> (<code>portunus-leak-scan-git-awareness</code>) —
+  <code>portunus leak-scan config add-repo &lt;path&gt;</code> scans a repo's FULL git history (<code>git log --all -p
+  --full-history --reverse</code>, dumped to a temp file per run, fed through the SAME scan_paths()
+  engine unchanged, temp file always deleted). <code>--reverse</code> (oldest-first) is deliberate: new
+  commits only ever append to the dump, keeping the <code>(path, line_number)</code> dedup key stable
+  across an actively-developed repo's scans. Always a full re-scan, never incremental (git
+  history can be rewritten). Every <code>Finding</code>/<code>LeakFinding</code> carries <code>source_kind</code> (<code>log</code> / <code>local</code>
+  / <code>git-history</code> — a soft, documented heuristic for the first two) and, for git-history
+  findings, <code>repo_path</code> + <code>repo_visibility</code> (<code>public</code>/<code>private</code>/<code>unknown</code>, resolved via <code>gh repo
+  view &lt;remote&gt;</code> ONCE per repo per scan — mirrors <code>ui/src-tauri/src/updater.rs</code>'s own gh-CLI,
+  user's-own-credential posture, never an embedded token; never a guess when unresolvable). A
+  public-repo finding gets the loudest UI treatment anywhere it renders.</li>
+</ul>
+<h2 id="key-paths">Key paths<a class="headerlink" href="#key-paths" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>src/portunus/resolver.py</code> — OSTIARIUS: boundary-only <code>{{secret:NAME}}</code> substitution.</li>
+<li><code>src/portunus/broker.py</code> — Petitio: approval-gate wrapper around every request.</li>
+<li><code>src/portunus/backend.py</code>, <code>localvault.py</code> — ARCA: <code>SecretBackend</code> implementations.</li>
+<li><code>src/portunus/auth.py</code> — keyless WIF/OIDC credential minting (GCP + AWS token exchange).</li>
+<li><code>src/portunus/discover.py</code> — read-only GCP secret discovery; no backend import.</li>
+<li><code>src/portunus/registry.py</code> — the reference registry (metadata only, no values).</li>
+<li><code>src/portunus/audit.py</code> — the hash-chain audit log.</li>
+<li><code>src/portunus/adapters.py</code> — boundary injection adapters (env/file/HTTP header/HTTP body).</li>
+<li><code>src/portunus/intent.py</code> — <code>parse_intent()</code>, the semantic front door's text-to-tags step.</li>
+<li><code>src/portunus/cli.py</code> — the <code>portunus</code> CLI entry point (<code>find</code>, <code>inject</code>, <code>ask</code>, <code>drop</code>, ...).</li>
+<li><code>src/portunus/views.py</code> — custom views (<code>PORTUNUS_HOME/views.json</code>), locked from day one.</li>
+<li><code>src/portunus/roles.py</code> — role/policy schema (<code>PORTUNUS_HOME/roles.json</code>) and <code>evaluate()</code>.
+  Consumed by <code>Broker.check_injectable()</code>: every call with a <code>requester</code> is evaluated and audited
+  (<code>would-allow</code>/<code>would-deny</code>), and denies raise <code>NotAuthorized</code> once <code>portunus roles enforce on</code>
+  is set (off by default; a scope with no policy stays open).</li>
+<li><code>src/portunus/agent_setup.py</code> — <code>portunus agent init</code>/<code>status</code>: MCP registration + usage-skill
+  install for whatever agent CLIs are on the machine. Zero secret-boundary surface by
+  construction (no <code>Registry</code>/<code>Broker</code>/<code>Resolver</code> import) — local agent-CLI config plumbing only.</li>
+<li><code>src/portunus/update.py</code> — <code>portunus update check</code>/<code>run</code>: CLI self-update via the user's own
+  <code>gh</code> CLI, pinned to an exact release tag, never a silent unattended install. The passive
+  per-invocation check (<code>maybe_notify()</code>, wired into <code>cli.py::main()</code>) can only ever notify —
+  structurally incapable of calling <code>apply_update()</code>. Same zero-secret-boundary-import
+  discipline as <code>agent_setup.py</code>. See <code>docs/architecture.md</code> §16.</li>
+<li><code>ui/</code> — the standalone localhost-only UI (Console / Vault Map / Ask Bar). Every API route
+  under <code>ui/app/api/</code> shells out to the same gated <code>portunus</code> console script rather than
+  reimplementing any gating logic in TypeScript — see <code>ui/lib/portunus.ts</code>. Also runnable as a
+  supervised service via <code>output: "standalone"</code> (<code>ui/next.config.mjs</code>) + <code>GET /api/health</code> —
+  see README's "Running as a supervised service" section.</li>
+<li><strong>L2 plugin lifecycle</strong> — the Pantheon host (<code>mdostal/pantheon-v2</code>, a separate repo) derives
+  a god's L2 <code>ServiceDescriptor</code> from plain fields on its own <code>pantheon.gods.yaml</code> entry
+  (<code>health_endpoint</code>/<code>capabilities</code>/<code>api_version</code>/<code>port</code>/<code>transport</code>) — no descriptor file is
+  needed in this repo. Portunus's real facts (health endpoint, capabilities, port 7802) are
+  registered there via a separate PR, not this repo. <code>manifest.json</code>'s <code>capabilities</code> list is
+  the source those facts are drawn from.</li>
+<li><code>.claude/skills/</code> — thin Claude skills wrapping the CLI/MCP surface for agent use:
+  <code>portunus-ask</code> (fetch/inject by description), <code>portunus-drop</code> (create a secret, single/bulk),
+  <code>portunus-vault-setup</code> (configure/check a project's backend + sync mode), <code>portunus-vault-audit</code>
+  (crawl/report/leak-scan). The canonical, packaged copy lives at <code>src/portunus/agent_skills/</code>
+  (real package data, ships in the installed wheel) — <code>portunus agent init</code> installs it to
+  Claude Code's user scope (<code>~/.claude/skills/</code>) on any machine, not just this repo.
+  <code>src/portunus/agent_setup.py</code> also registers the MCP server for any detected agent CLI
+  (Claude Code, Codex CLI today). See <code>docs/architecture.md</code> §15.</li>
+<li><code>.pHive/epics/</code> — in-flight Hive epics/stories for this repo.</li>
+<li><code>docs/architecture.md</code> — adopter-facing reference (component diagram, ARCA backend-selection
+  precedence, Petitio today-vs-tomorrow, request/resolve sequence) — distinct from <code>.pHive/</code>,
+  which is planning history, not reader-facing documentation.</li>
+</ul>
+<h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Commit messages are ticket-prefixed (<code>PAN-nnnn:</code>, <code>DOS-nnnn:</code>), or <code>scaffold:</code>/<code>docs:</code>/<code>ci:</code>
+  for non-ticket work.</li>
+<li><code>dev -&gt; main/master</code> promotion is automated (<code>promote.yml</code>); PRs merge as standard
+  (non-squash) merges.</li>
+<li>No code path may print, return, or log a resolved secret value — see the
+  <code>secret-boundary-invariant</code> cross-cutting concern (<code>.pHive/cross-cutting-concerns.yaml</code>).</li>
+</ul>
+<h2 id="canonical-references">Canonical references<a class="headerlink" href="#canonical-references" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>README.md</code> — component model, safety invariants, install/usage.</li>
+<li><code>.pHive/project-profile.yaml</code> → <code>north_star</code> — Portunus's product direction: standalone
+  metadata-indexed secret manager + boundary injector, UI-first, L2 Pantheon plugin second.</li>
+<li><code>.pHive/cross-cutting-concerns.yaml</code> — secret-boundary and audit-chain invariants every
+  story must satisfy.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

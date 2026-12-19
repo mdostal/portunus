@@ -2,46 +2,230 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://mdostal.github.io/portunus/docs/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/access-control/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/anthropic-wif/</loc>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/architecture/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/audit/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/backends/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/cli-reference/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/concepts/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/gcp-keyless/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/http-routes/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/inbox-reset/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/liveness/</loc>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/mcp-server/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/mobile-credentials-runbook/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/n8n-rotation-runbook/</loc>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/provider-rotation-matrix/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/quickstart/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
     </url>
     <url>
          <loc>https://mdostal.github.io/portunus/docs/rotation/</loc>
-         <lastmod>2026-10-15</lastmod>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/t3-code/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/zernio-rotation/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/context/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/standalone-core-outline/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/petitio-rbac-synthesis/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/visual/portunus-standalone-core-vault-blueprint/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/agent-ops-federation/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/bindings-settings-ui/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/chrome-credential-broker/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/chrome-credential-writeback/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/container-image/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/desktop-app/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/gcp-multi-account/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/l2-plugin-lifecycle/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/leak-scan/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/leak-scan-git-awareness/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/leak-visibility/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/local-create/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/mcp-server/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/metadata-and-rotation-provenance/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/metadata-crawl/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/oauth-token-broker/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/petitio-rbac/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/provenance-graph/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/rotation-indicator/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/secret-tree/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/secure-entry/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/session-access-gate/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/session-cli/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/session-ttl-and-list/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/standalone-core/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/swappable-trio/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/vault-backup/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/vault-metadata/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/vault-metadata-ui/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/vault-routing/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/vault-transfer/</loc>
+         <lastmod>2026-12-19</lastmod>
+    </url>
+    <url>
+         <loc>https://mdostal.github.io/portunus/docs/process/records/vault-trust-and-access/</loc>
+         <lastmod>2026-12-19</lastmod>
     </url>
 </urlset>

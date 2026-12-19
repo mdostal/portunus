@@ -1,0 +1,2787 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A standalone, boundary-only secret broker — reference a secret by name; the value is injected only at the execution boundary, never inside an LLM or agent context.">
+      
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/portunus/docs/process/records/swappable-trio/">
+      
+      
+        <link rel="prev" href="../standalone-core/">
+      
+      
+        <link rel="next" href="../vault-backup/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Swappable trio - Portunus</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#honest-arca-stubs-offline-resilient-sync-petitio-pass-through-stub-docs" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Portunus
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Swappable trio
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../../../assets/logo.png" alt="logo">
+
+    </a>
+    Portunus
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../backends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backends & Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Access Control (Petitio)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../provider-rotation-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider Rotation Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_16">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cli-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server & Agent Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#design-discussion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design discussion
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design discussion">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-goal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Goal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-corrections-from-the-research-workflows-own-adversarial-grill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Corrections from the research workflow's own adversarial grill
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-arca-five-honest-stubs-one-real-hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. ARCA: five honest stubs + one real hardening
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. ARCA: five honest stubs + one real hardening">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-new-stub-backends" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 New stub backends
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-offline-resilient-sync-down-the-real-capability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Offline-resilient sync-down (the real capability)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-petitio-identity-inert-requester-param" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Petitio: Identity + inert requester param
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-ostiarius-docs-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. OSTIARIUS: docs only
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-docs-diagrams" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Docs + diagrams
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Risks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8-scale-assessment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Scale assessment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#design-discussion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design discussion
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Design discussion">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-goal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Goal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-corrections-from-the-research-workflows-own-adversarial-grill" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Corrections from the research workflow's own adversarial grill
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-arca-five-honest-stubs-one-real-hardening" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. ARCA: five honest stubs + one real hardening
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. ARCA: five honest stubs + one real hardening">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-new-stub-backends" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 New stub backends
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-offline-resilient-sync-down-the-real-capability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Offline-resilient sync-down (the real capability)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-petitio-identity-inert-requester-param" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Petitio: Identity + inert requester param
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-ostiarius-docs-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. OSTIARIUS: docs only
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-docs-diagrams" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Docs + diagrams
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Risks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#8-scale-assessment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Scale assessment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="honest-arca-stubs-offline-resilient-sync-petitio-pass-through-stub-docs">Honest ARCA stubs + offline-resilient sync + Petitio pass-through stub + docs<a class="headerlink" href="#honest-arca-stubs-offline-resilient-sync-petitio-pass-through-stub-docs" title="Permanent link">&para;</a></h1>
+<p>Redefines ARCA/Petitio/OSTIARIUS per the operator's original DOS-508 vision, scoped down
+from a 10-agent research workflow's own findings + adversarial grill: ARCA stays real for
+local+GCP only, gains five honest interface-conformant stubs (Vault, Infisical, Doppler,
+1Password, Azure) plus offline-resilient sync-down (SyncingBackend falls back to the last
+cached value on a real connectivity failure instead of hard-failing). Petitio ships as a
+pure pass-through stub (Identity + an inert requester parameter) -- no policy engine, no
+enforcement, confirmed explicitly by the operator ("it just passes through, no rush").
+OSTIARIUS gets a docs-only clarification. Full docs + 4 architecture diagrams + a GitHub
+adapter-request issue template + a two-zone UI backend picker.</p>
+<p><strong>Epic:</strong> <code>portunus-swappable-trio</code> · <strong>Stories:</strong> 5 · <strong>Full planning folder:</strong> <a href="https://github.com/mdostal/portunus/tree/dev/.pHive/epics/portunus-swappable-trio"><code>.pHive/epics/portunus-swappable-trio</code></a></p>
+<div class="admonition note">
+<p class="admonition-title">Planning artifact</p>
+<p>The design discussion from <a href="https://github.com/mdostal/portunus/blob/dev/.pHive/epics/portunus-swappable-trio/docs/design-discussion.md"><code>.pHive/epics/portunus-swappable-trio/docs/design-discussion.md</code></a>, written by the Hive planning
+process before and during the build. It records intent and reasoning at
+the time; where it disagrees with the usage docs, the usage docs and the
+code are authoritative.</p>
+</div>
+<h2 id="design-discussion">Design discussion<a class="headerlink" href="#design-discussion" title="Permanent link">&para;</a></h2>
+<h3 id="1-goal">1. Goal<a class="headerlink" href="#1-goal" title="Permanent link">&para;</a></h3>
+<p>Make Portunus's three named components genuinely swappable in framing and honest in what's
+real, per the operator's stated vision (OSTIARIUS = porter/API surface, ARCA = vault, Petitio
+= access levels — the DOS-508 naming this session traced back to its origin). Scope for
+<em>this</em> pass, confirmed directly by the operator after a deep-research workflow (10 agents:
+6 vault-product researchers, RBAC/escalation-pattern research, OSS adapter-marketplace UX
+research, a design synthesis, and an adversarial grill pass):</p>
+<ul>
+<li><strong>ARCA</strong>: local + GCP stay the only <em>real</em> backends — matches what all 6 researched
+  candidates (HashiCorp Vault, Infisical, AWS Secrets Manager, Doppler, 1Password Secrets
+  Automation, Azure Key Vault) independently recommended (stub-only; none has a validated
+  environment to build a real adapter against yet, unlike GCP's real <code>demo-project-483920</code>/
+  <code>demo-cicd</code> projects). Add honest, interface-conformant stubs for the other five, matching
+  <code>AWSSecretsManagerBackend</code>'s existing restraint exactly. Add one real, scoped capability:
+  harden the sync-down cache (<code>SyncingBackend</code>, shipped in portunus-vault-routing) to survive
+  a real network outage by falling back to the last-known-good local copy instead of hard-
+  failing — this is what "disconnected LLMs with vaults" actually requires, and it's a gap in
+  what already exists, not a new adapter.</li>
+<li><strong>Petitio</strong>: pure pass-through stub. <code>Identity</code> + an optional <code>requester</code> parameter threaded
+  through <code>Broker.check_injectable</code> as a genuine no-op — no policy engine, no enforcement, no
+  rush, per explicit operator instruction ("it just passes through, no rush"). This is Slice 0
+  only from the earlier draft; Slices 1+ (PolicyStore, escalation state machine, real
+  enforcement) are explicitly deferred to a future epic, not started here.</li>
+<li><strong>OSTIARIUS</strong>: docs-only clarification — confirmed as the umbrella for the CLI + UI API
+  routes + MCP server, already true structurally.</li>
+<li><strong>Docs + diagrams</strong>: README, <code>.pHive/CONTEXT.md</code>, new <code>docs/architecture.md</code> with real
+  diagrams (component, backend-selection precedence, Petitio's inert-today shape, and the
+  request/inject sequence).</li>
+</ul>
+<h3 id="2-corrections-from-the-research-workflows-own-adversarial-grill">2. Corrections from the research workflow's own adversarial grill<a class="headerlink" href="#2-corrections-from-the-research-workflows-own-adversarial-grill" title="Permanent link">&para;</a></h3>
+<p>The auto-synthesized draft this workflow produced had real errors, corrected here before any
+code gets written:</p>
+<ul>
+<li><strong><code>SecretBackend</code> is a one-method Protocol</strong> (<code>access()</code> only). <code>store()</code>/<code>latest_version()</code>
+  are duck-typed extras some concrete classes happen to implement, accessed via
+  <code>hasattr()</code>/<code>getattr()</code> (<code>cli.py</code>'s drop-backend gate, the router's cached-mode check) — not
+  part of the Protocol. New stub backends implement <code>access()</code> only (raising <code>BackendError</code>),
+  matching <code>AWSSecretsManagerBackend</code> exactly; they do not need <code>store()</code>/<code>latest_version()</code>
+  stubs at all since nothing calls those on an unrecognized/stub backend today.</li>
+<li><strong>Remote <code>store()</code> (write-to-cloud) is explicitly OUT of scope.</strong> The original draft quietly
+  proposed giving Vault/AWS a <code>store()</code> as if it were parity with an existing pattern — it
+  isn't. <code>portunus drop</code>/<code>portunus_drop</code> are local-vault-only by explicit design today (the
+  <code>hasattr(backend, "store")</code> gate exists specifically to keep it that way). This pass doesn't
+  touch that boundary, and no new stub backend implements <code>store()</code>.</li>
+<li><strong>No new real cloud/vault PoC this pass</strong> — deferred until a real validated environment
+  exists for one (a disposable local Vault dev-mode container has no new-account cost and is
+  the cheapest future candidate if the operator wants to greenlight it later; AWS needs a new
+  account, a real ask, not assumed here).</li>
+<li><strong>BUSL/licensing notes are informational, not legal conclusions</strong> — stub docstrings note
+  licensing shape (e.g. Vault's BUSL-1.1 applies to whoever runs the server, not client code;
+  Infisical's core is genuinely MIT) as a pointer for whoever builds the real adapter later,
+  explicitly not asserted as settled legal fact.</li>
+<li><strong>Vocabulary stays scoped correctly</strong>: new stub <code>backend</code> kinds (<code>vault</code>, <code>infisical</code>,
+  <code>doppler</code>, <code>onepassword</code>, <code>azure</code>) are reachable only via <code>VaultBinding.backend</code>/
+  <code>ref.backend</code> (the router) — <code>_build()</code>'s legacy <code>PORTUNUS_BACKEND</code> global-fallback env var
+  keeps its existing four values (<code>local</code>/<code>gcloud</code>/<code>aws</code>/<code>mock</code>) unchanged; nothing about this
+  pass requires reconciling the router's <code>"gcp"</code> vs. the env var's <code>"gcloud"</code> naming (a
+  pre-existing, separate inconsistency, out of scope here).</li>
+<li><strong>Teleport is not a viable embed-dependency for future Petitio expansion</strong>: OSS core is
+  AGPLv3 (not the Apache-2.0 the operator asked about), and compiled Community Edition
+  binaries moved to a commercial license at v16 that explicitly forbids embedding in another
+  product — directly conflicting with "bundled in some of my other tools." Noted in docs as
+  the reason Petitio's future expansion path is "build our own, interop with Teleport/others
+  later," not "embed Teleport."</li>
+</ul>
+<h3 id="3-arca-five-honest-stubs-one-real-hardening">3. ARCA: five honest stubs + one real hardening<a class="headerlink" href="#3-arca-five-honest-stubs-one-real-hardening" title="Permanent link">&para;</a></h3>
+<h4 id="31-new-stub-backends">3.1 New stub backends<a class="headerlink" href="#31-new-stub-backends" title="Permanent link">&para;</a></h4>
+<p><code>VaultServerBackend</code> (Vault/OpenBao), <code>InfisicalBackend</code>, <code>DopplerBackend</code>,
+<code>OnePasswordConnectBackend</code>, <code>AzureKeyVaultBackend</code> — each a small class:</p>
+<div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">VaultServerBackend</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""HashiCorp Vault / OpenBao -- STUB. No real calls.</span>
+
+<span class="sd">    Interface-conformant placeholder, matching AWSSecretsManagerBackend's own</span>
+<span class="sd">    restraint. Vault OSS is BUSL-1.1 (applies to whoever runs the server, not</span>
+<span class="sd">    this client code); OpenBao (MPL-2.0, Linux Foundation fork, wire-</span>
+<span class="sd">    compatible) is a self-hosted alternative for a BUSL-averse deployer, once</span>
+<span class="sd">    a real adapter is built. Request a real adapter: &lt;github-issue-url&gt;.</span>
+<span class="sd">    """</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">access</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sm_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">BackendError</span><span class="p">(</span>
+            <span class="s2">"HashiCorp Vault backend is not yet implemented -- "</span>
+            <span class="s2">"request it: &lt;github-issue-url&gt;"</span>
+        <span class="p">)</span>
+</code></pre></div>
+<p>Same shape for the other four, each docstring noting its own real licensing/self-host
+character (Infisical: MIT core, self-hostable; Doppler: proprietary SaaS, no viable self-host;
+1Password Connect: free container images gated behind a paid Business/Enterprise tenant; Azure
+Key Vault: proprietary cloud-only) — accurate, sourced from this session's research, not
+marketing copy.</p>
+<p><code>VaultBinding.backend</code> recognizes the five new string values; <code>_make_backend_router</code>'s
+<code>_for_kind()</code> gains a branch per stub, all resolving to the matching stub instance (cached
+like every other kind). Selecting one of these via <code>portunus bindings set --backend vault</code>
+(etc.) works today already — the value is stored — this story is about what the router
+constructs when it sees that value, and about the resolve path failing closed with a clear
+message instead of a <code>KeyError</code>/<code>AttributeError</code> if it's not yet recognized.</p>
+<h4 id="32-offline-resilient-sync-down-the-real-capability">3.2 Offline-resilient sync-down (the real capability)<a class="headerlink" href="#32-offline-resilient-sync-down-the-real-capability" title="Permanent link">&para;</a></h4>
+<p><code>SyncingBackend.access()</code> today calls <code>remote.latest_version()</code> unconditionally when the
+remote supports it — if that call raises <code>BackendError</code> (network unreachable, DNS failure,
+<code>gcloud</code> timeout), the whole <code>access()</code> call fails, even when a perfectly good cached copy
+already exists locally. This is the actual gap behind "enables it to still work" /
+"disconnected LLMs with vaults":</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">access</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sm_name</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="s2">""</span><span class="p">):</span>
+    <span class="n">cache_key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">project</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">sm_name</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">latest_version</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">remote</span><span class="p">,</span> <span class="s2">"latest_version"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">latest_version</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_state</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">marker</span> <span class="o">=</span> <span class="n">latest_version</span><span class="p">(</span><span class="n">sm_name</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="n">project</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">BackendError</span><span class="p">:</span>
+            <span class="c1"># Remote unreachable -- serve the last-known-good local copy</span>
+            <span class="c1"># rather than hard-failing, if one exists. This is what makes</span>
+            <span class="c1"># a cached-mode project keep working while disconnected.</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">local</span><span class="o">.</span><span class="n">access</span><span class="p">(</span><span class="n">cache_key</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">last_sync_result</span> <span class="o">=</span> <span class="s2">"stale-offline"</span>
+                <span class="k">return</span> <span class="n">value</span>
+            <span class="k">except</span> <span class="n">BackendError</span><span class="p">:</span>
+                <span class="k">raise</span>  <span class="c1"># never synced before AND remote unreachable -- genuinely nothing to serve</span>
+        <span class="o">...</span>
+</code></pre></div>
+<p><code>last_sync_result</code> gains a third value, <code>"stale-offline"</code>, distinct from <code>"synced"</code>/<code>"fresh"</code>
+— <code>portunus_sync</code>'s report and any future UI surface can show "served from cache, could not
+verify freshness" distinctly from "confirmed fresh." This never touches a value it doesn't
+already have cached; it changes only the failure-handling path around the recency <em>check</em>,
+not the boundary invariant.</p>
+<h3 id="4-petitio-identity-inert-requester-param">4. Petitio: Identity + inert requester param<a class="headerlink" href="#4-petitio-identity-inert-requester-param" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>Identity</code></strong> (new, small dataclass — <code>broker.py</code> or a new <code>identity.py</code>): <code>{name: str,
+  kind: Literal["human", "agent", "system"]}</code>. Resolved the same way <code>AuditChain</code>'s actor
+  already is (<code>DOSTAL_AGENT</code> env for agents, <code>USER</code> for humans) — no new resolution mechanism,
+  reuses the existing seed.</li>
+<li><strong><code>Broker.check_injectable(name, requester: Optional[Identity] = None)</code></strong> — new optional
+  parameter, defaulting to <code>None</code>. The method body does not reference <code>requester</code> at all —
+  documented explicitly, in the docstring and in a code comment at the exact point a future
+  policy check would go, as a deliberate no-op: <em>"Petitio's access-level enforcement is not
+  built yet -- this parameter exists so every call site already threads an identity through,
+  ahead of the policy engine that will consume it. Every caller is currently allowed
+  regardless of <code>requester</code>."</em> This is load-bearing: a future reviewer must not mistake
+  "not yet enforced" for "broken."</li>
+<li>Threaded through (as an optional, defaulted param -- zero behavior change) at every call
+  site: <code>resolver.py::_fetch</code>, <code>mcp_server.py</code>'s resolve/drop/sync tools, <code>cli.py</code>'s
+  <code>cmd_resolve</code>/<code>cmd_inject</code>/<code>cmd_ask</code>/<code>cmd_drop</code>. None of these callers currently pass a real
+  <code>requester</code> — resolving <code>Identity.from_env()</code> and passing it through is deferred to the
+  future enforcement epic; this pass only proves the seam compiles and stays behavior-neutral.</li>
+<li>No <code>PolicyStore</code>, no <code>EscalationRequest</code>, no new CLI/MCP commands. Explicitly out of scope,
+  named in docs as "Petitio slice 0 of N" so the boundary is legible to a future reader.</li>
+</ul>
+<h3 id="5-ostiarius-docs-only">5. OSTIARIUS: docs only<a class="headerlink" href="#5-ostiarius-docs-only" title="Permanent link">&para;</a></h3>
+<p>No code. README's component table and <code>.pHive/CONTEXT.md</code> already claim "three entry points,
+one implementation" correctly. This pass adds the architecture diagram (§6) that makes the
+claim legible without reading five source files, and names all entry points precisely (ten
+<code>ui/app/api/*/route.ts</code> routes today, confirmed by directory listing, not miscounted).</p>
+<h3 id="6-docs-diagrams">6. Docs + diagrams<a class="headerlink" href="#6-docs-diagrams" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>README.md</strong>: ARCA row lists local/GCP (real) + the five named stubs with a "request on
+  GitHub" pointer; Petitio row gains one sentence noting <code>Identity</code>/<code>requester</code> exist as an
+  inert seam, real enforcement not yet built.</li>
+<li><strong><code>.pHive/CONTEXT.md</code></strong>: new terminology entries for <code>Identity</code>, the ARCA stub backends, and
+  <code>SyncingBackend</code>'s offline-fallback behavior.</li>
+<li><strong>New <code>docs/architecture.md</code></strong> (this repo has no <code>docs/</code> dir yet — every design record lives
+  under <code>.pHive/epics/*/docs/</code>, which is planning history, not adopter-facing reference). Four
+  diagrams (Mermaid, GitHub-renders natively):</li>
+<li>Component diagram — OSTIARIUS (three/soon four entry points) → Petitio (Broker, today
+     inert) → ARCA (router → real backend or stub) → the audit chain underneath all three.</li>
+<li>ARCA backend-selection precedence — the 3-level router as a decision tree.</li>
+<li>Petitio today vs. tomorrow — <code>Identity</code>/<code>requester</code> threaded but inert now; the shape a
+     future <code>PolicyStore</code>/escalation flow would add, clearly marked "not built."</li>
+<li>Request/resolve sequence — requester → <code>check_injectable</code> (today: always proceeds) →
+     backend → value injected at the boundary, never returned. Sets up (without building) the
+     future diagram where step 2 can deny/escalate.</li>
+<li><strong>New <code>.github/ISSUE_TEMPLATE/adapter-request.yaml</code></strong> — per the marketplace research:
+  <code>backend_name</code>, <code>auth_model</code> (keyless/federated preferred vs. static creds), <code>use_case</code>,
+  <code>read_access_needed</code>, and a contribution checkbox block.</li>
+<li><strong>UI</strong>: Project Explorer's backend picker gets the two-zone treatment (real: Local/GCP,
+  clickable; stub: the five new kinds, flattened/monochrome, opening an explanatory modal
+  instead of a config flow, never sharing a click target with the real options) — the
+  marketplace research's strongest, most concrete finding, applied directly.</li>
+</ul>
+<h3 id="7-risks">7. Risks<a class="headerlink" href="#7-risks" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Severity</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A stub tile reads as "configured and protected" when it isn't</td>
+<td>High (secrets-manager-specific safety issue, per marketplace research)</td>
+<td>Two-zone layout, explanatory modal on click, never a shared click target with real backends</td>
+</tr>
+<tr>
+<td><code>SyncingBackend</code>'s offline fallback silently serves a very stale value indefinitely</td>
+<td>Medium</td>
+<td><code>last_sync_result="stale-offline"</code> is a distinct, checkable value from <code>"fresh"</code>; <code>portunus_sync</code>'s report already surfaces per-reference status by name</td>
+</tr>
+<tr>
+<td>A future reader mistakes Petitio's inert <code>requester</code> param for real enforcement</td>
+<td>Medium</td>
+<td>Explicit docstring + inline comment at the no-op point, "Petitio slice 0 of N" framing in docs</td>
+</tr>
+<tr>
+<td>Teleport-shaped future expansion silently violates its embedding restriction</td>
+<td>Low (not this pass, but worth recording)</td>
+<td>Documented explicitly in §2 so it isn't re-discovered the hard way later</td>
+</tr>
+</tbody>
+</table>
+<h3 id="8-scale-assessment">8. Scale assessment<a class="headerlink" href="#8-scale-assessment" title="Permanent link">&para;</a></h3>
+<p><strong>Medium.</strong> Five honest stubs (small, repetitive, low-risk), one real hardening to an existing
+component, one inert parameter threaded through existing call sites (zero behavior change),
+docs/diagrams, and a UI treatment. No new external dependency, no new real cloud/vault
+integration, no enforcement-flip risk. Proceeding to stories.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

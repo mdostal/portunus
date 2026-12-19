@@ -1,0 +1,3211 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A standalone, boundary-only secret broker — reference a secret by name; the value is injected only at the execution boundary, never inside an LLM or agent context.">
+      
+      
+      
+        <link rel="canonical" href="https://mdostal.github.io/portunus/docs/liveness/">
+      
+      
+        <link rel="prev" href="../inbox-reset/">
+      
+      
+        <link rel="next" href="../cli-reference/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Liveness & Parity - Portunus</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#liveness-parity" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Portunus
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Liveness & Parity
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
+      
+  <img src="../assets/logo.png" alt="logo">
+
+    </a>
+    Portunus
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mdostal/portunus" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mdostal/portunus
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core Concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../backends/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backends & Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../access-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Access Control (Petitio)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider-rotation-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider Rotation Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#liveness-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Liveness checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Liveness checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-escalation-clock" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The escalation clock
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-provider" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a provider
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#registered-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registered providers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apns-auth-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        APNs auth keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clerk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clerk
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vercel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vercel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#autumn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Autumn
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multica" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multica
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anthropic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anthropic
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#linear" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linear
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#posthog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostHog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parity
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Parity">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#portunus-parity-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        portunus parity check
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#convex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Convex
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_16">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP Server & Agent Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" >
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#liveness-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Liveness checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Liveness checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-escalation-clock" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The escalation clock
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-provider" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a provider
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#registered-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registered providers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apns-auth-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        APNs auth keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clerk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clerk
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vercel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vercel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#autumn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Autumn
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multica" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multica
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#anthropic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anthropic
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#linear" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linear
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#posthog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PostHog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parity
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Parity">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#portunus-parity-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        portunus parity check
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#convex" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Convex
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="liveness-parity">Liveness &amp; Parity<a class="headerlink" href="#liveness-parity" title="Permanent link">&para;</a></h1>
+<p>Rotation answers "can Portunus mint a new credential?". Liveness answers the
+question that went unanswered in the 2026-09-13 incident (GH #141): <strong>does
+the stored copy still work at all?</strong> A dead Vercel deploy token and an
+invalid Autumn key sat in GCP Secret Manager for months because nothing ever
+exercised them.</p>
+<h2 id="liveness-checks">Liveness checks<a class="headerlink" href="#liveness-checks" title="Permanent link">&para;</a></h2>
+<p>A liveness adapter makes one cheap, authenticated, read-only call against
+the provider's own API and classifies the HTTP status (the <code>neon</code> probe
+connects to the database instead; see the table below):</p>
+<table>
+<thead>
+<tr>
+<th>Verdict</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>live</code></td>
+<td>any 2xx</td>
+</tr>
+<tr>
+<td><code>dead</code></td>
+<td>the provider rejected the credential (by default 401 or 403)</td>
+</tr>
+<tr>
+<td><code>unknown</code></td>
+<td>no adapter, reference not resolvable (gated, locked, missing value), network error, or any other status (429, 5xx, ...)</td>
+</tr>
+</tbody>
+</table>
+<p>An outage or rate limit is never reported as <code>dead</code>.</p>
+<p>The value is resolved through the normal boundary-only resolver and goes
+only into the outbound request header. The response body is never read, so
+a provider error that echoes the key back cannot reach a result, a log line
+or the audit log. Gated and locked references are not probed: the broker's
+policy check runs first and they come back <code>unknown</code>.</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="o">[</span>&lt;name&gt;<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>--all<span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>--failing<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+</code></pre></div>
+<p><code>check</code> exits <code>0</code> when every probed reference is live, <code>2</code> if any is dead and
+<code>1</code> if any check could not reach a verdict, so a scheduler can alert on the
+exit code alone. <code>--all</code> probes every reference whose provider has a
+liveness adapter and that is not dropped or revoked.</p>
+<p>The adapter is picked from the reference's <code>provider</code> field. Set the
+<code>liveness_provider</code> tag to override it, for example for an Autumn key
+registered under provider <code>gcp</code> (<code>retag --tags</code> replaces the whole tags dict, so
+include any existing tags):</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag<span class="w"> </span>social-engine-prod-autumn-secret-key<span class="w"> </span>--tags<span class="w"> </span><span class="nv">liveness_provider</span><span class="o">=</span>autumn
+</code></pre></div>
+<h3 id="the-escalation-clock">The escalation clock<a class="headerlink" href="#the-escalation-clock" title="Permanent link">&para;</a></h3>
+<p>Every check is appended to the audit log (<code>liveness</code>, result <code>live:200</code>,
+<code>dead:401</code>, ...) and recorded in <code>PORTUNUS_HOME/liveness-status.json</code> (0600).
+A reference that fails keeps its <code>first_failed_at</code> and a
+<code>consecutive_failures</code> count until a live check clears them, so
+<code>portunus liveness status --failing</code> lists dead keys oldest first, with how
+long each has been failing.</p>
+<p>MCP equivalents: <code>portunus_liveness_check(names?, all?)</code> and
+<code>portunus_liveness_status(failing?)</code>.</p>
+<h3 id="adding-a-provider">Adding a provider<a class="headerlink" href="#adding-a-provider" title="Permanent link">&para;</a></h3>
+<p>Most providers only need an <code>HTTPProbe</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">portunus.liveness</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPLivenessAdapter</span><span class="p">,</span> <span class="n">HTTPProbe</span><span class="p">,</span> <span class="n">register_liveness_adapter</span>
+
+<span class="n">register_liveness_adapter</span><span class="p">(</span><span class="s2">"example"</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">HTTPLivenessAdapter</span><span class="p">(</span>
+    <span class="s2">"example"</span><span class="p">,</span> <span class="n">HTTPProbe</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"https://api.example.com/v1/me"</span><span class="p">)))</span>
+</code></pre></div>
+<p><code>HTTPProbe</code> takes <code>method</code>, <code>header</code> and <code>scheme</code> (<code>scheme=""</code> sends the raw
+value, for providers that use something like <code>X-Api-Key</code>), <code>query_param</code>
+(send the value as that URL query parameter instead of a header; the result's
+<code>detail</code> shows only the base URL) and <code>dead_statuses</code>.</p>
+<p>When a provider issues several credentials and only some can be sent on
+their own (a token can, its OAuth client secret can't), use
+<code>CredentialKindLivenessAdapter</code>. It probes only the kinds listed in
+<code>probe_kinds</code>. Every other kind reads <code>unknown</code> with a reason and no
+request, and <code>liveness check --all</code> skips it. The kind comes from the
+reference's <code>liveness_kind</code> tag, or else from the reference name's suffix
+(<code>event-api-prod-eventbrite-private-token</code> -&gt; <code>private-token</code>). Use the provider's cheapest endpoint that needs
+authentication and never returns business data. Confirm it against the
+provider's API docs and a real key.</p>
+<h3 id="registered-providers">Registered providers<a class="headerlink" href="#registered-providers" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Probe</th>
+<th>Dead</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>github</code></td>
+<td><code>GET https://api.github.com/rate_limit</code> (Bearer)</td>
+<td>401 only</td>
+<td>Doesn't count against the rate limit. GitHub's 403 can mean rate-limited, so it reads <code>unknown</code>. GitHub App private keys aren't bearer tokens: they read <code>unknown</code> without a request. A stored <code>ghs_</code> installation token reads <code>dead</code> after its 1-hour expiry. See <a href="../rotation/#github-per-credential-subtype">rotation.md</a>.</td>
+</tr>
+<tr>
+<td><code>eventbrite</code></td>
+<td><code>GET https://www.eventbriteapi.com/v3/users/me/</code> (Bearer)</td>
+<td>401 only</td>
+<td>Probes <code>*-private-token</code> only. The app's API (client) key and OAuth client id/secret are not bearer tokens: <code>unknown</code>, no request. Tag <code>liveness_kind=private-token</code> on an <code>api-key</code> reference that is really a personal token.</td>
+</tr>
+<tr>
+<td><code>ticketmaster</code></td>
+<td><code>GET https://app.ticketmaster.com/discovery/v2/classifications.json?size=1&amp;apikey=&lt;key&gt;</code></td>
+<td>401 only</td>
+<td>Probes <code>*-consumer-key</code> only. 403 can mean a working key without the Discovery product, so it's <code>unknown</code>. The consumer secret is never sent: <code>unknown</code>.</td>
+</tr>
+<tr>
+<td><code>seatgeek</code></td>
+<td><code>GET https://api.seatgeek.com/2/taxonomies?client_id=&lt;id&gt;</code></td>
+<td>401, 403</td>
+<td>Probes <code>*-client-id</code> only. An invalid id gets 403 <code>Invalid client credentials</code> (code 40302). The secret is only valid next to its id: <code>unknown</code>.</td>
+</tr>
+<tr>
+<td><code>meetup</code></td>
+<td>none</td>
+<td>n/a</td>
+<td>Every Meetup reference reads <code>unknown</code> with the reason, and sweeps skip them. API-key auth was retired on 2019-08-15. The GraphQL API answers a bad token with HTTP 200 (error only in the body, which liveness never reads). Client credentials only work inside an OAuth exchange.</td>
+</tr>
+<tr>
+<td><code>neon</code></td>
+<td>connect + <code>SELECT 1</code> with the stored Postgres connection string</td>
+<td>SQLSTATE class 28 (<code>28P01</code>, <code>28000</code>)</td>
+<td>Not HTTP. Uses Portunus's own minimal Postgres client (<code>portunus.pgwire</code>, no driver to install): TLS with certificate and hostname verification, SCRAM-SHA-256 (with channel binding when offered) / MD5 / cleartext. Network/TLS errors, a suspended or deleted endpoint, or a missing database read <code>unknown</code>. Results show only <code>host/database</code> and the SQLSTATE, never the user, password or server message. Works for any Postgres URL; set <code>liveness_provider=neon</code> on a reference registered under another provider. Caught the 2026-10-16 server-side password rotation (PANT-1120).</td>
+</tr>
+<tr>
+<td><code>convex</code></td>
+<td><code>GET &lt;deployment&gt;/api/check_admin_key</code> (<code>Authorization: Convex &lt;key&gt;</code>)</td>
+<td>401, 403</td>
+<td>Probes <code>*-deploy-key</code> / <code>*-admin-key</code> only. Reads nothing from the deployment. 403 is <code>BadDeployKey</code> (deleted, or for another deployment); 401 is a malformed key. The deployment URL comes from the key (<code>prod:&lt;name&gt;\|…</code>, <code>dev:&lt;name&gt;\|…</code>, admin <code>&lt;name&gt;\|…</code> → <code>https://&lt;name&gt;.convex.cloud</code>) or the <code>convex_url</code> tag. Preview and project keys don't name a deployment: without the tag they read <code>unknown</code> and nothing is sent. See <a href="#convex">Convex</a>.</td>
+</tr>
+<tr>
+<td><code>vercel</code></td>
+<td><code>GET https://api.vercel.com/v5/user/tokens/current</code> (Bearer)</td>
+<td>401, or 403 with <code>invalidToken: true</code></td>
+<td>The token's own metadata, with no project or deployment data. Vercel uses 403 for every auth failure, including a missing token (<code>missingToken</code>), so a 403 without <code>invalidToken</code> reads <code>unknown</code>. This adapter reads the response body, but only to extract that flag and <code>expiresAt</code>. A live result shows the expiry date, and within 14 days of it the detail warns and names <code>portunus rotation run &lt;name&gt;</code>. A dead token can't mint its successor, so rotate before expiry: set <code>vercel_token_ttl_days</code> and rotate on a schedule shorter than that (see <a href="../rotation/">rotation.md</a>). Tag a deploy token stored under <code>gcp</code> with <code>liveness_provider=vercel</code>. The dead-token response was confirmed live on 2026-09-13 and again with a bogus token on 2026-10-18. The live 200 path hasn't been confirmed against a real token yet. Not the AI Gateway key, which is <code>vercel-ai</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>| <code>browserbase</code> | <code>GET https://api.browserbase.com/v1/projects</code> (<code>X-BB-API-Key</code>, raw) | 401 only | <code>browserbase-project-id</code> is config, not a key. |
+| <code>firecrawl</code> | <code>GET https://api.firecrawl.dev/v2/team/credit-usage</code> (Bearer) | 401 only | Reads the team's remaining credits; scrapes nothing. 402 (out of credits) reads <code>unknown</code>. |
+| <code>healthchecks</code> | <code>GET https://healthchecks.io/api/v3/checks/</code> (<code>X-Api-Key</code>, raw) | 401 only | Read-only keys work too. Hosted healthchecks.io only. Ping keys and ping URLs aren't probed, because any request to them records a ping. |
+| <code>pexels</code> | <code>GET https://api.pexels.com/v1/curated?per_page=1</code> (<code>Authorization</code>, raw) | 401 only | Counts against the 200 requests/hour limit. |
+| <code>pixabay</code> | <code>GET https://pixabay.com/api/?per_page=3&amp;key=…</code> | 400 only | Pixabay only accepts the key as <code>?key=</code> and answers an invalid key with a plain 400. The request is otherwise fixed and valid, so 400 means the key. The key never appears in a result's detail. |
+| <code>serpapi</code> | <code>GET https://serpapi.com/account.json?api_key=…</code> | 401 only | The Account API is free and doesn't count toward the search quota. Query-string key, kept out of the detail like Pixabay's. |
+| <code>shippo</code> | <code>GET https://api.goshippo.com/addresses?results=1</code> (<code>ShippoToken</code>) | 401 only | Test and live tokens use the same host. |
+| <code>tremendous</code> | <code>GET {host}/api/v2/funding_sources</code> (Bearer) | 401 only | Sandbox (<code>testflight.tremendous.com</code>) and production (<code>api.tremendous.com</code>) keys only work on their own host, so the host comes from the key prefix (<code>TEST_</code> / <code>PROD_</code>). For an older key with no prefix, set the <code>tremendous_env</code> tag to <code>sandbox</code> or <code>production</code>. With neither, the key reads <code>unknown</code> and no request is sent. |
+| <code>vercel-ai</code> | <code>GET https://ai-gateway.vercel.sh/v1/credits</code> (Bearer) | 401 only | Vercel AI Gateway API key, not the Vercel deploy token. |
+| <code>apns</code> | HTTP/2 <code>POST /3/device/&lt;64 zeros&gt;</code> to the APNs sandbox (or production) host with a JWT signed by the stored <code>.p8</code> | 403 <code>InvalidProviderToken</code> only | A push that can't be delivered. Needs the <code>apns_team_id</code> tag and the key ID. See <a href="#apns-auth-keys">APNs auth keys</a>. |
+| <code>zernio</code> | <code>GET https://zernio.com/api/v1/profiles</code> (Bearer) | 401 only | Probes <code>*-api-key</code> only. 401 (<code>invalid_credentials</code>) is an invalid, revoked or expired key. A 403 is a valid key with its <code>accounts</code> group switched off, so it reads <code>unknown</code>. The webhook signing secret is never sent to Zernio's API: it reads <code>unknown</code> with no request, and sweeps skip it. <code>portunus rotate zernio</code> verifies it with a test delivery instead (see <a href="../zernio-rotation/">zernio-rotation.md</a>). Tag a key stored under <code>gcp</code> with <code>liveness_provider=zernio</code>. |
+| <code>stripe</code> | <code>GET https://api.stripe.com/v1/balance</code> (Bearer) | 401 only | Probes secret (<code>sk_</code>) and restricted (<code>rk_</code>) keys. The key type comes from the prefix inside the resolver boundary and is named in the detail (<code>live restricted key: GET … -&gt; 200</code>), and nothing after the prefix leaves the boundary. A 403 on a restricted key means Stripe accepted it but it lacks Balance read, so it reads <code>live</code> with that note. On a secret key a 403 reads <code>unknown</code>. Publishable keys (<code>pk_</code>), webhook secrets (<code>whsec_</code>), organization keys (<code>sk_org_</code>, which need a <code>Stripe-Context</code> header) and unrecognised values read <code>unknown</code> with no request. Sweeps skip <code>*-publishable-key</code> / <code>*-webhook-secret</code> names. Tag keys stored under <code>gcp</code> with <code>liveness_provider=stripe</code>. Not confirmed against a real key yet. Rotation: <code>StripeRotationAdapter</code>, <code>auto</code> through the v2 IAM preview API (see <a href="../rotation/#stripe-api-keys">rotation.md</a>). |
+| <code>clerk</code> | <code>GET https://api.clerk.com/v1/jwks</code> (Bearer) | 401 only | Probes <code>*-clerk-secret-key</code> only. JWKS needs the secret key but returns only the instance's public signing keys, with no users, sessions or settings. A bogus <code>sk_test_</code> key got 401 <code>clerk_key_invalid</code> on 2026-10-18. A 403 reads <code>unknown</code>. The publishable key is public and the webhook signing secret is never sent to Clerk, so both read <code>unknown</code> with no request and sweeps skip them. A <code>pk_</code>/<code>whsec_</code> value stored under a secret-key name is also not sent, since it would read as a false <code>dead</code>. The live 200 path hasn't been confirmed against a real key yet. Tag keys stored under <code>gcp</code> with <code>liveness_provider=clerk</code>. See <a href="#clerk">Clerk</a>. |
+| <code>autumn</code> | <code>POST https://api.useautumn.com/v1/plans.list</code> with <code>{}</code> (Bearer) | 401 with <code>code: invalid_secret_key</code> only | Lists the environment's pricing plans: no customers, subscriptions or balances. Autumn answers every auth failure with 401 (<code>invalid_request</code> for a malformed header, <code>no_secret_key</code> for none), so the adapter reads the error body, but only to extract that <code>code</code> when it is one of those three; the message echoes the start of the key and is dropped. Any other 401, 403, 429 or 5xx reads <code>unknown</code>. Probes <code>am_sk_live_</code> (production) and <code>am_sk_test_</code> (sandbox) keys, named in the detail. A publishable key (<code>am_pk_</code>), a webhook secret (<code>whsec_</code>) or any other value isn't sent, and sweeps skip <code>*-publishable-key</code> / <code>*-webhook-secret</code> names. Bogus <code>am_sk_live_</code> and <code>am_sk_test_</code> keys got 401 <code>invalid_secret_key</code> on 2026-11-23. The live 200 path hasn't been confirmed against a real key yet. Tag keys stored under <code>gcp</code> with <code>liveness_provider=autumn</code>. No rotation API. See <a href="#autumn">Autumn</a>. |
+| <code>multica</code> | <code>GET &lt;api&gt;/api/me</code> (Bearer) | 401 only | Multica workspace personal access token (<code>mul_…</code>). Returns only the token owner's profile. A missing, unknown, revoked or expired PAT gets 401 <code>invalid token</code>; Multica's 403s are a temporarily disabled user or a CSRF failure, so they read <code>unknown</code>. The API base is the <code>multica_url</code> tag (a self-hosted instance's public API address), else <code>https://api.multica.ai</code>. A token sent to the wrong instance would read as a false <code>dead</code>, so tag self-hosted tokens. A stored value without the <code>mul_</code> prefix (a <code>mat_</code> run token, a session JWT) is not sent and reads <code>unknown</code>. On a live check, an <code>expires_at</code> tag (recorded by the rotation adapter, PANT-1428) adds the expiry date to the detail, with a rotate-before-then warning inside the last 14 days -- the same note the Vercel probe adds. A bogus <code>mul_</code> token got 401 from both <code>api.multica.ai</code> and a self-hosted backend on 2026-11-20, and a valid credential got 200 on the same route. See <a href="#multica">Multica</a>. |
+| <code>posthog</code> | personal key (<code>phx_</code>): <code>GET &lt;host&gt;/api/users/@me/</code> (Bearer); project token (<code>phc_</code>): <code>POST &lt;host&gt;/flags/?v=2</code> with the token in the JSON body | 401 on every host tried | The value's prefix picks the probe: a project token sent to the private API gets 401, a false <code>dead</code>. An unprefixed value falls back to the name (<code>*-personal-key</code>, <code>*-project-key</code>, <code>*-project-token</code>) or a <code>liveness_kind</code> tag; otherwise it isn't sent. <code>phs_</code> secret keys and <code>*-posthog-host</code> / <code>*-posthog-tracking</code> config aren't probed. Hosts: the <code>posthog_host</code> tag, else US then EU Cloud. A key only works on its own region, so it's <code>dead</code> only when every host answers 401. A 403 on the personal route (missing <code>user:read</code> scope) reads <code>unknown</code>. See <a href="#posthog">PostHog</a>. |
+| <code>linear</code> | <code>POST https://api.linear.app/graphql</code> with <code>{ viewer { id } }</code> | 401 only | Personal API key (<code>lin_api_…</code>) sent raw in <code>Authorization</code>, as Linear documents it; OAuth access token (<code>lin_oauth_…</code>) sent as Bearer. Returns only the key owner's user id. A value with neither prefix isn't sent (the wrong header form would read as a false <code>dead</code>). Linear answers rate limiting with 400 <code>RATELIMITED</code>, so 400/403/5xx read <code>unknown</code>. A bogus key got 401 <code>AUTHENTICATION_ERROR</code> on 2026-11-20. No rotation adapter: Linear has no API that issues or revokes personal API keys. See <a href="#linear">Linear</a>. |
+| <code>anthropic</code> | LLM API key (<code>sk-ant-api…</code>): <code>GET https://api.anthropic.com/v1/models?limit=1</code> (<code>x-api-key</code> + <code>anthropic-version</code>); Claude Code OAuth setup-token: no request, expiry date only | 401 (API key); <code>expires_at</code> in the past (setup-token) | The Models API is free (no tokens billed), so it is cheaper than a 1-token Messages call. A bogus <code>sk-ant-api03-</code> key got 401 <code>authentication_error</code> on 2026-11-20. 403/429/529/5xx read <code>unknown</code>. It doesn't check the credit balance, so a valid key on an organization out of credit still reads <code>live</code>. Setup-tokens (<code>claude-code-oauth*</code>, <code>*-oauth</code>, <code>*-setup-token</code>, <code>liveness_kind=oauth-setup-token</code>, or an <code>sk-ant-oat</code> value) are never sent: the check reads the <code>expires_at</code> tag. An <code>sk-ant-admin</code> Admin API key or a non-<code>sk-ant-</code> value isn't sent either. The live 200 path hasn't been confirmed against a real key yet. See <a href="#anthropic">Anthropic</a>. |</p>
+<p>Each of the long-tail probes above (PANT-1125, GH #204) returned its listed dead status for a
+bogus key when it was added. They haven't been confirmed against a real live key yet, so the
+first sweep on a machine that holds those keys is that confirmation. Keys under another
+provider need the <code>liveness_provider</code> tag, e.g. <code>liveness_provider=serpapi</code>. Requests
+carry a <code>portunus-liveness</code> User-Agent: Pexels and Pixabay reject urllib's default one with 403.</p>
+<p>Long-tail providers with no probe yet. They read <code>unknown</code> (no adapter):</p>
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Why not</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fly.io</td>
+<td>The Machines API needs an org slug, and an org-scoped <code>FlyV1</code> token checked against the wrong org would read as a false <code>dead</code>. GraphQL (<code>api.fly.io/graphql</code>) returns 200 even for a bad token.</td>
+</tr>
+<tr>
+<td>Grafana Cloud (stack-scoped)</td>
+<td>Prometheus/Loki push credentials are basic auth (<code>username:token</code>) against a per-stack URL, and those are three separate references.</td>
+</tr>
+<tr>
+<td>Qdrant Cloud</td>
+<td><code>qdrant-cloud-api-key</code> is checked against the cluster URL, which is stored separately (<code>qdrant-cloud-url</code>). A probe needs both.</td>
+</tr>
+<tr>
+<td>Slack incoming webhooks</td>
+<td>The URL is the credential. The only call is a POST to it, and a valid payload posts a message.</td>
+</tr>
+<tr>
+<td>Slack OAuth app credentials</td>
+<td>Client secret, signing secret and verification token don't authenticate any read-only call on their own.</td>
+</tr>
+</tbody>
+</table>
+<p>Autumn (#143), Linear (#196), Vercel (#144), Convex (#142) and Clerk (#145), the provider sub-issues of #141, are
+the <code>autumn</code>, <code>linear</code>, <code>vercel</code>, <code>convex</code> and <code>clerk</code> rows above.</p>
+<p>The event-source probes (PANT-1126 / #203) pick their adapter from <code>provider</code>, so they only
+apply once the references carry their real provider rather than <code>gcp</code>. See
+<code>scripts/backfill_event_api_providers.py</code> and <a href="../rotation/#event-source-apis-used-by-event-api-meetup-eventbrite-ticketmaster-seatgeek">rotation.md</a>.</p>
+<h2 id="apns-auth-keys">APNs auth keys<a class="headerlink" href="#apns-auth-keys" title="Permanent link">&para;</a></h2>
+<p>APNs (PANT-1127, GH #202) has no read-only endpoint, so the <code>apns</code> probe sends a push that can't
+be delivered:</p>
+<ul>
+<li><strong>Token</strong>: an ES256 JWT (<code>kid</code> = key ID, <code>iss</code> = team ID, <code>iat</code> = now) signed with the stored
+  <code>.p8</code>, inside the resolver boundary. The JWT is itself a credential for an hour, so it only
+  goes into the <code>authorization</code> header.</li>
+<li><strong>Request</strong>: <code>POST /3/device/000…0</code> (64 zeros, which is no device's token) as a silent
+  <code>background</code> push (<code>{"aps":{"content-available":1}}</code>, priority 5) with <code>apns-expiration: 0</code>,
+  so APNs doesn't store or retry it either. Nothing reaches a device or a Push Notifications
+  Console delivery log.</li>
+<li><strong>Why it works</strong>: APNs checks the provider token before the device token. A freshly generated
+  key that Apple never issued got <code>403 InvalidProviderToken</code> on both hosts, with or without
+  <code>apns-topic</code> (checked 2026-10-18). A key APNs accepts gets past that and the request is refused
+  for the device token: <code>400 BadDeviceToken</code>. The live half hasn't been confirmed against a real
+  key yet, so the first check on a machine that holds one is that confirmation.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Response</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>any 2xx; 400 <code>BadDeviceToken</code>, <code>DeviceTokenNotForTopic</code>, <code>MissingTopic</code>, <code>BadTopic</code>, <code>TopicDisallowed</code>; 410 <code>Unregistered</code></td>
+<td><code>live</code> (authentication passed)</td>
+</tr>
+<tr>
+<td>403 <code>InvalidProviderToken</code></td>
+<td><code>dead</code></td>
+</tr>
+<tr>
+<td>403 <code>BadEnvironmentKeyIdInToken</code> (key limited to the other environment), <code>UnrelatedKeyIdInToken</code>, <code>ExpiredProviderToken</code> (local clock off by over an hour), 429, 5xx, anything else</td>
+<td><code>unknown</code></td>
+</tr>
+</tbody>
+</table>
+<p>Like <code>vercel</code>, this probe reads the response body, because APNs puts the reason there.
+The body is a fixed <code>{"reason": "..."}</code> object that never echoes the token. Only a reason on
+Apple's documented list (<code>APNS_REASONS</code>) reaches the result. Anything else shows as
+<code>(unrecognised)</code>.</p>
+<p>Configuration, all as reference tags (<code>retag --tags</code> replaces the whole dict):</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>liveness_provider=apns</code></td>
+<td>if <code>provider</code> isn't <code>apns</code></td>
+<td>picks this probe</td>
+</tr>
+<tr>
+<td><code>apns_team_id</code></td>
+<td>yes</td>
+<td>the 10-character Team ID (the JWT <code>iss</code>)</td>
+</tr>
+<tr>
+<td><code>apns_key_id</code></td>
+<td>unless the name ends in it (<code>apns-authkey-B9FVCQ4GB4</code>)</td>
+<td>the 10-character key ID</td>
+</tr>
+<tr>
+<td><code>apns_env</code></td>
+<td>no</td>
+<td><code>sandbox</code> (default) or <code>production</code>. Matters only for environment-limited keys.</td>
+</tr>
+<tr>
+<td><code>apns_topic</code></td>
+<td>no</td>
+<td>the app's bundle ID. Sent as <code>apns-topic</code>. Set it for topic-specific keys.</td>
+</tr>
+</tbody>
+</table>
+<p>Without the team ID or key ID, a key reads <code>unknown</code> with no request, and <code>--all</code> skips it. A
+wrong team ID or key ID reads <code>dead</code>, just like a revoked key, so check the tags before
+re-issuing.</p>
+<p>APNs speaks only HTTP/2, which the standard library can't do, so the probe needs the optional
+<code>h2</code> package: <code>pip install 'pantheon-portunus[apns]'</code>. Without it every APNs check reads
+<code>unknown</code> with that instruction. Each check opens its own connection and makes one request.
+Apple disconnects connections that pile up errors such as <code>BadDeviceToken</code>, and limits token
+changes to one every 20 minutes <em>per connection</em>, so neither touches the production push
+server's connections. A daily sweep is plenty: the key doesn't expire, it only gets revoked.</p>
+<p>Re-issue runbook: <a href="../mobile-credentials-runbook/#apns-auth-key-p8">mobile-credentials-runbook.md</a>.</p>
+<h2 id="clerk">Clerk<a class="headerlink" href="#clerk" title="Permanent link">&para;</a></h2>
+<p>Clerk (PANT-1148, GH #145) stores three kinds of value per instance:
+<code>*-clerk-secret-key</code>, <code>*-clerk-publishable-key</code> and <code>*-clerk-webhook-secret</code>.
+Only the secret key is a credential that authenticates a read-only call, so
+it's the only one probed (see the <code>clerk</code> row above):</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag<span class="w"> </span>social-engine-prod-clerk-secret-key<span class="w"> </span>--tags<span class="w"> </span><span class="nv">liveness_provider</span><span class="o">=</span>clerk
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>social-engine-prod-clerk-secret-key
+</code></pre></div>
+<p><strong>Parity.</strong> The secret and publishable keys are both synced to Vercel
+(<code>CLERK_SECRET_KEY</code>, <code>NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code>), so their copies can
+drift the way the Autumn key did. <code>portunus parity check</code> can compare the
+vault/<code>ref</code> copy with <code>gcp</code> and any <code>convex:</code> env var today. There's no
+<code>vercel:</code> parity target yet, so the Vercel copy can't be compared through
+Portunus. A dead Vercel copy only shows up as auth failures in the deployed
+app.</p>
+<p><strong>Rotation.</strong> The Backend API has no endpoint for rotating the instance
+secret key. Its <code>rotate</code> endpoints cover machine secret keys, OAuth
+application secrets and SCIM directory keys only. The Clerk
+<a href="https://github.com/clerk/openapi-specs/blob/main/platform/beta.yml">Platform API</a>
+does have <code>POST /v1/platform/applications/{id}/rotate_secret_keys</code> and a
+per-instance variant, with <code>delay_old_secrets_expiration_hours</code> for overlap.
+It's in private beta and needs a Platform API access token, not the instance
+secret key, so auto-rotation isn't built. Rotate in the Clerk Dashboard
+(<strong>API keys</strong>) and re-sync every copy.</p>
+<p><strong>Platform config changes (CLI fallback, PANT-1433 / PANT-1435).</strong> Operations
+that require the Clerk Platform API (such as changing production <code>sign_up_mode</code>)
+are not backed by a private-beta Platform API key in Portunus. Use the human-driven
+Clerk CLI fallback instead: <code>clerk auth login</code> (browser OAuth) followed by
+<code>clerk config patch</code> (or <code>clerk api /platform/... --platform</code>). Do not store a
+Clerk CLI browser session in <code>OAuthBackend</code>.</p>
+<h2 id="vercel">Vercel<a class="headerlink" href="#vercel" title="Permanent link">&para;</a></h2>
+<p>Agents must resolve a scoped Vercel access token (<code>vcp_...</code>) through Portunus
+rather than running <code>vercel login</code> or <code>vercel env pull</code>. Token liveness and
+14-day expiry warnings are probed by the <code>vercel</code> adapter (<code>GET /v5/user/tokens/current</code>)
+and surfaced in <code>portunus health</code> from <code>liveness-status.json</code> (dead tokens
+degrade health; near-expiry tokens emit an advisory warning with the
+<code>portunus rotation run &lt;ref&gt;</code> command).</p>
+<h2 id="autumn">Autumn<a class="headerlink" href="#autumn" title="Permanent link">&para;</a></h2>
+<p>Autumn (PANT-1150, GH #143) is the key from the 2026-09-13 incident:
+<code>social-engine-prod-autumn-secret-key</code> in GCP Secret Manager had been invalid
+for about 4.5 months, and Autumn rejected it with
+<code>401 {"code":"invalid_secret_key", ...}</code>. Production kept working only because
+Convex held a different, valid copy (see <a href="#parity">Parity</a>).</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole dict: include any tags the reference already has</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>social-engine-prod-autumn-secret-key<span class="w"> </span>--tags<span class="w"> </span><span class="nv">liveness_provider</span><span class="o">=</span>autumn
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>social-engine-prod-autumn-secret-key
+<span class="c1">#   DEAD     social-engine-prod-autumn-secret-key  provider=autumn  live secret key: POST https://api.useautumn.com/v1/plans.list -&gt; 401 (invalid_secret_key) -- regenerate it in the Autumn dashboard and re-sync every copy  failing for 9s</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>status<span class="w"> </span>--failing
+<span class="c1">#   DEAD     social-engine-prod-autumn-secret-key  provider=autumn  checked 1s ago  failing for 9s (2 checks)</span>
+</code></pre></div>
+<p><code>check</code> exits <code>2</code> on a dead key, and the reference stays in
+<code>liveness status --failing</code> with its <code>first_failed_at</code> until a live check
+clears it. That is the escalation clock described above. Scheduled sweeps
+belong to #141.</p>
+<p><strong>Why only <code>invalid_secret_key</code> is dead.</strong> Checked against
+<code>api.useautumn.com</code> on 2026-11-23: a well-formed but unknown key gets 401
+<code>invalid_secret_key</code>, a value without the <code>am_sk_</code> prefix gets 401
+<code>invalid_request</code> ("Invalid authorization token prefix") and a request with no
+key gets 401 <code>no_secret_key</code>. Autumn authenticates before routing, so an
+unknown path gets the same answers. The adapter keeps the <code>code</code> only when it
+is one of those three, and never reads a 2xx body.</p>
+<p><strong>Probe route.</strong> The ticket proposed <code>GET /v1/customers?limit=10</code>. The
+current API is RPC-style (<code>POST /v1/&lt;resource&gt;.&lt;method&gt;</code>), and listing
+customers returns customer data, so the probe uses <code>POST /v1/plans.list</code>
+instead, which returns only the pricing catalog.</p>
+<p><strong>Rotation.</strong> Autumn has no API that rotates or regenerates an
+organization's secret key. The <code>keys</code> API (<code>mint</code>, <code>refresh</code>, <code>revoke</code>) only
+handles per-customer <code>am_jwt_</code> tokens, <code>atmn login</code> writes keys through a
+browser sign-in, and the Platform API only creates keys for new tenant
+organizations. So Portunus can only detect and alert: a human regenerates the
+key in the Autumn dashboard, then updates every copy (GCP Secret Manager, the
+Convex <code>AUTUMN_SECRET_KEY</code> env var, ...) and confirms with
+<code>portunus parity check</code>.</p>
+<h2 id="multica">Multica<a class="headerlink" href="#multica" title="Permanent link">&para;</a></h2>
+<p>Multica (PANT-1128, GH #201) is the Hive planning-dispatch integration, so a dead
+<code>dostal-tech-multica-pat-token</code> silently breaks planning dispatch rather than a customer-facing
+app. The <code>multica</code> probe (see the row above) makes it show up in
+<code>portunus liveness status --failing</code> instead:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole dict: include any tags the reference already has</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>dostal-tech-multica-pat-token<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=multica,multica_url=https://api.multica.ai"</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>dostal-tech-multica-pat-token
+</code></pre></div>
+<p>Leave out <code>multica_url</code> for Multica Cloud. For a self-hosted instance, set it to that instance's
+API address, the same value as the CLI's <code>server_url</code>.</p>
+<p>PATs expire. A PAT created in <strong>Settings → API Token</strong> expires after 30 days, 90 days (the
+default), 1 year, or never. Only the CLI and daemon renew their own PAT automatically, so a PAT
+stored in Portunus will expire unless something renews it. Once it expires the probe reads
+<code>dead</code> with 401. The rotation adapter (PANT-1428) records the PAT's <code>expires_at</code> in the
+reference's <code>expires_at</code> tag, and a live check appends the date to its detail with a
+rotate-before-then warning inside the last 14 days -- the same note the Vercel probe adds.
+Re-issue runbook and rotation status:
+<a href="../rotation/#multica-personal-access-tokens">rotation.md</a>.</p>
+<h2 id="anthropic">Anthropic<a class="headerlink" href="#anthropic" title="Permanent link">&para;</a></h2>
+<p>Anthropic (PANT-1132, GH #197) has two credentials under the <code>anthropic</code> provider, with
+different renewal paths, so they get different checks. Neither can be rotated by Portunus: both
+are <code>manual</code> in the <a href="../provider-rotation-matrix/#anthropic-llm-api-key">rotation matrix</a>.</p>
+<ul>
+<li><strong>LLM API key</strong> (<code>sk-ant-api…</code>, e.g. <code>social-engine-prod-anthropic-api-key</code>): probed with
+  <code>GET /v1/models?limit=1</code>. The Models API needs the same <code>x-api-key</code> auth as the Messages API but
+  bills no tokens, so it is the cheapest real authenticated request. 401 is <code>dead</code>. A 403
+  (<code>permission_error</code>) means Anthropic accepted the key, so it reads <code>unknown</code>, like 429, 529 and
+  5xx. The Models API doesn't look at billing: a key whose organization has run out of credit still
+  reads <code>live</code>.</li>
+<li><strong>Claude Code OAuth setup-token</strong> (<code>sk-ant-oat…</code>, <code>claude-code-oauth</code>,
+  <code>claude-code-oauth-ffevents-hive</code>): minted by <code>claude setup-token</code>, valid about a year, and only
+  meant for Claude Code. It is not sent to any API. The check reads the reference's <code>expires_at</code> tag
+  (<code>YYYY-MM-DD</code> or an ISO-8601 timestamp) instead:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th><code>expires_at</code></th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>in the past</td>
+<td><code>dead</code></td>
+</tr>
+<tr>
+<td>within 30 days</td>
+<td><code>unknown</code>, and the detail says to re-run <code>claude setup-token</code></td>
+</tr>
+<tr>
+<td>later</td>
+<td><code>live</code> (meaning "not expired", not "probed": a revoked setup-token still reads <code>live</code>)</td>
+</tr>
+<tr>
+<td>missing or not a date</td>
+<td><code>unknown</code></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>unknown</code> verdict makes <code>portunus liveness check</code> exit <code>1</code>, which is the reminder.</p>
+<p>Which check runs: the <code>liveness_kind</code> tag (<code>api-key</code> or <code>oauth-setup-token</code>), else the name, else
+the value's prefix (read inside the resolver boundary, never returned).</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole dict: include any tags the reference already has</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>claude-code-oauth<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"expires_at=2027-10-01"</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>claude-code-oauth<span class="w"> </span>social-engine-prod-anthropic-api-key
+</code></pre></div>
+<p>After re-issuing a setup-token, store the new value and move <code>expires_at</code> forward a year.</p>
+<h2 id="linear">Linear<a class="headerlink" href="#linear" title="Permanent link">&para;</a></h2>
+<p>Linear (PANT-1133, GH #196) keys are a standing credential with no rotation path: Linear's API
+can't issue or revoke <strong>personal</strong> API keys (<code>lin_api_…</code>), only OAuth application tokens, so the
+rotation capability is <code>manual</code> and stays that way. Don't re-research it; the evidence is in
+<a href="../rotation/#linear-personal-api-key">rotation.md</a> and
+<a href="../provider-rotation-matrix/#linear-personal-api-key">provider-rotation-matrix.md</a>. Liveness is
+the only automated check Portunus can give these keys, so a dead one shows up in
+<code>portunus liveness status --failing</code> instead of in a broken integration:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole dict: include any tags the reference already has</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>event-api-prod-linear-api-key<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=linear"</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>event-api-prod-linear-api-key
+</code></pre></div>
+<p>References registered with <code>provider=linear</code> don't need the tag. Checked against Linear on
+2026-11-20: a bogus key (raw or Bearer) and a missing header all got 401 <code>AUTHENTICATION_ERROR</code>.
+The live 200 path hasn't been confirmed against a real key yet.</p>
+<h2 id="posthog">PostHog<a class="headerlink" href="#posthog" title="Permanent link">&para;</a></h2>
+<p>PostHog (PANT-1130, GH #199) issues two credentials that are easy to confuse:</p>
+<ul>
+<li>the <strong>project token</strong> (<code>phc_…</code>, "project API key"): public, write-only, embedded in apps to send
+  events. Probed with <code>POST /flags/?v=2</code>, the route the SDKs call with it. That records no event and
+  creates no person, but PostHog counts it as one feature-flag request.</li>
+<li>the <strong>personal API key</strong> (<code>phx_…</code>): a developer's key for the private API. Probed with
+  <code>GET /api/users/@me/</code>, which returns only the key owner's profile.</li>
+</ul>
+<p>The private API answers a project token with 401, so probing every PostHog key the same way would
+report every healthy project token as <code>dead</code>. The probe reads the value's prefix inside the
+resolver boundary and picks the route from it.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole dict: include any tags the reference already has</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>mdostal-com-posthog-project-key<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=posthog"</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>mdostal-com-posthog-project-key
+<span class="c1"># self-hosted, or to pin one Cloud region:</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>ffe-posthog-api-key<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=posthog,posthog_host=https://eu.posthog.com"</span>
+</code></pre></div>
+<p>Checked against PostHog Cloud on 2026-11-20: a bogus <code>phx_</code> key got 401 from <code>/api/users/@me/</code> on
+both regions, a bogus <code>phc_</code> token got 401 from <code>/flags</code>, and a real project token got 200 from its
+own region and 401 from the other one.</p>
+<p>Rotation is a separate question; see
+<a href="../provider-rotation-matrix/#posthog-project-token-and-personal-api-key">provider-rotation-matrix.md</a>.
+The project token can be reset over the API (hard cutover, no overlap). A personal API key can't
+manage keys at all, so it is rolled by hand.</p>
+<h2 id="parity">Parity<a class="headerlink" href="#parity" title="Permanent link">&para;</a></h2>
+<p><code>portunus.liveness.parity_check(ref_name, fetchers)</code> compares one
+reference's value across several targets, such as GCP Secret Manager, the
+local vault or a Convex deployment. Each target is a zero-argument fetcher
+that returns the target's live value. Use <code>backend_fetcher(backend, sm_name)</code>
+for any Portunus backend.</p>
+<p>Values are compared through an HMAC under a random key generated for that
+call alone, and each value is dropped before the next fetch. The result only
+contains target names grouped by equal value, plus the exception type of any
+target that could not be read. It never contains a value, or a fingerprint
+that could be compared across runs:</p>
+<div class="highlight"><pre><span></span><code><span class="n">ParityResult</span><span class="p">(</span><span class="n">ref_name</span><span class="o">=</span><span class="s2">"autumn-secret-key"</span><span class="p">,</span>
+             <span class="n">groups</span><span class="o">=</span><span class="p">((</span><span class="s2">"convex"</span><span class="p">,</span> <span class="s2">"vercel"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"gcp"</span><span class="p">,)),</span>  <span class="c1"># gcp has drifted</span>
+             <span class="n">errors</span><span class="o">=</span><span class="p">{})</span>
+</code></pre></div>
+<p>A fetcher wrapped in <code>digesting()</code> is handed the per-call HMAC instead and
+returns the digest, so the value can be digested inside a resolver boundary
+and never come back up the stack. <code>reference_fetcher(resolver, name)</code> (the
+reference's own value, broker policy first), <code>policy_backend_fetcher(broker,
+backend, ref)</code> (its copy in one specific backend, policy first) and
+<code>convex_env_fetcher(resolver, deploy_key_ref, VAR)</code> are all digesting.</p>
+<h3 id="portunus-parity-check"><code>portunus parity check</code><a class="headerlink" href="#portunus-parity-check" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>parity<span class="w"> </span>check<span class="w"> </span>&lt;name&gt;<span class="w"> </span><span class="o">[</span>&lt;name&gt;<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--target<span class="w"> </span>SPEC<span class="w"> </span>...<span class="o">]</span><span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+portunus<span class="w"> </span>parity<span class="w"> </span>check<span class="w"> </span>--all<span class="w"> </span><span class="o">[</span>--json<span class="o">]</span>
+</code></pre></div>
+<p>Targets come from the reference's <code>parity_targets</code> tag (space-separated:
+<code>retag --tags</code> splits on commas), or
+from <code>--target</code>, which replaces the tag. <code>--all</code> covers every reference with
+the tag.</p>
+<table>
+<thead>
+<tr>
+<th>Spec</th>
+<th>Reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ref</code></td>
+<td>the reference's own value, resolved as normal through its routed backend</td>
+</tr>
+<tr>
+<td><code>gcp[:&lt;project&gt;]</code></td>
+<td>its copy in GCP Secret Manager (project defaults to the reference's own)</td>
+</tr>
+<tr>
+<td><code>local</code></td>
+<td>its copy in the local encrypted vault</td>
+</tr>
+<tr>
+<td><code>convex:&lt;deploy-key-ref&gt;[:&lt;VAR&gt;]</code></td>
+<td>env var <code>VAR</code> on the Convex deployment that deploy key belongs to. <code>VAR</code> defaults to the reference's single <code>injected_as</code> name</td>
+</tr>
+</tbody>
+</table>
+<p>Every target is read under the same broker policy as a resolve, so a gated or
+dropped reference reads as an error, not a value. The exit code is <code>0</code> when
+every reference is in sync, <code>2</code> if any has drifted and <code>1</code> if a target could
+not be read or a spec is malformed. Each run is audited (<code>parity</code>, result
+<code>in_sync</code> / <code>drift</code> / <code>error</code>). MCP: <code>portunus_parity_check(names?, all?, targets?)</code>.</p>
+<p>The 2026-09-13 incident, as a parity check:</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag<span class="w"> </span>social-engine-prod-autumn-secret-key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=autumn,parity_targets=gcp convex:social-engine-prod-convex-deploy-key:AUTUMN_SECRET_KEY"</span>
+portunus<span class="w"> </span>parity<span class="w"> </span>check<span class="w"> </span>social-engine-prod-autumn-secret-key
+<span class="c1">#   DRIFT    social-engine-prod-autumn-secret-key  agree: convex:social-engine-prod-convex-deploy-key  |  gcp</span>
+</code></pre></div>
+<p>Parity only says the copies disagree, not which one is right. Run
+<code>portunus liveness check</code> on the reference to find out whether the vault/GCP
+copy still works. Pick the copy to keep before re-syncing: in the incident,
+pushing GCP to Convex would have overwritten the working key.</p>
+<h2 id="convex">Convex<a class="headerlink" href="#convex" title="Permanent link">&para;</a></h2>
+<p>Convex's deploy key is a standing credential, not something Portunus rotates
+(see below). What Portunus does with it:</p>
+<ul>
+<li><strong>Liveness.</strong> <code>portunus liveness check &lt;deploy-key-ref&gt;</code> sends the key to
+  <code>GET https://&lt;deployment&gt;.convex.cloud/api/check_admin_key</code>, the endpoint
+  the Convex dashboard uses to validate a key. It reads no data and no env
+  vars, and answers 200 for a valid key of any permission level.</li>
+<li><strong>Parity.</strong> <code>convex:&lt;deploy-key-ref&gt;:&lt;VAR&gt;</code> targets read
+  <code>GET /api/v1/list_environment_variables</code> from the
+  <a href="https://docs.convex.dev/deployment-platform-api">Deployment Platform API</a>
+  with <code>Authorization: Convex &lt;deploy key&gt;</code>. That API has no
+  single-variable read, so the whole listing is fetched, <code>VAR</code> is digested
+  inside the deploy key's boundary, and the rest is dropped. An error
+  response's body is never read. A key with read-only permissions is enough.
+  The CLI (<code>npx convex env get</code>) is not used.</li>
+</ul>
+<p>The deployment is taken from the key: <code>prod:&lt;name&gt;|…</code> and <code>dev:&lt;name&gt;|…</code>
+deploy keys and <code>&lt;name&gt;|…</code> admin keys map to <code>https://&lt;name&gt;.convex.cloud</code>.
+Preview (<code>preview:&lt;team&gt;:&lt;project&gt;|…</code>) and project (<code>project:…</code>) keys name a
+project, not a deployment, so they need the <code>convex_url</code> tag. Set the tag too
+for a deployment that isn't at the default host (for example one in another
+region). A key sent to the wrong deployment gets 403, which would read as a
+false <code>dead</code>.</p>
+<p>Not covered yet: rotating the deploy key itself. Convex's Management API has
+<code>create_deploy_key</code> and <code>delete_deploy_key</code> (team access token), but rotating
+through them hasn't been built or tested. That is a follow-up.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

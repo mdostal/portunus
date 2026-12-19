@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://mdostal.github.io/portunus/docs/rotation/">
       
       
-        <link rel="prev" href="../audit/">
+        <link rel="prev" href="../http-routes/">
       
       
         <link rel="next" href="../provider-rotation-matrix/">
@@ -22,8 +22,8 @@
         
       
       
-      <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <link rel="icon" href="../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -31,10 +31,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -48,12 +48,14 @@
         
         
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"IBM Plex Mono"}</style>
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+      <link rel="stylesheet" href="../stylesheets/portunus.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -69,7 +71,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-orange" data-md-color-accent="orange">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -96,8 +98,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="Portunus" class="md-header__button md-logo" aria-label="Portunus" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../assets/logo.png" alt="logo">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -127,7 +128,7 @@
     
     
     
-    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-orange" data-md-color-accent="orange"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
     
       <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
@@ -137,7 +138,7 @@
     
     
     
-    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-orange" data-md-color-accent="orange"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
     
       <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
@@ -234,8 +235,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="Portunus" class="md-nav__button md-logo" aria-label="Portunus" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../assets/logo.png" alt="logo">
 
     </a>
     Portunus
@@ -396,6 +396,60 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../gcp-keyless/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless GCP Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../anthropic-wif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyless Claude Access (Anthropic WIF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
     
     
     
@@ -410,10 +464,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
             
   
   
@@ -431,8 +485,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -485,6 +539,34 @@
     
   
     Audit Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../http-routes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP Routes & Write Credential
   
 
     
@@ -628,10 +710,104 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#n8n-encryption-key-basic-auth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        n8n (encryption key, basic auth)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-source-apis-used-by-event-api-meetup-eventbrite-ticketmaster-seatgeek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event-source APIs used by event-api (Meetup, Eventbrite, Ticketmaster, SeatGeek)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Event-source APIs used by event-api (Meetup, Eventbrite, Ticketmaster, SeatGeek)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#meetup-oauth-client-and-retired-api-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meetup (OAuth client and retired API key)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#eventbrite-private-token-and-oauth-app-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eventbrite (private token and OAuth app credentials)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ticketmaster-consumer-key-and-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ticketmaster (consumer key and secret)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seatgeek-client-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SeatGeek (client credentials)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mobile-app-signing-push-credentials-apple-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mobile app signing &amp; push credentials (Apple, Android)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#gcp-service-account-keys-now-auto" class="md-nav__link">
     <span class="md-ellipsis">
       
         GCP service-account keys -- now auto
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#github-per-credential-subtype" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GitHub (per credential subtype)
       
     </span>
   </a>
@@ -644,10 +820,148 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#stubs-not-yet-implemented" class="md-nav__link">
+  <a href="#grafana-cloud-access-policy-tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Stubs (not yet implemented)
+        Grafana Cloud access policy tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resend-api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resend API keys
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Resend API keys">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roll-everywhere-portunus-rotation-roll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roll everywhere: portunus rotation roll
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#google-cloud-api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Google Cloud API keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vercel-access-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vercel access tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neon-postgres-connection-strings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Neon Postgres connection strings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mongodb-atlas-connection-uris" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB Atlas connection URIs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upstash-redis-rest-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstash Redis REST tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#youtrack-hub-permanent-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        YouTrack (Hub permanent tokens)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multica-personal-access-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multica personal access tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chrome-saved-logins-no-rotation-sink-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chrome saved logins (no rotation sink yet)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#liveness-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Liveness checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stripe-api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stripe API keys
       
     </span>
   </a>
@@ -706,6 +1020,141 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../n8n-rotation-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    n8n Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mobile-credentials-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mobile Credentials Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zernio-rotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zernio Rotation Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inbox-reset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inbox Password Reset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../liveness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Liveness & Parity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
     
     
     
@@ -720,10 +1169,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="">
             
   
   
@@ -741,8 +1190,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -803,6 +1252,1243 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../t3-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Portunus with T3 Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17" >
+        
+          
+          <label class="md-nav__link" for="__nav_17" id="__nav_17_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Process & Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_17_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Process & Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_2" id="__nav_17_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Foundations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project context & glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/standalone-core-outline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core: structured outline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/petitio-rbac-synthesis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC: research synthesis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/visual/portunus-standalone-core-vault-blueprint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault blueprint (standalone-core)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_17_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_17_3" id="__nav_17_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design records
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_17_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_17_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/agent-ops-federation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent ops federation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/bindings-settings-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings settings UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/chrome-credential-writeback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chrome credential writeback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/container-image/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container image
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/desktop-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/gcp-multi-account/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GCP multi account
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/l2-plugin-lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    L2 plugin lifecycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-scan-git-awareness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak scan git awareness
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/leak-visibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Leak visibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/local-create/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local create
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/mcp-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-and-rotation-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata and rotation provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/metadata-crawl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata crawl
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/oauth-token-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OAuth token broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/petitio-rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Petitio RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/provenance-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/rotation-indicator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotation indicator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secret-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secret tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/secure-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure entry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-access-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session access gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/session-ttl-and-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session TTL and list
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/standalone-core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/swappable-trio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Swappable trio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-metadata-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault metadata UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-transfer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault transfer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../process/records/vault-trust-and-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vault trust and access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -898,10 +2584,104 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#n8n-encryption-key-basic-auth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        n8n (encryption key, basic auth)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#event-source-apis-used-by-event-api-meetup-eventbrite-ticketmaster-seatgeek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event-source APIs used by event-api (Meetup, Eventbrite, Ticketmaster, SeatGeek)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Event-source APIs used by event-api (Meetup, Eventbrite, Ticketmaster, SeatGeek)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#meetup-oauth-client-and-retired-api-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meetup (OAuth client and retired API key)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#eventbrite-private-token-and-oauth-app-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eventbrite (private token and OAuth app credentials)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ticketmaster-consumer-key-and-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ticketmaster (consumer key and secret)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seatgeek-client-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SeatGeek (client credentials)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mobile-app-signing-push-credentials-apple-android" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mobile app signing &amp; push credentials (Apple, Android)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#gcp-service-account-keys-now-auto" class="md-nav__link">
     <span class="md-ellipsis">
       
         GCP service-account keys -- now auto
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#github-per-credential-subtype" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GitHub (per credential subtype)
       
     </span>
   </a>
@@ -914,10 +2694,148 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#stubs-not-yet-implemented" class="md-nav__link">
+  <a href="#grafana-cloud-access-policy-tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Stubs (not yet implemented)
+        Grafana Cloud access policy tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resend-api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resend API keys
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Resend API keys">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#roll-everywhere-portunus-rotation-roll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roll everywhere: portunus rotation roll
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#google-cloud-api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Google Cloud API keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vercel-access-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vercel access tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#neon-postgres-connection-strings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Neon Postgres connection strings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mongodb-atlas-connection-uris" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MongoDB Atlas connection URIs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upstash-redis-rest-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstash Redis REST tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#youtrack-hub-permanent-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        YouTrack (Hub permanent tokens)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multica-personal-access-tokens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multica personal access tokens
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chrome-saved-logins-no-rotation-sink-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chrome saved logins (no rotation sink yet)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#liveness-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Liveness checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stripe-api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stripe API keys
       
     </span>
   </a>
@@ -990,21 +2908,87 @@ new one).</p>
 </tr>
 <tr>
 <td><code>vercel</code></td>
-<td>API token</td>
-<td>stub</td>
-<td>Not yet implemented.</td>
+<td>Personal / team access token</td>
+<td><strong>auto</strong></td>
+<td><code>VercelRotationAdapter</code>: create → verify (read-only <code>GET /v5/user/tokens/current</code> must return the new token's id) → store. <code>--retire-old</code> <strong>deletes</strong> the old token — Vercel has no disable. Proactive rotation of a still-valid token only; a dead token is a liveness problem (GH #144). See <a href="#vercel-access-tokens">Vercel access tokens</a>. <strong>Not</strong> a Vercel AI API key (unknown).</td>
 </tr>
 <tr>
-<td><code>github</code></td>
-<td>Personal access token / app token</td>
-<td>stub</td>
-<td>Not yet implemented.</td>
+<td><code>github</code> (classic PAT, <code>ghp_</code>)</td>
+<td>Personal access token (classic)</td>
+<td><strong>manual</strong></td>
+<td>No create/reissue API — GitHub issues classic PATs through its web UI only. See <a href="#github-per-credential-subtype">GitHub</a>.</td>
+</tr>
+<tr>
+<td><code>github</code> (fine-grained PAT, <code>github_pat_</code>)</td>
+<td>Fine-grained personal access token</td>
+<td><strong>manual</strong></td>
+<td>The org API can only <em>revoke</em> a fine-grained PAT's access, never create or reissue one.</td>
+</tr>
+<tr>
+<td><code>github</code> (OAuth App token, <code>gho_</code>, your own App)</td>
+<td>OAuth App user token</td>
+<td><strong>auto</strong></td>
+<td><code>GitHubRotationAdapter</code> resets it via <code>PATCH /applications/{client_id}/token</code>. Needs your OAuth App's client secret; destructive by nature, so requires <code>--retire-old</code>.</td>
+</tr>
+<tr>
+<td><code>github</code> (<code>gh auth login</code> token, <code>gho_</code>)</td>
+<td>gh CLI OAuth token</td>
+<td><strong>manual</strong></td>
+<td>Issued by GitHub CLI's own OAuth App — only GitHub holds that client secret, so reset is impossible. Re-run <code>gh auth login</code> and re-store.</td>
+</tr>
+<tr>
+<td><code>github</code> (GitHub App user token, <code>ghu_</code>/<code>ghr_</code>)</td>
+<td>Expiring user-to-server token</td>
+<td>not applicable</td>
+<td>Rotated by the OAuth refresh grant — store the bundle via <code>portunus oauth store</code> and the <code>oauth</code> adapter handles it.</td>
+</tr>
+<tr>
+<td><code>github</code> (installation token, <code>ghs_</code>)</td>
+<td>GitHub App installation token</td>
+<td>not applicable</td>
+<td>GitHub expires it after 1 hour; it's re-minted from the App's private key. Nothing to rotate.</td>
+</tr>
+<tr>
+<td><code>github</code> (App private key)</td>
+<td>GitHub App private key (PEM)</td>
+<td><strong>manual</strong></td>
+<td>Generate/delete is UI-only in the App's settings page.</td>
+</tr>
+<tr>
+<td><code>neon</code></td>
+<td>Postgres connection string (role password)</td>
+<td><strong>auto</strong></td>
+<td><code>NeonRotationAdapter</code>: reset the role password via the Neon API → store the connection string with only its password replaced → wait for Neon's operations → verify with a real connect + <code>SELECT 1</code>. A reset is destructive by design (no add-then-retire path), so it requires <code>--retire-old</code>. Needs <code>neon_project_id</code>, <code>neon_branch_id</code> and <code>neon_api_key_ref</code> tags; see <a href="#neon-postgres-connection-strings">Neon Postgres connection strings</a>. Liveness: the <code>neon</code> probe.</td>
+</tr>
+<tr>
+<td><code>mongodb-atlas</code></td>
+<td>MongoDB Atlas connection URI (database user)</td>
+<td><strong>auto</strong></td>
+<td><code>MongoDBAtlasRotationAdapter</code>, via the Atlas Admin API v2. Default <code>new-user</code> mode is non-destructive: copy the user's roles/scopes into a sibling user <code>&lt;name&gt;-rot&lt;ts&gt;</code> → verify with a real connection (<code>ping</code>) → store the URI (and optional companion username/password refs) → <code>--retire-old</code> <strong>deletes</strong> the old user. <code>password</code> mode changes the password in place and requires <code>--retire-old</code>. Needs <code>atlas_group_id</code> and <code>atlas_admin_ref</code> tags, plus <code>pip install 'pantheon-portunus[mongodb]'</code> for the verify step; see <a href="#mongodb-atlas-connection-uris">MongoDB Atlas connection URIs</a>.</td>
+</tr>
+<tr>
+<td><code>upstash</code></td>
+<td>Redis REST token (standard; read-only optional)</td>
+<td><strong>auto</strong></td>
+<td><code>UpstashRotationAdapter</code>: check (Developer API <code>GET /redis/database/{id}</code> must return the stored token) → <code>POST /redis/reset-password/{id}</code> → store the new REST token → verify with a REST <code>PING</code>. The reset also regenerates the read-only token and the Redis password, revokes the old ones at once and restarts the database, so it requires <code>--retire-old</code>. Needs <code>upstash_database_id</code>, <code>upstash_api_key_ref</code> and <code>upstash_email_ref</code> (or <code>upstash_email</code>) tags; see <a href="#upstash-redis-rest-tokens">Upstash Redis REST tokens</a>. <strong>Not</strong> the Developer API key itself (unknown).</td>
+</tr>
+<tr>
+<td><code>zernio</code></td>
+<td>API key; webhook signing secret</td>
+<td><strong>auto</strong></td>
+<td><code>ZernioRotationAdapter</code> / <code>portunus rotate zernio</code>: rotates <strong>and pushes</strong> to every env-var target (Vercel, Convex) in order. API key: create (copies scope/profiles/permission) → verify (<code>GET /v1/profiles</code>) → store → push → <code>--retire-old</code> <strong>deletes</strong> the old key. Webhook secret: Portunus generates it → push to receivers (Vercel production redeployed) → <code>PUT /v1/webhooks/settings</code> → test delivery must be accepted → rejected deliveries redelivered; <code>--rollback</code> restores the previous secret. See <a href="../zernio-rotation/">zernio-rotation.md</a>.</td>
+</tr>
+<tr>
+<td><code>github-password</code></td>
+<td>Web account password (sign-in)</td>
+<td><strong>auto</strong></td>
+<td><code>InboxResetRotationAdapter</code> / <code>portunus reset &lt;name&gt;</code>: request GitHub's reset email → read the link from the account's AgentMail inbox → store a new password → submit it headless. Stops before changing anything on a captcha. See <a href="../inbox-reset/">inbox-reset.md</a>.</td>
 </tr>
 <tr>
 <td><code>stripe</code></td>
-<td>API key</td>
-<td>stub</td>
-<td>Not yet implemented.</td>
+<td>Secret (<code>sk_</code>), restricted (<code>rk_</code>) and publishable (<code>pk_</code>) API key</td>
+<td><strong>auto</strong></td>
+<td><code>StripeRotationAdapter</code>: roll through Stripe's v2 IAM API (<strong>public preview</strong>) with a grace window → decrypt the new secret locally → verify (key metadata must be <code>active</code>; a secret key must authenticate <code>GET /v1/balance</code>) → store. <code>--retire-old</code> <strong>expires</strong> the old key right after the new one is stored; without it the old key expires on its own when the grace window ends. Needs the <code>stripe_key_id</code> tag; see <a href="#stripe-api-keys">Stripe API keys</a>. Liveness: the <code>stripe</code> probe, which also reports each key's type from its prefix.</td>
 </tr>
 <tr>
 <td><code>linear</code> (personal API key)</td>
@@ -1013,10 +2997,88 @@ new one).</p>
 <td>Linear's rotation API covers OAuth <em>application</em> tokens only — personal API keys have no programmatic rotation path. Human re-issue required: generate a new key in Linear settings, update the stored credential via <code>portunus oauth store</code> (if OAuth-shaped) or <code>portunus drop --backend local</code>.</td>
 </tr>
 <tr>
+<td><code>resend</code></td>
+<td>API key (<code>re_...</code>)</td>
+<td><strong>auto</strong></td>
+<td><code>ResendRotationAdapter</code>: create → verify (read-only <code>GET /api-keys</code>, sends no email) → store. <code>--retire-old</code> <strong>deletes</strong> the old key — Resend has no disable. Needs <code>tags["resend_api_key_id"]</code> for <code>--retire-old</code>; see <a href="#resend-api-keys">Resend API keys</a> below.</td>
+</tr>
+<tr>
+<td><code>convex</code></td>
+<td>Deploy key (<code>prod:</code> / <code>dev:</code>)</td>
+<td><strong>auto</strong></td>
+<td><code>ConvexRotationAdapter</code>: create (<code>POST /v1/deployments/{deployment}/create_deploy_key</code>) → verify (<code>GET &lt;deployment&gt;/api/check_admin_key</code>) → store. <code>--retire-old</code> <strong>deletes</strong> the old key (<code>POST /v1/deployments/{deployment}/delete_deploy_key</code>). Needs <code>tags["convex_token_ref"]</code> (team/personal access token) and <code>tags["convex_deploy_key_name"]</code> for <code>--retire-old</code>. Admin keys are irrevocable and cannot be rotated.</td>
+</tr>
+<tr>
+<td><code>grafana-cloud</code> (org access policy token)</td>
+<td>Grafana Cloud access policy token (<code>glc_...</code>)</td>
+<td><strong>auto</strong></td>
+<td><code>GrafanaCloudRotationAdapter</code>: create a sibling token under the same access policy → verify (read-only GET with the new token) → store. <code>--retire-old</code> <strong>deletes</strong> the old token — the API has no disable. Needs <code>grafana_access_policy_id</code> + <code>grafana_region</code> tags; see <a href="#grafana-cloud-access-policy-tokens">Grafana Cloud access policy tokens</a>. <strong>Not</strong> a self-hosted Grafana admin password (manual) or a stack data-source credential (unknown).</td>
+</tr>
+<tr>
+<td><code>youtrack</code> (JetBrains Hub permanent token)</td>
+<td><code>perm:...</code> token for the YouTrack REST API</td>
+<td><strong>auto</strong></td>
+<td><code>YouTrackRotationAdapter</code> drives <code>create → verify → store</code> against the Hub REST API. <code>--retire-old</code> <strong>deletes</strong> the old token (Hub has no disable). Needs a Hub URL tag and <code>hub_token_id</code>; see below.</td>
+</tr>
+<tr>
 <td><code>gcp</code> (service-account key)</td>
 <td>Service account JSON key</td>
 <td><strong>auto</strong></td>
 <td><code>GCPServiceAccountKeyRotationAdapter</code> drives the full <code>create → verify → store</code> cycle. Retirement is opt-in via <code>--retire-old</code> (disables the superseded key; deletion is deferred to a future grace-period sweep). The <code>iam_account</code> tag on the reference must be set to the service account email.</td>
+</tr>
+<tr>
+<td><code>google-api-key</code></td>
+<td>Google Cloud API key (<code>AIza...</code>)</td>
+<td><strong>auto</strong></td>
+<td><code>GoogleCloudAPIKeyRotationAdapter</code>: copies the old key's restrictions → create → verify (<code>keys:lookupKey</code>, plus an optional live probe) → store. <code>--retire-old</code> <strong>deletes</strong> the old key, which Google can undelete for 30 days. Refuses a stored value that is a service-account JSON key. Needs <code>apikeys.googleapis.com</code> enabled; see <a href="#google-cloud-api-keys">Google Cloud API keys</a> below.</td>
+</tr>
+<tr>
+<td><code>multica</code></td>
+<td>Workspace personal access token (<code>mul_…</code>)</td>
+<td><strong>auto</strong></td>
+<td>The stored PAT mints its own successor (<code>POST /api/tokens</code>), which is verified (<code>GET /api/me</code>), stored, and (with <code>--retire-old</code>) revoked (<code>DELETE /api/tokens/{old_id}</code>, the old id found by matching <code>token_prefix</code> in <code>GET /api/tokens</code>). A <code>multica_rotation_mode=keep-alive</code> tag renews the stored token in place instead (<code>POST /api/tokens/current/renew</code>). Liveness: the <code>multica</code> probe, which warns ahead of the <code>expires_at</code> tag the adapter records. See <a href="#multica-personal-access-tokens">Multica personal access tokens</a>.</td>
+</tr>
+<tr>
+<td><code>sentry</code></td>
+<td>User / org / internal-integration auth token</td>
+<td><strong>manual</strong></td>
+<td>Sentry's token endpoints accept session auth only and reject any bearer token, so no admin credential can mint or revoke a token. <code>SentryRotationAdapter</code> is registered so <code>rotation run</code> prints the human re-issue steps. See <code>provider-rotation-matrix.md</code>.</td>
+</tr>
+<tr>
+<td><code>n8n</code> (self-hosted)</td>
+<td>Encryption key (<code>N8N_ENCRYPTION_KEY</code>) / basic-auth user + password</td>
+<td><strong>manual</strong></td>
+<td>Startup config, not provider tokens. The encryption key protects every credential stored in n8n: rotate it only as a planned, attended operation (decrypt all → re-encrypt all → restart), never on a schedule. Basic auth is ignored on n8n 1.0+. See the <a href="../n8n-rotation-runbook/">n8n rotation runbook</a>.</td>
+</tr>
+<tr>
+<td><code>meetup</code></td>
+<td>OAuth client id/secret; legacy API key</td>
+<td><strong>manual</strong></td>
+<td>OAuth clients are managed only in Meetup's web UI (Meetup Pro required). API-key auth was retired on 2019-08-15, so a stored key can't work. See <a href="#meetup-oauth-client-and-retired-api-key">Meetup</a>.</td>
+</tr>
+<tr>
+<td><code>eventbrite</code></td>
+<td>Private token, API (client) key, OAuth client secret</td>
+<td><strong>manual</strong></td>
+<td>Developer portal only. See <a href="#eventbrite-private-token-and-oauth-app-credentials">Eventbrite</a>.</td>
+</tr>
+<tr>
+<td><code>ticketmaster</code></td>
+<td>Consumer key / consumer secret</td>
+<td><strong>manual</strong></td>
+<td>Developer portal (<em>My Apps</em>) only; no developer-facing key API. See <a href="#ticketmaster-consumer-key-and-secret">Ticketmaster</a>.</td>
+</tr>
+<tr>
+<td><code>seatgeek</code></td>
+<td>Client id / client secret</td>
+<td><strong>manual</strong></td>
+<td>seatgeek.com/account/develop only; the Platform API is read-only. See <a href="#seatgeek-client-credentials">SeatGeek</a>.</td>
+</tr>
+<tr>
+<td><code>apns</code> / Apple / Android</td>
+<td>APNs auth key, App Store Connect API key, code-signing certificate + profile, Android keystore</td>
+<td><strong>manual</strong></td>
+<td>Apple has no key/certificate API, and an Android keystore is self-generated. Only the APNs key has a liveness probe (<code>apns</code>). See <a href="#mobile-app-signing-push-credentials-apple-android">Mobile app signing &amp; push credentials</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -1024,6 +3086,7 @@ new one).</p>
 <p><strong>Capability vocabulary:</strong>
 - <code>auto</code> — a programmatic rotation path exists and Portunus has a real adapter for this credential type.
 - <code>manual</code> — no programmatic rotation path exists for <em>this credential type</em> (even if other credential types from the same provider are rotatable). <strong>Human re-issue is permanently required</strong> — this is not a backlog item, it is an inherent provider limitation.
+- <code>not applicable</code> — the credential is short-lived or rotated by some other mechanism; there is nothing for a rotation adapter to do.
 - <code>stub</code> — a real adapter has not been built yet; the provider's programmatic rotation story may or may not exist.</p>
 </blockquote>
 <hr />
@@ -1056,6 +3119,115 @@ programmatic rotation endpoint. If you store a Linear personal API key in Portun
 <li>Re-store it: <code>portunus drop &lt;name&gt; &lt;sm_name&gt; --backend local</code> (or via the UI).</li>
 <li>Revoke the old key in Linear settings.</li>
 </ol>
+<p>This is final: don't re-research it (evidence: <a href="../provider-rotation-matrix/#linear-personal-api-key">provider-rotation-matrix.md</a>). What Portunus can do is tell you when a stored key has stopped working: the <code>linear</code> liveness probe, see <a href="../liveness/#linear">liveness.md</a>.</p>
+<h3 id="n8n-encryption-key-basic-auth">n8n (encryption key, basic auth)<a class="headerlink" href="#n8n-encryption-key-basic-auth" title="Permanent link">&para;</a></h3>
+<p>Both are startup configuration values with no provider API. The encryption key is the
+highest-blast-radius manual rotation here: rotated carelessly, every credential stored inside n8n
+becomes unreadable. Never put it on a schedule. Follow the
+<a href="../n8n-rotation-runbook/">n8n rotation runbook</a>, which also explains why the basic-auth values
+do nothing on n8n 1.0+.</p>
+<h3 id="event-source-apis-used-by-event-api-meetup-eventbrite-ticketmaster-seatgeek">Event-source APIs used by <code>event-api</code> (Meetup, Eventbrite, Ticketmaster, SeatGeek)<a class="headerlink" href="#event-source-apis-used-by-event-api-meetup-eventbrite-ticketmaster-seatgeek" title="Permanent link">&para;</a></h3>
+<p><code>event-api</code> stores these in GCP Secret Manager (<code>ffe-cicd</code>) as
+<code>event-api-{dev,prod}-&lt;provider&gt;-*</code>. None of the four providers has an API
+for issuing or rotating these credentials (research:
+<a href="../provider-rotation-matrix/">provider-rotation-matrix.md</a>), so rotating
+one is always a human re-issue. Portunus can't write a new value to a GCP
+backend, so step 3 of each runbook is a <code>gcloud</code> call made by a human.</p>
+<p><strong>Before the first rotation</strong>, backfill the real provider. These references were
+imported as <code>provider=gcp</code> (the vault backend), which also makes
+<code>rotation run</code> pick the GCP service-account adapter for them:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>scripts/backfill_event_api_providers.py<span class="w">          </span><span class="c1"># dry run: lists what changes</span>
+python3<span class="w"> </span>scripts/backfill_event_api_providers.py<span class="w"> </span>--apply<span class="w">  </span><span class="c1"># sets provider only; tags/values untouched; audited as `retag`</span>
+</code></pre></div>
+<p>Shared re-issue procedure (provider-specific steps below):</p>
+<ol>
+<li>Re-issue the credential in the provider's UI (below). Keep the old one working.</li>
+<li>Write the new value to a file with mode 0600. Don't paste it into a shell
+   argument or an agent chat.</li>
+<li>Add it as a new Secret Manager version (the old version stays as a rollback):
+   <code>gcloud secrets versions add &lt;sm_name&gt; --project=ffe-cicd --data-file=&lt;file&gt;</code>, then <code>shred -u &lt;file&gt;</code>.</li>
+<li><code>portunus liveness check &lt;name&gt;</code> where the credential kind has a probe
+   (see <a href="../liveness/#registered-providers">liveness.md</a>). It should read <code>live</code>.</li>
+<li>Redeploy or restart <code>event-api</code> so it reads the new version, and check it
+   (event ingestion for that source succeeds). This repo doesn't document how
+   <code>event-api</code> loads secrets; check its deploy config.</li>
+<li>Revoke the old credential in the provider's UI, then disable the previous
+   Secret Manager version: <code>gcloud secrets versions disable &lt;old-version&gt; --secret=&lt;sm_name&gt; --project=ffe-cicd</code>.</li>
+<li>Do <code>dev</code> before <code>prod</code>. Each env has its own references, and usually its own app registration.</li>
+</ol>
+<h4 id="meetup-oauth-client-and-retired-api-key">Meetup (OAuth client and retired API key)<a class="headerlink" href="#meetup-oauth-client-and-retired-api-key" title="Permanent link">&para;</a></h4>
+<ul>
+<li><strong><code>event-api-*-meetup-key</code></strong>: Meetup retired API-key auth on 2019-08-15,
+  so this value can't authenticate any Meetup endpoint. Don't re-issue it.
+  Confirm <code>event-api</code> no longer reads it (grep its source and deploy config),
+  then retire the reference (<code>portunus state &lt;name&gt; revoked</code>) and delete the
+  secret from <code>ffe-cicd</code>. If <code>event-api</code> still reads it, that Meetup
+  integration is already broken and needs moving to OAuth.</li>
+<li><strong><code>event-api-*-meetup-client-{id,secret}</code></strong>: in Meetup's OAuth client
+  settings (meetup.com/graphql/oauth/list; needs the Meetup Pro account that
+  owns the client), reset the client secret, or create a new client if the page
+  doesn't offer a reset. A new client means a new <code>client-id</code> too, plus
+  re-registering the redirect URI. The client id isn't secret: it changes
+  only with a new client. Store the new value(s) using steps 2–6. Note: a
+  lapsed Pro subscription disables every client under it, which looks
+  exactly like a revoked secret.</li>
+<li>Liveness: none possible. Meetup's GraphQL API answers an invalid token
+  with HTTP 200 and the error only in the body, and client credentials only
+  work inside an OAuth exchange. <code>liveness check</code> reports these as
+  <code>unknown</code> with the reason, and <code>--all</code> skips them.</li>
+</ul>
+<h4 id="eventbrite-private-token-and-oauth-app-credentials">Eventbrite (private token and OAuth app credentials)<a class="headerlink" href="#eventbrite-private-token-and-oauth-app-credentials" title="Permanent link">&para;</a></h4>
+<p>Everything is on the Eventbrite account's <em>API Keys</em> page
+(eventbrite.com/platform/api-keys, or Account Settings &gt; Developer Links &gt; API Keys), per app:</p>
+<ul>
+<li><strong><code>*-eventbrite-private-token</code></strong> (personal OAuth token): regenerate it
+  there. Assume the old one stops working as soon as it's regenerated
+  (not verified: whether Eventbrite allows any overlap), so update Secret
+  Manager straight away (steps 2–5), or do it in a quiet window. The
+  liveness probe (<code>GET /v3/users/me/</code>) covers this one.</li>
+<li><strong><code>*-eventbrite-api-key</code></strong> (the app's client key) and
+  <strong><code>*-eventbrite-oauth-client-{id,secret}</code></strong>: there is no in-place reset.
+  Create a new API key / app on the same page, switch <code>event-api</code> to it
+  (steps 2–5), then delete the old app (step 6). Users who authorized the old
+  app via OAuth must re-authorize.</li>
+<li>If a stored <code>*-eventbrite-api-key</code> is really a personal token, tag it
+  <code>liveness_kind=private-token</code> so liveness probes it. <code>retag --tags</code>
+  replaces the whole dict, so include any existing tags.</li>
+</ul>
+<h4 id="ticketmaster-consumer-key-and-secret">Ticketmaster (consumer key and secret)<a class="headerlink" href="#ticketmaster-consumer-key-and-secret" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Developer portal: developer-account.ticketmaster.com, then <em>My Apps</em>, then the app
+  used by <code>event-api</code>. Regenerate the key if the app page offers it,
+  otherwise create a new app with the same API products. (Not verified
+  without a logged-in account: which of the two the portal offers.) A new app gets a new
+  key <em>and</em> secret, so update both references together.
+  <code>*-ticketmaster-callback-url</code> is config. Change it only if the new app's
+  redirect URL differs.</li>
+<li>Liveness: <code>*-ticketmaster-consumer-key</code> is probed with
+  <code>GET /discovery/v2/classifications.json?size=1&amp;apikey=…</code> (401 = dead).
+  The consumer secret isn't accepted on its own by any read endpoint, so it
+  reads <code>unknown</code>.</li>
+</ul>
+<h4 id="seatgeek-client-credentials">SeatGeek (client credentials)<a class="headerlink" href="#seatgeek-client-credentials" title="Permanent link">&para;</a></h4>
+<ul>
+<li>seatgeek.com/account/develop, then the client <code>event-api</code> uses. Regenerate the
+  secret if the page offers it, otherwise register a new client, which also
+  changes <code>*-seatgeek-client-id</code>. (Not verified without a logged-in
+  account: whether in-place secret regeneration exists.)</li>
+<li>Liveness: <code>*-seatgeek-client-id</code> is probed with
+  <code>GET /2/taxonomies?client_id=…</code> (403 <code>Invalid client credentials</code> = dead).
+  The secret is only valid next to its id, so it reads <code>unknown</code>.</li>
+</ul>
+<h3 id="mobile-app-signing-push-credentials-apple-android">Mobile app signing &amp; push credentials (Apple, Android)<a class="headerlink" href="#mobile-app-signing-push-credentials-apple-android" title="Permanent link">&para;</a></h3>
+<p>APNs auth keys, App Store Connect API keys, Apple code-signing certificates (with their
+provisioning profiles) and Android signing keystores. Apple has no public API that issues or
+revokes any of them, and an Android keystore is a file you generate yourself. No adapter, by
+design (PANT-1127). Follow the
+<a href="../mobile-credentials-runbook/">mobile credentials runbook</a>. It covers each type, and the
+Android upload-key reset, which needs Google Play to act.</p>
+<p>The APNs key is the only one with a liveness probe: <code>apns</code> sends a JWT signed with the key to a
+device token that can't exist and reads APNs's answer
+(<a href="../liveness/#apns-auth-keys">liveness.md</a>).</p>
 <h3 id="gcp-service-account-keys-now-auto">GCP service-account keys -- now auto<a class="headerlink" href="#gcp-service-account-keys-now-auto" title="Permanent link">&para;</a></h3>
 <p>GCP service-account key rotation is now handled by <code>GCPServiceAccountKeyRotationAdapter</code>
 via <code>portunus rotation run &lt;ref-name&gt; [--retire-old]</code>. The reference must have:</p>
@@ -1063,17 +3235,843 @@ via <code>portunus rotation run &lt;ref-name&gt; [--retire-old]</code>. The refe
 <li><code>provider=gcp</code> in its registry entry</li>
 <li><code>tags["iam_account"]</code> set to the full service account email
   (e.g. <code>sa@project.iam.gserviceaccount.com</code>)</li>
+<li>optionally <code>tags["gcp_key_format"]</code>, when the stored value isn't the raw key file:</li>
+<li><code>json</code> (default) -- the whole key file, as gcloud writes it</li>
+<li><code>base64</code> -- base64 of the whole key file (e.g. <code>*-service-account-base64</code> refs)</li>
+<li><code>private_key</code> -- only the <code>private_key</code> PEM, for a key stored as split fields (a
+    <code>*-private-key</code> ref next to a <code>*-client-email</code> ref). Rotate the private-key ref only:
+    the client email belongs to the service account, so it doesn't change. A bare PEM has
+    no key id, so <code>tags["gcp_key_id"]</code> must hold the stored key's <code>private_key_id</code> for
+    <code>--retire-old</code>; the adapter rewrites it after each successful store.</li>
 </ul>
+<p>Split refs stay split on purpose: their consumers read separate env vars, and merging them
+  into one JSON ref would break every consumer.</p>
 <p>Prefer Workload Identity Federation where possible -- WIF credentials require no rotation.</p>
-<hr />
-<h2 id="stubs-not-yet-implemented">Stubs (not yet implemented)<a class="headerlink" href="#stubs-not-yet-implemented" title="Permanent link">&para;</a></h2>
-<p>The following adapters are registered but raise on <code>.rotate()</code>. File an adapter request at
-the link in the error message if you need one of these:</p>
+<h3 id="github-per-credential-subtype">GitHub (per credential subtype)<a class="headerlink" href="#github-per-credential-subtype" title="Permanent link">&para;</a></h3>
+<p>Researched 2026-10-16 against GitHub's REST docs (<a href="https://docs.github.com/en/rest/apps/oauth-applications">OAuth app endpoints</a>,
+<a href="https://docs.github.com/en/rest/orgs/personal-access-tokens">org PAT endpoints</a>,
+<a href="https://docs.github.com/en/rest/credentials/revoke">credential revocation</a>,
+<a href="https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app">installation tokens</a>,
+<a href="https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps">App private keys</a>).
+Like Linear, GitHub has no single answer — it depends on which kind of token you stored:</p>
 <ul>
-<li><strong>Vercel</strong> — priority target for the first real key-rotation adapter; not yet built.</li>
-<li><strong>GitHub</strong> — personal access tokens / app tokens.</li>
-<li><strong>Stripe</strong> — API keys.</li>
+<li><strong>Classic PAT (<code>ghp_</code>) and fine-grained PAT (<code>github_pat_</code>) — manual.</strong> No API creates or reissues
+  either. <code>POST /credentials/revoke</code> and the org fine-grained-PAT endpoints can only <em>revoke</em>; GitHub
+  says "new credentials will need to be generated" in the UI. Generate a new token in
+  Settings → Developer settings, re-store it, then revoke the old one.</li>
+<li><strong>OAuth App token (<code>gho_</code>) from an OAuth App you own — auto.</strong> <code>PATCH /applications/{client_id}/token</code>
+  ("reset a token") swaps it for a new one without the user, authenticated with the App's
+  <code>client_id:client_secret</code>. GitHub says changes "take effect immediately", so the old token stops
+  working the moment the reset returns. There's no add-then-retire path, which means the
+  non-destructive default can't hold. The adapter therefore:</li>
+<li>refuses unless you pass <code>--retire-old</code> to acknowledge it;</li>
+<li>refuses <strong>before</strong> any API call when the reference doesn't live in the local vault, since it
+     couldn't store the result;</li>
+<li>checks that the old token is still valid (<code>POST /applications/{client_id}/token</code>; reset only
+     works on a valid token);</li>
+<li>resets, <strong>stores the new token first</strong> (the old one is already dead), then verifies the new
+     one with the same check endpoint.</li>
 </ul>
+<p>Tag the reference with <code>github_client_id</code> (the App's client ID) and <code>github_client_secret_ref</code>
+  (the name of a Portunus reference holding the App's client secret, which is resolved through
+  the normal boundary-only resolver):</p>
+<p><div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole tags dict -- include any existing tags you want to keep</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>my-oauth-token<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--tags<span class="w"> </span><span class="nv">github_token_type</span><span class="o">=</span>oauth_app,github_client_id<span class="o">=</span>Iv1.abc123,github_client_secret_ref<span class="o">=</span>my-oauth-app-secret
+portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>my-oauth-token<span class="w"> </span>--retire-old
+</code></pre></div>
+- <strong><code>gh auth login</code> token (also <code>gho_</code>) — manual.</strong> It's issued by GitHub CLI's own OAuth App, and
+  only GitHub holds that App's client secret. Re-run <code>gh auth login</code> and re-store it. Without the
+  two tags above, the adapter treats any <code>gho_</code> token this way.
+- <strong>GitHub App user token (<code>ghu_</code> with a <code>ghr_</code> refresh token) — not applicable here.</strong> Store the
+  refresh bundle via <code>portunus oauth store</code> (token endpoint <code>https://github.com/login/oauth/access_token</code>).
+  The <code>oauth</code> refresh adapter rotates it, and GitHub's rotated <code>ghr_</code> is persisted back.
+- <strong>Installation token (<code>ghs_</code>) — not applicable.</strong> It expires after 1 hour and is re-minted from the
+  App's private key.
+- <strong>GitHub App private key — manual.</strong> Generating and deleting keys is UI-only.</p>
+<p>The subtype comes from the <code>github_token_type</code> tag when it's set (<code>classic_pat</code>, <code>fine_grained_pat</code>,
+<code>oauth_app</code>, <code>app_user</code>, <code>app_installation</code>, <code>app_private_key</code>). Otherwise the adapter reads the
+token's documented prefix inside the resolver boundary. Refusals never make a GitHub API call.</p>
+<hr />
+<h2 id="grafana-cloud-access-policy-tokens">Grafana Cloud access policy tokens<a class="headerlink" href="#grafana-cloud-access-policy-tokens" title="Permanent link">&para;</a></h2>
+<p><code>GrafanaCloudRotationAdapter</code> rotates a Grafana Cloud <strong>organization-level access policy token</strong>
+via <code>portunus rotation run &lt;ref-name&gt; [--retire-old]</code>
+(API: https://grafana.com/docs/grafana-cloud/developer-resources/api-reference/cloud-api/).
+The reference needs <code>provider=grafana-cloud</code>, and its tags control the rotation:</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>grafana_access_policy_id</code></td>
+<td><strong>Required.</strong> Id of the access policy the token belongs to. The new token is created under the same policy, so it has the same scopes.</td>
+</tr>
+<tr>
+<td><code>grafana_region</code></td>
+<td><strong>Required.</strong> The policy's region (e.g. <code>us</code>, <code>prod-us-east-0</code>). Every token endpoint takes it as <code>?region=</code>.</td>
+</tr>
+<tr>
+<td><code>grafana_token_id</code></td>
+<td>Id of the token currently stored. Required for <code>--retire-old</code>. The adapter rewrites it to the new token's id after every successful store.</td>
+</tr>
+<tr>
+<td><code>grafana_admin_ref</code></td>
+<td>Name of another reference holding a token whose policy has <code>accesspolicies:write</code> (and <code>accesspolicies:delete</code> for <code>--retire-old</code>), used to create and delete tokens. Defaults to the reference itself, which only works if the rotated token's own policy grants those scopes.</td>
+</tr>
+<tr>
+<td><code>grafana_token_ttl_days</code></td>
+<td>Optional. Sets <code>expiresAt</code> on the new token. Without it the new token never expires.</td>
+</tr>
+<tr>
+<td><code>grafana_verify_path</code></td>
+<td>Optional. Overrides the verify call, as a <code>/api/...</code> path on <code>https://grafana.com</code> (e.g. <code>/api/orgs/&lt;slug&gt;</code>). Use it when the policy lacks <code>accesspolicies:read</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Phases:</p>
+<ol>
+<li><strong>create</strong>: <code>POST https://www.grafana.com/api/v1/tokens?region=&lt;region&gt;</code> with the admin token,
+   body <code>{accessPolicyId, name, displayName[, expiresAt]}</code>.</li>
+<li><strong>verify</strong>: a read-only GET with the <strong>new</strong> token, by default
+   <code>GET /api/v1/accesspolicies/&lt;policyId&gt;?region=&lt;region&gt;</code>. Only HTTP 200 passes. On failure nothing
+   is stored, and the adapter tries to delete the new, unused token.</li>
+<li><strong>store</strong>: the new token goes to the local backend.</li>
+<li><strong>retire</strong> (<code>--retire-old</code> only): <code>DELETE /api/v1/tokens/&lt;old_id&gt;?region=&lt;region&gt;</code>. <strong>This cannot
+   be undone.</strong> Pass <code>--retire-old</code> only after every consumer has the new token. Without it, the old
+   token id is added to the <code>grafana-cloud</code> binding's <code>superseded_key_ids</code>, and
+   <code>portunus rotation audit</code> lists it until it is retired.</li>
+</ol>
+<p><strong>Out of scope for this adapter:</strong> a self-hosted Grafana instance's admin password is <code>manual</code>
+(changing it requires the current password), and Grafana Cloud stack-scoped data-source credentials
+(Prometheus remote-write token, Loki push credentials) are <code>unknown</code>. They use a different API surface
+and need their own research.</p>
+<hr />
+<h2 id="resend-api-keys">Resend API keys<a class="headerlink" href="#resend-api-keys" title="Permanent link">&para;</a></h2>
+<p><code>ResendRotationAdapter</code> rotates a Resend API key via <code>portunus rotation run &lt;ref-name&gt; [--retire-old]</code>
+(API: https://resend.com/docs/api-reference/api-keys). The reference needs <code>provider=resend</code>, and
+its tags control the rotation:</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>resend_api_key_id</code></td>
+<td>Id of the key currently stored. Required for <code>--retire-old</code> (a Resend token does not encode its id). The adapter rewrites it to the new key's id after every successful store.</td>
+</tr>
+<tr>
+<td><code>resend_admin_ref</code></td>
+<td>Name of another reference holding a <code>full_access</code> key, used to create and delete keys. Defaults to the reference itself, which only works if the rotated key is <code>full_access</code>.</td>
+</tr>
+<tr>
+<td><code>resend_permission</code></td>
+<td><code>full_access</code> (default) or <code>sending_access</code>. Use <code>sending_access</code> together with <code>resend_admin_ref</code> for least privilege.</td>
+</tr>
+<tr>
+<td><code>resend_domain_id</code></td>
+<td>Optional; limits a <code>sending_access</code> key to one domain.</td>
+</tr>
+</tbody>
+</table>
+<p>Phases:</p>
+<ol>
+<li><strong>create</strong>: <code>POST /api-keys</code> with the admin key.</li>
+<li><strong>verify</strong>: <code>GET /api-keys?limit=1</code> with the <strong>new</strong> key. It only reads and sends no email.
+   A <code>full_access</code> key gets 200. A <code>sending_access</code> key gets 401 <code>restricted_api_key</code> ("restricted
+   to only send emails"), and Resend only sends that for a valid key. Any other answer (invalid,
+   not active, suspended) aborts the rotation. Nothing is stored, and the adapter tries to delete
+   the new, unused key.</li>
+<li><strong>store</strong>: the new token goes to the local backend.</li>
+<li><strong>retire</strong> (<code>--retire-old</code> only): <code>DELETE /api-keys/{old_id}</code>. <strong>This cannot be undone.</strong>
+   Resend has no disable, so pass <code>--retire-old</code> only after every consumer has the new key.
+   Without it, the old key id is added to the <code>resend</code> binding's <code>superseded_key_ids</code>, and
+   <code>portunus rotation audit</code> lists it until it is retired.</li>
+</ol>
+<h3 id="roll-everywhere-portunus-rotation-roll">Roll everywhere: <code>portunus rotation roll</code><a class="headerlink" href="#roll-everywhere-portunus-rotation-roll" title="Permanent link">&para;</a></h3>
+<p><code>rotation run</code> only updates the vault. <code>portunus rotation roll &lt;ref-name&gt;</code> also pushes the new key
+to every place that holds a copy, checks each copy, and only then deletes the old key
+(GH #230, <code>src/portunus/rollout.py</code>):</p>
+<ol>
+<li><strong>rotate</strong>: create, verify and store, as above.</li>
+<li><strong>push</strong>: write the new value to every target in the <code>rotation_targets</code> tag, then POST the
+   Vercel deploy hook so the new env takes effect.</li>
+<li><strong>verify</strong>: read back every target that can be read and check it holds the new value
+   (compared in-process, never printed), then run each <code>rotation_verify</code> check.</li>
+<li><strong>retire</strong>: delete the old key at Resend. Pass <code>--keep-old</code> to skip this.</li>
+</ol>
+<p>If step 2 or 3 fails, everything is rolled back. The targets already written get the old value
+back, the vault gets the old value, the <code>resend_api_key_id</code> tag is restored, the new key is
+deleted at Resend and the deploy hook fires again. Anything that could not be undone is named in
+the error (<code>ROLLBACK INCOMPLETE, fix by hand: ...</code>). The old key is never touched before every
+check passes.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rotation_targets</code></td>
+<td>Space-separated target specs (below).</td>
+</tr>
+<tr>
+<td><code>rotation_verify</code></td>
+<td>Space-separated verify specs (below). Optional.</td>
+</tr>
+<tr>
+<td><code>rotation_verify_args</code></td>
+<td>JSON object passed as the verify function's args. Default <code>{}</code>. <code>portunus retag --tags</code> splits on commas, so from the CLI this can only be an object with a single key, such as <code>{"to":"ops@example.com"}</code>.</td>
+</tr>
+<tr>
+<td><code>rotation_verify_expect</code></td>
+<td>If the verify function returns an object with a <code>status</code> field, it must equal this value. Default <code>sent</code>.</td>
+</tr>
+<tr>
+<td><code>vercel_deploy_hook_ref</code></td>
+<td>A reference holding a Vercel deploy hook URL, POSTed after the Vercel push.</td>
+</tr>
+<tr>
+<td><code>vercel_team_id</code></td>
+<td>Team for the Vercel env upsert (<code>?teamId=</code>).</td>
+</tr>
+<tr>
+<td><code>vercel_env_target</code></td>
+<td>Vercel environment to write. Default <code>production</code>.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Target spec</th>
+<th>Writes</th>
+<th>Read back?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>convex:&lt;deploy-key-ref&gt;[:&lt;VAR&gt;]</code></td>
+<td><code>POST /api/v1/update_environment_variables</code> on the deployment the deploy key names (<code>convex_url</code> tag on the key overrides)</td>
+<td>yes, <code>list_environment_variables</code></td>
+</tr>
+<tr>
+<td><code>vercel:&lt;token-ref&gt;:&lt;project&gt;[:&lt;VAR&gt;]</code></td>
+<td><code>POST /v10/projects/&lt;project&gt;/env?upsert=true</code> as an <code>encrypted</code> var</td>
+<td>no, Vercel doesn't return encrypted values</td>
+</tr>
+<tr>
+<td><code>gcp:&lt;project&gt;[:&lt;secret&gt;]</code></td>
+<td>a new Secret Manager version, through the project's vault binding (same path as <code>portunus gcp add-version</code>); the secret defaults to the reference's sm_name</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p><code>VAR</code> defaults to the reference's single <code>injected_as</code> name.</p>
+<table>
+<thead>
+<tr>
+<th>Verify spec</th>
+<th>Passes when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>convex-fn:&lt;deploy-key-ref&gt;:&lt;module:function&gt;</code></td>
+<td>Convex runs the function as admin (<code>POST /api/function</code>) with <code>status: success</code>, and any returned <code>status</code> field equals <code>rotation_verify_expect</code></td>
+</tr>
+</tbody>
+</table>
+<p>Example for <code>flayr-resend-api-key</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># --tags REPLACES every tag, so repeat the ones already set (resend_api_key_id, resend_admin_ref, ...)</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--tags<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s1">'resend_api_key_id=&lt;current id&gt;,rotation_targets=convex:flayr-convex-prod-deploy-key:RESEND_API_KEY vercel:ffe-vercel-token:social-engine:RESEND_API_KEY gcp:ffe-cicd:social-engine-prod-resend-api-key,vercel_deploy_hook_ref=social-engine-deploy-hook'</span>
+portunus<span class="w"> </span>rotation<span class="w"> </span>roll<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--dry-run<span class="w">      </span><span class="c1"># prints the plan, touches nothing</span>
+portunus<span class="w"> </span>rotation<span class="w"> </span>roll<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--yes
+portunus<span class="w"> </span>rotation<span class="w"> </span>roll<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--yes<span class="w"> </span>--skip-target<span class="w"> </span>gcp:ffe-cicd:social-engine-prod-resend-api-key
+</code></pre></div>
+<p><code>--skip-target</code> leaves a target out. Use it while a target's credential is unusable, for example
+an expired gcloud login. Otherwise its write fails and the whole roll is rolled back.</p>
+<p>The verify function has to send through the new key, without a user session, and return
+<code>{status: "sent"}</code> once Resend accepts the email. flayr's <code>emailSend:sendTest</code> doesn't fit:
+it is a <code>superAdminMutation</code> that needs a signed-in user, and it only schedules
+<code>internal.emailSend.runTest</code>, so it never reports a send result. Until flayr has a function like
+that, leave <code>rotation_verify</code> unset. The Convex and GCP read-backs plus Resend's own key check
+still run.</p>
+<hr />
+<h2 id="google-cloud-api-keys">Google Cloud API keys<a class="headerlink" href="#google-cloud-api-keys" title="Permanent link">&para;</a></h2>
+<p><code>GoogleCloudAPIKeyRotationAdapter</code> rotates a Google Cloud API key (<code>AIza...</code>, managed by
+<code>apikeys.googleapis.com</code>) via <code>portunus rotation run &lt;ref-name&gt; [--retire-old]</code>
+(API: https://cloud.google.com/api-keys/docs/reference/rest). The reference needs
+<code>provider=google-api-key</code>. This is <strong>not</strong> the <code>gcp</code> provider: an API key has no private key and
+does not act as a service account, so it has its own adapter.</p>
+<p>The adapter checks the stored value's format before any API call. A service-account JSON key is
+refused with a pointer to provider <code>gcp</code>. Any value that is not an <code>AIza...</code> key string is refused
+too. So a reference whose name doesn't say which kind it is (for example <code>flayr-vertex-ai-*-key</code>)
+can be tagged <code>google-api-key</code>, and the adapter stops rather than rotating the wrong kind.</p>
+<p><strong>Prerequisites:</strong> <code>apikeys.googleapis.com</code> must be enabled on the key's project. The calling
+identity needs <code>apikeys.keys.create</code>, <code>apikeys.keys.get</code>, <code>apikeys.keys.getKeyString</code>,
+<code>apikeys.keys.lookup</code>, <code>apikeys.keys.delete</code>, and <code>serviceusage.operations.get</code> to poll the create operation. The predefined role <code>roles/serviceusage.apiKeysAdmin</code>
+grants them. If the old key is bound to a service account (<code>serviceAccountEmail</code>), the new key is
+bound to the same one, which may also need <code>iam.serviceAccounts.actAs</code> on it.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>google_api_key_admin_ref</code></td>
+<td>Name of a reference whose value is a Google OAuth2 access token (<code>cloud-platform</code> scope) for the identity above. Resolved through <code>Resolver.resolve_call()</code>. If unset, the adapter uses <code>gcloud auth print-access-token</code> (the ambient gcloud login).</td>
+</tr>
+<tr>
+<td><code>google_api_key_name</code></td>
+<td>Resource name of the key currently stored (<code>projects/&lt;number&gt;/locations/global/keys/&lt;id&gt;</code>). Optional: without it the adapter finds the key with <code>keys:lookupKey</code> on the stored value. The adapter rewrites it to the new key's name after every successful store.</td>
+</tr>
+<tr>
+<td><code>google_api_key_verify_url</code></td>
+<td>Optional. A read-only URL the key is allowed to call, such as <code>https://generativelanguage.googleapis.com/v1beta/models</code> for a Gemini key. The new key must get a 200 from it, sent in <code>x-goog-api-key</code>, before it is stored. The call is retried for about a minute while the new key propagates.</td>
+</tr>
+</tbody>
+</table>
+<p>Phases:</p>
+<ol>
+<li><strong>find old</strong>: get the old key (<code>GET .../keys/&lt;id&gt;</code>). Its <code>restrictions</code> (API targets and
+   referrer, IP or app limits) and <code>serviceAccountEmail</code> are copied to the new key, so a rotation
+   never widens what the key can call.</li>
+<li><strong>create</strong>: <code>POST projects/&lt;number&gt;/locations/global/keys</code>. This is a long-running operation,
+   which the adapter polls until done. Then <code>GET .../keys/&lt;new-id&gt;/keyString</code>.</li>
+<li><strong>verify</strong>: <code>keys:lookupKey</code> on the <strong>new</strong> string must return the new key's name. The
+   <code>google_api_key_verify_url</code> probe runs as well if that tag is set. On failure nothing is
+   stored, and the adapter tries to delete the new, unused key.</li>
+<li><strong>store</strong>: the new key string goes to the local backend.</li>
+<li><strong>retire</strong> (<code>--retire-old</code> only): <code>DELETE .../keys/&lt;old-id&gt;</code>. Google keeps a deleted key for
+   30 days, and <code>gcloud services api-keys undelete &lt;id&gt;</code> restores it in that window. Without
+   <code>--retire-old</code>, the old key name is added to the <code>google-api-key</code> binding's
+   <code>superseded_key_ids</code>, and <code>portunus rotation audit</code> lists it until it is retired.</li>
+</ol>
+<hr />
+<h2 id="vercel-access-tokens">Vercel access tokens<a class="headerlink" href="#vercel-access-tokens" title="Permanent link">&para;</a></h2>
+<p><code>VercelRotationAdapter</code> rotates a Vercel personal or team access token (e.g. <code>vercel-deploy-token</code>)
+via <code>portunus rotation run &lt;ref-name&gt; [--retire-old]</code> (API: https://vercel.com/docs/rest-api,
+"Authentication" endpoints). The reference needs <code>provider=vercel</code>, and its tags control the
+rotation:</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vercel_token_id</code></td>
+<td>Id of the token currently stored. Optional: when absent, the adapter asks Vercel for it (<code>GET /v5/user/tokens/current</code> with the stored token) before creating anything. The adapter rewrites it to the new token's id after every successful store.</td>
+</tr>
+<tr>
+<td><code>vercel_admin_ref</code></td>
+<td>Name of another reference holding a token allowed to create and delete tokens. Defaults to the reference itself.</td>
+</tr>
+<tr>
+<td><code>vercel_team_id</code> / <code>vercel_team_slug</code></td>
+<td>Optional; create the new token on behalf of that team (<code>teamId</code> wins).</td>
+</tr>
+<tr>
+<td><code>vercel_project_id</code></td>
+<td>Optional; scopes the new token to one project.</td>
+</tr>
+<tr>
+<td><code>vercel_token_ttl_days</code></td>
+<td>Optional; sets <code>expiresAt</code> on the new token. Without it the new token never expires.</td>
+</tr>
+</tbody>
+</table>
+<p>Phases:</p>
+<ol>
+<li><strong>create</strong>: <code>POST /v3/user/tokens</code> with the admin token. Vercel returns the new token's value
+   only once, in this response.</li>
+<li><strong>verify</strong>: <code>GET /v5/user/tokens/current</code> with the <strong>new</strong> token. It only reads. It must answer
+   200 with the id that create returned. Any other answer aborts the rotation. Nothing is stored,
+   and the adapter tries to delete the new, unused token.</li>
+<li><strong>store</strong>: the new token goes to the local backend.</li>
+<li><strong>retire</strong> (<code>--retire-old</code> only): <code>DELETE /v3/user/tokens/{old_id}</code>. <strong>This cannot be undone.</strong>
+   Vercel has no disable, so pass <code>--retire-old</code> only after every consumer has the new token. If
+   the old id is neither tagged nor discoverable, <code>--retire-old</code> refuses before creating anything.
+   Without it, the old token id is added to the <code>vercel</code> binding's <code>superseded_key_ids</code>, and
+   <code>portunus rotation audit</code> lists it until it is retired.</li>
+</ol>
+<p><strong>Rotation vs. liveness (GH #144).</strong> This adapter is for rotating a token <em>before</em> it expires or
+is revoked. A token that is already dead (<code>invalidToken: true</code>) cannot authenticate the create
+call, so it can't rotate itself: point <code>vercel_admin_ref</code> at a different, valid token, or re-issue
+it by hand. Detecting dead tokens is liveness's job (<code>liveness.py</code>, GH #144). Setting
+<code>vercel_token_ttl_days</code> and rotating on a schedule keeps tokens from reaching that state.</p>
+<hr />
+<h2 id="neon-postgres-connection-strings">Neon Postgres connection strings<a class="headerlink" href="#neon-postgres-connection-strings" title="Permanent link">&para;</a></h2>
+<p><code>NeonRotationAdapter</code> (provider <code>neon</code>) rotates the password inside a stored Neon connection string
+(e.g. <code>shop-mdostal-database-url-dev</code>) via <code>portunus rotation run &lt;ref-name&gt; --retire-old</code>. API:
+<a href="https://api-docs.neon.tech/reference/resetprojectbranchrolepassword">reset role password</a> and
+<a href="https://api-docs.neon.tech/reference/getprojectoperation">get operation</a>. Each Neon branch has its
+own roles and passwords, so a dev and a prod branch are separate references with separate tags.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>neon_project_id</code></td>
+<td><strong>Required.</strong> The Neon project id (Console: Settings → General).</td>
+</tr>
+<tr>
+<td><code>neon_branch_id</code></td>
+<td><strong>Required.</strong> The branch whose role is reset (<code>br-...</code>; Console: Branches).</td>
+</tr>
+<tr>
+<td><code>neon_api_key_ref</code></td>
+<td><strong>Required.</strong> Name of another reference holding a Neon API key with access to the project. The connection string itself can't call the Neon API.</td>
+</tr>
+<tr>
+<td><code>neon_role_name</code></td>
+<td>Optional. Defaults to the connection string's user; if set it must match it, or the adapter refuses before resetting anything.</td>
+</tr>
+</tbody>
+</table>
+<p>Phases:</p>
+<ol>
+<li><strong>reset</strong>: <code>POST /projects/{project_id}/branches/{branch_id}/roles/{role}/reset_password</code>
+   with the API key. The response carries the new password once. <code>423 Locked</code> and <code>503</code>, which
+   Neon documents as safe to retry, are retried twice.</li>
+<li><strong>store</strong>: the stored connection string with only the password replaced. Host (including a
+   <code>-pooler</code> suffix), database and query string (<code>sslmode</code>, <code>channel_binding</code>) are kept. It is
+   written to the local vault straight away, before verifying, because Neon retires the old
+   password as soon as it applies the reset.</li>
+<li><strong>wait</strong>: every operation the reset returned is polled
+   (<code>GET /projects/{project_id}/operations/{id}</code>) until <code>finished</code>. Neon says the old password
+   "remains valid until last operation finishes" and the new one is ready only then.</li>
+<li><strong>verify</strong>: a real connect + <code>SELECT 1</code> with the new string, retried for a few seconds.</li>
+</ol>
+<p><strong><code>--retire-old</code> is required.</strong> There is no way to add a second password and retire the old one
+later, so Portunus's non-destructive default can't hold. The flag acknowledges that every consumer
+holding the old string stops working once Neon applies the reset, and the reset also drops open
+connections to the branch. If a step after the reset fails, the error says the new string <strong>is
+stored</strong>: don't re-run blindly, check the branch in the Neon Console first. The reference must live
+in the local backend, which is checked before the reset.</p>
+<p><strong>Liveness.</strong> A password Neon rotated server-side (the 2026-10-16 <code>shop-mdostal-database-url-dev</code>
+incident) is caught by the <code>neon</code> liveness probe, not by this adapter: <code>portunus liveness check</code>
+connects with the stored string and runs <code>SELECT 1</code>. See <a href="../liveness/">liveness.md</a>.</p>
+<hr />
+<h2 id="mongodb-atlas-connection-uris">MongoDB Atlas connection URIs<a class="headerlink" href="#mongodb-atlas-connection-uris" title="Permanent link">&para;</a></h2>
+<p><code>MongoDBAtlasRotationAdapter</code> (provider <code>mongodb-atlas</code>, PANT-1131) rotates the database user inside
+a stored Atlas connection URI (<code>mongodb+srv://user:password@cluster0.xxxxx.mongodb.net/...</code>) via
+<code>portunus rotation run &lt;ref-name&gt;</code>. API: the Atlas Administration API v2
+<a href="https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2/group/endpoint-database-users">Database Users</a>
+endpoints and <a href="https://www.mongodb.com/docs/api/doc/atlas-admin-api-v2/operation/operation-getgroupclusterstatus">cluster status</a>,
+media type <code>application/vnd.atlas.2023-01-01+json</code>.</p>
+<p><strong>Admin credential.</strong> The URI can't call the Atlas API. Store a separate reference holding
+<code>&lt;id&gt;:&lt;secret&gt;</code>:</p>
+<ul>
+<li>a <strong>service account</strong> (Atlas's recommendation): <code>client_id:client_secret</code>. Portunus swaps it for a
+  1-hour Bearer token at <code>POST https://cloud.mongodb.com/api/oauth/token</code> (client credentials).</li>
+<li>a legacy <strong>programmatic API key</strong>: <code>public_key:private_key</code>, sent with HTTP Digest auth. Set
+  <code>atlas_auth=api-key</code>.</li>
+</ul>
+<p>Either one needs the <strong>Project Database Access Admin</strong> role (or Project Owner) on the project. If
+the project has an API access list, add the IP Portunus runs from.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>atlas_group_id</code></td>
+<td><strong>Required.</strong> The Atlas project id, 24 hex characters (Project Settings → Project ID).</td>
+</tr>
+<tr>
+<td><code>atlas_admin_ref</code></td>
+<td><strong>Required.</strong> Name of the reference holding the admin credential described above.</td>
+</tr>
+<tr>
+<td><code>atlas_auth</code></td>
+<td>Optional. <code>service-account</code> (default) or <code>api-key</code>.</td>
+</tr>
+<tr>
+<td><code>atlas_rotation_mode</code></td>
+<td>Optional. <code>new-user</code> (default, non-destructive) or <code>password</code> (in place, needs <code>--retire-old</code>).</td>
+</tr>
+<tr>
+<td><code>atlas_auth_db</code></td>
+<td>Optional. The user's authentication database. Defaults to the URI's <code>authSource</code>, else <code>admin</code>.</td>
+</tr>
+<tr>
+<td><code>atlas_cluster_name</code></td>
+<td>Optional. If set, the adapter waits for the cluster's <code>changeStatus</code> to reach <code>APPLIED</code> before verifying. Atlas says new users can't log in while it is <code>PENDING</code>.</td>
+</tr>
+<tr>
+<td><code>atlas_username_ref</code> / <code>atlas_password_ref</code></td>
+<td>Optional. References that hold the same user's name or password separately (for example <code>mercatus-liber-mongodb-username</code> / <code>-password</code>). They are rewritten together with the URI so they stay in sync.</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>new-user</code> mode (default)</strong>, the non-destructive path:</p>
+<ol>
+<li><strong>read</strong>: <code>GET /groups/{groupId}/databaseUsers/{authDb}/{user}</code>. The adapter refuses x.509, AWS
+   IAM, LDAP and OIDC users, which have no password to rotate.</li>
+<li><strong>create</strong>: <code>POST /groups/{groupId}/databaseUsers</code> creates <code>&lt;user&gt;-rot&lt;unix-ts&gt;</code> (any earlier
+   <code>-rot&lt;ts&gt;</code> suffix is replaced) with a random 32-character alphanumeric password. It copies the
+   old user's <code>roles</code>, <code>scopes</code>, <code>labels</code> and <code>description</code>.</li>
+<li><strong>wait</strong> (if <code>atlas_cluster_name</code> is set), then <strong>verify</strong>: a real connection plus <code>ping</code> with
+   the new URI, retried while the user propagates. <strong>If verification fails, the new user is
+   deleted and nothing is stored.</strong> The old credential stays valid.</li>
+<li><strong>store</strong>: the URI with only <code>user:password</code> replaced (hosts, database and options kept), plus
+   the companion refs.</li>
+<li><strong>retire</strong> (only with <code>--retire-old</code>): <code>DELETE</code> the old user. Leave it off until every consumer
+   has been re-injected with the new URI. Atlas allows 100 database users per project by default,
+   so retire old users eventually.</li>
+</ol>
+<p><strong><code>password</code> mode</strong> sends <code>PATCH .../databaseUsers/{authDb}/{user}</code> with a new password. The adapter
+stores the result first, then waits and verifies (the same posture as Neon). Every consumer holding
+the old URI stops working once Atlas applies the change, so <code>--retire-old</code> is required.</p>
+<p><strong>Verify needs pymongo.</strong> Portunus has no MongoDB wire client of its own, so the verify step uses
+the optional <code>mongodb</code> extra (<code>pip install 'pantheon-portunus[mongodb]'</code>). Without it the adapter
+refuses before touching Atlas.</p>
+<p>All references involved must live in the local backend, which is checked before any Atlas call. No
+admin credential, password or URI appears in results, audit entries or errors. Atlas errors are
+reduced to <code>errorCode</code>/<code>detail</code>, and driver errors to their class name and code.</p>
+<p><strong>Not covered:</strong> self-hosted MongoDB (no Atlas API) is <code>manual</code>: rotate with <code>db.updateUser()</code> and
+re-store the URI.</p>
+<h2 id="upstash-redis-rest-tokens">Upstash Redis REST tokens<a class="headerlink" href="#upstash-redis-rest-tokens" title="Permanent link">&para;</a></h2>
+<p><code>UpstashRotationAdapter</code> (provider <code>upstash</code>) rotates the REST token an Upstash Redis database
+hands out (<code>UPSTASH_REDIS_REST_TOKEN</code>, e.g. <code>*-upstash-redis-rest-token</code>) via
+<code>portunus rotation run &lt;ref-name&gt; --retire-old</code>. API (Developer API, HTTP Basic auth with
+<code>EMAIL:API_KEY</code>): <a href="https://upstash.com/docs/devops/developer-api/redis/get_database">get database</a>
+and <a href="https://upstash.com/docs/devops/developer-api/redis/reset_password">reset password</a>.</p>
+<p>The REST token is not a separate credential from the database password: Upstash's REST docs say
+"You can revoke both <em>Standard</em> and <em>Read Only</em> tokens by resetting password of your database", and
+the reset-password response carries the new <code>password</code>, <code>rest_token</code> and <code>read_only_rest_token</code>.
+There's no endpoint that rotates the REST token alone.</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>upstash_database_id</code></td>
+<td><strong>Required.</strong> The database id (Console: the database's details, or <code>GET /v2/redis/databases</code>).</td>
+</tr>
+<tr>
+<td><code>upstash_api_key_ref</code></td>
+<td><strong>Required.</strong> Name of another reference holding a <strong>Read/Write</strong> Developer API key (Console: Account → Management API). A read-only key gets no tokens back, and the adapter refuses before resetting.</td>
+</tr>
+<tr>
+<td><code>upstash_email_ref</code> / <code>upstash_email</code></td>
+<td><strong>One is required.</strong> The account email the API key belongs to (the basic-auth username), as a reference name (e.g. <code>orchestration-dev-upstash-email</code>) or a literal address.</td>
+</tr>
+<tr>
+<td><code>upstash_read_only_token_ref</code></td>
+<td>Optional. A reference holding the database's read-only token. The reset revokes it too; when this tag is set the new one is stored there.</td>
+</tr>
+<tr>
+<td><code>upstash_rest_url_ref</code></td>
+<td>Optional. A reference holding the REST URL (e.g. <code>*-upstash-redis-rest-url</code>) used to verify. Defaults to <code>https://&lt;endpoint&gt;</code> from the API response.</td>
+</tr>
+</tbody>
+</table>
+<p>Phases:</p>
+<ol>
+<li><strong>check</strong>: <code>GET /redis/database/{id}</code>. Refuses, with nothing reset, when the response has no
+   <code>rest_token</code> (credential protection is on, or the API key or team role is read-only; a reset
+   would then revoke the token without handing Portunus the new one), or when the returned token
+   isn't the stored one. That catches a wrong database id, an ACL-user token (which a reset doesn't
+   change), or a token that was already rotated elsewhere.</li>
+<li><strong>reset</strong>: <code>POST /redis/reset-password/{id}</code>. It isn't retried, because a second reset would
+   revoke the first one's tokens.</li>
+<li><strong>store</strong>: the new REST token is written to the local vault straight away, before verifying,
+   because the old one is already revoked. The read-only token is stored too when
+   <code>upstash_read_only_token_ref</code> is set.</li>
+<li><strong>verify</strong>: <code>GET &lt;rest-url&gt;/ping</code> with the new token must return <code>{"result":"PONG"}</code>. It is
+   retried for about 20 seconds, because the reset restarts the database.</li>
+</ol>
+<p><strong><code>--retire-old</code> is required.</strong> The reset revokes the old standard and read-only tokens and the
+Redis password at once. It also restarts the database, so it's briefly unavailable, and it closes
+every open TCP connection. Every consumer holding an old token or password breaks until it gets the
+new value, so Portunus's non-destructive default can't hold here. That's the same exception as
+Neon's role reset and GitHub's OAuth App token reset. ACL users' passwords and REST tokens aren't
+changed by a reset. If a step after the reset fails, the error says whether the new token <strong>is
+stored</strong>. Don't re-run blindly: a second run resets again. Check the database in the Upstash Console
+first. Every reference written must live in the local backend, which is checked before the reset.</p>
+<p><strong>Not covered.</strong> The Developer API key (<code>*-upstash-api-key</code>) is the admin credential this adapter
+uses. Rotating it is a separate question, still <code>unknown</code> in
+<a href="../provider-rotation-matrix/">provider-rotation-matrix.md</a>. <code>*-upstash-redis-rest-url</code> and
+<code>*-upstash-email</code> are config, not credentials. A database with credential protection on (Prod Pack)
+can't be rotated this way. Reset it in the Console, where the new values are shown once, and
+re-store them.</p>
+<hr />
+<h2 id="youtrack-hub-permanent-tokens">YouTrack (Hub permanent tokens)<a class="headerlink" href="#youtrack-hub-permanent-tokens" title="Permanent link">&para;</a></h2>
+<p><code>YouTrackRotationAdapter</code> rotates the JetBrains Hub permanent token (<code>perm:...</code>) that a
+YouTrack REST client authenticates with, via <code>portunus rotation run &lt;ref-name&gt; [--retire-old]</code>.
+The current token authenticates its own replacement -- no separate admin credential.</p>
+<ol>
+<li><code>GET &lt;hub&gt;/api/rest/users/me</code> with the current token gives the owner's user id.</li>
+<li>A new token is created under that user with the <strong>same scope</strong> as the current one.</li>
+<li><code>GET users/me</code> with the new token must return the same user, or the new token is deleted
+   and nothing is stored.</li>
+<li>The new token is stored; with <code>--retire-old</code> the old one is <strong>deleted</strong>. Hub has no way to
+   disable a permanent token, so this is irreversible; leave it off until consumers have the
+   new token.</li>
+</ol>
+<p>The reference needs <code>provider=youtrack</code> and these tags:</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hub_url</code></td>
+<td>Hub service URL, e.g. <code>https://yt.example.com/hub</code>. Optional if one of the next two is set.</td>
+</tr>
+<tr>
+<td><code>youtrack_url</code></td>
+<td>YouTrack URL; Hub is taken as its built-in <code>/hub</code> (<code>…/youtrack</code> → <code>…/hub</code>).</td>
+</tr>
+<tr>
+<td><code>youtrack_url_ref</code></td>
+<td>Name of a reference that stores the YouTrack URL (e.g. <code>ffe-orchestration-dev-youtrack-base-url</code>); resolved through the normal resolver.</td>
+</tr>
+<tr>
+<td><code>hub_token_id</code></td>
+<td>Hub id of the token currently stored. Required for <code>--retire-old</code> and to copy its scope. List ids with <code>GET &lt;hub&gt;/api/rest/users/{userId}/permanenttokens?fields=id,name</code> (<code>{userId}</code> from <code>GET &lt;hub&gt;/api/rest/users/me?fields=id</code>). The adapter sets it to the new token's id after each rotation; without <code>--retire-old</code> the old id is listed under the <code>youtrack</code> binding's <code>superseded_key_ids</code>.</td>
+</tr>
+<tr>
+<td><code>hub_scope</code></td>
+<td>Comma-separated Hub service ids, used only when <code>hub_token_id</code> is not set.</td>
+</tr>
+</tbody>
+</table>
+<p>The Hub URL is per install, so the adapter never assumes one.</p>
+<hr />
+<h2 id="multica-personal-access-tokens">Multica personal access tokens<a class="headerlink" href="#multica-personal-access-tokens" title="Permanent link">&para;</a></h2>
+<p><code>dostal-tech-multica-pat-token</code> is a Multica personal access token (PAT, <code>mul_…</code>). Hive's
+planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-1128):</p>
+<ul>
+<li><strong>Liveness: built.</strong> The <code>multica</code> probe (<code>GET /api/me</code>) reads <code>dead</code> on 401, and once the
+  reference carries an <code>expires_at</code> tag (the rotation adapter records it from the
+  create/renew response) a live check notes the date and warns within 14 days of it, the same
+  way the Vercel probe does. See <a href="../liveness/#multica">liveness.md</a>.</li>
+<li><strong>Rotation: built (<code>auto</code>, PANT-1428).</strong> The 2026-09-14 matrix listed Multica as
+  <code>unknown</code> because Multica had published nothing about managing PATs. It has since: its docs
+  (<a href="https://multica.ai/docs/auth-tokens">Authentication and tokens</a>) and the open-source server
+  (<code>server/cmd/server/router.go</code>, <code>server/internal/handler/personal_access_token.go</code> in
+  <code>multica-ai/multica</code>) expose these routes:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/tokens</code> <code>{"name", "expires_in_days"}</code></td>
+<td>creates a PAT; the response carries the full token once</td>
+</tr>
+<tr>
+<td><code>GET /api/tokens</code></td>
+<td>lists PATs: id, name, <code>token_prefix</code>, <code>expires_at</code>, <code>last_used_at</code> (never the token)</td>
+</tr>
+<tr>
+<td><code>DELETE /api/tokens/{id}</code></td>
+<td>revokes a PAT (204; idempotent)</td>
+</tr>
+<tr>
+<td><code>POST /api/tokens/current/renew</code></td>
+<td>extends the PAT used for the request to 90 days from now, but only once fewer than 7 days remain. Earlier calls are a no-op (<code>renewed: false</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>These routes require a human credential (<code>RequireHumanActor</code>). A <code>mul_</code> PAT counts as one, and
+  an agent run's <code>mat_</code> token doesn't (upstream MUL-8154). The self-hosted backend Hive uses
+  predates that guard: on 2026-11-20 it answered <code>GET /api/tokens</code> with 200 for a <code>mat_</code> run
+  token (metadata only, no token values). Upgrade it to close that gap.</p>
+<p><strong>The adapter (PANT-1428):</strong> <code>MulticaRotationAdapter</code> (<code>provider=multica</code>, the same
+create → verify (<code>GET /api/me</code>) → store → revoke shape as the Vercel adapter):</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>dostal-tech-multica-pat-token<span class="w">            </span><span class="c1"># non-destructive default</span>
+portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>dostal-tech-multica-pat-token<span class="w"> </span>--retire-old<span class="w">  </span><span class="c1"># also DELETE the old PAT</span>
+</code></pre></div>
+<ul>
+<li>The stored token itself authenticates every call (a <code>mul_</code> PAT is a human actor), so no
+  separate admin credential is needed.</li>
+<li>The new PAT gets 90 days by default; tag <code>multica_expires_in_days</code> to override. The
+  reference's <code>multica_url</code> tag selects a self-hosted base, exactly as in the liveness probe.</li>
+<li>After storing, the adapter records <code>multica_token_id</code> and <code>expires_at</code> tags on the
+  reference -- the liveness probe warns ahead of that date. Without <code>--retire-old</code> the old
+  token's id is listed as superseded instead of deleted, so every consumer picks up the new
+  value first.</li>
+<li><strong>Keep-alive mode</strong> (cheap alternative, no new token): tag
+  <code>multica_rotation_mode=keep-alive</code> and <code>rotation run</code> renews the stored token in place
+  (<code>POST /api/tokens/current/renew</code> extends it to 90 days once fewer than 7 days remain;
+  earlier calls are a no-op). Good for a PAT whose copies are hard to redeploy.</li>
+<li>The create/verify/revoke path has NOT been run against a real PAT yet (self-hosted backend,
+  2026-12-09) -- run a real <code>rotation run --retire-old</code> once and record it here.</li>
+</ul>
+<p><strong>Manual re-issue (fallback, e.g. when the stored token is already dead -- a dead token can't
+authenticate the create call):</strong></p>
+<ol>
+<li>Sign in to the Multica web app as the account that owns the token, the same instance Hive
+   uses (<code>multica_url</code>, or Multica Cloud).</li>
+<li>Open <strong>Settings → API Token</strong> and create a token. Give it a name that says what it's for
+   (e.g. <code>portunus-hive-dispatch</code>) and pick an expiry. 90 days is preselected. A shorter expiry
+   needs re-issuing more often, while "never" doesn't expire at all, so treat it like a password.
+   The full token is shown once.</li>
+<li>Store it without echoing it: <code>portunus drop</code> (or the <code>portunus-prompt</code> flow so the value never
+   passes through an agent), replacing <code>dostal-tech-multica-pat-token</code>.</li>
+<li>Verify: <code>portunus liveness check dostal-tech-multica-pat-token</code> must read <code>live</code>.</li>
+<li>Back in <strong>Settings → API Token</strong>, revoke the old token. The list shows each token's prefix
+   and last-used time, so you can tell them apart. Revocation is immediate everywhere the old
+   value was copied.</li>
+</ol>
+<p><code>multica auth logout</code> and web logout don't revoke a PAT on the server. Only step 5 does.</p>
+<h2 id="chrome-saved-logins-no-rotation-sink-yet">Chrome saved logins (no rotation sink yet)<a class="headerlink" href="#chrome-saved-logins-no-rotation-sink-yet" title="Permanent link">&para;</a></h2>
+<p>Rotation does not update Chrome. <code>--also-update-chrome</code> on rotation runs is <strong>not built</strong>: the operator decided on 2026-12-08 to ship the standalone command first (#182, decision Q4). After a rotation stores a new value, push it into a Portunus-owned Chrome test profile by hand:</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>browser<span class="w"> </span>update<span class="w"> </span>chrome:Default:https://example.test:alice<span class="w"> </span>--from<span class="w"> </span>&lt;rotated-ref&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--user-data-dir<span class="w"> </span>~/portunus-test-profile<span class="w">        </span><span class="c1"># add --dry-run to see the plan first</span>
+</code></pre></div>
+<p>This only works on Portunus-owned test profiles. Real Chrome profiles have no write-back driver. The driver, the consent model, verification and what was live-tested are in <a href="../backends/#write-back-test-profiles-only">backends.md, Write-back</a>.</p>
+<hr />
+<h2 id="liveness-checks">Liveness checks<a class="headerlink" href="#liveness-checks" title="Permanent link">&para;</a></h2>
+<p>Rotation only fixes credentials Portunus <em>can</em> rotate. Most stored GitHub tokens are manual, and
+they can die silently (expired, revoked, rotated by hand somewhere else). The shared liveness
+framework (<a href="../liveness/">liveness.md</a>) has a <code>github</code> probe, so <code>portunus liveness check</code> asks
+GitHub whether each stored token still works:</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>--all<span class="w">              </span><span class="c1"># every reference with a registered probe, github included</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>my-token<span class="w"> </span>--json
+portunus<span class="w"> </span>liveness<span class="w"> </span>status<span class="w"> </span>--failing<span class="w">         </span><span class="c1"># dead/unknown references, oldest failure first</span>
+</code></pre></div>
+<p>The GitHub probe calls <code>GET /rate_limit</code> with the stored token. It doesn't count against the rate
+limit and accepts every bearer-token type. <code>200</code> means live and <code>401</code> means dead. Anything else
+(network error, 5xx, 403) is <code>unknown</code>, not a guess. App private keys aren't bearer tokens, so
+they're reported <code>unknown</code> without any request. <code>liveness check</code> exits 2 when anything is dead.</p>
+<hr />
+<h2 id="stripe-api-keys">Stripe API keys<a class="headerlink" href="#stripe-api-keys" title="Permanent link">&para;</a></h2>
+<p><code>StripeRotationAdapter</code> rolls a Stripe API key without the Dashboard, through
+Stripe's <strong>v2 IAM API</strong>: <code>POST /v2/iam/api_keys/{id}/rotate</code>.</p>
+<blockquote>
+<p><strong>Preview caveat.</strong> That API is a public preview, so Portunus sends
+<code>Stripe-Version: 2026-11-18.preview</code>. Stripe documents it for Stripe Apps with the
+<code>api_key_write</code> permission. Whether a merchant's own secret key may call it is not
+confirmed. If Stripe rejects the call (401/403/404), the error says so, and the stored
+key and the Stripe key are both left as they were. Then roll the key in the Dashboard
+and re-store it with <code>portunus drop</code>. Override the version with the <code>stripe_api_version</code>
+tag when Stripe moves the API out of preview.</p>
+</blockquote>
+<p><strong>One run:</strong></p>
+<ol>
+<li>Portunus generates a throwaway RSA-3072 keypair for this run.</li>
+<li>It rotates with <code>expire_current_key_in_minutes</code> set to the grace window, so the old key
+   keeps working. For a secret key it sends the public key. Stripe returns the new secret
+   encrypted to it (compact JWE), and Portunus decrypts it only inside the resolver
+   boundary. In test mode Stripe may return the plaintext token instead.</li>
+<li>Verify. <code>GET /v2/iam/api_keys/{new_id}</code> must report <code>active</code> with the same key type.
+   A secret key must also authenticate <code>GET /v1/balance</code>. A restricted key passes on a
+   <code>permission_error</code>, because that proves the key authenticated. If verification fails,
+   nothing is stored, the new key is expired (best effort), and the old key keeps working.</li>
+<li>Store the new value through the boundary-only backend write. The value never reaches
+   stdout, chat or agent context.</li>
+<li>Update the reference: <code>stripe_key_id</code> becomes the new id, <code>rotation_requested</code> is
+   removed, and a <code>locked</code> reference goes back to <code>enabled</code>. The old id is tracked as
+   superseded in the <code>stripe</code> rotation binding.</li>
+<li>With <code>--retire-old</code>: <code>POST /v2/iam/api_keys/{old_id}/expire</code>. If that fails, the run
+   errors, but the new key is already stored, and the old key still expires when the grace
+   window ends.</li>
+</ol>
+<p>Every run is written to the audit chain (<code>rotate:stripe-key</code>) and to <code>portunus_rotation_audit</code>.
+The audit records key ids and outcomes only, never key material.</p>
+<p><strong>Tags:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stripe_key_id</code></td>
+<td>yes</td>
+<td>The Stripe API key object id, from the v2 IAM API (<code>GET /v2/iam/api_keys</code>) or the Dashboard.</td>
+</tr>
+<tr>
+<td><code>stripe_key_type</code></td>
+<td>no</td>
+<td><code>secret_key</code> or <code>publishable_key</code>. When omitted, it is classified from the stored value's prefix (<code>sk_</code>/<code>rk_</code> → secret, <code>pk_</code> → publishable).</td>
+</tr>
+<tr>
+<td><code>stripe_admin_ref</code></td>
+<td>publishable keys</td>
+<td>A reference holding a secret key that authorizes the call. A publishable key can't authenticate the API. A secret key rotates itself when this tag is unset.</td>
+</tr>
+<tr>
+<td><code>stripe_context</code></td>
+<td>no</td>
+<td>Sent as the <code>Stripe-Context</code> header, e.g. a connected account id.</td>
+</tr>
+<tr>
+<td><code>stripe_grace_minutes</code></td>
+<td>no</td>
+<td>1–10080. Default 10080 (7 days, Stripe's maximum).</td>
+</tr>
+<tr>
+<td><code>stripe_api_version</code></td>
+<td>no</td>
+<td>Overrides the preview <code>Stripe-Version</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Leaked key, e.g. one pasted into chat.</strong> Roll it and expire the old one at once:</p>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation-bindings<span class="w"> </span><span class="nb">set</span><span class="w"> </span>stripe<span class="w"> </span>--status<span class="w"> </span>real
+<span class="c1"># --tags REPLACES the whole tag dict: include the reference's existing tags too</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>&lt;secret-ref&gt;<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"&lt;existing tags&gt;,stripe_key_id=&lt;id&gt;"</span>
+portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>&lt;secret-ref&gt;<span class="w"> </span>--retire-old
+<span class="c1"># publishable key: authorize with the (new) secret key</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>&lt;publishable-ref&gt;<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"&lt;existing tags&gt;,stripe_key_id=&lt;id&gt;,stripe_admin_ref=&lt;secret-ref&gt;"</span>
+portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>&lt;publishable-ref&gt;<span class="w"> </span>--retire-old
+</code></pre></div>
+<p>Rotate the secret key first, so that the publishable rotation authenticates with the new
+secret.</p>
+<p><strong>Restricted keys follow the same path (PANT-1134).</strong> Early research assumed a separate
+<code>POST /v1/restricted_keys</code> API for <code>rk_</code> keys. That endpoint doesn't exist in Stripe's API
+reference (<code>docs.stripe.com/api/restricted_keys</code> returned 404 on 2026-11-20). A restricted key
+is rolled through the same v2 IAM call as a standard secret key, or in the Dashboard. So there is
+no separate <code>StripeRestrictedKeyRotationAdapter</code>.</p>
+<p><strong>Dashboard fallback.</strong> If the v2 IAM call is rejected, open
+<a href="https://dashboard.stripe.com/apikeys">https://dashboard.stripe.com/apikeys</a>, choose <strong>...</strong> &gt; <strong>Rotate key</strong> on the key, and pick an
+expiry (up to 7 days) to keep the old key working during the switch. Store the new value with
+<code>portunus drop</code>, then confirm it with <code>portunus liveness check &lt;ref&gt;</code>.</p>
+<p><strong>Which key type is stored?</strong> <code>portunus liveness check &lt;ref&gt;</code> reads the prefix inside the
+resolver boundary and reports only its label (for example <code>live restricted key</code>), never the
+value.</p>
 <hr />
 <h2 id="adding-a-new-oauth-credential">Adding a new OAuth credential<a class="headerlink" href="#adding-a-new-oauth-credential" title="Permanent link">&para;</a></h2>
 <p>Any credential stored via <code>portunus oauth store</code> is immediately eligible for auto-rotation
@@ -1134,10 +4132,10 @@ call that drives the job enumerates them automatically.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.top", "navigation.sections", "navigation.instant", "content.code.copy", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
