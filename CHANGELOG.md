@@ -6,6 +6,13 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **`--also-update-chrome` on `rotation run` / `rotation roll` (PANT-2973).** This is the rotation
+  sink deferred by operator decision Q4. After the rotation stores its new value, Portunus pushes it
+  into a saved login in a Portunus-owned Chrome test profile (`--user-data-dir` is required) through
+  the same path as `portunus browser update`: consent (`--yes` or an interactive confirm), a SHA-256
+  read-back check and one `chrome.writeback` audit entry. Bad sink arguments stop the run before
+  anything rotates. A Chrome failure afterwards is reported on stderr with the retry command, and it
+  never fails or undoes the rotation.
 - **Exact-command secret consent (PANT-1792).** `portunus consent` binds a human-approved grant
   to one exact invocation: caller, resolved executable identity (canonical path + SHA-256 of its
   bytes), exact ordered argv with `{{secret:NAME}}` placeholders intact, canonical working
