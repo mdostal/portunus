@@ -23,9 +23,9 @@ A value lives in three places, in memory, for one call: the resolver boundary,
 the CDP argument the driver sends, and the ChromeBackend read-back. Neither it
 nor the read-back is returned, logged, printed, audited or put in an exception.
 
-``--also-update-chrome`` on rotation runs (the story's optional rotation sink)
-is not built: operator Q4 (design-discussion §6) chose standalone
-``portunus browser update`` first.
+``--also-update-chrome`` on ``rotation run`` / ``rotation roll`` (the story's
+optional rotation sink, deferred by operator Q4 and built in PANT-2973) calls
+``update()`` after the rotation stored its new value; see ``cli._chrome_sink_push``.
 """
 from __future__ import annotations
 
