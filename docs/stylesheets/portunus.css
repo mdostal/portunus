@@ -26,8 +26,11 @@
   --md-default-fg-color--light: #6b6156;
   --md-code-bg-color: #ece3cf;
   --md-typeset-a-color: #7c5f22;
-  /* the repo-version line in the header sits on the bronze bar: 4.5:1 or better */
-  --md-primary-bg-color--light: #f0e8d4;
+}
+
+/* The repo-version line in the header sits on the bronze bar; Material fades it to 75%, which is 3.7:1. Full strength passes 4.5:1. */
+[data-md-color-scheme="default"] .md-source__fact {
+  opacity: 1;
 }
 
 [data-md-color-scheme="slate"] {
