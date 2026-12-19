@@ -167,7 +167,7 @@ def test_chrome_backend_warns_in_audit_when_linux_key_is_none(user_data_dir, mon
 def test_chrome_backend_decrypts_a_linux_v10_row_with_peanuts_even_when_a_keyring_is_running(
     user_data_dir, monkeypatch
 ):
-    """PANT-1427 live proof on dragon: a --password-store=basic profile on a
+    """PANT-1427 live proof on example-host: a --password-store=basic profile on a
     desktop with KWallet running. linux_key() found the desktop's own keyring
     password and verify failed with 'invalid PKCS7 padding'. A Linux v10 blob
     is always the peanuts key, so the keyring is not consulted for it."""

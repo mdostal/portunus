@@ -16,12 +16,12 @@ SECRET = "s3kr3t-do-not-leak-0xCAFE"
 @pytest.fixture(autouse=True)
 def _mock_backend(monkeypatch):
     monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
-    monkeypatch.setenv("PORTUNUS_MOCK_SM_VERCEL_MDOSTAL", SECRET)
+    monkeypatch.setenv("PORTUNUS_MOCK_SM_VERCEL_EXAMPLE", SECRET)
 
 
 def _register():
     reg = Registry()
-    reg.add("vercel-mdostal", "sm-vercel-mdostal", provider="vercel", project="mdostal.com", env="prod")
+    reg.add("vercel-example", "sm-vercel-example", provider="vercel", project="example.com", env="prod")
     return reg
 
 
@@ -30,7 +30,7 @@ def _register():
 def test_fetch_intent_still_resolves_and_injects_unchanged(home, capsys, monkeypatch):
     _register()
     monkeypatch.delenv("PORTUNUS_ASK_REQ_TEST", raising=False)
-    rc = main(["ask", "the vercel secret for mdostal.com in prod",
+    rc = main(["ask", "the vercel secret for example.com in prod",
                "--target", "env", "--var", "PORTUNUS_ASK_REQ_TEST"])
     captured = capsys.readouterr()
     assert rc == 0
@@ -80,15 +80,15 @@ def test_add_intent_writes_requested_add_audit_entry_never_raw_text(home):
 
 def test_rotate_intent_flags_existing_reference_without_touching_value(home, capsys):
     _register()
-    rc = main(["ask", "rotate the vercel secret for mdostal.com in prod"])
+    rc = main(["ask", "rotate the vercel secret for example.com in prod"])
     out = capsys.readouterr().out
     assert rc == 0
     assert "rotat" in out.lower()
 
-    ref = Registry().require("vercel-mdostal")
+    ref = Registry().require("vercel-example")
     assert ref.tags.get("rotation_requested") == "true"
     assert ref.state == "enabled"  # untouched -- still injectable, value unaffected
-    assert "portunus rotation run vercel-mdostal" in out  # vercel has an auto adapter
+    assert "portunus rotation run vercel-example" in out  # vercel has an auto adapter
 
 
 def test_rotate_intent_no_match_fails_closed_like_fetch(home, capsys):
@@ -103,7 +103,7 @@ def test_rotate_intent_no_match_fails_closed_like_fetch(home, capsys):
 
 def test_rotate_intent_writes_requested_rotate_audit_entry(home):
     _register()
-    main(["ask", "rotate the vercel secret for mdostal.com in prod"])
+    main(["ask", "rotate the vercel secret for example.com in prod"])
     audit = AuditChain()
     entries = [e for e in audit.entries() if e["action"] == "semantic_op"]
     assert any("requested:rotate" in e["result"] for e in entries)
@@ -112,6 +112,6 @@ def test_rotate_intent_writes_requested_rotate_audit_entry(home):
 
 def test_rotate_intent_never_leaks_value_in_output(home, capsys):
     _register()
-    rc = main(["ask", "rotate the vercel secret for mdostal.com in prod"])
+    rc = main(["ask", "rotate the vercel secret for example.com in prod"])
     captured = capsys.readouterr()
     assert SECRET not in captured.out and SECRET not in captured.err

@@ -49,7 +49,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/api/bindings/route.ts
       purpose: Existing GET/POST handler -- POST currently only forwards backend/sync_mode; this story adds account/wif_audience. Contains the stale comment to fix.

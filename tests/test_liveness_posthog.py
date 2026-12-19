@@ -46,14 +46,14 @@ def test_registered():
 
 
 def test_personal_key_probes_users_me_and_stops_at_first_live(stack):
-    result, calls = _check(stack, "mdostal-personal-posthog-personal-key", PERSONAL)
+    result, calls = _check(stack, "example-personal-posthog-personal-key", PERSONAL)
     assert result.status == LIVE
     assert calls == [("GET", f"{US}/api/users/@me/", {"Authorization": f"Bearer {PERSONAL}"}, None)]
     assert result.detail == f"personal-key: GET {US}/api/users/@me/ -> 200"
 
 
 def test_project_token_probes_flags_with_body_not_private_api(stack):
-    result, calls = _check(stack, "mdostal-com-posthog-project-key", PROJECT)
+    result, calls = _check(stack, "example-com-posthog-project-key", PROJECT)
     assert result.status == LIVE
     method, url, headers, body = calls[0]
     assert (method, url) == ("POST", f"{US}/flags/?v=2")
@@ -78,7 +78,7 @@ def test_eu_key_live_after_us_401(stack):
 
 @pytest.mark.parametrize("value", [PERSONAL, PROJECT])
 def test_dead_only_when_every_region_says_401(stack, value):
-    result, calls = _check(stack, "ffe-posthog-api-key", value, default=401)
+    result, calls = _check(stack, "work-posthog-api-key", value, default=401)
     assert result.status == DEAD
     assert len(calls) == 2
 
@@ -86,12 +86,12 @@ def test_dead_only_when_every_region_says_401(stack, value):
 @pytest.mark.parametrize("eu_code", [403, 429, 500, 503])
 def test_401_plus_other_failure_is_unknown(stack, eu_code):
     # A 403 on the personal route is a key without the user:read scope.
-    result, _ = _check(stack, "ffe-posthog-api-key", PERSONAL, codes={US: 401, EU: eu_code})
+    result, _ = _check(stack, "work-posthog-api-key", PERSONAL, codes={US: 401, EU: eu_code})
     assert result.status == UNKNOWN
 
 
 def test_host_tag_pins_one_host(stack):
-    result, calls = _check(stack, "ffe-posthog-server-key", PERSONAL, default=401,
+    result, calls = _check(stack, "work-posthog-server-key", PERSONAL, default=401,
                            tags={"posthog_host": "https://posthog.internal.example/"})
     assert [c[1] for c in calls] == ["https://posthog.internal.example/api/users/@me/"]
     assert result.status == DEAD
@@ -100,7 +100,7 @@ def test_host_tag_pins_one_host(stack):
 @pytest.mark.parametrize("url", ["ftp://ph.example", "ph.example", "https://", "https://u:p@ph.example",
                                  "https://ph.example?x=1"])
 def test_bad_host_tag_not_probed(stack, url):
-    result, calls = _check(stack, "ffe-posthog-api-key", PERSONAL, tags={"posthog_host": url})
+    result, calls = _check(stack, "work-posthog-api-key", PERSONAL, tags={"posthog_host": url})
     assert calls == []
     assert result.status == UNKNOWN
     assert "posthog_host" in result.detail
@@ -119,20 +119,20 @@ def test_unprefixed_value_uses_kind_tag(stack):
 
 
 def test_unidentifiable_value_not_sent(stack):
-    result, calls = _check(stack, "ffe-posthog-api-key", "legacy-token-0xABC")
+    result, calls = _check(stack, "work-posthog-api-key", "legacy-token-0xABC")
     assert calls == []
     assert result.status == UNKNOWN
     assert "phx_/phc_" in result.detail
 
 
 def test_project_secret_key_not_sent(stack):
-    result, calls = _check(stack, "ffe-posthog-server-key", "phs_secret-do-not-leak")
+    result, calls = _check(stack, "work-posthog-server-key", "phs_secret-do-not-leak")
     assert calls == []
     assert result.status == UNKNOWN
     assert "phs_" in result.detail
 
 
-@pytest.mark.parametrize("name", ["mdostal-com-posthog-host", "ffe-posthog-tracking"])
+@pytest.mark.parametrize("name", ["example-com-posthog-host", "work-posthog-tracking"])
 def test_config_references_not_probed_and_left_out_of_sweeps(stack, name):
     result, calls = _check(stack, name, "https://us.i.posthog.com")
     assert calls == []
@@ -141,17 +141,17 @@ def test_config_references_not_probed_and_left_out_of_sweeps(stack, name):
 
 
 def test_credentials_included_in_sweeps(stack):
-    stack["registry"].add("ffe-posthog-api-key", "sm-a", provider="posthog")
-    assert "ffe-posthog-api-key" in [r.name for r in checkable_references(stack["registry"])]
+    stack["registry"].add("work-posthog-api-key", "sm-a", provider="posthog")
+    assert "work-posthog-api-key" in [r.name for r in checkable_references(stack["registry"])]
 
 
 def test_network_error_is_unknown(stack):
     def boom(*a):
         raise liveness.LivenessError("request failed: timeout")
 
-    stack["registry"].add("ffe-posthog-api-key", "sm-x", provider="posthog")
+    stack["registry"].add("work-posthog-api-key", "sm-x", provider="posthog")
     stack["backend"].set("sm-x", PERSONAL)
-    result = check_reference(stack["registry"].get("ffe-posthog-api-key"), stack["resolver"],
+    result = check_reference(stack["registry"].get("work-posthog-api-key"), stack["resolver"],
                              adapter=PostHogLivenessAdapter(transport=boom))
     assert result.status == UNKNOWN
     assert PERSONAL not in json.dumps(result.to_dict())

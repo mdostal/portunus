@@ -37,7 +37,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/ProjectExplorer.tsx
       purpose: buildTree()/TreeBranch -- the existing tree rendering this story parameterizes, same pattern as cli.py's _build_tree

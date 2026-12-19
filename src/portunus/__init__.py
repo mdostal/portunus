@@ -1,4 +1,4 @@
-"""Portunus — the Dostal harness secret broker.
+"""Portunus — the Pantheon harness secret broker.
 
 Named for the Roman god of keys and gates. Portunus keeps a *reference*
 registry (name -> Secret Manager location, never the value) and resolves a

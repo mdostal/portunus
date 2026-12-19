@@ -12,7 +12,7 @@ def test_requested_is_a_valid_state():
 
 def test_request_creates_placeholder_with_no_value_stored(home):
     reg = Registry()
-    ref = reg.request("new-secret", provider="vercel", project="mdostal.com", env="prod")
+    ref = reg.request("new-secret", provider="vercel", project="example.com", env="prod")
     assert ref.state == "requested"
     assert ref.name == "new-secret"
     assert not hasattr(ref, "value")
@@ -61,7 +61,7 @@ def test_enabled_and_locked_remain_injectable_after_broker_fix(home):
 
 def test_retag_updates_tags_in_place(home):
     reg = Registry()
-    reg.add("x", "sm-x", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("x", "sm-x", provider="vercel", project="example.com", env="staging")
     ref = reg.retag("x", env="prod")
     assert ref.env == "prod"
     assert ref.name == "x"
@@ -73,15 +73,15 @@ def test_retag_updates_tags_in_place(home):
 def test_retag_to_identical_tags_succeeds(home):
     """Retagging to the reference's own current tags must not collide with itself."""
     reg = Registry()
-    reg.add("x", "sm-x", provider="vercel", project="mdostal.com", env="prod")
-    ref = reg.retag("x", provider="vercel", project="mdostal.com", env="prod")
+    reg.add("x", "sm-x", provider="vercel", project="example.com", env="prod")
+    ref = reg.retag("x", provider="vercel", project="example.com", env="prod")
     assert ref.env == "prod"
 
 
 def test_retag_rejects_collision_with_different_reference(home):
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
     with pytest.raises(AmbiguousMatch):
         reg.retag("b", env="prod")
     # no change made
@@ -108,8 +108,8 @@ def test_retag_description_only_never_refused_for_an_existing_overlap(home):
 
 def test_retag_collision_names_only_the_other_references(home):
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
     with pytest.raises(AmbiguousMatch) as exc:
         reg.retag("b", env="prod")
     assert exc.value.candidates == ["a"]

@@ -48,7 +48,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/resolver.py
       purpose: resolve_exec()'s existing runner-injection contract this tool uses (already tested with a fake runner in the existing test suite)

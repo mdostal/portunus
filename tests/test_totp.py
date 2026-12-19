@@ -146,7 +146,7 @@ def test_decode_qr_errors_cleanly():
 
 # --- resolver: otp() and the sink refusal ------------------------------------------
 
-def _add_totp(stack, name="gh-2fa", sm_name="dostal-gh-2fa", state="enabled", value=URI):
+def _add_totp(stack, name="gh-2fa", sm_name="demo-gh-2fa", state="enabled", value=URI):
     stack["registry"].add(name, sm_name, state=state, secret_type="totp")
     stack["backend"].set(sm_name, totp.normalize(value))
 
@@ -159,7 +159,7 @@ def test_otp_returns_code_only_and_audits(stack):
                       "period": 30, "digits": 6}
     _assert_never_seen(json.dumps(result))
     issued = [e for e in stack["audit"].entries() if e["action"] == "otp"]
-    assert [(e["secret"], e["result"]) for e in issued] == [("dostal-gh-2fa", "issued")]
+    assert [(e["secret"], e["result"]) for e in issued] == [("demo-gh-2fa", "issued")]
 
 
 def test_every_code_is_audited(stack):
@@ -197,15 +197,15 @@ def test_otp_per_session_gate(stack):
 
 
 def test_otp_refuses_a_non_totp_reference(stack):
-    stack["registry"].add("plain", "dostal-plain", state="enabled")
-    stack["backend"].set("dostal-plain", "hunter2-hunter2")
+    stack["registry"].add("plain", "demo-plain", state="enabled")
+    stack["backend"].set("demo-plain", "hunter2-hunter2")
     with pytest.raises(NotTotp):
         stack["resolver"].otp("plain")
 
 
 def test_otp_unreadable_seed_never_echoes_it(stack):
-    stack["registry"].add("bad", "dostal-bad", state="enabled", secret_type="totp")
-    stack["backend"].set("dostal-bad", "otpauth://totp/x?secret=!!!" + SEED)
+    stack["registry"].add("bad", "demo-bad", state="enabled", secret_type="totp")
+    stack["backend"].set("demo-bad", "otpauth://totp/x?secret=!!!" + SEED)
     with pytest.raises(totp.TotpError) as exc:
         stack["resolver"].otp("bad")
     _assert_never_seen(str(exc.value))
@@ -241,9 +241,9 @@ def test_refused_resolve_does_not_spend_an_approval(stack):
 # --- recovery codes -------------------------------------------------------------------
 
 def test_recovery_code_burns_after_one_resolve(stack):
-    stack["registry"].add("gh-recovery-1", "dostal-gh-recovery-1", state="enabled",
+    stack["registry"].add("gh-recovery-1", "demo-gh-recovery-1", state="enabled",
                           secret_type="recovery_code")
-    stack["backend"].set("dostal-gh-recovery-1", "abcde-12345")
+    stack["backend"].set("demo-gh-recovery-1", "abcde-12345")
     seen = []
     stack["resolver"].resolve_call("{{secret:gh-recovery-1}}", seen.append)
     assert seen == ["abcde-12345"]
@@ -257,7 +257,7 @@ def test_recovery_code_burns_after_one_resolve(stack):
 
 def test_unknown_secret_type_rejected(stack):
     with pytest.raises(ValueError):
-        stack["registry"].add("x", "dostal-x", secret_type="hotp")
+        stack["registry"].add("x", "demo-x", secret_type="hotp")
 
 
 # --- leak-scan --------------------------------------------------------------------------
@@ -288,7 +288,7 @@ def local(monkeypatch):
 
 def _drop_totp(monkeypatch, capsys, value=URI, extra=()):
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO(value + "\n"))
-    rc = main(["drop", "gh-2fa", "dostal-gh-2fa", "--type", "totp", "--stdin", *extra])
+    rc = main(["drop", "gh-2fa", "demo-gh-2fa", "--type", "totp", "--stdin", *extra])
     return rc, capsys.readouterr()
 
 
@@ -297,7 +297,7 @@ def test_cli_drop_totp_and_otp_never_print_the_seed(home, local, monkeypatch, ca
     assert rc == 0, out.err
     assert "dropped totp gh-2fa" in out.out and "GitHub/octo@example.com" in out.out
     _assert_never_seen(out.out, out.err)
-    stored = LocalEncryptedBackend().access("dostal-gh-2fa")
+    stored = LocalEncryptedBackend().access("demo-gh-2fa")
     assert totp.parse(stored).secret == b"portunus-totp-seed!!"
 
     assert main(["state", "gh-2fa", "enabled"]) == 0
@@ -354,7 +354,7 @@ def test_cli_resolve_and_inject_refuse_totp(home, local, monkeypatch, capsys):
 
 def test_cli_otp_on_plain_secret_errors(home, local, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO("hunter2-hunter2\n"))
-    main(["drop", "plain", "dostal-plain", "--stdin"])
+    main(["drop", "plain", "demo-plain", "--stdin"])
     main(["state", "plain", "enabled"])
     capsys.readouterr()
     assert main(["otp", "plain"]) != 0
@@ -367,25 +367,25 @@ def test_cli_drop_qr(home, local, monkeypatch, capsys):
     monkeypatch.setattr(totp.shutil, "which", lambda cmd: "/usr/bin/zbarimg")
     monkeypatch.setattr(totp.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(
         argv, 0, stdout=URI + "\n", stderr=""))
-    assert main(["drop", "gh-2fa", "dostal-gh-2fa", "--qr", str(image)]) == 0
+    assert main(["drop", "gh-2fa", "demo-gh-2fa", "--qr", str(image)]) == 0
     out = capsys.readouterr()
     assert "dropped totp gh-2fa" in out.out
     _assert_never_seen(out.out, out.err)
-    assert totp.parse(LocalEncryptedBackend().access("dostal-gh-2fa")).issuer == "GitHub"
+    assert totp.parse(LocalEncryptedBackend().access("demo-gh-2fa")).issuer == "GitHub"
     _assert_no_leak_on_disk(home)
 
 
 def test_cli_drop_qr_rejects_other_type(home, local, capsys):
-    rc = main(["drop", "x", "dostal-x", "--qr", "/nope.png", "--type", "recovery-code"])
+    rc = main(["drop", "x", "demo-x", "--qr", "/nope.png", "--type", "recovery-code"])
     assert rc != 0
 
 
 def test_cli_drop_recovery_code_is_gated(home, local, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO("  abcde-12345  \n"))
-    assert main(["drop", "gh-rc-1", "dostal-gh-rc-1", "--type", "recovery-code", "--stdin"]) == 0
+    assert main(["drop", "gh-rc-1", "demo-gh-rc-1", "--type", "recovery-code", "--stdin"]) == 0
     out = capsys.readouterr()
     assert "abcde-12345" not in out.out + out.err
-    assert LocalEncryptedBackend().access("dostal-gh-rc-1") == "abcde-12345"
+    assert LocalEncryptedBackend().access("demo-gh-rc-1") == "abcde-12345"
     main(["state", "gh-rc-1", "enabled"])
     capsys.readouterr()
     assert main(["resolve", "{{secret:gh-rc-1}}"]) != 0
@@ -413,7 +413,7 @@ def _use_runner(monkeypatch, runner):
 def test_cli_prompt_totp(home, local, monkeypatch, capsys):
     runner = FakeRunner((0, URI + "\n"))
     _use_runner(monkeypatch, runner)
-    rc = main(["prompt", "gh-2fa", "dostal-gh-2fa", "--type", "totp"])
+    rc = main(["prompt", "gh-2fa", "demo-gh-2fa", "--type", "totp"])
     out = capsys.readouterr()
     assert rc == 0, out.err
     result = json.loads(out.out)
@@ -426,7 +426,7 @@ def test_cli_prompt_totp(home, local, monkeypatch, capsys):
 
 def test_cli_prompt_invalid_totp_stores_nothing(home, local, monkeypatch, capsys):
     _use_runner(monkeypatch, FakeRunner((0, "not-a-seed\n")))
-    rc = main(["prompt", "gh-2fa", "dostal-gh-2fa", "--type", "totp"])
+    rc = main(["prompt", "gh-2fa", "demo-gh-2fa", "--type", "totp"])
     out = capsys.readouterr()
     assert rc != 0
     assert "not-a-seed" not in out.out + out.err
@@ -479,7 +479,7 @@ def test_mcp_prompt_totp(home, local, monkeypatch):
     from portunus import mcp_server
 
     _use_runner(monkeypatch, FakeRunner((0, URI + "\n")))
-    result = mcp_server.portunus_prompt(name="gh-2fa", sm_name="dostal-gh-2fa",
+    result = mcp_server.portunus_prompt(name="gh-2fa", sm_name="demo-gh-2fa",
                                         enable=True, secret_type="totp")
     assert result["stored"] is True and result["secret_type"] == "totp"
     _assert_never_seen(json.dumps(result))
@@ -490,8 +490,8 @@ def test_registry_file_omits_empty_secret_type(home):
     from portunus import Registry
 
     registry = Registry()
-    registry.add("plain", "dostal-plain")
-    registry.add("gh-2fa", "dostal-gh-2fa", secret_type="totp")
+    registry.add("plain", "demo-plain")
+    registry.add("gh-2fa", "demo-gh-2fa", secret_type="totp")
     raw = json.loads(registry.path.read_text())
     assert "secret_type" not in raw["plain"]
     assert raw["gh-2fa"]["secret_type"] == "totp"

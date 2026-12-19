@@ -43,7 +43,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/paths.py
       purpose: home() resolution this story extends with an override param

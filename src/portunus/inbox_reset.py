@@ -2,7 +2,7 @@
 account's own inbox (PANT-1402, GH #256).
 
 A person creates an account for an agent (e.g. the GitHub machine account
-``skewbald-io`` on ``skewbald@agentmail.to``) with a throwaway password and
+``inbox-io`` on ``inbox@example.com``) with a throwaway password and
 means the agent to replace it. ``portunus reset <name>`` does that without a
 person or a visible browser:
 

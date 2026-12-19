@@ -39,7 +39,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/broker.py
       purpose: "check_injectable(name, requester=None) -- the chokepoint; Identity dataclass + from_env() already defined here (broker.py:33-51)"

@@ -1,6 +1,6 @@
 name: portunus-leak-scan-git-awareness
 title: git-repository history as a leak-scan target + source classification (log/local/codebase, public/private)
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd-for-python-live-proof-for-ui
 version_bump: minor
 

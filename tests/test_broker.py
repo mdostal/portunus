@@ -7,13 +7,13 @@ from portunus.broker import ApprovalRequired, NotInjectable
 
 def _broker(home):
     reg = Registry()
-    reg.add("x", "dostal-x", scope="shared", kind="anthropic")
+    reg.add("x", "demo-x", scope="shared", kind="anthropic")
     return reg, Broker(reg, AuditChain())
 
 
 def test_enabled_is_injectable(home):
     reg, b = _broker(home)
-    assert b.check_injectable("x").sm_name == "dostal-x"
+    assert b.check_injectable("x").sm_name == "demo-x"
 
 
 @pytest.mark.parametrize("state", ["dropped", "revoked"])
@@ -34,7 +34,7 @@ def test_gate_then_approve_ttl_expires(home):
     b.approve("x", ttl=1)
     # the approve() call itself ticked the clock; the token exp is now+1 at
     # approve time. One more successful check consumes the remaining budget.
-    assert b.check_injectable("x").sm_name == "dostal-x"
+    assert b.check_injectable("x").sm_name == "demo-x"
 
 
 def test_grant_is_audited(home):
@@ -48,17 +48,17 @@ def test_gate_off_clears_requirement(home):
     reg, b = _broker(home)
     b.gate("x", on=True)
     b.gate("x", on=False)
-    assert b.check_injectable("x").sm_name == "dostal-x"
+    assert b.check_injectable("x").sm_name == "demo-x"
 
 
 # --- story 03 (portunus-swappable-trio): Identity + inert requester ------
 
 def test_identity_from_env_prefers_agent(monkeypatch):
     from portunus.broker import Identity
-    monkeypatch.setenv("DOSTAL_AGENT", "dostal-dev")
+    monkeypatch.setenv("DOSTAL_AGENT", "demo-dev")
     monkeypatch.setenv("USER", "mdostal")
     ident = Identity.from_env()
-    assert ident == Identity(name="dostal-dev", kind="agent")
+    assert ident == Identity(name="demo-dev", kind="agent")
 
 
 def test_identity_from_env_falls_back_to_user(monkeypatch):
@@ -72,7 +72,7 @@ def test_identity_from_env_falls_back_to_user(monkeypatch):
 def test_check_injectable_with_no_requester_is_byte_identical(home):
     """Every existing call site -- behavior must be completely unchanged."""
     reg, b = _broker(home)
-    assert b.check_injectable("x").sm_name == "dostal-x"
+    assert b.check_injectable("x").sm_name == "demo-x"
 
 
 def test_check_injectable_requester_is_genuinely_inert(home):
@@ -82,8 +82,8 @@ def test_check_injectable_requester_is_genuinely_inert(home):
     reg, b = _broker(home)
     someone = Identity(name="anyone", kind="agent")
     nobody = Identity(name="a-completely-different-name", kind="human")
-    assert b.check_injectable("x", requester=someone).sm_name == "dostal-x"
-    assert b.check_injectable("x", requester=nobody).sm_name == "dostal-x"
+    assert b.check_injectable("x", requester=someone).sm_name == "demo-x"
+    assert b.check_injectable("x", requester=nobody).sm_name == "demo-x"
 
 
 def test_check_injectable_only_raises_on_a_policy_decision_when_enforcement_is_on():

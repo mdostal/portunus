@@ -63,7 +63,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: GcloudBackend.access() (existing gcloud subprocess pattern to mirror for latest_version); AWSSecretsManagerBackend/MockBackend as examples of the SecretBackend Protocol

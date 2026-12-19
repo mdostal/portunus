@@ -25,7 +25,7 @@ description: |
 
 acceptance_criteria:
   - "Given roles.json has zero PolicyRecords for a reference's scope, when check_injectable() runs with any requester, then the resolve succeeds exactly as before this story (no exception, no behavior change) and the audit line reads would-allow:no-policy-configured"
-  - "Given a PolicyRecord scoped to a reference's org with principal=\"claude-ffe\", when check_injectable() runs with requester.name==\"claude-ffe\", then the resolve succeeds and the audit line reads would-allow:explicit-allow"
+  - "Given a PolicyRecord scoped to a reference's org with principal=\"claude-work\", when check_injectable() runs with requester.name==\"claude-work\", then the resolve succeeds and the audit line reads would-allow:explicit-allow"
   - "Given the same PolicyRecord, when check_injectable() runs with requester.name==\"codex-other\", then the resolve STILL succeeds (never raises in this story) but the audit line reads would-deny:not-in-scope"
   - "Given two portunus roles set calls for the SAME scope_type/scope_value/role but DIFFERENT --principal values, when roles.json is read back, then BOTH records exist as distinct entries -- proving the key-collision fix, not silently overwritten"
   - "Given a PolicyRecord with scope_type=\"repo\" and a Reference whose repo field matches scope_value, when check_injectable() runs, then roles.evaluate() matches on the repo scope exactly as it does for org/project/env"
@@ -54,7 +54,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/roles.py
       purpose: "PolicyRecord dataclass, VALID_SCOPE_TYPES, set_policy()/load_policies() -- all touched by this story; existing key property at roles.py:57"

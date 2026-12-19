@@ -5,7 +5,7 @@
 The user's own words: "we need more metadata -- i have to be able to ask it for a list of
 keys available for a project as an LLM and get info back -- if i have SM in GCP and it has
 all of the values, i need to know what it is, where it is going, what it is for -- use
-firefly events from our GCP project and the personal sites one from mathew dostal on GCP --
+firefly events from our GCP project and the personal sites one from org-a dostal on GCP --
 both of those are SOLID examples AND we need to store the access of the different GCP tie in
 -- so, let's get portunus to get the other parts we have described repeatedly in the long
 term vision, the vault itself options and the api which is the door keeper (both had latin
@@ -33,7 +33,7 @@ Local `gcloud` CLI is authenticated as `personal@example.com` (default project
 
 - `demo-project-483920` ("PersonalSites") — Mathew Dostal's personal-sites project. 19 real
   secrets already exist in its Secret Manager (`AUTH_SECRET`, `RESEND_API_KEY`,
-  `SANITY_API_*`, `dostal-shared-*`, etc.) — a solid non-empty discovery example.
+  `SANITY_API_*`, `demo-shared-*`, etc.) — a solid non-empty discovery example.
 - `firefly-events-inc` ("Firefly Events Inc") — reachable under the same account (cross-account
   IAM), Secret Manager currently empty (`Listed 0 items`) — a solid empty-project example.
 

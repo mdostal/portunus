@@ -7,7 +7,7 @@ from portunus.registry import _STRUCTURED_TAG_FIELDS
 
 
 def test_metadata_fields_default_empty():
-    ref = Reference(name="x", sm_name="dostal-x")
+    ref = Reference(name="x", sm_name="demo-x")
     d = ref.to_dict()
     assert d["description"] == ""
     assert d["purpose"] == ""
@@ -17,7 +17,7 @@ def test_metadata_fields_default_empty():
 def test_metadata_round_trips_through_persistence(home):
     reg = Registry()
     reg.add(
-        "x", "dostal-x",
+        "x", "demo-x",
         description="Stripe billing API key",
         purpose="Charges customers for subscriptions",
         injected_as={"prod": "env:STRIPE_KEY", "staging": "file:.env.staging"},
@@ -33,7 +33,7 @@ def test_legacy_registry_file_without_new_fields_still_loads(home):
     reg = Registry()
     legacy_raw = {
         "x": {
-            "name": "x", "sm_name": "dostal-x", "scope": "", "kind": "",
+            "name": "x", "sm_name": "demo-x", "scope": "", "kind": "",
             "state": "enabled", "approval": "", "sm_path": "",
             "provider": "", "project": "", "env": "", "tags": {},
         }
@@ -55,7 +55,7 @@ def test_description_and_purpose_are_not_structured_tag_fields():
 
 def test_resolve_by_tags_does_not_match_on_description_or_purpose(home):
     reg = Registry()
-    reg.add("x", "dostal-x", description="matches nothing", purpose="matches nothing")
+    reg.add("x", "demo-x", description="matches nothing", purpose="matches nothing")
     # description/purpose are not tag-matchable -- passing them as a "tag" key
     # falls through to the open tags{} dict, which is empty, so nothing matches.
     import pytest
@@ -89,14 +89,14 @@ def test_cli_drop_accepts_description_purpose_and_injected_as(home, capsys):
 
 def test_registry_retag_updates_description_purpose_injected_as_only(home):
     reg = Registry()
-    reg.add("x", "sm-x", provider="vercel", project="mdostal.com")
+    reg.add("x", "sm-x", provider="vercel", project="example.com")
     ref = reg.retag("x", description="new desc", purpose="new purpose",
                      injected_as={"prod": "env:X"})
     assert ref.description == "new desc"
     assert ref.purpose == "new purpose"
     assert ref.injected_as == {"prod": "env:X"}
     assert ref.provider == "vercel"
-    assert ref.project == "mdostal.com"
+    assert ref.project == "example.com"
 
 
 def test_registry_retag_metadata_fields_never_trigger_collision_check(home):
@@ -120,7 +120,7 @@ def test_cli_retag_injected_as_flag_parses_colon_containing_values(home):
 
 
 def test_reference_group_and_related_default_empty():
-    ref = Reference(name="x", sm_name="dostal-x")
+    ref = Reference(name="x", sm_name="demo-x")
     d = ref.to_dict()
     assert d["group"] == ""
     assert d["related"] == []
@@ -155,7 +155,7 @@ def test_legacy_registry_file_without_group_related_keys_still_loads(home):
     reg = Registry()
     legacy_raw = {
         "x": {
-            "name": "x", "sm_name": "dostal-x", "scope": "", "kind": "",
+            "name": "x", "sm_name": "demo-x", "scope": "", "kind": "",
             "state": "enabled", "approval": "", "sm_path": "",
             "provider": "", "project": "", "env": "", "tags": {},
             "description": "", "purpose": "", "injected_as": {},
@@ -228,7 +228,7 @@ def test_parse_related_trims_whitespace():
 # --- story 01 (portunus-vault-routing): Reference.backend override field ---
 
 def test_reference_backend_defaults_empty():
-    ref = Reference(name="x", sm_name="dostal-x")
+    ref = Reference(name="x", sm_name="demo-x")
     assert ref.backend == ""
 
 
@@ -259,7 +259,7 @@ def test_registry_retag_backend_never_triggers_collision_check(home):
 # --- story 01 (portunus-provenance-graph): repo (structured) + source_files (list) ---
 
 def test_reference_repo_and_source_files_default_empty():
-    ref = Reference(name="x", sm_name="dostal-x")
+    ref = Reference(name="x", sm_name="demo-x")
     d = ref.to_dict()
     assert d["repo"] == ""
     assert d["source_files"] == []
@@ -322,7 +322,7 @@ def test_legacy_registry_file_without_repo_source_files_keys_still_loads(home):
     reg = Registry()
     legacy_raw = {
         "x": {
-            "name": "x", "sm_name": "dostal-x", "scope": "", "kind": "",
+            "name": "x", "sm_name": "demo-x", "scope": "", "kind": "",
             "state": "enabled", "approval": "", "sm_path": "",
             "provider": "", "project": "", "env": "", "tags": {},
             "description": "", "purpose": "", "injected_as": {},

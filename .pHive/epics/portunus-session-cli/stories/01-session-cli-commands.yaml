@@ -52,7 +52,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: cmd_drop (stdin-only-in pattern), cmd_resolve (tempfile-only-out pattern), reg's nested-subparser convention -- all three patterns this story reuses directly

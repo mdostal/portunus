@@ -41,7 +41,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/registry.py
       purpose: Reference fields this reads (group/sm_name/project/org/repo/source_files) -- read-only, no schema change

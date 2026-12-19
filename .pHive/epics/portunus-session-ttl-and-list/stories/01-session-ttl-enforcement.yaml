@@ -46,7 +46,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/localvault.py
       purpose: load_session()/inspect_session()/store_session() this story extends

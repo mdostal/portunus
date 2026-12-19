@@ -59,20 +59,20 @@ def _session_state():
 
 def test_store_and_access_roundtrip(home):
     backend = LocalEncryptedBackend()
-    backend.store("dostal-shared-anthropic", SECRET)
-    assert backend.access("dostal-shared-anthropic") == SECRET
+    backend.store("demo-shared-anthropic", SECRET)
+    assert backend.access("demo-shared-anthropic") == SECRET
 
 
 def test_vault_file_never_contains_plaintext(home):
     backend = LocalEncryptedBackend()
-    backend.store("dostal-shared-anthropic", SECRET)
+    backend.store("demo-shared-anthropic", SECRET)
     raw = backend.vault_path.read_text()
     assert SECRET not in raw
 
 
 def test_vault_and_key_files_are_0600(home):
     backend = LocalEncryptedBackend()
-    backend.store("dostal-shared-anthropic", SECRET)
+    backend.store("demo-shared-anthropic", SECRET)
     assert stat.S_IMODE(os.stat(backend.vault_path).st_mode) == 0o600
     assert stat.S_IMODE(os.stat(backend.key_path).st_mode) == 0o600
 
@@ -85,28 +85,28 @@ def test_unknown_secret_raises_backend_error(home):
 
 def test_key_persists_across_instances(home):
     b1 = LocalEncryptedBackend()
-    b1.store("dostal-shared-anthropic", SECRET)
+    b1.store("demo-shared-anthropic", SECRET)
     b2 = LocalEncryptedBackend()
-    assert b2.access("dostal-shared-anthropic") == SECRET
+    assert b2.access("demo-shared-anthropic") == SECRET
 
 
 def test_wrong_master_key_fails_closed(home):
     b1 = LocalEncryptedBackend()
-    b1.store("dostal-shared-anthropic", SECRET)
+    b1.store("demo-shared-anthropic", SECRET)
     # Simulate a swapped/corrupt master key: the vault must not decrypt.
     b1.key_path.write_bytes(Fernet.generate_key())
     b2 = LocalEncryptedBackend(vault_path=b1.vault_path, key_path=b1.key_path)
     with pytest.raises(BackendError):
-        b2.access("dostal-shared-anthropic")
+        b2.access("demo-shared-anthropic")
 
 
 def test_remove_deletes_entry(home):
     backend = LocalEncryptedBackend()
-    backend.store("dostal-shared-anthropic", SECRET)
-    assert backend.remove("dostal-shared-anthropic") is True
-    assert backend.remove("dostal-shared-anthropic") is False
+    backend.store("demo-shared-anthropic", SECRET)
+    assert backend.remove("demo-shared-anthropic") is True
+    assert backend.remove("demo-shared-anthropic") is False
     with pytest.raises(BackendError):
-        backend.access("dostal-shared-anthropic")
+        backend.access("demo-shared-anthropic")
 
 
 def test_concurrent_first_use_creates_one_master_key(home, tmp_path):
@@ -218,13 +218,13 @@ def test_store_session_encrypts_state_under_site_account_namespace(home):
 
     backend.store_session(
         "example.test",
-        "dostal@example.test",
+        "user@example.test",
         _session_state(),
         ttl_seconds=3600,
         rotation_interval_seconds=900,
     )
 
-    key = backend.session_key("example.test", "dostal@example.test")
+    key = backend.session_key("example.test", "user@example.test")
     raw_vault = backend.vault_path.read_text()
     data = json.loads(raw_vault)
     assert key in data
@@ -232,10 +232,10 @@ def test_store_session_encrypts_state_under_site_account_namespace(home):
     assert SESSION_SECRET not in raw_vault
     assert "bearer-token-do-not-leak" not in raw_vault
 
-    record = backend.load_session("example.test", "dostal@example.test")
+    record = backend.load_session("example.test", "user@example.test")
     assert record["namespace"] == {
         "site": "example.test",
-        "account": "dostal@example.test",
+        "account": "user@example.test",
     }
     assert record["session"] == _session_state()
 
@@ -244,18 +244,18 @@ def test_inspect_session_returns_ttl_and_rotation_metadata_without_session(home)
     backend = LocalEncryptedBackend()
     backend.store_session(
         "example.test",
-        "dostal@example.test",
+        "user@example.test",
         _session_state(),
         ttl_seconds=3600,
         rotation_interval_seconds=900,
     )
 
-    inspection = backend.inspect_session("example.test", "dostal@example.test")
+    inspection = backend.inspect_session("example.test", "user@example.test")
 
     assert inspection["schema"] == "portunus.session.v1"
     assert inspection["namespace"] == {
         "site": "example.test",
-        "account": "dostal@example.test",
+        "account": "user@example.test",
     }
     assert inspection["ttl"]["seconds"] == 3600
     assert inspection["ttl"]["expires_at"]
@@ -271,7 +271,7 @@ def test_store_session_does_not_log_or_print_plaintext(home, caplog, capsys):
 
     backend.store_session(
         "example.test",
-        "dostal@example.test",
+        "user@example.test",
         _session_state(),
         ttl_seconds=3600,
         rotation_interval_seconds=900,
@@ -290,10 +290,10 @@ def test_store_session_does_not_log_or_print_plaintext(home, caplog, capsys):
 
 def test_load_session_raises_session_expired_by_default(home):
     backend = LocalEncryptedBackend()
-    _store_expired_session(backend, "example.test", "dostal@example.test")
+    _store_expired_session(backend, "example.test", "user@example.test")
 
     with pytest.raises(SessionExpired):
-        backend.load_session("example.test", "dostal@example.test")
+        backend.load_session("example.test", "user@example.test")
 
 
 def test_session_expired_is_a_backend_error(home):
@@ -303,17 +303,17 @@ def test_session_expired_is_a_backend_error(home):
 
 def test_load_session_allow_expired_bypasses_the_check(home):
     backend = LocalEncryptedBackend()
-    _store_expired_session(backend, "example.test", "dostal@example.test")
+    _store_expired_session(backend, "example.test", "user@example.test")
 
-    record = backend.load_session("example.test", "dostal@example.test", allow_expired=True)
+    record = backend.load_session("example.test", "user@example.test", allow_expired=True)
     assert record["session"] == _session_state()
 
 
 def test_inspect_session_never_raises_and_flags_expired_true(home):
     backend = LocalEncryptedBackend()
-    _store_expired_session(backend, "example.test", "dostal@example.test")
+    _store_expired_session(backend, "example.test", "user@example.test")
 
-    inspection = backend.inspect_session("example.test", "dostal@example.test")
+    inspection = backend.inspect_session("example.test", "user@example.test")
     assert inspection["expired"] is True
     assert "session" not in inspection
     assert SESSION_SECRET not in json.dumps(inspection)
@@ -322,9 +322,9 @@ def test_inspect_session_never_raises_and_flags_expired_true(home):
 def test_inspect_session_flags_expired_false_for_a_valid_session(home):
     backend = LocalEncryptedBackend()
     backend.store_session(
-        "example.test", "dostal@example.test", _session_state(), ttl_seconds=3600,
+        "example.test", "user@example.test", _session_state(), ttl_seconds=3600,
     )
-    inspection = backend.inspect_session("example.test", "dostal@example.test")
+    inspection = backend.inspect_session("example.test", "user@example.test")
     assert inspection["expired"] is False
 
 
@@ -332,9 +332,9 @@ def test_load_session_not_yet_expired_succeeds_normally(home):
     """Regression: a valid, non-expired session must load unchanged."""
     backend = LocalEncryptedBackend()
     backend.store_session(
-        "example.test", "dostal@example.test", _session_state(), ttl_seconds=3600,
+        "example.test", "user@example.test", _session_state(), ttl_seconds=3600,
     )
-    record = backend.load_session("example.test", "dostal@example.test")
+    record = backend.load_session("example.test", "user@example.test")
     assert record["session"] == _session_state()
 
 
@@ -369,7 +369,7 @@ def test_list_sessions_skips_corrupt_entries_but_returns_the_rest(home):
 
 def test_list_sessions_excludes_non_session_vault_entries(home):
     backend = LocalEncryptedBackend()
-    backend.store("dostal-shared-anthropic", SECRET)
+    backend.store("demo-shared-anthropic", SECRET)
     backend.store_session("a.test", "user-a", _session_state(), ttl_seconds=3600)
 
     sessions = backend.list_sessions()
@@ -384,12 +384,12 @@ def test_inspect_session_output_unchanged_by_the_session_view_refactor(home):
     first written."""
     backend = LocalEncryptedBackend()
     backend.store_session(
-        "example.test", "dostal@example.test", _session_state(),
+        "example.test", "user@example.test", _session_state(),
         ttl_seconds=3600, rotation_interval_seconds=900,
     )
-    inspection = backend.inspect_session("example.test", "dostal@example.test")
+    inspection = backend.inspect_session("example.test", "user@example.test")
     assert inspection["schema"] == "portunus.session.v1"
-    assert inspection["namespace"] == {"site": "example.test", "account": "dostal@example.test"}
+    assert inspection["namespace"] == {"site": "example.test", "account": "user@example.test"}
     assert inspection["ttl"]["seconds"] == 3600
     assert inspection["rotation"]["interval_seconds"] == 900
     assert set(inspection.keys()) == {"schema", "namespace", "ttl", "rotation", "scope", "expired"}

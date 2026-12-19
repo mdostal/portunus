@@ -1,6 +1,6 @@
 name: portunus-oauth-token-broker
 title: generic OAuth 2.0 refresh->access token broker -- store a user-bootstrapped refresh token, mint short-lived access tokens at the boundary
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

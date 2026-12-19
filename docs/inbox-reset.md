@@ -4,8 +4,8 @@
 No person and no visible browser are involved (PANT-1402, GH #256).
 
 Use it when a person created an account for an agent with a throwaway password and meant the agent
-to replace it. Example: the GitHub machine account `skewbald-io`, whose email is the AgentMail
-inbox `skewbald@agentmail.to`. The temporary password never has to reach Portunus. After the reset,
+to replace it. Example: the GitHub machine account `inbox-io`, whose email is the AgentMail
+inbox `inbox@example.com`. The temporary password never has to reach Portunus. After the reset,
 Portunus holds a password nobody has seen.
 
 Supported today: **GitHub**, with the reset email read from an **AgentMail** inbox. Recipes are
@@ -24,10 +24,10 @@ The reference holds the account's password. It doesn't need a value yet. Tag it:
 | `reset_provider` | Recipe name (`github`). Defaults to the reference's `provider`. |
 
 ```sh
-portunus reg add skewbald-io-github-password skewbald-io-github-password --provider github \
-  --tag reset_email=skewbald@agentmail.to --tag reset_inbox_ref=skewbald-agentmail-key
-portunus reset skewbald-io-github-password --dry-run
-portunus reset skewbald-io-github-password --yes
+portunus reg add inbox-io-github-password inbox-io-github-password --provider github \
+  --tag reset_email=inbox@example.com --tag reset_inbox_ref=inbox-agentmail-key
+portunus reset inbox-io-github-password --dry-run
+portunus reset inbox-io-github-password --yes
 ```
 
 ## What it does, in order

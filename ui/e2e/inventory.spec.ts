@@ -10,7 +10,7 @@ test("inventory tab shows credential x instance table and warning", async ({ pag
   await expect(view.getByText("2 instances: mac, hive.")).toBeVisible();
 
   const warnings = page.getByTestId("inventory-warnings");
-  await expect(warnings).toContainText("codex-dostal-oauth is held only locally on mac");
+  await expect(warnings).toContainText("codex-demo-oauth is held only locally on mac");
 
   const rows = page.getByTestId("inventory-row");
   await expect(rows).toHaveCount(2);
@@ -18,7 +18,7 @@ test("inventory tab shows credential x instance table and warning", async ({ pag
   await expect(claude).toContainText("multica-daemon@hive");
   await expect(claude).toContainText("heimdall-probe@hive");
   await expect(claude).not.toHaveAttribute("data-warn", "true");
-  const codex = rows.filter({ hasText: "codex-dostal-oauth" });
+  const codex = rows.filter({ hasText: "codex-demo-oauth" });
   await expect(codex).toHaveAttribute("data-warn", "true");
   await expect(codex).toContainText("global-fallback");
 

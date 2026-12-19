@@ -8,7 +8,7 @@ short-lived Anthropic access token. Nothing long-lived is stored or injected.
 
 Portunus provides the JWT and keeps it fresh. A Google service account signs it, and
 Portunus writes it to a 0600 file. Portunus also provides the env vars that point the workload at
-that file. Each Anthropic org (for example `mathew.dostal` and `ff.events`) gets its own
+that file. Each Anthropic org (for example `org-a` and `ff.events`) gets its own
 **profile**, with its own rule and Anthropic service account. A lane picks its org by running
 its agent under `portunus anthropic-federation exec <profile> -- ...`.
 
@@ -27,9 +27,9 @@ Create one GCP service account per Anthropic org. Its only job is to be the iden
 so it needs no GCP roles.
 
 ```bash
-gcloud iam service-accounts create claude-mathew --project=<gcp-project> \
-  --display-name="Claude via Anthropic WIF (mathew)"
-SA=claude-mathew@<gcp-project>.iam.gserviceaccount.com
+gcloud iam service-accounts create claude-org-a --project=<gcp-project> \
+  --display-name="Claude via Anthropic WIF (org-a)"
+SA=claude-org-a@<gcp-project>.iam.gserviceaccount.com
 gcloud iam service-accounts describe "$SA" --format='value(uniqueId)'   # numeric `sub`, for the rule
 ```
 
@@ -37,11 +37,11 @@ Choose where the JWT comes from:
 
 | Source | Where | What it needs |
 |---|---|---|
-| `gcloud` (default) | a non-GCP host such as dragon | A local gcloud login with `roles/iam.serviceAccountTokenCreator` on `$SA`. A user credential can't mint a token for a custom audience, so Portunus impersonates the service account. |
+| `gcloud` (default) | a non-GCP host such as example-host | A local gcloud login with `roles/iam.serviceAccountTokenCreator` on `$SA`. A user credential can't mint a token for a custom audience, so Portunus impersonates the service account. |
 | `metadata` | GCE, GKE or Cloud Run | The workload's attached service account. Portunus calls the metadata server with `format=full`, so the token carries `email`. |
 | `wif` | a host with an OIDC issuer (`PORTUNUS_OIDC_TOKEN[_FILE]`) | The pool principal needs `roles/iam.serviceAccountTokenCreator` on `$SA`. Portunus does the STS exchange, then IAM Credentials `generateIdToken`. |
 
-For `gcloud` on dragon:
+For `gcloud` on example-host:
 
 ```bash
 gcloud iam service-accounts add-iam-policy-binding "$SA" \
@@ -77,15 +77,15 @@ covers more than one workspace, the **workspace ID** (`wrkspc_…`).
 ## 3. Portunus profile
 
 ```bash
-portunus anthropic-federation set mathew \
+portunus anthropic-federation set org-a \
   --organization-id <org-uuid> --rule-id fdrl_… --service-account-id svac_… \
   --impersonate-service-account "$SA" [--gcloud-account you@example.com] \
-  [--workspace-id wrkspc_…] [--note "mathew.dostal"]
+  [--workspace-id wrkspc_…] [--note "org-a"]
 portunus anthropic-federation set ff-events --organization-id … --rule-id … \
   --service-account-id … --impersonate-service-account claude-ff@….iam.gserviceaccount.com
 
-portunus anthropic-federation refresh mathew     # mint once into the token file
-portunus anthropic-federation verify mathew      # one live exchange; prints expiry/scope only
+portunus anthropic-federation refresh org-a     # mint once into the token file
+portunus anthropic-federation verify org-a      # one live exchange; prints expiry/scope only
 portunus anthropic-federation status --strict    # conflicts and token freshness
 ```
 
@@ -95,7 +95,7 @@ org, rule and account; they don't authenticate anyone.
 ## 4. Running a lane federated
 
 ```bash
-portunus anthropic-federation exec mathew -- claude -p "…"
+portunus anthropic-federation exec org-a -- claude -p "…"
 ```
 
 `exec` does four things:
@@ -115,8 +115,8 @@ For a long-running service that manages its own env, run the refresher on its ow
 the env:
 
 ```bash
-portunus anthropic-federation refresh mathew --watch &      # or a systemd unit
-eval "$(portunus anthropic-federation env mathew)"           # unset … / export ANTHROPIC_…
+portunus anthropic-federation refresh org-a --watch &      # or a systemd unit
+eval "$(portunus anthropic-federation env org-a)"           # unset … / export ANTHROPIC_…
 ```
 
 `portunus identity-token mint --audience A --out FILE [--watch]` is the generic form, for any
@@ -149,7 +149,7 @@ Claude Code checks credentials in this order. The first one it finds wins:
 - **Console → Workload identity → authentication history** lists each exchange with its rule
   and service account. Anthropic answers every denied exchange with the same opaque `401`, so
   the reason for a failure only appears in that history.
-- For a run longer than 1 hour, `portunus anthropic-federation status mathew` shows the token
+- For a run longer than 1 hour, `portunus anthropic-federation status org-a` shows the token
   file's remaining life going back up after each refresh, and the authentication history keeps
   showing successful exchanges past the first hour.
 

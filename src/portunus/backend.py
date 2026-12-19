@@ -837,7 +837,7 @@ class ChromeBackend:
                 # Linux Chromium writes v10 only with the public "peanuts" key;
                 # a keyring key only ever produces v11. Asking the keyring here
                 # would decrypt a basic-store row with the wrong key whenever
-                # a desktop keyring is running (PANT-1427 live proof on dragon).
+                # a desktop keyring is running (PANT-1427 live proof on example-host).
                 key = None
             else:
                 key = self._key(profile)

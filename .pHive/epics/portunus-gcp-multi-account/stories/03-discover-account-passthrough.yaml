@@ -45,7 +45,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/discover.py
       purpose: list_gcp_secrets() this story extends -- must stay free of any backend/access() import

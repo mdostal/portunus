@@ -1,6 +1,6 @@
 name: portunus-vault-routing
 title: Per-project/per-reference vault adapters + recency-aware sync-down
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

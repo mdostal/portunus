@@ -12,7 +12,7 @@ from portunus.broker import ApprovalRequired, NotInjectable
 SECRET = "FAKE-TEST-VALUE-do-not-leak-0xDEAD"
 
 
-def _register(stack, name="shared-anthropic", sm="dostal-shared-anthropic"):
+def _register(stack, name="shared-anthropic", sm="demo-shared-anthropic"):
     stack["registry"].add(name, sm, scope="shared", kind="anthropic")
     stack["backend"].set(sm, SECRET)
 
@@ -45,7 +45,7 @@ def test_value_never_lands_in_audit_log(stack, home):
     stack["resolver"].resolve_call("{{secret:shared-anthropic}}", lambda s: None)
     log_text = (home / "audit.log").read_text()
     assert SECRET not in log_text
-    assert "dostal-shared-anthropic" in log_text  # the SM name is fine to log
+    assert "demo-shared-anthropic" in log_text  # the SM name is fine to log
     # exactly one successful resolve entry
     oks = [e for e in stack["audit"].entries() if e["action"] == "resolve" and e["result"] == "ok"]
     assert len(oks) == 1
@@ -121,7 +121,7 @@ def test_backend_for_used_when_provided(stack):
     from portunus import Resolver, MockBackend
     _register(stack)
     other = MockBackend()
-    other.set("dostal-shared-anthropic", "FROM-OTHER-BACKEND")
+    other.set("demo-shared-anthropic", "FROM-OTHER-BACKEND")
 
     def router(ref):
         return other

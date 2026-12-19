@@ -17,26 +17,26 @@ def _reg_with(home, *refs):
 def test_parse_intent_resolves_unambiguous_provider_and_project(home):
     reg = _reg_with(
         home,
-        dict(name="a", sm_name="sm-a", provider="vercel", project="mdostal.com", env="prod"),
+        dict(name="a", sm_name="sm-a", provider="vercel", project="example.com", env="prod"),
         dict(name="b", sm_name="sm-b", provider="aws", project="other.com", env="prod"),
     )
-    tags = parse_intent("the vercel secret for mdostal.com", reg)
-    assert tags == {"provider": "vercel", "project": "mdostal.com"}
+    tags = parse_intent("the vercel secret for example.com", reg)
+    assert tags == {"provider": "vercel", "project": "example.com"}
 
 
 def test_parse_intent_resolves_env_when_mentioned(home):
     reg = _reg_with(
         home,
-        dict(name="a", sm_name="sm-a", provider="vercel", project="mdostal.com", env="prod"),
+        dict(name="a", sm_name="sm-a", provider="vercel", project="example.com", env="prod"),
     )
-    tags = parse_intent("vercel secret for mdostal.com in prod", reg)
-    assert tags == {"provider": "vercel", "project": "mdostal.com", "env": "prod"}
+    tags = parse_intent("vercel secret for example.com in prod", reg)
+    assert tags == {"provider": "vercel", "project": "example.com", "env": "prod"}
 
 
 def test_parse_intent_raises_when_nothing_recognized(home):
     reg = _reg_with(
         home,
-        dict(name="a", sm_name="sm-a", provider="vercel", project="mdostal.com"),
+        dict(name="a", sm_name="sm-a", provider="vercel", project="example.com"),
     )
     with pytest.raises(AmbiguousIntent) as exc_info:
         parse_intent("something about a totally unrelated thing", reg)
@@ -46,7 +46,7 @@ def test_parse_intent_raises_when_nothing_recognized(home):
 def test_parse_intent_raises_on_conflicting_values_for_same_field(home):
     reg = _reg_with(
         home,
-        dict(name="a", sm_name="sm-a", provider="vercel", project="mdostal.com"),
+        dict(name="a", sm_name="sm-a", provider="vercel", project="example.com"),
         dict(name="b", sm_name="sm-b", provider="aws", project="other.com"),
     )
     with pytest.raises(AmbiguousIntent) as exc_info:
@@ -59,7 +59,7 @@ def test_parse_intent_never_substring_matches(home):
     resolve_by_tags()."""
     reg = _reg_with(
         home,
-        dict(name="a", sm_name="sm-a", provider="vercel", project="mdostal.com"),
+        dict(name="a", sm_name="sm-a", provider="vercel", project="example.com"),
     )
     with pytest.raises(AmbiguousIntent):
         parse_intent("verc something mdostal", reg)
@@ -68,17 +68,17 @@ def test_parse_intent_never_substring_matches(home):
 def test_parse_intent_is_case_insensitive(home):
     reg = _reg_with(
         home,
-        dict(name="a", sm_name="sm-a", provider="vercel", project="mdostal.com"),
+        dict(name="a", sm_name="sm-a", provider="vercel", project="example.com"),
     )
-    tags = parse_intent("VERCEL secret for MDOSTAL.COM", reg)
-    assert tags == {"provider": "vercel", "project": "mdostal.com"}
+    tags = parse_intent("VERCEL secret for EXAMPLE.COM", reg)
+    assert tags == {"provider": "vercel", "project": "example.com"}
 
 
 def test_parse_intent_never_includes_raw_request_text_in_result(home):
     reg = _reg_with(
         home,
-        dict(name="a", sm_name="sm-a", provider="vercel", project="mdostal.com"),
+        dict(name="a", sm_name="sm-a", provider="vercel", project="example.com"),
     )
-    request = "the vercel secret for mdostal.com please"
+    request = "the vercel secret for example.com please"
     tags = parse_intent(request, reg)
     assert request not in tags.values()

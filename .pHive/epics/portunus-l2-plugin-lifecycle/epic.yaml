@@ -6,7 +6,7 @@ description: >
   capabilities list, and Next.js standalone output for a fixed supervisable entrypoint.
   Scope 2 (registering these facts in pantheon-v2's shared manifests) is a separate PR against
   that repo, presented to the operator rather than auto-merged.
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

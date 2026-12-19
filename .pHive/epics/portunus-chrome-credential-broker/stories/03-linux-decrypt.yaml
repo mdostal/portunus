@@ -43,7 +43,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/chrome_crypto.py
       purpose: "Story 02's decrypt_blob() -- reused as-is; this story adds only the Linux key-fetch side, confirming the format dispatch truly is platform-independent"

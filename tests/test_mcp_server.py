@@ -144,8 +144,8 @@ def test_portunus_ask_preview_fetch_resolves(home):
     from portunus import Registry
     from portunus import mcp_server
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    result = mcp_server.portunus_ask_preview("the vercel secret for mdostal.com in prod")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    result = mcp_server.portunus_ask_preview("the vercel secret for example.com in prod")
     assert result["name"] == "a"
 
 
@@ -153,8 +153,8 @@ def test_portunus_ask_preview_rejects_non_fetch_intent(home):
     from portunus import Registry
     from portunus import mcp_server
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com")
-    result = mcp_server.portunus_ask_preview("rotate the vercel secret for mdostal.com")
+    reg.add("a", "sm-a", provider="vercel", project="example.com")
+    result = mcp_server.portunus_ask_preview("rotate the vercel secret for example.com")
     assert "error" in result
     assert "not a fetch request" in result["error"]
 
@@ -163,9 +163,9 @@ def test_portunus_ask_preview_ambiguous_reports_candidates(home):
     from portunus import Registry
     from portunus import mcp_server
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
-    result = mcp_server.portunus_ask_preview("the vercel secret for mdostal.com")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
+    result = mcp_server.portunus_ask_preview("the vercel secret for example.com")
     assert "error" in result
 
 

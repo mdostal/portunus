@@ -4,7 +4,7 @@ description: >
   Fixes a real correctness gap found during portunus-standalone-core's closeout:
   LocalEncryptedBackend.load_session() never checks its own ttl.expires_at metadata. Adds
   list_sessions() for enumeration. Small scope, localvault.py only.
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor  # list_sessions() + SessionExpired are new public API surface, not just a bug fix
 sidecar_retention: transient

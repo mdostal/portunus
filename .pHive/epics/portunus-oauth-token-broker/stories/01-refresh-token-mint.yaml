@@ -39,7 +39,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/auth.py
       purpose: "GCPWorkloadIdentityAuth.mint() (auth.py) -- the exact shape this story mirrors (constructor, transport injection, audit-identity-only logging, frozen dataclass result); _default_gcp_transport -- reused directly as this class's own default transport, not reimplemented"

@@ -50,7 +50,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: VaultBinding + the 6 ARCA stub backends -- the exact structural precedent RotationBinding/RotationAdapter mirrors

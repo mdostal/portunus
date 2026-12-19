@@ -8,9 +8,9 @@ from portunus import AuditChain
 
 def test_chain_verifies_after_appends(home):
     a = AuditChain()
-    a.append("resolve", "dostal-x", "ok")
-    a.append("grant", "dostal-x", "granted:sa@x")
-    a.append("resolve", "dostal-y", "ok")
+    a.append("resolve", "demo-x", "ok")
+    a.append("grant", "demo-x", "granted:sa@x")
+    a.append("resolve", "demo-y", "ok")
     assert a.verify() is True
     seqs = [e["seq"] for e in a.entries()]
     assert seqs == [1, 2, 3]
@@ -18,8 +18,8 @@ def test_chain_verifies_after_appends(home):
 
 def test_tamper_is_detected(home):
     a = AuditChain()
-    a.append("resolve", "dostal-x", "ok")
-    a.append("resolve", "dostal-y", "ok")
+    a.append("resolve", "demo-x", "ok")
+    a.append("resolve", "demo-y", "ok")
     lines = a.path.read_text().splitlines()
     # flip a result field in the first record without recomputing the hash
     lines[0] = lines[0].replace('"result":"ok"', '"result":"denied"')
@@ -31,7 +31,7 @@ def test_actor_and_task_from_env(home, monkeypatch):
     monkeypatch.setenv("DOSTAL_AGENT", "agent-att")
     monkeypatch.setenv("DOSTAL_TASK", "DOS-1")
     a = AuditChain()
-    e = a.append("resolve", "dostal-x", "ok")
+    e = a.append("resolve", "demo-x", "ok")
     assert e["actor"] == "agent-att"
     assert e["task"] == "DOS-1"
 
@@ -51,7 +51,7 @@ def test_concurrent_appends_from_separate_processes_never_break_the_chain(home):
         "deadline = time.monotonic() + 5\n"
         "while not barrier.exists() and time.monotonic() < deadline:\n"
         "    pass\n"  # tight spin, not sleep -- maximize simultaneity
-        "AuditChain().append('resolve', 'dostal-race', 'ok')\n"
+        "AuditChain().append('resolve', 'demo-race', 'ok')\n"
     )
     n = 8
     procs = [

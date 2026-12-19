@@ -42,7 +42,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: README.md
       purpose: MCP/CLI sections this story extends with routing/sync/bulk-import documentation

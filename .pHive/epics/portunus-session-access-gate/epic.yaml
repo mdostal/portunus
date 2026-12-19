@@ -1,6 +1,6 @@
 name: portunus-session-access-gate
 title: role-scoped access gate for session storage + a real Playwright integration proof (re-scoped portunus-session-vault Stories 03+05)
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

@@ -1,6 +1,6 @@
 name: portunus-bindings-settings-ui
 title: complete vault-binding and rotation-binding configuration in the UI
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

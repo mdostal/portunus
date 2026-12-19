@@ -40,7 +40,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/leakscan.py
       purpose: summarize() -- the existing aggregate-only function this story extends without breaking its default shape

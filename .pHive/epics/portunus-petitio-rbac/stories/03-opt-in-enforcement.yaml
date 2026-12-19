@@ -19,8 +19,8 @@ description: |
 
 acceptance_criteria:
   - "Given enforcement is off (the default, including on a vault that has never run `roles enforce`), when check_injectable() runs with a would-deny decision, then it still succeeds exactly as Story 02 -- this story changes nothing about default behavior"
-  - "Given `portunus roles enforce on` has been run, and a PolicyRecord scoped to a reference's org names principal=\"claude-ffe\" only, when check_injectable() runs with requester.name==\"codex-other\", then it raises NotAuthorized"
-  - "Given the same enforcement-on state, when check_injectable() runs with requester.name==\"claude-ffe\", then it succeeds"
+  - "Given `portunus roles enforce on` has been run, and a PolicyRecord scoped to a reference's org names principal=\"claude-work\" only, when check_injectable() runs with requester.name==\"codex-other\", then it raises NotAuthorized"
+  - "Given the same enforcement-on state, when check_injectable() runs with requester.name==\"claude-work\", then it succeeds"
   - "Given enforcement is on, and a DIFFERENT reference's scope has zero configured PolicyRecords, when check_injectable() runs against it with any requester, then it succeeds -- permissive-if-unconfigured holds even with enforcement globally on"
   - "Given `portunus roles enforce status`, when run, then it reports the current on/off state accurately"
   - "Given two different PORTUNUS_HOME values (--home A and --home B), when enforcement is turned on for A only, then B's enforcement state is unaffected -- proven by a real two-home test, not just documented"
@@ -45,7 +45,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/broker.py
       purpose: "check_injectable()'s Story 02 guard clause gains the actual raise; NotInjectable/ApprovalRequired (broker.py:24-28) are the existing exception style NotAuthorized follows"

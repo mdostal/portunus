@@ -3,9 +3,9 @@ title: Portunus Standalone Core — Metadata Lookup, Injection Adapters, UI
 description: >
   Re-scopes Portunus around its kickoff north_star: a standalone, metadata-indexed secret
   manager with boundary-only injection adapters and a localhost UI, not primarily a
-  Dostal-harness plugin. Supersedes/folds in portunus-session-vault's storage-model work;
+  Pantheon harness plugin. Supersedes/folds in portunus-session-vault's storage-model work;
   L2 Pantheon plugin lifecycle wiring is explicitly deferred to a future epic.
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

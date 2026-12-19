@@ -26,7 +26,7 @@ def test_enforcement_off_a_would_deny_decision_still_succeeds(home):
     reg = Registry()
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     broker = Broker(reg, AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     ref = broker.check_injectable("x", requester=Identity(name="codex-other", kind="agent"))
     assert ref.name == "x"  # enforcement never ran -- Story 02 behavior exactly
 
@@ -37,7 +37,7 @@ def test_enforcement_on_raises_not_authorized_for_non_matching_principal(home):
     reg = Registry()
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     broker = Broker(reg, AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     with pytest.raises(NotAuthorized):
         broker.check_injectable("x", requester=Identity(name="codex-other", kind="agent"))
@@ -47,9 +47,9 @@ def test_enforcement_on_still_allows_matching_principal(home):
     reg = Registry()
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     broker = Broker(reg, AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
-    ref = broker.check_injectable("x", requester=Identity(name="claude-ffe", kind="agent"))
+    ref = broker.check_injectable("x", requester=Identity(name="claude-work", kind="agent"))
     assert ref.name == "x"
 
 
@@ -60,7 +60,7 @@ def test_enforcement_on_permissive_if_unconfigured_holds(home):
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     reg.add("y", "sm-y", org="totally-unconfigured-org", state="enabled")
     broker = Broker(reg, AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     # y's scope has no policy at all -- must succeed for ANY requester.
     ref = broker.check_injectable("y", requester=Identity(name="anyone-at-all", kind="agent"))
@@ -74,7 +74,7 @@ def test_enforcement_on_with_no_requester_never_raises(home):
     reg = Registry()
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     broker = Broker(reg, AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     ref = broker.check_injectable("x")
     assert ref.name == "x"
@@ -86,7 +86,7 @@ def test_not_authorized_message_never_contains_a_value(home):
     reg = Registry()
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     broker = Broker(reg, AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     with pytest.raises(NotAuthorized) as excinfo:
         broker.check_injectable("x", requester=Identity(name="codex-other", kind="agent"))
@@ -152,7 +152,7 @@ def test_cli_roles_enforce_off_restores_default_behavior(home, capsys):
     from portunus.cli import main
 
     Registry().add("x", "sm-x", org="firefly-events", state="enabled")
-    main(["roles", "set", "--scope-type", "org", "--scope-value", "firefly-events", "--role", "dev", "--principal", "claude-ffe"])
+    main(["roles", "set", "--scope-type", "org", "--scope-value", "firefly-events", "--role", "dev", "--principal", "claude-work"])
     main(["roles", "enforce", "on"])
     main(["roles", "enforce", "off"])
     capsys.readouterr()
@@ -174,7 +174,7 @@ def test_cmd_resolve_reports_not_authorized_cleanly_not_a_traceback(home, monkey
     from portunus.cli import main
 
     Registry().add("x", "sm-x", org="firefly-events", state="enabled")
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     monkeypatch.setenv("DOSTAL_AGENT", "codex-other")
 
@@ -188,7 +188,7 @@ def test_cmd_sync_skips_a_denied_reference_instead_of_crashing(home, monkeypatch
     from portunus.cli import main
 
     Registry().add("x", "sm-x", org="firefly-events", project="myproj", state="enabled")
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     monkeypatch.setenv("DOSTAL_AGENT", "codex-other")
 
@@ -203,7 +203,7 @@ def test_mcp_sync_skips_a_denied_reference_instead_of_crashing(home, monkeypatch
     from portunus.mcp_server import portunus_sync
 
     Registry().add("x", "sm-x", org="firefly-events", project="myproj", state="enabled")
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     monkeypatch.setenv("DOSTAL_AGENT", "codex-other")
 
@@ -220,7 +220,7 @@ def test_get_values_skips_a_denied_reference_instead_of_crashing(home, monkeypat
     broker = Broker(reg, audit)
     backend = __import__("portunus").MockBackend()
     backend.set("sm-x", "FAKE-TEST-VALUE-do-not-leak-0xF00D")
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     monkeypatch.setenv("DOSTAL_AGENT", "codex-other")
 

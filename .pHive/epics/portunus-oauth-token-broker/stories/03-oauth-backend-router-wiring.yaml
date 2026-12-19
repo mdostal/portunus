@@ -11,7 +11,7 @@ description: |
   backend already does (`.access(sm_name, project="") -> str`). `sm_name` encodes
   `"<provider>:<account>"` (a single opaque identifier the human chooses when registering the
   reference, e.g. `sm_name="google:user@gmail.com"` -- the same "opaque provider-specific
-  identifier" role `dostal-shared-anthropic` already plays for GCP Secret Manager; no new
+  identifier" role `demo-shared-anthropic` already plays for GCP Secret Manager; no new
   SecretBackend Protocol parameter needed). `.access()` loads the stored credential bundle
   (Story 02), mints an access token via `OAuthRefreshTokenAuth` (Story 01), and returns the
   access_token string -- exactly like every other backend's `.access()` already returns a plain
@@ -51,7 +51,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: "GcloudBackend's own .access()/not-found-> BackendError shape -- this story's OAuthBackend mirrors it; SecretBackend Protocol (backend.py) -- confirms zero interface change needed"

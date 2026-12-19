@@ -35,11 +35,11 @@ Requires Python ≥ 3.10. The default vault backend is local-encrypted — no cl
 Use `--stdin` — never an inline flag. Anything passed directly on the command line lands in your shell history and `ps` output; stdin never does.
 
 ```bash
-echo -n "sk-ant-api-..." | portunus drop my-anthropic dostal-shared-anthropic --stdin
+echo -n "sk-ant-api-..." | portunus drop my-anthropic demo-shared-anthropic --stdin
 ```
 
 - `my-anthropic` — the local reference name you'll use to look it up later.
-- `dostal-shared-anthropic` — the Secret Manager name (can be anything descriptive; matches the key in your vault backend).
+- `demo-shared-anthropic` — the Secret Manager name (can be anything descriptive; matches the key in your vault backend).
 
 The secret is now stored in your local encrypted vault and is in `state=dropped` — it is **not yet injectable**. That's intentional; see [Concepts → Fail-closed default](concepts.md#fail-closed-default).
 

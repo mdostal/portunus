@@ -54,7 +54,7 @@ steps:
     depends_on: [file-followups]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: .pHive/epics/portunus-oauth-token-broker/docs/lessons-learned.md
       purpose: "precedent for this story's own lessons-learned note, including the exact never-print-the-raw-value discipline this epic's verification code must follow from the start (not retrofitted after an incident, this time)"

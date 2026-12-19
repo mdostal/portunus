@@ -14,7 +14,7 @@ description: |
   The brief is explicit that this must be verified rather than assumed, and the failure
   mode it names is specific: concluding a provider is rotatable from a docs page that
   describes a DIFFERENT credential type than the one actually stored (e.g. reading Linear's
-  OAuth application docs and generalizing to the personal API keys in ffe-cicd). So every
+  OAuth application docs and generalizing to the personal API keys in example-project). So every
   row records the credential type the finding applies to, alongside a source URL.
 
   Three inputs are enumerable locally and should be gathered first, before any provider
@@ -22,7 +22,7 @@ description: |
     - `LocalEncryptedBackend.list_oauth_credentials()` (localvault.py:326) -- every stored
       OAuth-refresh-shaped credential. Metadata views only; corrupt entries are skipped.
     - `load_vault_bindings()` / `load_rotation_bindings()` -- configured projects/providers.
-    - The discovered-secret inventory across ffe-cicd, personalsites-487021 and
+    - The discovered-secret inventory across example-project, personalsites-487021 and
       mercatus-liber-commerce (~343+ references).
 
   Capability vocabulary, which story 02 then encodes:
@@ -55,7 +55,7 @@ steps:
     depends_on: [research]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/localvault.py
       purpose: "list_oauth_credentials() at :326 -- enumerates every stored OAuth credential's metadata view, never a credential field"

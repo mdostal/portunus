@@ -3,17 +3,17 @@ from portunus.cli import main
 
 
 def test_find_exact_match_prints_metadata_and_exits_zero(home, capsys):
-    main(["reg", "add", "vercel-mdostal", "sm-vercel-mdostal"])
+    main(["reg", "add", "vercel-example", "sm-vercel-example"])
     capsys.readouterr()
     # Tag the reference directly via the registry API used by cli.py's _build().
     from portunus import Registry
     reg = Registry()
-    reg.add("vercel-mdostal", "sm-vercel-mdostal", provider="vercel", project="mdostal.com", env="prod")
+    reg.add("vercel-example", "sm-vercel-example", provider="vercel", project="example.com", env="prod")
 
-    rc = main(["find", "--tags", "provider=vercel,project=mdostal.com"])
+    rc = main(["find", "--tags", "provider=vercel,project=example.com"])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "vercel-mdostal" in out
+    assert "vercel-example" in out
     assert "prod" in out
 
 
@@ -27,10 +27,10 @@ def test_find_no_match_exits_nonzero_distinct_code(home, capsys):
 def test_find_ambiguous_prints_every_candidate_and_distinct_exit_code(home, capsys):
     from portunus import Registry
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
 
-    rc = main(["find", "--tags", "provider=vercel,project=mdostal.com"])
+    rc = main(["find", "--tags", "provider=vercel,project=example.com"])
     err = capsys.readouterr().err
     assert rc != 0
     assert "a" in err and "b" in err

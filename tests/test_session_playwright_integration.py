@@ -53,7 +53,7 @@ def test_session_load_produces_a_storage_state_file_playwright_can_actually_use(
     value_file.write_text(json.dumps(state))
 
     rc = main([
-        "session", "store", "example.test", "dostal@example.test",
+        "session", "store", "example.test", "user@example.test",
         "--value-file", str(value_file), "--ttl-seconds", "3600",
     ])
     assert rc == 0
@@ -63,7 +63,7 @@ def test_session_load_produces_a_storage_state_file_playwright_can_actually_use(
 
     out = io.StringIO()
     with redirect_stdout(out):
-        rc = main(["session", "load", "example.test", "dostal@example.test"])
+        rc = main(["session", "load", "example.test", "user@example.test"])
     assert rc == 0
     tempfile_path = out.getvalue().strip()
     assert os.path.exists(tempfile_path)
@@ -120,13 +120,13 @@ def test_session_load_denied_by_the_access_gate_never_reaches_playwright(home, m
     value_file.write_text(json.dumps(state))
 
     rc = main([
-        "session", "store", "example.test", "dostal@example.test",
+        "session", "store", "example.test", "user@example.test",
         "--value-file", str(value_file), "--ttl-seconds", "3600",
         "--org", "firefly-events",
     ])
     assert rc == 0
 
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
 
     import glob
@@ -135,7 +135,7 @@ def test_session_load_denied_by_the_access_gate_never_reaches_playwright(home, m
     pattern = os.path.join(tempfile_mod.gettempdir(), "portunus-session-*")
     before = set(glob.glob(pattern))
 
-    rc = main(["session", "load", "example.test", "dostal@example.test"])
+    rc = main(["session", "load", "example.test", "user@example.test"])
     assert rc != 0
 
     after = set(glob.glob(pattern))

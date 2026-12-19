@@ -46,7 +46,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/localvault.py
       purpose: "existing Fernet-based encrypt/decrypt pattern in this codebase -- not reused directly (different algorithm, Chrome controls the format), but the same discipline of isolating crypto behind a narrow, independently-testable function"

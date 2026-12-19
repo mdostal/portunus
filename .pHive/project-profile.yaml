@@ -72,7 +72,7 @@ documentation_found:
   - path: README.md
     content_summary: "Component model (OSTIARIUS/ARCA/Petitio), safety invariants, install/usage for drop/state/resolve, backend selection env vars"
   - path: manifest.json
-    content_summary: "Dostal harness plugin descriptor -- type core, engine kind tool, UI tab 'Vault' mounted as a link (no UI code lives in this repo yet)"
+    content_summary: "Pantheon harness plugin descriptor -- type core, engine kind tool, UI tab 'Vault' mounted as a link (no UI code lives in this repo yet)"
   - path: .pHive/epics/portunus-session-vault/
     content_summary: "In-flight epic (pre-dates this kickoff): durable session vault storage in Arca for Playwright/login sessions, 5 stories, TDD methodology -- likely needs revision given the reframed north_star below"
 
@@ -123,8 +123,8 @@ project_maturity: early_stage
 north_star:
   goal: >
     Portunus is a standalone, releasable, containable secret finder/manager -- not just a
-    Dostal-harness plugin. Core capabilities: metadata-indexed secret lookup (resolve "the
-    secret for vercel for mdostal.com" by tags -- provider/project/env/scope -- instead of
+    Pantheon harness plugin. Core capabilities: metadata-indexed secret lookup (resolve "the
+    secret for vercel for example.com" by tags -- provider/project/env/scope -- instead of
     exact names), boundary-only injection into the real target (HTTP header/body, env var,
     subprocess env, file) so a value never passes through an LLM/agent turn, agents can
     semantically ask Portunus to fetch/add/roll a secret without ever seeing the value,
@@ -136,7 +136,7 @@ north_star:
     (skill/CLI) and UI when run standalone.
   audience: >
     Standalone product first, plugin second: any developer/team managing secrets across
-    many repos. Dostal-harness/Pantheon plugin integration (manifest.json's "Vault" tab) is
+    many repos. Pantheon harness/Pantheon plugin integration (manifest.json's "Vault" tab) is
     a secondary, opt-in surface via the L2 plugin lifecycle, not the primary use case.
   expected_scale: "Single-developer / low volume today; must scale to many repos and integrations per user over time."
   pain_points: >

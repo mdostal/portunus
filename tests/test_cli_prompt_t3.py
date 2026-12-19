@@ -97,7 +97,7 @@ def test_t3_is_a_surface_but_not_a_local_dialog():
 
 def test_handoff_shape_and_nothing_is_stored(home, capsys):
     rc, result, _ = _run(
-        capsys, "sudo-pw", "dostal-sudo", "--surface", "t3", "--provider", "linux",
+        capsys, "sudo-pw", "demo-sudo", "--surface", "t3", "--provider", "linux",
         "--description", "sudo on workstation", "--enable", "--gate",
     )
     assert rc == 0
@@ -116,12 +116,12 @@ def test_handoff_shape_and_nothing_is_stored(home, capsys):
     }
     assert result["then"]["tool"] == "portunus_prompt"
     assert result["then"]["arguments"] == {
-        "name": "sudo-pw", "sm_name": "dostal-sudo", "value_file": CARD_PATH,
+        "name": "sudo-pw", "sm_name": "demo-sudo", "value_file": CARD_PATH,
         "provider": "linux", "description": "sudo on workstation",
         "enable": True, "gate": True,
     }
     assert result["then"]["cli"] == [
-        "portunus", "prompt", "sudo-pw", "dostal-sudo", "--value-file", CARD_PATH,
+        "portunus", "prompt", "sudo-pw", "demo-sudo", "--value-file", CARD_PATH,
         "--provider", "linux", "--description", "sudo on workstation", "--enable", "--gate",
     ]
     assert "Do not read" in result["note"]
@@ -160,7 +160,7 @@ def test_handoff_carries_every_metadata_argument(home):
 
 def test_handoff_cli_keeps_an_explicit_home(tmp_path, capsys):
     other = tmp_path / "other-home"
-    rc = main(["--home", str(other), "prompt", "sudo-pw", "dostal-sudo", "--surface", "t3"])
+    rc = main(["--home", str(other), "prompt", "sudo-pw", "demo-sudo", "--surface", "t3"])
     result = json.loads(capsys.readouterr().out)
     assert rc == 0
     assert result["then"]["cli"][:3] == ["portunus", "--home", str(other)]
@@ -168,7 +168,7 @@ def test_handoff_cli_keeps_an_explicit_home(tmp_path, capsys):
 
 def test_handoff_refuses_non_local_backend(home, monkeypatch, capsys):
     monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--surface", "t3")
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--surface", "t3")
     assert rc == 1
     assert "local-encrypted backend" in result["error"]
 
@@ -179,7 +179,7 @@ def test_auto_picks_t3_inside_a_t3_thread(home, monkeypatch, capsys):
     monkeypatch.setenv("T3CODE_THREAD_ID", "thread-1")
     runner = FakeRunner()
     _use_dialog(monkeypatch, runner)
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo")
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo")
     assert rc == 0
     assert result["surface"] == "t3" and result["pending"] is True
     assert runner.calls == []  # no desktop dialog was opened
@@ -188,7 +188,7 @@ def test_auto_picks_t3_inside_a_t3_thread(home, monkeypatch, capsys):
 
 def test_auto_opens_a_desktop_dialog_outside_t3(home, monkeypatch, capsys):
     _use_dialog(monkeypatch, FakeRunner((0, SECRET + "\n")))
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo")
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo")
     assert rc == 0
     assert result["surface"] == "kdialog" and result["stored"] is True
 
@@ -198,7 +198,7 @@ def test_env_override_restores_the_desktop_dialog(home, monkeypatch, capsys):
     monkeypatch.setenv("PORTUNUS_PROMPT_SURFACE", "kdialog")
     runner = FakeRunner((0, SECRET + "\n"))
     monkeypatch.setattr(prompt_mod.subprocess, "run", runner)
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo")
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo")
     assert rc == 0
     assert result["surface"] == "kdialog"
     assert runner.calls[0][0] == "kdialog"
@@ -206,13 +206,13 @@ def test_env_override_restores_the_desktop_dialog(home, monkeypatch, capsys):
 
 def test_env_override_can_select_t3_outside_a_thread(home, monkeypatch, capsys):
     monkeypatch.setenv("PORTUNUS_PROMPT_SURFACE", "t3")
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo")
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo")
     assert rc == 0 and result["surface"] == "t3"
 
 
 def test_env_override_with_an_unknown_surface_is_an_error(home, monkeypatch, capsys):
     monkeypatch.setenv("PORTUNUS_PROMPT_SURFACE", "carrier-pigeon")
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo")
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo")
     assert rc == 1
     assert "PORTUNUS_PROMPT_SURFACE" in result["error"]
     _assert_untouched(home)
@@ -223,12 +223,12 @@ def test_explicit_surface_wins_over_thread_and_override(home, monkeypatch, capsy
     monkeypatch.setenv("PORTUNUS_PROMPT_SURFACE", "t3")
     runner = FakeRunner((0, SECRET + "\n"))
     monkeypatch.setattr(prompt_mod.subprocess, "run", runner)
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--surface", "zenity")
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--surface", "zenity")
     assert rc == 0
     assert result["surface"] == "zenity"
 
     monkeypatch.setenv("PORTUNUS_PROMPT_SURFACE", "kdialog")
-    rc, result, _ = _run(capsys, "other-pw", "dostal-other", "--surface", "t3")
+    rc, result, _ = _run(capsys, "other-pw", "demo-other", "--surface", "t3")
     assert rc == 0
     assert result["surface"] == "t3" and result["pending"] is True
 
@@ -250,21 +250,21 @@ def test_choose_surface(env, surface, expected):
 def test_completion_stores_audits_and_deletes_the_file(home, card, capsys):
     path = card()
     rc, result, captured = _run(
-        capsys, "sudo-pw", "dostal-sudo", "--value-file", str(path), "--enable", "--gate",
+        capsys, "sudo-pw", "demo-sudo", "--value-file", str(path), "--enable", "--gate",
     )
     assert rc == 0
     assert result == {"name": "sudo-pw", "state": "enabled", "stored": True,
                       "gated": True, "surface": "t3", "file_removed": True,
                       "backend": "local"}
     assert not path.exists()
-    assert LocalEncryptedBackend().access("dostal-sudo") == SECRET
+    assert LocalEncryptedBackend().access("demo-sudo") == SECRET
     drops = [e for e in AuditChain().entries() if e["action"] == "drop"]
-    assert [(e["secret"], e["result"]) for e in drops] == [("dostal-sudo", "stored:prompt:t3")]
+    assert [(e["secret"], e["result"]) for e in drops] == [("demo-sudo", "stored:prompt:t3")]
     _assert_no_leak(home, captured)
 
 
 def test_completion_lands_dropped_and_ungated_by_default(home, card, capsys):
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--value-file", str(card()),
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--value-file", str(card()),
                          "--surface", "t3")
     assert rc == 0
     assert result["state"] == "dropped" and result["gated"] is False
@@ -286,13 +286,13 @@ def test_completion_strips_exactly_one_trailing_newline(home, card, capsys):
 
 def test_completion_ignores_the_surface_override(home, card, monkeypatch, capsys):
     monkeypatch.setenv("PORTUNUS_PROMPT_SURFACE", "kdialog")
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--value-file", str(card()))
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--value-file", str(card()))
     assert rc == 0 and result["surface"] == "t3"
 
 
 def test_value_file_with_another_explicit_surface_is_an_error(home, card, capsys):
     path = card()
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--value-file", str(path),
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--value-file", str(path),
                          "--surface", "kdialog")
     assert rc == 1
     assert "cannot be combined" in result["error"]
@@ -362,7 +362,7 @@ def test_unsafe_value_file_leaves_vault_and_file_untouched(home, card, tmp_path,
                                                            capsys, make, expected):
     path, argument = make(card, tmp_path, monkeypatch)
     before = (path.read_bytes(), path.stat().st_mode) if path and path.is_file() else None
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--value-file", argument)
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--value-file", argument)
     assert rc == 1
     assert expected in result["error"]
     assert "stored" not in result
@@ -388,7 +388,7 @@ def test_store_failure_leaves_the_file_for_a_retry(home, card, monkeypatch, caps
         raise RuntimeError("disk full")
 
     monkeypatch.setattr(LocalEncryptedBackend, "store", boom)
-    rc, result, captured = _run(capsys, "sudo-pw", "dostal-sudo", "--value-file", str(path))
+    rc, result, captured = _run(capsys, "sudo-pw", "demo-sudo", "--value-file", str(path))
     assert rc == 1
     assert "nothing stored" in result["error"]
     assert "left in place" in result["error"]
@@ -408,18 +408,18 @@ def test_undeletable_file_still_reports_stored_with_a_warning(home, card, monkey
         return real_unlink(target, *args, **kwargs)
 
     monkeypatch.setattr(prompt_mod.os, "unlink", unlink)
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--value-file", str(path))
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--value-file", str(path))
     assert rc == 0
     assert result["stored"] is True
     assert result["file_removed"] is False
     assert str(path) in result["warning"]
-    assert LocalEncryptedBackend().access("dostal-sudo") == SECRET
+    assert LocalEncryptedBackend().access("demo-sudo") == SECRET
 
 
 def test_completion_refuses_non_local_backend(home, card, monkeypatch, capsys):
     path = card()
     monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--value-file", str(path))
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--value-file", str(path))
     assert rc == 1
     assert "local-encrypted backend" in result["error"]
     assert path.exists()
@@ -432,7 +432,7 @@ def test_mcp_two_call_handoff(home, card, monkeypatch):
 
     monkeypatch.setenv("T3CODE_THREAD_ID", "thread-1")
     first = mcp_server.portunus_prompt(
-        name="sudo-pw", sm_name="dostal-sudo", provider="linux",
+        name="sudo-pw", sm_name="demo-sudo", provider="linux",
         description="sudo on workstation", enable=True, gate=True,
     )
     assert first["pending"] is True and first["surface"] == "t3"
@@ -452,7 +452,7 @@ def test_mcp_two_call_handoff(home, card, monkeypatch):
     assert SECRET.strip() not in json.dumps([first, second])
     ref = Registry().require("sudo-pw")
     assert (ref.provider, ref.description) == ("linux", "sudo on workstation")
-    assert LocalEncryptedBackend().access("dostal-sudo") == SECRET
+    assert LocalEncryptedBackend().access("demo-sudo") == SECRET
 
 
 def test_mcp_explicit_t3_surface_and_bad_file(home, card):
@@ -481,7 +481,7 @@ def test_mcp_docstring_explains_the_t3_surface():
 # --- GH #251 review: the card shows name, description, purpose and group --------
 
 def test_t3_card_shows_name_description_purpose_and_group(capsys):
-    rc = main(["prompt", "gh-token", "dostal-gh", "--surface", "t3",
+    rc = main(["prompt", "gh-token", "demo-gh", "--surface", "t3",
                "--description", "GitHub deploy token", "--purpose", "CI releases",
                "--group", "github/deploy"])
     assert rc == 0
@@ -494,13 +494,13 @@ def test_t3_card_shows_name_description_purpose_and_group(capsys):
 
 
 def test_t3_card_without_purpose_or_group_is_unchanged(capsys):
-    assert main(["prompt", "gh-token", "dostal-gh", "--surface", "t3"]) == 0
+    assert main(["prompt", "gh-token", "demo-gh", "--surface", "t3"]) == 0
     reason = json.loads(capsys.readouterr().out)["card"]["arguments"]["reason"]
     assert reason.startswith("The value is stored in your Portunus vault as 'gh-token'")
 
 
 def test_t3_payment_cards_show_purpose_and_group(capsys):
-    assert main(["prompt", "visa-work", "dostal-visa", "--kind", "card", "--surface", "t3",
+    assert main(["prompt", "visa-work", "demo-visa", "--kind", "card", "--surface", "t3",
                  "--purpose", "domain renewals", "--group", "payments"]) == 0
     cards = json.loads(capsys.readouterr().out)["cards"]
     for c in cards:
@@ -509,7 +509,7 @@ def test_t3_payment_cards_show_purpose_and_group(capsys):
 
 
 def test_dialog_text_shows_purpose_and_group():
-    req = prompt_mod.PromptRequest(name="gh-token", sm_name="dostal-gh",
+    req = prompt_mod.PromptRequest(name="gh-token", sm_name="demo-gh",
                                    description="GitHub deploy token",
                                    purpose="CI releases", group="github/deploy")
     for text in (req.text, req.card_text):
@@ -523,7 +523,7 @@ TOTP_SEED = "OBXXE5DVNZ2XGLLUN52HALLTMVSWIIJB"  # base32 of a test-only key
 
 
 def test_kind_card_and_type_totp_reject_each_other(home, capsys):
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--kind", "card",
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--kind", "card",
                          "--type", "totp", "--surface", "t3")
     assert rc != 0
     assert "--kind card cannot be combined with --type totp" in result["error"]
@@ -531,7 +531,7 @@ def test_kind_card_and_type_totp_reject_each_other(home, capsys):
 
 
 def test_kind_card_and_recovery_code_reject_each_other(home, capsys):
-    rc, result, _ = _run(capsys, "sudo-pw", "dostal-sudo", "--kind", "card",
+    rc, result, _ = _run(capsys, "sudo-pw", "demo-sudo", "--kind", "card",
                          "--type", "recovery-code")
     assert rc != 0
     assert "--kind card cannot be combined with --type recovery-code" in result["error"]

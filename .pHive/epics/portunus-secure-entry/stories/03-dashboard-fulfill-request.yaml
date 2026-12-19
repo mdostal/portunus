@@ -45,7 +45,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/page.tsx
       purpose: "owns AddSecretForm's `initial` prop today via rotateDraft -- this story adds a second source (a fulfill target) feeding the same prop, plus the ?fulfill query-param read"

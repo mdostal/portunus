@@ -10,7 +10,7 @@ from portunus.cli import main
 
 def _three(a):
     for s in ("x", "y", "z"):
-        a.append("resolve", f"dostal-{s}", "ok")
+        a.append("resolve", f"demo-{s}", "ok")
 
 
 @pytest.mark.parametrize("clock_state", ["missing", "garbage", "empty", "rolled-back"])
@@ -26,7 +26,7 @@ def test_seq_recovers_from_log_when_clock_is_lost(home, clock_state):
     else:
         a.clock_path.write_text("1")
 
-    e = AuditChain().append("resolve", "dostal-w", "ok")
+    e = AuditChain().append("resolve", "demo-w", "ok")
 
     assert e["seq"] == 4
     assert a.clock_path.read_text() == "4"  # .clock rewritten
@@ -35,7 +35,7 @@ def test_seq_recovers_from_log_when_clock_is_lost(home, clock_state):
 
 
 def test_seq_still_starts_at_one_on_an_empty_log(home):
-    assert AuditChain().append("resolve", "dostal-x", "ok")["seq"] == 1
+    assert AuditChain().append("resolve", "demo-x", "ok")["seq"] == 1
 
 
 def test_seq_recovery_skips_corrupt_lines(home):
@@ -44,7 +44,7 @@ def test_seq_recovery_skips_corrupt_lines(home):
     with a.path.open("a") as fh:
         fh.write("{not json\n")
     a.clock_path.unlink()
-    assert a.append("resolve", "dostal-w", "ok")["seq"] == 4
+    assert a.append("resolve", "demo-w", "ok")["seq"] == 4
 
 
 def test_corrupt_line_makes_verify_false_not_raise(home):
@@ -67,7 +67,7 @@ def test_corrupt_line_makes_verify_false_not_raise(home):
                                  '"action":"r","secret":"s","result":"ok","prev":null}'])
 def test_malformed_entry_is_reported_not_raised(home, bad):
     a = AuditChain()
-    a.append("resolve", "dostal-x", "ok")
+    a.append("resolve", "demo-x", "ok")
     with a.path.open("a") as fh:
         fh.write(bad + "\n")
     result = a.check()
@@ -121,7 +121,7 @@ def test_cli_audit_listing_survives_a_corrupt_line(home, capsys):
 
 def _gated_broker():
     reg = Registry()
-    reg.add("x", "dostal-x", scope="shared", kind="anthropic")
+    reg.add("x", "demo-x", scope="shared", kind="anthropic")
     b = Broker(reg, AuditChain())
     b.gate("x", on=True)
     return b
@@ -150,7 +150,7 @@ def test_live_approval_stays_live_when_clock_is_deleted(home):
     b = _gated_broker()
     b.approve("x", ttl=100)
     b.audit.clock_path.unlink()
-    assert b.check_injectable("x").sm_name == "dostal-x"
+    assert b.check_injectable("x").sm_name == "demo-x"
 
 
 # --- PANT-1612: append reads the log's tail, never the whole log ----------
@@ -160,9 +160,9 @@ def test_append_chains_correctly_across_tail_block_boundaries(home, monkeypatch)
     monkeypatch.setattr(audit_mod, "_TAIL_BLOCK", 7)
     a = AuditChain()
     for i in range(25):
-        a.append("resolve", f"dostal-{i}", "ok")
+        a.append("resolve", f"demo-{i}", "ok")
     a.clock_path.unlink()
-    assert a.append("resolve", "dostal-last", "ok")["seq"] == 26
+    assert a.append("resolve", "demo-last", "ok")["seq"] == 26
     assert a.verify() is True
 
 
@@ -172,7 +172,7 @@ def test_append_skips_trailing_unhashed_and_cut_lines(home):
     with a.path.open("a") as fh:
         fh.write('{"seq":7}\n{"seq":3,"actor":"a","act')  # unhashed, then a cut write
     a.clock_path.unlink()
-    e = a.append("resolve", "dostal-w", "ok")
+    e = a.append("resolve", "demo-w", "ok")
     assert e["seq"] == 8  # the unhashed line's seq still counts
     assert e["prev"] == a.entries()[2]["h"]  # chained to the last hashed entry
 
@@ -183,11 +183,11 @@ def test_append_does_not_parse_the_whole_log(home, monkeypatch):
     import portunus.audit as audit_mod
     a = AuditChain()
     for i in range(200):
-        a.append("resolve", f"dostal-{i}", "ok")
+        a.append("resolve", f"demo-{i}", "ok")
     parsed = []
     real = audit_mod._parse_raw
     monkeypatch.setattr(audit_mod, "_parse_raw", lambda raw: parsed.append(raw) or real(raw))
-    a.append("resolve", "dostal-x", "ok")
+    a.append("resolve", "demo-x", "ok")
     assert len([r for r in parsed if r.strip()]) == 1
     assert a.verify() is True
 
@@ -209,7 +209,7 @@ def test_writers_with_different_clock_files_share_lock_and_keep_monotonic_seq(ho
     def worker(writer, label):
         try:
             for i in range(15):
-                writer.append("resolve", f"dostal-{label}-{i}", "ok")
+                writer.append("resolve", f"demo-{label}-{i}", "ok")
         except Exception as exc:
             errors.append(exc)
 
@@ -266,7 +266,7 @@ def test_reseal_repairs_broken_non_monotonic_chain_and_archives_old_log(home, ca
     assert archive.name in entry["result"]
 
     # Subsequent appends chain cleanly onto the reseal entry
-    nxt = AuditChain().append("resolve", "dostal-after", "ok")
+    nxt = AuditChain().append("resolve", "demo-after", "ok")
     assert nxt["seq"] == 5
     assert nxt["prev"] == entry["h"]
     assert AuditChain().verify() is True

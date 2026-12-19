@@ -12,7 +12,7 @@ Sources (all keyless from Anthropic's side; none stores a long-lived secret):
 
 * ``gcloud`` -- ``gcloud auth print-identity-token --audiences=A --include-email
   --impersonate-service-account=SA [--account=X]``. The usual choice on a
-  non-GCP host (dragon): a gcloud login that holds
+  non-GCP host (example-host): a gcloud login that holds
   ``roles/iam.serviceAccountTokenCreator`` on SA. A plain user credential
   cannot mint a token for a custom audience, so impersonation is required.
 * ``metadata`` -- the GCE/Cloud Run/GKE metadata server, ``format=full`` so the

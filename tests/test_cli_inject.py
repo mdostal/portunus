@@ -16,13 +16,13 @@ SECRET = "s3kr3t-do-not-leak-0xCAFE"
 @pytest.fixture(autouse=True)
 def _mock_backend(monkeypatch):
     monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
-    monkeypatch.setenv("PORTUNUS_MOCK_SM_VERCEL_MDOSTAL", SECRET)
+    monkeypatch.setenv("PORTUNUS_MOCK_SM_VERCEL_EXAMPLE", SECRET)
 
 
 def _register(monkeypatch=None):
     from portunus import Registry
     reg = Registry()
-    reg.add("vercel-mdostal", "sm-vercel-mdostal", provider="vercel", project="mdostal.com", env="prod")
+    reg.add("vercel-example", "sm-vercel-example", provider="vercel", project="example.com", env="prod")
     return reg
 
 
@@ -30,7 +30,7 @@ def test_inject_env_target_sets_var_and_never_prints_value(home, capsys, monkeyp
     _register()
     monkeypatch.delenv("PORTUNUS_INJECT_TEST", raising=False)
 
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "env", "--var", "PORTUNUS_INJECT_TEST"])
     captured = capsys.readouterr()
 
@@ -44,7 +44,7 @@ def test_inject_file_target_env_format(home, capsys):
     _register()
     target = home / "out.env"
 
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "file", "--path", str(target), "--format", "env", "--key", "MY_SECRET"])
     captured = capsys.readouterr()
 
@@ -57,13 +57,13 @@ def test_inject_file_target_env_format(home, capsys):
 
 def test_inject_writes_adapter_resolution_audit_entry_never_the_value(home):
     _register()
-    main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    main(["inject", "--tags", "provider=vercel,project=example.com",
           "--target", "env", "--var", "PORTUNUS_INJECT_TEST2"])
 
     audit = AuditChain()
     entries = [e for e in audit.entries() if e["action"] == "adapter_resolution"]
     assert len(entries) == 1
-    assert entries[0]["secret"] == "sm-vercel-mdostal"
+    assert entries[0]["secret"] == "sm-vercel-example"
     assert SECRET not in json.dumps(entries[0])
     assert audit.verify() is True
 
@@ -71,10 +71,10 @@ def test_inject_writes_adapter_resolution_audit_entry_never_the_value(home):
 def test_inject_ambiguous_tags_fails_closed_and_audits_no_value(home, capsys):
     from portunus import Registry
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
 
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "env", "--var", "X"])
     err = capsys.readouterr().err
 
@@ -88,7 +88,7 @@ def test_inject_failure_path_never_leaks_value_on_bad_target(home, capsys):
     _register()
     # Empty --var is an adapter-level failure, not a resolution failure --
     # confirms the failure path (not just the happy path) never leaks.
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "env", "--var", ""])
     captured = capsys.readouterr()
 
@@ -108,7 +108,7 @@ def test_inject_file_target_mode_group_json(home, capsys):
     target = home / "out.env"
     gid = os.getgid()
 
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "file", "--path", str(target), "--format", "env", "--key", "K",
                "--mode", "0640", "--group", str(gid), "--json"])
     captured = capsys.readouterr()
@@ -130,7 +130,7 @@ def test_inject_refuses_an_existing_file_and_audits_the_error(home, capsys):
     target = home / "out.env"
     target.write_text("KEEP=me\n")
 
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "file", "--path", str(target), "--format", "env", "--key", "K"])
     captured = capsys.readouterr()
 
@@ -149,7 +149,7 @@ def test_inject_refuses_a_symlink_target(home, capsys):
     link = home / "out.env"
     link.symlink_to(victim)
 
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "file", "--path", str(link), "--format", "env", "--key", "K"])
 
     assert rc != 0
@@ -162,7 +162,7 @@ def test_inject_replace_flag_refreshes_an_existing_regular_file(home, capsys):
     target = home / "out.env"
     target.write_text("OLD=1\n")
 
-    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+    rc = main(["inject", "--tags", "provider=vercel,project=example.com",
                "--target", "file", "--path", str(target), "--format", "env", "--key", "K",
                "--replace"])
 

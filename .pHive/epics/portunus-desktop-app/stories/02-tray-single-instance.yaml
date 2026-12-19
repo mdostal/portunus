@@ -38,7 +38,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/src-tauri/src/main.rs
       purpose: Story 01's sidecar-spawn code -- this story adds the PID tracking needed to kill it explicitly on Quit

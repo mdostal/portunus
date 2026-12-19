@@ -49,7 +49,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/api/rotation-status/route.ts
       purpose: Existing GET-only handler -- this story adds POST, mirroring ui/app/api/bindings/route.ts's own GET-after-POST pattern

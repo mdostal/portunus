@@ -113,7 +113,7 @@ do nothing on n8n 1.0+.
 
 ### Event-source APIs used by `event-api` (Meetup, Eventbrite, Ticketmaster, SeatGeek)
 
-`event-api` stores these in GCP Secret Manager (`ffe-cicd`) as
+`event-api` stores these in GCP Secret Manager (`example-project`) as
 `event-api-{dev,prod}-<provider>-*`. None of the four providers has an API
 for issuing or rotating these credentials (research:
 [provider-rotation-matrix.md](provider-rotation-matrix.md)), so rotating
@@ -135,14 +135,14 @@ Shared re-issue procedure (provider-specific steps below):
 2. Write the new value to a file with mode 0600. Don't paste it into a shell
    argument or an agent chat.
 3. Add it as a new Secret Manager version (the old version stays as a rollback):
-   `gcloud secrets versions add <sm_name> --project=ffe-cicd --data-file=<file>`, then `shred -u <file>`.
+   `gcloud secrets versions add <sm_name> --project=example-project --data-file=<file>`, then `shred -u <file>`.
 4. `portunus liveness check <name>` where the credential kind has a probe
    (see [liveness.md](liveness.md#registered-providers)). It should read `live`.
 5. Redeploy or restart `event-api` so it reads the new version, and check it
    (event ingestion for that source succeeds). This repo doesn't document how
    `event-api` loads secrets; check its deploy config.
 6. Revoke the old credential in the provider's UI, then disable the previous
-   Secret Manager version: `gcloud secrets versions disable <old-version> --secret=<sm_name> --project=ffe-cicd`.
+   Secret Manager version: `gcloud secrets versions disable <old-version> --secret=<sm_name> --project=example-project`.
 7. Do `dev` before `prod`. Each env has its own references, and usually its own app registration.
 
 #### Meetup (OAuth client and retired API key)
@@ -151,7 +151,7 @@ Shared re-issue procedure (provider-specific steps below):
   so this value can't authenticate any Meetup endpoint. Don't re-issue it.
   Confirm `event-api` no longer reads it (grep its source and deploy config),
   then retire the reference (`portunus state <name> revoked`) and delete the
-  secret from `ffe-cicd`. If `event-api` still reads it, that Meetup
+  secret from `example-project`. If `event-api` still reads it, that Meetup
   integration is already broken and needs moving to OAuth.
 - **`event-api-*-meetup-client-{id,secret}`**: in Meetup's OAuth client
   settings (meetup.com/graphql/oauth/list; needs the Meetup Pro account that
@@ -405,10 +405,10 @@ Example for `flayr-resend-api-key`:
 ```sh
 # --tags REPLACES every tag, so repeat the ones already set (resend_api_key_id, resend_admin_ref, ...)
 portunus retag flayr-resend-api-key --tags \
-  'resend_api_key_id=<current id>,rotation_targets=convex:flayr-convex-prod-deploy-key:RESEND_API_KEY vercel:ffe-vercel-token:social-engine:RESEND_API_KEY gcp:ffe-cicd:social-engine-prod-resend-api-key,vercel_deploy_hook_ref=social-engine-deploy-hook'
+  'resend_api_key_id=<current id>,rotation_targets=convex:flayr-convex-prod-deploy-key:RESEND_API_KEY vercel:work-vercel-token:social-engine:RESEND_API_KEY gcp:example-project:social-engine-prod-resend-api-key,vercel_deploy_hook_ref=social-engine-deploy-hook'
 portunus rotation roll flayr-resend-api-key --dry-run      # prints the plan, touches nothing
 portunus rotation roll flayr-resend-api-key --yes
-portunus rotation roll flayr-resend-api-key --yes --skip-target gcp:ffe-cicd:social-engine-prod-resend-api-key
+portunus rotation roll flayr-resend-api-key --yes --skip-target gcp:example-project:social-engine-prod-resend-api-key
 ```
 
 `--skip-target` leaves a target out. Use it while a target's credential is unusable, for example
@@ -506,7 +506,7 @@ it by hand. Detecting dead tokens is liveness's job (`liveness.py`, GH #144). Se
 ## Neon Postgres connection strings
 
 `NeonRotationAdapter` (provider `neon`) rotates the password inside a stored Neon connection string
-(e.g. `shop-mdostal-database-url-dev`) via `portunus rotation run <ref-name> --retire-old`. API:
+(e.g. `shop-example-database-url-dev`) via `portunus rotation run <ref-name> --retire-old`. API:
 [reset role password](https://api-docs.neon.tech/reference/resetprojectbranchrolepassword) and
 [get operation](https://api-docs.neon.tech/reference/getprojectoperation). Each Neon branch has its
 own roles and passwords, so a dev and a prod branch are separate references with separate tags.
@@ -539,7 +539,7 @@ connections to the branch. If a step after the reset fails, the error says the n
 stored**: don't re-run blindly, check the branch in the Neon Console first. The reference must live
 in the local backend, which is checked before the reset.
 
-**Liveness.** A password Neon rotated server-side (the 2026-10-16 `shop-mdostal-database-url-dev`
+**Liveness.** A password Neon rotated server-side (the 2026-10-16 `shop-example-database-url-dev`
 incident) is caught by the `neon` liveness probe, not by this adapter: `portunus liveness check`
 connects with the stored string and runs `SELECT 1`. See [liveness.md](liveness.md).
 
@@ -680,7 +680,7 @@ The reference needs `provider=youtrack` and these tags:
 |---|---|
 | `hub_url` | Hub service URL, e.g. `https://yt.example.com/hub`. Optional if one of the next two is set. |
 | `youtrack_url` | YouTrack URL; Hub is taken as its built-in `/hub` (`…/youtrack` → `…/hub`). |
-| `youtrack_url_ref` | Name of a reference that stores the YouTrack URL (e.g. `ffe-orchestration-dev-youtrack-base-url`); resolved through the normal resolver. |
+| `youtrack_url_ref` | Name of a reference that stores the YouTrack URL (e.g. `work-orchestration-dev-youtrack-base-url`); resolved through the normal resolver. |
 | `hub_token_id` | Hub id of the token currently stored. Required for `--retire-old` and to copy its scope. List ids with `GET <hub>/api/rest/users/{userId}/permanenttokens?fields=id,name` (`{userId}` from `GET <hub>/api/rest/users/me?fields=id`). The adapter sets it to the new token's id after each rotation; without `--retire-old` the old id is listed under the `youtrack` binding's `superseded_key_ids`. |
 | `hub_scope` | Comma-separated Hub service ids, used only when `hub_token_id` is not set. |
 
@@ -690,7 +690,7 @@ The Hub URL is per install, so the adapter never assumes one.
 
 ## Multica personal access tokens
 
-`dostal-tech-multica-pat-token` is a Multica personal access token (PAT, `mul_…`). Hive's
+`demo-tech-multica-pat-token` is a Multica personal access token (PAT, `mul_…`). Hive's
 planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-1128):
 
 - **Liveness: built.** The `multica` probe (`GET /api/me`) reads `dead` on 401, and once the
@@ -719,8 +719,8 @@ planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-112
 create → verify (`GET /api/me`) → store → revoke shape as the Vercel adapter):
 
 ```bash
-portunus rotation run dostal-tech-multica-pat-token            # non-destructive default
-portunus rotation run dostal-tech-multica-pat-token --retire-old  # also DELETE the old PAT
+portunus rotation run demo-tech-multica-pat-token            # non-destructive default
+portunus rotation run demo-tech-multica-pat-token --retire-old  # also DELETE the old PAT
 ```
 
 - The stored token itself authenticates every call (a `mul_` PAT is a human actor), so no
@@ -748,8 +748,8 @@ authenticate the create call):**
    needs re-issuing more often, while "never" doesn't expire at all, so treat it like a password.
    The full token is shown once.
 3. Store it without echoing it: `portunus drop` (or the `portunus-prompt` flow so the value never
-   passes through an agent), replacing `dostal-tech-multica-pat-token`.
-4. Verify: `portunus liveness check dostal-tech-multica-pat-token` must read `live`.
+   passes through an agent), replacing `demo-tech-multica-pat-token`.
+4. Verify: `portunus liveness check demo-tech-multica-pat-token` must read `live`.
 5. Back in **Settings → API Token**, revoke the old token. The list shows each token's prefix
    and last-used time, so you can tell them apart. Revocation is immediate everywhere the old
    value was copied.

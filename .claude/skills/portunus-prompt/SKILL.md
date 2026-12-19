@@ -40,7 +40,7 @@ password should not be asked for it again.
 ```
 portunus_prompt(
     name="sudo-pw",                    # reference name
-    sm_name="dostal-sudo",             # vault key
+    sm_name="demo-sudo",             # vault key
     provider="linux",                  # optional metadata
     description="sudo on workstation", # shown to the human in the prompt
     enable=True,                       # optional: make it injectable right away
@@ -48,7 +48,7 @@ portunus_prompt(
 )
 ```
 
-CLI: `portunus prompt sudo-pw dostal-sudo --provider linux --description "sudo on workstation" --enable --gate`
+CLI: `portunus prompt sudo-pw demo-sudo --provider linux --description "sudo on workstation" --enable --gate`
 (prints one JSON object; exit 0 stored, 2 cancelled, 1 error).
 
 Outside T3 Code the call **blocks** until the human answers, cancels or the timeout
@@ -75,7 +75,7 @@ a T3 Code card itself, so you make three tool calls. The value never passes thro
 1. Call `portunus_prompt` as usual. Nothing is stored yet. It returns a handoff:
 
    ```
-   portunus_prompt(name="sudo-pw", sm_name="dostal-sudo",
+   portunus_prompt(name="sudo-pw", sm_name="demo-sudo",
                    description="sudo on workstation", enable=True, gate=True)
    -> {"stored": false, "pending": true, "surface": "t3", "name": "sudo-pw",
        "card": {"tool": "mcp__t3-code__request_secret",
@@ -83,7 +83,7 @@ a T3 Code card itself, so you make three tool calls. The value never passes thro
                               "reason": "The value is stored in your Portunus vault as 'sudo-pw' and the agent never sees it. Each use will need your approval.",
                               "delivery": "file"}},
        "then": {"tool": "portunus_prompt",
-                "arguments": {"name": "sudo-pw", "sm_name": "dostal-sudo",
+                "arguments": {"name": "sudo-pw", "sm_name": "demo-sudo",
                               "value_file": "<file path returned by the card>",
                               "description": "sudo on workstation",
                               "enable": true, "gate": true}}}
@@ -102,7 +102,7 @@ a T3 Code card itself, so you make three tool calls. The value never passes thro
    `value_file`:
 
    ```
-   portunus_prompt(name="sudo-pw", sm_name="dostal-sudo", value_file="/path/to/the/card/file",
+   portunus_prompt(name="sudo-pw", sm_name="demo-sudo", value_file="/path/to/the/card/file",
                    description="sudo on workstation", enable=True, gate=True)
    -> {"name": "sudo-pw", "state": "enabled", "stored": true, "gated": true,
        "surface": "t3", "file_removed": true}
@@ -113,9 +113,9 @@ a T3 Code card itself, so you make three tool calls. The value never passes thro
    If the result is an error, the file is left in place so the human does not have to
    retype: fix what the error names and repeat step 3, or delete the file.
 
-CLI form: `portunus prompt sudo-pw dostal-sudo --surface t3` prints the same handoff (plus
+CLI form: `portunus prompt sudo-pw demo-sudo --surface t3` prints the same handoff (plus
 the matching command line under `then.cli`), and
-`portunus prompt sudo-pw dostal-sudo --value-file /path/to/the/card/file` finishes it.
+`portunus prompt sudo-pw demo-sudo --value-file /path/to/the/card/file` finishes it.
 
 Rules inside T3 Code:
 

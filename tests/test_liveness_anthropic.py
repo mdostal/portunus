@@ -85,20 +85,20 @@ def test_oauth_by_name_never_resolves_the_value(stack):
 
 
 def test_oauth_name_variant_with_suffix(stack):
-    result, calls = _check(stack, "claude-code-oauth-ffevents-hive", OAUTH,
+    result, calls = _check(stack, "claude-code-oauth-demo-work", OAUTH,
                            tags={"expires_at": "2027-10-01"})
     assert calls == [] and result.status == LIVE
 
 
 def test_oauth_by_value_prefix_does_not_hit_api(stack):
     # Name says nothing; the sk-ant-oat prefix routes it to the expiry check.
-    result, calls = _check(stack, "hive-anthropic-token", OAUTH, tags={"expires_at": "2027-10-01"})
+    result, calls = _check(stack, "host-b-anthropic-token", OAUTH, tags={"expires_at": "2027-10-01"})
     assert calls == []
     assert result.status == LIVE and "oauth-setup-token" in result.detail
 
 
 def test_oauth_by_kind_tag(stack):
-    result, calls = _check(stack, "hive-anthropic", OAUTH,
+    result, calls = _check(stack, "host-b-anthropic", OAUTH,
                            tags={"liveness_kind": "oauth-setup-token", "expires_at": "2027-10-01"})
     assert calls == [] and result.status == LIVE
 

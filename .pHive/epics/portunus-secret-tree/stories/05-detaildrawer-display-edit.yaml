@@ -41,7 +41,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/DetailDrawer.tsx
       purpose: Metadata block + Move form this story extends a third time (provider/project/env, then description/purpose/injected_as, now group/related)

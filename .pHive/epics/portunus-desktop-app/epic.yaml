@@ -1,6 +1,6 @@
 name: portunus-desktop-app
 title: Tauri desktop app -- installable, menu-bar, self-updating (macOS arm64, v1)
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: classic
 version_bump: minor
 

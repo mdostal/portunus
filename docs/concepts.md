@@ -6,7 +6,7 @@ The domain vocabulary behind every Portunus command and component.
 
 ## Reference
 
-A **Reference** is a named credential slot — a metadata record that says "there is a secret called `my-anthropic`, it lives at `dostal-shared-anthropic` in the vault backend, it belongs to project `dostal-shared` with env `prod`." It is never the value itself. A Reference has a name, an SM name (the backend key), scope tags (`org`/`project`/`env`/`repo`), a lifecycle state, and optional descriptive metadata — but it has no `value` field at all, structurally. This is what makes it safe to list, copy, inspect, and hand to an agent: the registry can never leak what it doesn't store.
+A **Reference** is a named credential slot — a metadata record that says "there is a secret called `my-anthropic`, it lives at `demo-shared-anthropic` in the vault backend, it belongs to project `demo-shared` with env `prod`." It is never the value itself. A Reference has a name, an SM name (the backend key), scope tags (`org`/`project`/`env`/`repo`), a lifecycle state, and optional descriptive metadata — but it has no `value` field at all, structurally. This is what makes it safe to list, copy, inspect, and hand to an agent: the registry can never leak what it doesn't store.
 
 ---
 
