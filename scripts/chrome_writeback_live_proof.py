@@ -24,7 +24,9 @@ The temp profile is deleted afterwards. Usage::
 
 ``--mock-keychain`` (macOS) passes ``--use-mock-keychain`` to Chrome, for a
 session whose login Keychain is locked. ChromeBackend still asks the real
-Keychain, so its verify is expected to fail there; step 4 is the proof.
+Keychain, so its verify is expected to fail there. Step 3b is then the proof:
+the row is decrypted with the mock Keychain's public key for the row's own
+``v10``/``v11`` prefix and hashed; only the digest is kept (PANT-2975).
 """
 from __future__ import annotations
 
@@ -151,6 +153,18 @@ def _clear_own_stale_lock(chrome, udd: Path) -> bool:
     return True
 
 
+def _mock_keychain_digest(blob: bytes, new: str, old: str) -> dict:
+    """Decrypt a --use-mock-keychain row and keep only its SHA-256."""
+    from portunus import chrome_crypto
+
+    try:
+        digest = sha256_hex(chrome_crypto.decrypt_blob(chrome_crypto.macos_mock_keychain_key(blob[:3]), blob))
+    except chrome_crypto.ChromeCryptoError as exc:
+        return {"result": f"decrypt-failed: {exc}"}
+    return {"result": "ok", "stored_sha256": digest,
+            "equals_new": digest == sha256_hex(new), "equals_old": digest == sha256_hex(old)}
+
+
 def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
     from portunus import chrome_writeback, chrome_writeback_cdp as drv, chrome_writeback_update as upd
     from portunus.audit import AuditChain
@@ -223,6 +237,12 @@ def run(chrome_bin: str, extra: list, tmp: Path) -> tuple:
     blob_after = chrome_crypto.read_password_blob(login_data, ORIGIN, USERNAME) or b""
     artifact["digests"]["ciphertext_after_sha256"] = hashlib.sha256(blob_after).hexdigest()
     artifact["ciphertext_changed"] = blob_after != blob_before
+    artifact["blob_prefix"] = {"before": blob_before[:3].decode("ascii", "replace"),
+                               "after": blob_after[:3].decode("ascii", "replace")}
+
+    # 3b. --use-mock-keychain only: decrypt with the mock Keychain's public key.
+    if "--use-mock-keychain" in extra:
+        artifact["mock_keychain_readback"] = _mock_keychain_digest(blob_after, new, old)
     audit_text = audit_path.read_text(encoding="utf-8")
     artifact["audit"] = {
         "chrome_writeback_entries": audit_text.count(upd.AUDIT_ACTION),
