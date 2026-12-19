@@ -17,6 +17,7 @@ import SearchBar from "./components/SearchBar";
 import RequestsView from "./components/RequestsView";
 import InventoryPage from "./components/InventoryPage";
 import { fetchApprovals } from "./actions";
+import { themeWipe } from "./motion-kit";
 
 type Tab = "console" | "requests" | "map" | "project" | "inventory" | "settings" | "about" | "search";
 const TABS: Tab[] = ["console", "requests", "map", "project", "inventory", "settings", "about", "search"];
@@ -192,14 +193,20 @@ function HomeInner() {
     if (theme === "system") delete root.dataset.theme;
     else root.dataset.theme = theme;
   }, [theme]);
-  const cycleTheme = useCallback(() => {
-    setTheme((t) => {
-      const next: ThemePref = t === "system" ? "light" : t === "light" ? "dark" : "system";
-      if (next === "system") window.localStorage.removeItem("portunus-theme");
-      else window.localStorage.setItem("portunus-theme", next);
-      return next;
-    });
-  }, []);
+  const cycleTheme = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    const next: ThemePref = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
+    // The new theme spreads from the button (motion kit's themeWipe; the theme just changes where View
+    // Transitions are missing or motion is reduced). The wipe snapshots before and after `apply`, so the
+    // attribute changes right here; the effect above then sets the same value again.
+    themeWipe(() => {
+      const root = document.documentElement;
+      if (next === "system") delete root.dataset.theme;
+      else root.dataset.theme = next;
+    }, { from: event.nativeEvent });
+    if (next === "system") window.localStorage.removeItem("portunus-theme");
+    else window.localStorage.setItem("portunus-theme", next);
+    setTheme(next);
+  }, [theme]);
 
   // Phones: keep the active tab in view in the scrolling strip, and drop the
   // edge fade once the strip is scrolled to its end.
