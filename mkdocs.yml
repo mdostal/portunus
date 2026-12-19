@@ -10,9 +10,9 @@ theme:
   # palette); `custom` lets those CSS variables take effect.
   logo: assets/logo.png
   favicon: assets/favicon.png
-  font:
-    text: Inter
-    code: IBM Plex Mono
+  # false: no Google Fonts request. Inter, Cinzel and IBM Plex Mono are served from
+  # docs/assets/fonts and wired in docs/stylesheets/portunus.css.
+  font: false
   palette:
     - scheme: default
       primary: custom
@@ -35,6 +35,11 @@ theme:
     - toc.follow
 extra_css:
   - stylesheets/portunus.css
+  - stylesheets/motion-kit.css
+# The palette toggle's change runs inside the motion kit's themeWipe (docs/javascripts/theme-wipe.js).
+extra_javascript:
+  - path: javascripts/theme-wipe.js
+    type: module
 markdown_extensions:
   - admonition
   - attr_list

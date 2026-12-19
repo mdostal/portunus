@@ -1,10 +1,17 @@
-@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&display=swap");
+/* Self-hosted latin subsets (OFL; see ../assets/fonts/NOTICE.txt): the docs make no request to a font service. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("../assets/fonts/inter-var.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Cinzel"; font-style: normal; font-weight: 500 700; font-display: swap; src: url("../assets/fonts/cinzel-var.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("../assets/fonts/ibm-plex-mono-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("../assets/fonts/ibm-plex-mono-500.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* Portunus brand: the warm bronze-on-parchment / bronze-on-ink palette and
    type of the hand-built landing page (gh-pages index.html), so the docs read
    as the same site. Keep these values in sync with that page's :root vars. */
 :root {
   --portunus-display: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  /* theme.font is false in mkdocs.yml (no Google Fonts link); Material reads these two variables. */
+  --md-text-font: "Inter";
+  --md-code-font: "IBM Plex Mono";
 }
 
 [data-md-color-scheme="default"] {
@@ -19,6 +26,11 @@
   --md-default-fg-color--light: #6b6156;
   --md-code-bg-color: #ece3cf;
   --md-typeset-a-color: #7c5f22;
+}
+
+/* The repo-version line in the header sits on the bronze bar; Material fades it to 75%, which is 3.7:1. Full strength passes 4.5:1. */
+[data-md-color-scheme="default"] .md-source__fact {
+  opacity: 1;
 }
 
 [data-md-color-scheme="slate"] {
