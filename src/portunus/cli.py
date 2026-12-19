@@ -15,6 +15,7 @@ import argparse
 import getpass
 import json
 import os
+import shlex
 import shutil
 import socket
 import stat
@@ -966,16 +967,10 @@ def cmd_browser_update(args) -> int:
     Chrome's own password store, verifies it by SHA-256 read-back and appends
     exactly one chrome.writeback audit entry. Neither value is ever printed.
     """
-    registry = Registry()
-    target = args.target
-    if not target.startswith("chrome:"):
-        ref = registry.get(target)
-        if ref is None:
-            return _err(f"no such reference: {target!r} (pass a registered chrome reference "
-                        "or 'chrome:<profile>:<origin>:<username>')")
-        if ref.backend != "chrome" and not ref.sm_name.startswith("chrome:"):
-            return _err(f"{target!r} is not a chrome reference (backend {ref.backend or 'default'!r})")
-        target = ref.sm_name
+    try:
+        target = _chrome_target(Registry(), args.target)
+    except ValueError as exc:
+        return _err(str(exc))
 
     user_data_dir = Path(args.user_data_dir).expanduser() if args.user_data_dir else None
     try:
@@ -1043,6 +1038,92 @@ def _browser_update_deliver(args, write_plan, user_data_dir, describe) -> int:
     if result.result == chrome_writeback_update.RESULT_DISMISSED:
         return _err("browser update: cancelled, nothing was written")
     return _err(f"browser update: {result.audit_result.split(':from=')[0]}: {result.error}")
+
+
+def _chrome_target(registry, name: str) -> str:
+    """The `chrome:<profile>:<origin>:<username>` sm_name for `name`: a raw
+    chrome ref as-is, or a registered chrome reference's sm_name."""
+    if name.startswith("chrome:"):
+        return name
+    ref = registry.get(name)
+    if ref is None:
+        raise ValueError(f"no such reference: {name!r} (pass a registered chrome reference "
+                         "or 'chrome:<profile>:<origin>:<username>')")
+    if ref.backend != "chrome" and not ref.sm_name.startswith("chrome:"):
+        raise ValueError(f"{name!r} is not a chrome reference (backend {ref.backend or 'default'!r})")
+    return ref.sm_name
+
+
+def _add_chrome_sink_args(parser) -> None:
+    """`--also-update-chrome` on rotation runs (PANT-2973, deferred Q4)."""
+    parser.add_argument("--also-update-chrome", default="", metavar="CHROME_REF",
+                        help="after the rotation stores its new value, also set this Chrome saved login "
+                             "(registered chrome reference or chrome:<profile>:<origin>:<username>) to it, "
+                             "verified by digest; a Chrome failure never fails or undoes the rotation")
+    parser.add_argument("--user-data-dir", default="",
+                        help="with --also-update-chrome: the Portunus-owned Chrome test profile root (required)")
+    parser.add_argument("--chrome", default="",
+                        help="with --also-update-chrome: Chrome binary "
+                             "(default $PORTUNUS_CHROME_BINARY, else found on PATH)")
+
+
+def _chrome_sink_plan(args, registry, source_ref: str):
+    """Preflight `--also-update-chrome` BEFORE the rotation starts, so a typo
+    or a missing test profile stops the run while nothing has changed.
+    Returns (write_plan, user_data_dir), or (None, None) without the flag.
+    Raises ValueError. Metadata only: ``source_ref`` is not resolved. A dry
+    run writes nothing, so it needs no consent."""
+    if not getattr(args, "also_update_chrome", ""):
+        return None, None
+    if not args.user_data_dir:
+        raise ValueError("--also-update-chrome needs --user-data-dir <test-profile>: write-back only "
+                         "works on Portunus-owned Chrome test profiles")
+    if not getattr(args, "yes", False) and not getattr(args, "dry_run", False) and not sys.stdin.isatty():
+        raise ValueError("--also-update-chrome: Chrome applies an update without asking, so Portunus asks "
+                         "instead -- re-run in a terminal to confirm, or pass --yes. Nothing was changed.")
+    target = _chrome_target(registry, args.also_update_chrome)
+    user_data_dir = Path(args.user_data_dir).expanduser()
+    try:
+        write_plan = chrome_writeback.plan(target, source_ref, user_data_dir=user_data_dir)
+    except chrome_writeback.WritebackError as exc:
+        raise ValueError(f"--also-update-chrome: {exc}") from exc
+    if write_plan.driver != chrome_writeback.DRIVER_CDP_TEST_PROFILE:
+        raise ValueError(f"--also-update-chrome: no write-back driver for this profile: {write_plan.driver_note}")
+    return write_plan, user_data_dir
+
+
+def _chrome_sink_push(args, write_plan, user_data_dir, resolver, audit) -> bool:
+    """After a rotation stored its new value: push it into the Chrome test
+    profile through chrome_writeback_update.update() (consent, digest verify,
+    one chrome.writeback audit entry). Reports on stderr only and never
+    raises: the rotation already happened and stays as it is. True on a
+    verified update."""
+    def confirm(plan) -> bool:
+        print(f"also update Chrome saved login {plan.username} at {plan.origin} "
+              f"(profile {plan.profile}) to the new value of {plan.source_ref}?", file=sys.stderr)
+        return input("overwrite this saved password? [y/N] ").strip().lower() in ("y", "yes")
+
+    retry = shlex.join(["portunus", "browser", "update", args.also_update_chrome,
+                        "--from", write_plan.source_ref, "--user-data-dir", args.user_data_dir]
+                       + (["--chrome", args.chrome] if args.chrome else []))
+    try:
+        result = chrome_writeback_update.update(
+            resolver, write_plan, user_data_dir, audit,
+            yes=args.yes, confirm=confirm, target_name=args.also_update_chrome, binary=args.chrome,
+        )
+    except chrome_writeback.WritebackError as exc:
+        _err(f"rotation kept; Chrome not updated: {exc}. Retry: {retry}")
+        return False
+    except Exception as exc:  # noqa: BLE001 -- the rotation must survive any Chrome failure
+        _err(f"rotation kept; Chrome not updated: {type(exc).__name__}. Retry: {retry}")
+        return False
+    if result.ok:
+        print(f"also updated Chrome saved login {result.target}: verified "
+              f"(SHA-256 of Chrome's read-back matches; neither value printed)", file=sys.stderr)
+        return True
+    _err(f"rotation kept; Chrome not updated: {result.audit_result.split(':from=')[0]}: {result.error}. "
+         f"Retry: {retry}")
+    return False
 
 
 def _fill_specs(raw_name: str, raw_fields) -> tuple:
@@ -3223,6 +3304,10 @@ def cmd_rotation_run(args) -> int:
             "check `portunus rotation-bindings show`"
         )
         return 1
+    try:
+        chrome_plan, chrome_dir = _chrome_sink_plan(args, registry, ref.name)
+    except ValueError as exc:
+        return _err(str(exc))
 
     # Blast-radius preview BEFORE anything runs (PANT-1122), on stderr so
     # the "rotated ..." stdout line scripts parse stays unchanged. A real
@@ -3271,6 +3356,8 @@ def cmd_rotation_run(args) -> int:
         f"retired_old={result.retired_old}"
         + (f"  key_id={result.key_id}" if result.key_id else "")
     )
+    if chrome_plan is not None:
+        _chrome_sink_push(args, chrome_plan, chrome_dir, resolver, audit)
     return 0
 
 
@@ -3296,13 +3383,23 @@ def cmd_rotation_roll(args) -> int:
         plan = rollout.build_plan(ref, registry, resolver, skip=tuple(args.skip_target or ()))
     except RotationAdapterError as exc:
         return _err(str(exc))
+    try:
+        chrome_plan, chrome_dir = _chrome_sink_plan(args, registry, ref.name)
+    except ValueError as exc:
+        return _err(str(exc))
+    chrome_line = (f"  then Chrome   {chrome_plan.target_ref} in {chrome_dir} (verified by digest; "
+                   "a Chrome failure does not undo the roll)") if chrome_plan is not None else ""
     if args.dry_run:
         for line in rollout.describe_plan(ref, plan, args.keep_old):
             print(line)
+        if chrome_line:
+            print(chrome_line)
         return 0
     if not args.yes:
         for line in rollout.describe_plan(ref, plan, args.keep_old):
             print(line, file=sys.stderr)
+        if chrome_line:
+            print(chrome_line, file=sys.stderr)
         if not sys.stdin.isatty():
             return _err(f"rolling {ref.name!r} writes to every target above -- re-run with --yes")
         if input("continue? [y/N] ").strip().lower() not in ("y", "yes"):
@@ -3325,6 +3422,8 @@ def cmd_rotation_roll(args) -> int:
         print(f"  verified     {spec}")
     for spec in result.unverifiable:
         print(f"  not checked  {spec}  (write-only target)")
+    if chrome_plan is not None:
+        _chrome_sink_push(args, chrome_plan, chrome_dir, resolver, audit)
     if result.retire_error:
         _err(f"new key is live everywhere, but the old key was not deleted: {result.retire_error}")
         return 1
@@ -5905,6 +6004,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="skip the confirm prompt shown when the rotation touches other references "
              "(see `portunus impact`); required when stdin is not a terminal",
     )
+    _add_chrome_sink_args(rot_run_cmd)
     rot_run_cmd.set_defaults(func=cmd_rotation_run)
     rot_roll = rot_sub.add_parser(
         "roll",
@@ -5919,6 +6019,7 @@ def build_parser() -> argparse.ArgumentParser:
                           help="leave this rotation_targets entry out (repeatable)")
     rot_roll.add_argument("--yes", action="store_true",
                           help="skip the confirm prompt; required when stdin is not a terminal")
+    _add_chrome_sink_args(rot_roll)
     rot_roll.set_defaults(func=cmd_rotation_roll)
     rot_audit = rot_sub.add_parser(
         "audit",
