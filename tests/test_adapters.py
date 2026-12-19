@@ -240,9 +240,14 @@ def test_file_adapter_skips_chown_when_file_already_has_the_group(tmp_path, monk
     # can't chown to a group it isn't in, so the adapter mustn't try.
     def deny(*a, **k):
         raise PermissionError(1, "Operation not permitted")
+    # The group a new file here really gets: the process's on Linux, but the
+    # directory's on macOS (e.g. wheel under a /tmp TMPDIR).
+    probe = tmp_path / "probe"
+    probe.touch()
+    new_file_gid = os.stat(probe).st_gid
     monkeypatch.setattr(os, "fchown", deny)
     target = tmp_path / "out.env"
-    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode="0640", group=str(os.getgid()))
+    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode="0640", group=str(new_file_gid))
     assert stat.S_IMODE(os.stat(target).st_mode) == 0o640
 
 
