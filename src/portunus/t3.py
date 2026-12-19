@@ -391,10 +391,14 @@ def parent_allowed(exe_basename: str, argv: Sequence[str],
     return True, exe
 
 
+_PS = "/bin/ps"
+
+
 def inspect_parent(pid: Optional[int] = None) -> Tuple[str, List[str]]:
     """(executable basename, argv) of the parent process, or ("", []) when
     it cannot be read -- which the caller treats as a refusal. Linux reads
-    /proc; elsewhere (macOS) asks `ps`."""
+    /proc; elsewhere (macOS) asks /bin/ps by absolute path, so neither a
+    stripped PATH nor a `ps` planted on PATH decides the parent check."""
     pid = os.getppid() if pid is None else pid
     try:
         exe = os.readlink(f"/proc/{pid}/exe")
@@ -405,9 +409,9 @@ def inspect_parent(pid: Optional[int] = None) -> Tuple[str, List[str]]:
     except OSError:
         pass
     try:
-        comm = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)],
+        comm = subprocess.run([_PS, "-o", "comm=", "-p", str(pid)],
                               capture_output=True, text=True, timeout=5)
-        args = subprocess.run(["ps", "-o", "args=", "-p", str(pid)],
+        args = subprocess.run([_PS, "-o", "args=", "-p", str(pid)],
                               capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return "", []
