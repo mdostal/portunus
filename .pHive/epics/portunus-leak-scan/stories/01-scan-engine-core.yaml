@@ -45,7 +45,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: Backend.access(sm_name, project) -- the existing decrypted-value fetch this story reuses, never reimplements

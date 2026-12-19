@@ -23,28 +23,28 @@ def test_consumer_queries_and_host_specific_removal(home, capsys):
     registry.add("claude-code-oauth", "claude-code-oauth", related=["another"])
     registry.add("another", "another")
     assert main(["consumers", "add", "claude-code-oauth", "multica-daemon", "--kind", "daemon"]) == 0
-    assert main(["consumers", "add", "claude-code-oauth", "heimdall-probe", "--host", "hive"]) == 0
+    assert main(["consumers", "add", "claude-code-oauth", "heimdall-probe", "--host", "host-b"]) == 0
     assert "heimdall-probe" in capsys.readouterr().out
     assert main(["consumers", "claude-code-oauth", "--json"]) == 0
     assert {c["name"] for c in json.loads(capsys.readouterr().out)} == {
         "multica-daemon", "heimdall-probe",
     }
 
-    assert mcp_server.portunus_consumers_add("another", "heimdall", host="dragon")["consumers"]
+    assert mcp_server.portunus_consumers_add("another", "heimdall", host="example-host")["consumers"]
     assert main(["uses", "heimdall", "--json"]) == 0
     assert [r["name"] for r in json.loads(capsys.readouterr().out)] == [
         "another", "claude-code-oauth",
     ]
-    assert [r["name"] for r in mcp_server.portunus_uses("heimdall", host="hive")] == [
+    assert [r["name"] for r in mcp_server.portunus_uses("heimdall", host="host-b")] == [
         "claude-code-oauth",
     ]
     assert main(["impact", "claude-code-oauth", "--json"]) == 0
     nodes = json.loads(capsys.readouterr().out)["nodes"]
     assert nodes[0]["consumers"][0]["name"] == "multica-daemon"
     assert nodes[1]["consumers"][0]["name"] == "heimdall"
-    assert main(["consumers", "rm", "claude-code-oauth", "heimdall-probe", "--host", "dragon"]) == 0
+    assert main(["consumers", "rm", "claude-code-oauth", "heimdall-probe", "--host", "example-host"]) == 0
     assert len(mcp_server.portunus_consumers("claude-code-oauth")["consumers"]) == 2
-    assert main(["consumers", "rm", "claude-code-oauth", "heimdall-probe", "--host", "hive"]) == 0
+    assert main(["consumers", "rm", "claude-code-oauth", "heimdall-probe", "--host", "host-b"]) == 0
     assert mcp_server.portunus_consumers_rm("claude-code-oauth", "multica-daemon")["consumers"] == []
 
 

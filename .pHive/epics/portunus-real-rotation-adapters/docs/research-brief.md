@@ -50,7 +50,7 @@ Known starting points, all to be confirmed rather than trusted:
   GCP-backed project Portunus manages. `GcloudBackend` (`backend.py:205`) already shells
   `gcloud` with per-binding WIF/impersonation, so an adapter has an established auth path
   and does not need a new credential mechanism.
-- **Linear API keys.** Several are stored in ffe-cicd (`event-api-dev-linear-api-key`,
+- **Linear API keys.** Several are stored in example-project (`event-api-dev-linear-api-key`,
   `event-api-prod-linear-api-key`, `orchestration-dev-linear-api-key`). Suspected `manual`
   for *personal* API keys. Do not generalize from any Linear docs page describing OAuth
   application credentials -- that is a different credential type from what is in the vault.

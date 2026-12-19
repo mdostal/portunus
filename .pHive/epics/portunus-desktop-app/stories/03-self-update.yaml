@@ -46,7 +46,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: .pHive/epics/portunus-desktop-app/docs/design-discussion.md
       purpose: "§4 -- the full update-flow design this story implements verbatim"

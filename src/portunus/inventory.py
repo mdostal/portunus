@@ -2,7 +2,7 @@
 
 Answers "which of my Portunus instances holds which credential, and what
 uses it?" across several same-host Portunus instances (the operator's Mac,
-hive's pantheon vault, hive@hive/FFE, ...), without a network broker
+the pantheon vault on host-b, user@host-b/work, ...), without a network broker
 (architecture §12) and without moving a value.
 
 - `export` writes one instance's manifest. It is the existing

@@ -29,8 +29,8 @@ def test_policy_record_principal_defaults_to_empty_string():
 
 
 def test_policy_key_includes_principal():
-    record = PolicyRecord(scope_type="org", scope_value="x", role="dev", principal="claude-ffe")
-    assert record.key == "org:x:dev:claude-ffe"
+    record = PolicyRecord(scope_type="org", scope_value="x", role="dev", principal="claude-work")
+    assert record.key == "org:x:dev:claude-work"
 
 
 def test_policy_key_wildcard_principal_uses_star():
@@ -42,11 +42,11 @@ def test_set_policy_two_different_principals_same_scope_and_role_both_persist(ho
     """The key-collision fix this story exists to make: without it, setting
     a policy for one principal would silently overwrite a different
     principal's policy under the same scope+role."""
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
-    set_policy("org", "firefly-events", "dev", ["read"], principal="codex-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="codex-work")
     policies = load_policies()
     principals = {p.principal for p in policies.values() if p.scope_value == "firefly-events"}
-    assert principals == {"claude-ffe", "codex-ffe"}
+    assert principals == {"claude-work", "codex-work"}
     assert len(policies) == 2
 
 
@@ -88,12 +88,12 @@ def test_set_policy_accepts_repo_scope_type(home):
 
 
 def test_delete_policy_respects_principal(home):
-    set_policy("org", "x", "dev", ["read"], principal="claude-ffe")
-    set_policy("org", "x", "dev", ["read"], principal="codex-ffe")
-    assert delete_policy("org", "x", "dev", principal="claude-ffe") is True
+    set_policy("org", "x", "dev", ["read"], principal="claude-work")
+    set_policy("org", "x", "dev", ["read"], principal="codex-work")
+    assert delete_policy("org", "x", "dev", principal="claude-work") is True
     remaining = load_policies()
     assert len(remaining) == 1
-    assert list(remaining.values())[0].principal == "codex-ffe"
+    assert list(remaining.values())[0].principal == "codex-work"
 
 
 # --- roles.evaluate() --------------------------------------------------------
@@ -106,24 +106,24 @@ def _ref(**kwargs):
 
 
 def test_evaluate_no_matching_policy_allows_with_reason():
-    decision = evaluate({}, Identity(name="claude-ffe", kind="agent"), _ref(org="firefly-events"))
+    decision = evaluate({}, Identity(name="claude-work", kind="agent"), _ref(org="firefly-events"))
     assert decision == Decision(allow=True, reason="no-policy-configured")
 
 
 def test_evaluate_requester_none_allows_identically_to_no_policy():
-    policies = {"k": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-ffe")}
+    policies = {"k": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-work")}
     decision = evaluate(policies, None, _ref(org="firefly-events"))
     assert decision == Decision(allow=True, reason="no-policy-configured")
 
 
 def test_evaluate_matching_principal_allows():
-    policies = {"k": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-ffe")}
-    decision = evaluate(policies, Identity(name="claude-ffe", kind="agent"), _ref(org="firefly-events"))
+    policies = {"k": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-work")}
+    decision = evaluate(policies, Identity(name="claude-work", kind="agent"), _ref(org="firefly-events"))
     assert decision == Decision(allow=True, reason="explicit-allow")
 
 
 def test_evaluate_non_matching_principal_denies():
-    policies = {"k": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-ffe")}
+    policies = {"k": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-work")}
     decision = evaluate(policies, Identity(name="codex-other", kind="agent"), _ref(org="firefly-events"))
     assert decision == Decision(allow=False, reason="not-in-scope")
 
@@ -135,14 +135,14 @@ def test_evaluate_wildcard_principal_allows_anyone():
 
 
 def test_evaluate_matches_on_repo_scope():
-    policies = {"k": PolicyRecord(scope_type="repo", scope_value="event-api", role="dev", principal="claude-ffe")}
-    decision = evaluate(policies, Identity(name="claude-ffe", kind="agent"), _ref(repo="event-api"))
+    policies = {"k": PolicyRecord(scope_type="repo", scope_value="event-api", role="dev", principal="claude-work")}
+    decision = evaluate(policies, Identity(name="claude-work", kind="agent"), _ref(repo="event-api"))
     assert decision == Decision(allow=True, reason="explicit-allow")
 
 
 def test_evaluate_repo_scope_does_not_match_a_different_repo():
-    policies = {"k": PolicyRecord(scope_type="repo", scope_value="event-api", role="dev", principal="claude-ffe")}
-    decision = evaluate(policies, Identity(name="claude-ffe", kind="agent"), _ref(repo="other-repo"))
+    policies = {"k": PolicyRecord(scope_type="repo", scope_value="event-api", role="dev", principal="claude-work")}
+    decision = evaluate(policies, Identity(name="claude-work", kind="agent"), _ref(repo="other-repo"))
     assert decision == Decision(allow=True, reason="no-policy-configured")
 
 
@@ -150,11 +150,11 @@ def test_evaluate_flat_or_org_level_allow_wins_over_repo_level_silence():
     """Deliberate v1 design (design-discussion.md §3): a matching allow at
     ANY scope is sufficient -- no most-specific-wins narrowing yet."""
     policies = {
-        "a": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-ffe"),
+        "a": PolicyRecord(scope_type="org", scope_value="firefly-events", role="dev", principal="claude-work"),
         "b": PolicyRecord(scope_type="repo", scope_value="event-api", role="dev", principal="someone-else"),
     }
     decision = evaluate(
-        policies, Identity(name="claude-ffe", kind="agent"),
+        policies, Identity(name="claude-work", kind="agent"),
         _ref(org="firefly-events", repo="event-api"),
     )
     assert decision == Decision(allow=True, reason="explicit-allow")
@@ -175,7 +175,7 @@ def test_check_injectable_never_raises_from_policy_evaluation(home):
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     broker = Broker(reg, AuditChain())
     set_policy("org", "firefly-events", "dev", ["read"], principal="someone-else")
-    ref = broker.check_injectable("x", requester=Identity(name="claude-ffe", kind="agent"))
+    ref = broker.check_injectable("x", requester=Identity(name="claude-work", kind="agent"))
     assert ref.name == "x"  # succeeded despite a would-deny decision
 
 
@@ -184,7 +184,7 @@ def test_check_injectable_audit_line_no_policy_configured(home):
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     audit = AuditChain()
     broker = Broker(reg, audit)
-    broker.check_injectable("x", requester=Identity(name="claude-ffe", kind="agent"))
+    broker.check_injectable("x", requester=Identity(name="claude-work", kind="agent"))
     last = audit.entries()[-1]
     assert last["result"] == "would-allow:no-policy-configured"
 
@@ -194,8 +194,8 @@ def test_check_injectable_audit_line_explicit_allow(home):
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     audit = AuditChain()
     broker = Broker(reg, audit)
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
-    broker.check_injectable("x", requester=Identity(name="claude-ffe", kind="agent"))
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
+    broker.check_injectable("x", requester=Identity(name="claude-work", kind="agent"))
     last = audit.entries()[-1]
     assert last["result"] == "would-allow:explicit-allow"
 
@@ -205,7 +205,7 @@ def test_check_injectable_audit_line_would_deny_not_in_scope(home):
     reg.add("x", "sm-x", org="firefly-events", state="enabled")
     audit = AuditChain()
     broker = Broker(reg, audit)
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     broker.check_injectable("x", requester=Identity(name="codex-other", kind="agent"))
     last = audit.entries()[-1]
     assert last["result"] == "would-deny:not-in-scope"

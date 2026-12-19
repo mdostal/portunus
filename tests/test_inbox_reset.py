@@ -26,8 +26,8 @@ INBOX_KEY = "am_FAKE_INBOX_KEY_aaaaaaaaaaaaaaaaaaaa"
 OLD_PW = "FAKE_TEMP_PASSWORD_bbbbbbbb"
 TOKEN = "FAKEresetTOKENcccccccccccccc"
 LINK = f"https://github.com/password_reset/{TOKEN}"
-EMAIL = "skewbald@agentmail.to"
-REF = "skewbald-io-github-password"
+EMAIL = "inbox@example.com"
+REF = "inbox-io-github-password"
 
 REQUEST_PAGE = """<html><body>
 <form action="/search" method="get"><input name="q"></form>
@@ -159,7 +159,7 @@ class _AgentMail:
 
     def __call__(self, method, url, headers, body, timeout):
         self.keys.append(headers["Authorization"])
-        prefix = f"{AgentMailInbox.API}/inboxes/skewbald%40agentmail.to/messages"
+        prefix = f"{AgentMailInbox.API}/inboxes/inbox%40example.com/messages"
         assert url.startswith(prefix), url
         rest = url[len(prefix):]
         if rest.startswith("?") or rest == "":
@@ -188,7 +188,7 @@ class _Ref:
         self.sm_name = REF
         self.provider = provider
         self.backend = backend
-        self.tags = {"reset_email": EMAIL, "reset_inbox_ref": "skewbald-agentmail-key"} \
+        self.tags = {"reset_email": EMAIL, "reset_inbox_ref": "inbox-agentmail-key"} \
             if tags is None else tags
 
 
@@ -213,10 +213,10 @@ def world(tmp_path):
     def build(gh=None, **kw):
         gh = gh or _GitHub(clock, timeline, mail)
         flow = InboxPasswordReset(
-            _Resolver({"skewbald-agentmail-key": INBOX_KEY}), registry=registry, local_backend=local,
+            _Resolver({"inbox-agentmail-key": INBOX_KEY}), registry=registry, local_backend=local,
             audit=audit, session_factory=gh.session,
             inbox_factory=lambda kind, r, key_ref, email: AgentMailInbox(r, key_ref, email, transport=mail),
-            clock=clock, sleep=clock.sleep, actor="skewbald", bindings_path=tmp_path / "rb.json", **kw)
+            clock=clock, sleep=clock.sleep, actor="inbox", bindings_path=tmp_path / "rb.json", **kw)
         return flow, gh
 
     class W:
@@ -248,11 +248,11 @@ def test_reset_records_audit_binding_and_tags(world):
     flow.reset(_Ref())
     entries = world.audit.entries()
     assert [e["result"] for e in entries] == ["ok:requested:github", "ok:reset:github"]
-    assert all(e["action"] == "reset" and e["actor"] == "skewbald" and e["ts"] for e in entries)
+    assert all(e["action"] == "reset" and e["actor"] == "inbox" and e["ts"] for e in entries)
     b = load_rotation_bindings(world.tmp / "rb.json")["github-password"]
     assert b.status == "real" and b.account == EMAIL
     name, tags = world.registry.retags[-1]
-    assert name == REF and tags["password_reset_by"] == "skewbald"
+    assert name == REF and tags["password_reset_by"] == "inbox"
     assert tags["password_reset_at"].startswith("2027-")
     assert world.registry.backend == "local"   # pinned to where the value was written
 

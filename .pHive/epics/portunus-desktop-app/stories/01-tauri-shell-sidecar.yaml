@@ -44,7 +44,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/next.config.mjs
       purpose: Already builds output=standalone specifically for this "an external process supervises the UI" scenario -- zero UI-side changes needed

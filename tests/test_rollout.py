@@ -28,7 +28,7 @@ HOOK_URL = "https://api.vercel.com/v1/integrations/deploy/prj_FAKE/hook123"
 CONVEX = "https://pleasant-finch-44.convex.cloud"
 
 AUTH = {"flayr-resend-admin": ADMIN, "flayr-convex-prod-deploy-key": DEPLOY_KEY,
-        "ffe-vercel-token": VERCEL_TOKEN, "social-engine-deploy-hook": HOOK_URL}
+        "work-vercel-token": VERCEL_TOKEN, "social-engine-deploy-hook": HOOK_URL}
 
 
 class FakeResolver:
@@ -118,8 +118,8 @@ class FakeGcp:
 
 
 TARGETS = ("convex:flayr-convex-prod-deploy-key:RESEND_API_KEY "
-           "vercel:ffe-vercel-token:social-engine:RESEND_API_KEY "
-           "gcp:ffe-cicd:social-engine-prod-resend-api-key")
+           "vercel:work-vercel-token:social-engine:RESEND_API_KEY "
+           "gcp:example-project:social-engine-prod-resend-api-key")
 
 
 @pytest.fixture
@@ -166,14 +166,14 @@ def test_plan_reads_targets_hook_and_checks(env):
 
 
 def test_plan_skip_target(env):
-    p = env["plan"](skip=("gcp:ffe-cicd:social-engine-prod-resend-api-key",))
+    p = env["plan"](skip=("gcp:example-project:social-engine-prod-resend-api-key",))
     assert len(p.targets) == 2
 
 
 @pytest.mark.parametrize("spec, msg", [
     ("nope:x", "unknown target kind"),
     ("convex:missing-key:VAR", "no deploy-key reference"),
-    ("vercel:ffe-vercel-token", "expected vercel:"),
+    ("vercel:work-vercel-token", "expected vercel:"),
     ("gcp:", "expected gcp:"),
 ])
 def test_plan_rejects_bad_specs(env, spec, msg):
@@ -197,14 +197,14 @@ def test_roll_pushes_everywhere_verifies_and_deletes_old(env):
     assert env["local"].access(REF) == NEW
     assert w.convex_env["RESEND_API_KEY"] == NEW
     assert w.vercel_env["RESEND_API_KEY"] == NEW
-    assert gcp.versions[("ffe-cicd", "social-engine-prod-resend-api-key")] == [NEW]
+    assert gcp.versions[("example-project", "social-engine-prod-resend-api-key")] == [NEW]
     assert w.resend_keys == {NEW_ID}  # old deleted only after verify
     assert result.key_id == NEW_ID and result.retired_old
     assert result.written == TARGETS.split()
-    assert "vercel:ffe-vercel-token:social-engine:RESEND_API_KEY" in result.unverifiable
+    assert "vercel:work-vercel-token:social-engine:RESEND_API_KEY" in result.unverifiable
     assert set(result.verified) == {
         "convex:flayr-convex-prod-deploy-key:RESEND_API_KEY",
-        "gcp:ffe-cicd:social-engine-prod-resend-api-key",
+        "gcp:example-project:social-engine-prod-resend-api-key",
         "convex-fn:flayr-convex-prod-deploy-key:emailSend:verifyResendKey"}
     assert env["registry"].get(REF).tags["resend_api_key_id"] == NEW_ID
     assert OLD_ID not in load_rotation_bindings()["resend"].superseded_key_ids
@@ -284,7 +284,7 @@ def test_failure_rolls_everything_back(env, fail):
     if fail == "function":
         # every target got the new value, then the old one back
         assert w.vercel_env["RESEND_API_KEY"] == OLD
-        assert gcp.versions[("ffe-cicd", "social-engine-prod-resend-api-key")] == [NEW, OLD]
+        assert gcp.versions[("example-project", "social-engine-prod-resend-api-key")] == [NEW, OLD]
         assert [u for _, u, _, _ in w.calls].count(HOOK_URL) == 2
     assert "INCOMPLETE" not in str(exc.value)
     last = env["audit"].entries()[-1]
@@ -311,7 +311,7 @@ def test_gcp_failure_rolls_back_and_skip_target_avoids_it(env):
         env["roll"]()
     _assert_rolled_back(env)
     env["gcp"].fail = False
-    p = env["plan"](skip=("gcp:ffe-cicd:social-engine-prod-resend-api-key",))
+    p = env["plan"](skip=("gcp:example-project:social-engine-prod-resend-api-key",))
     assert env["roll"](plan=p).retired_old
 
 
@@ -332,7 +332,7 @@ def test_incomplete_rollback_is_named(env):
 
     p = build_plan(env["registry"].get(REF), env["registry"], env["resolver"], transport=transport,
                    gcp_backend_for=lambda project: env["gcp"])
-    with pytest.raises(RolloutError, match="ROLLBACK INCOMPLETE.*vercel:ffe-vercel-token") as exc:
+    with pytest.raises(RolloutError, match="ROLLBACK INCOMPLETE.*vercel:work-vercel-token") as exc:
         env["roll"](plan=p)
     assert OLD not in str(exc.value) and NEW not in str(exc.value)
 

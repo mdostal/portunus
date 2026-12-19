@@ -45,7 +45,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: GcpProjectBinding, load_gcp_bindings(), save_gcp_bindings() this story extends

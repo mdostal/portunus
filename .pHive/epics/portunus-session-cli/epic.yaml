@@ -5,7 +5,7 @@ description: >
   inspect_session/list_sessions/remove_session, v0.4.0) into the CLI as `portunus session
   store|load|inspect|list|remove`, following the exact boundary discipline already
   established for secrets (drop's stdin-only-in, resolve's tempfile-only-out).
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

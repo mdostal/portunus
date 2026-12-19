@@ -87,7 +87,7 @@ VERIFICATION:
 
 NEW SUBCOMMANDS:
   - portunus ask "<natural language request>" — Slice 3 semantic front door
-  - portunus inject --tags provider=vercel,project=mdostal.com --target env — adapter dispatch
+  - portunus inject --tags provider=vercel,project=example.com --target env — adapter dispatch
 
 ---
 

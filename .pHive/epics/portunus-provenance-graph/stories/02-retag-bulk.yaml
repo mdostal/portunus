@@ -40,7 +40,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: cmd_drop_bulk's per-entry try/except-continue pattern is the direct precedent to mirror; cmd_retag is the single-reference operation this bulk-wraps

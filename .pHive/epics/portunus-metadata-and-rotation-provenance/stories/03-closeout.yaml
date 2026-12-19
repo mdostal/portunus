@@ -39,7 +39,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: docs/architecture.md
       purpose: This story's doc target -- add rotation provenance alongside the existing 4 diagrams

@@ -1,6 +1,6 @@
 ---
 name: portunus-ask
-description: Fetch and inject a secret by describing it in plain language (e.g. "the vercel secret for mdostal.com") instead of an exact reference name. Use whenever a task needs a credential injected into an env var or a file, and you don't know (or don't want to guess) its exact Portunus reference name.
+description: Fetch and inject a secret by describing it in plain language (e.g. "the vercel secret for example.com") instead of an exact reference name. Use whenever a task needs a credential injected into an env var or a file, and you don't know (or don't want to guess) its exact Portunus reference name.
 ---
 
 # Portunus Ask
@@ -21,7 +21,7 @@ around a failed resolve. If a resolve fails, report the remediation Portunus ret
 
 ## When to use
 
-- You need a credential for a task ("deploy to vercel for mdostal.com") and don't know its
+- You need a credential for a task ("deploy to vercel for example.com") and don't know its
   exact Portunus reference name.
 - You'd otherwise have to ask the user for the secret's name, or worse, its value.
 
@@ -51,7 +51,7 @@ portunus ask "add a new secret" --name gh-ci-token --tags provider=github,projec
 
 # Ask for an existing secret to be rotated -- this only flags it (metadata only,
 # never touches the current value):
-portunus ask "rotate the vercel secret for mdostal.com in prod"
+portunus ask "rotate the vercel secret for example.com in prod"
 ```
 
 Both are requests, not actions you complete. An "add" request creates a `state=requested`

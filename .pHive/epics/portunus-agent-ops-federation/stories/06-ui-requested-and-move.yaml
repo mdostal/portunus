@@ -47,7 +47,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/StatePill.tsx
       purpose: state-to-color mapping this story extends with "requested"

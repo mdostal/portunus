@@ -147,15 +147,15 @@ def test_oauth_and_session_namespaces_do_not_collide(home):
     """oauth: and session: are distinct key prefixes -- storing an oauth
     credential and a session under the SAME provider/account-shaped
     namespace must not shadow or overwrite each other."""
-    _store(home, provider="example.test", account="dostal@example.test")
+    _store(home, provider="example.test", account="user@example.test")
     backend = LocalEncryptedBackend()
     backend.store_session(
-        "example.test", "dostal@example.test", {"cookies": []}, ttl_seconds=3600,
+        "example.test", "user@example.test", {"cookies": []}, ttl_seconds=3600,
     )
     # Both readable independently -- neither one clobbered the other.
-    oauth_record = backend.load_oauth_credential("example.test", "dostal@example.test")
+    oauth_record = backend.load_oauth_credential("example.test", "user@example.test")
     assert oauth_record["credential"]["client_secret"] == CLIENT_SECRET
-    session_record = backend.load_session("example.test", "dostal@example.test")
+    session_record = backend.load_session("example.test", "user@example.test")
     assert session_record["session"] == {"cookies": []}
 
 

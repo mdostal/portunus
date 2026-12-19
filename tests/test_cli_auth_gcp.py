@@ -7,7 +7,7 @@ def _mock_mint(monkeypatch, access_token="GCP.SECRET.TOKEN"):
         from portunus.auth import GCPAccessToken
         return GCPAccessToken(
             access_token=access_token, expires_at=1234567890,
-            identity="agent:dostal-dev", scope=self.scope,
+            identity="agent:demo-dev", scope=self.scope,
         )
     monkeypatch.setattr("portunus.cli.GCPWorkloadIdentityAuth.mint", fake_mint)
 
@@ -19,7 +19,7 @@ def test_auth_gcp_prints_identity_never_the_token(home, monkeypatch, capsys):
     rc = main(["auth", "gcp", "--project", "demo-project-483920", "--audience", "aud"])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "identity=agent:dostal-dev" in out
+    assert "identity=agent:demo-dev" in out
     assert "expires_at=1234567890" in out
     assert "GCP.SECRET.TOKEN" not in out
 
@@ -50,9 +50,9 @@ def test_auth_gcp_fails_closed_with_no_token(home, capsys):
 
 def test_auth_gcp_uses_binding_service_account_and_reports_it(home, monkeypatch, capsys):
     from portunus.backend import VaultBinding, save_vault_bindings
-    save_vault_bindings({"ffe-cicd": VaultBinding(
-        "ffe-cicd", wif_audience="aud",
-        impersonate_service_account="portunus@ffe-cicd.iam.gserviceaccount.com",
+    save_vault_bindings({"example-project": VaultBinding(
+        "example-project", wif_audience="aud",
+        impersonate_service_account="portunus@example-project.iam.gserviceaccount.com",
     )})
     monkeypatch.setenv("PORTUNUS_OIDC_TOKEN", "OIDC.JWT.TEST")
 
@@ -64,18 +64,18 @@ def test_auth_gcp_uses_binding_service_account_and_reports_it(home, monkeypatch,
         )
     monkeypatch.setattr("portunus.cli.GCPWorkloadIdentityAuth.mint", fake_mint)
 
-    rc = main(["auth", "gcp", "--project", "ffe-cicd"])
+    rc = main(["auth", "gcp", "--project", "example-project"])
     captured = capsys.readouterr()
     assert rc == 0
-    assert "service_account=portunus@ffe-cicd.iam.gserviceaccount.com" in captured.out
+    assert "service_account=portunus@example-project.iam.gserviceaccount.com" in captured.out
     assert "SA.SECRET.TOKEN" not in captured.out + captured.err
     assert "OIDC.JWT.TEST" not in captured.out + captured.err
 
 
 def test_auth_gcp_service_account_flag_overrides_binding(home, monkeypatch, capsys):
     from portunus.backend import VaultBinding, save_vault_bindings
-    save_vault_bindings({"ffe-cicd": VaultBinding(
-        "ffe-cicd", wif_audience="aud", impersonate_service_account="old@p.iam.gserviceaccount.com",
+    save_vault_bindings({"example-project": VaultBinding(
+        "example-project", wif_audience="aud", impersonate_service_account="old@p.iam.gserviceaccount.com",
     )})
     monkeypatch.setenv("PORTUNUS_OIDC_TOKEN", "OIDC.JWT.TEST")
     seen = {}
@@ -86,6 +86,6 @@ def test_auth_gcp_service_account_flag_overrides_binding(home, monkeypatch, caps
         return GCPAccessToken(access_token="X", expires_at=1, identity="i", scope=self.scope)
     monkeypatch.setattr("portunus.cli.GCPWorkloadIdentityAuth.mint", fake_mint)
 
-    assert main(["auth", "gcp", "--project", "ffe-cicd",
+    assert main(["auth", "gcp", "--project", "example-project",
                  "--service-account", "new@p.iam.gserviceaccount.com"]) == 0
     assert seen["sa"] == "new@p.iam.gserviceaccount.com"

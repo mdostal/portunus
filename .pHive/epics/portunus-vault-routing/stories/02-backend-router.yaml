@@ -55,7 +55,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/resolver.py
       purpose: Resolver.__init__/_fetch() -- the exact method gaining the optional backend_for parameter

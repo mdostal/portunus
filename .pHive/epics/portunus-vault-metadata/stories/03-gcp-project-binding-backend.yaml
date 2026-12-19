@@ -52,7 +52,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: GcloudBackend this story extends with credential_provider

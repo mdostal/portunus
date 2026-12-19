@@ -37,7 +37,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: Dockerfile
       purpose: the image this compose file and docs reference, built in story 01

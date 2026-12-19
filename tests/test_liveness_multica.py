@@ -8,7 +8,7 @@ from portunus import liveness
 from portunus.liveness import DEAD, LIVE, UNKNOWN, MulticaLivenessAdapter, check_reference
 
 SECRET = "mul_multica-do-not-leak-0xC0FFEE"
-NAME = "dostal-tech-multica-pat-token"
+NAME = "demo-tech-multica-pat-token"
 
 
 class FakeTransport:

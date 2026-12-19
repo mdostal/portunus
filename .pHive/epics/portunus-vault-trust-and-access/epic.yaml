@@ -1,6 +1,6 @@
 name: portunus-vault-trust-and-access
 title: metadata quality + org hierarchy + stubbed RBAC + onboarding
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

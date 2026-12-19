@@ -251,8 +251,8 @@ def test_hub_url_from_stored_reference_via_resolver():
 
     adapter, hub, _, _ = _adapter()
     adapter.rotate(
-        _ref(hub_url=None, youtrack_url_ref="ffe-orchestration-dev-youtrack-base-url"),
+        _ref(hub_url=None, youtrack_url_ref="work-orchestration-dev-youtrack-base-url"),
         resolver=_Resolver(),
     )
-    assert seen == ["{{secret:ffe-orchestration-dev-youtrack-base-url}}"]
+    assert seen == ["{{secret:work-orchestration-dev-youtrack-base-url}}"]
     assert hub.calls[0][1].startswith(API + "/")

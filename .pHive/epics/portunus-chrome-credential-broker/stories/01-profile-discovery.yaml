@@ -46,7 +46,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/localvault.py
       purpose: "existing pattern for a file-backed store this codebase already trusts -- not directly reused (Chrome owns this file, Portunus doesn't), but the project's established discipline around never opening a sensitive file for write unexpectedly"

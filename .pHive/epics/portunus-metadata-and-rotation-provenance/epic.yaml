@@ -1,6 +1,6 @@
 name: portunus-metadata-and-rotation-provenance
 title: Unified UI metadata + rotation provenance (Vercel-priority stubs)
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

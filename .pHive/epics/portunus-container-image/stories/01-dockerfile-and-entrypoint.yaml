@@ -38,7 +38,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: pyproject.toml
       purpose: package metadata/dependencies (cryptography, mcp) + the `portunus` console-script entry point this Dockerfile's ENTRYPOINT wraps

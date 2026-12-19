@@ -54,7 +54,7 @@
   - Tension: "register instead of re-created blind" (the whole point of discovery) vs. no
     stated collision-avoidance rule for the local key itself.
   - Question for planner: resolving now — derive `name` as `<project>-<discovered-sm-name>`
-    (lowercased, matching the existing `dostal-shared-*`/`demo-*` naming convention already
+    (lowercased, matching the existing `demo-shared-*`/`demo-*` naming convention already
     visible in the registry), and if that derived name already exists as a *different*
     `sm_name`/`project` pair, skip that entry and report it in `discover`'s output as a
     naming conflict rather than silently overwriting — never blind-overwrite an existing

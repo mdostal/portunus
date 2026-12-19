@@ -16,7 +16,7 @@ usable. `portunus gcp add-version` checks it automatically before every write.
 ## 1. Service account (once per project)
 
 ```bash
-PROJECT=ffe-cicd
+PROJECT=example-project
 ADMIN=<an account with IAM admin on $PROJECT>
 SA=portunus-secrets@$PROJECT.iam.gserviceaccount.com
 
@@ -72,8 +72,8 @@ By default the token's `aud` must be the provider's full resource name with an `
 `--allowed-audiences` on the provider. Check it:
 
 ```bash
-portunus auth gcp --project ffe-cicd    # gcp:wif ok identity=... service_account=portunus-secrets@... expires_at=...
-portunus auth status --strict           # ffe-cicd: wif -> portunus-secrets@... -- ready (keyless)
+portunus auth gcp --project example-project    # gcp:wif ok identity=... service_account=portunus-secrets@... expires_at=...
+portunus auth status --strict           # example-project: wif -> portunus-secrets@... -- ready (keyless)
 ```
 
 With a WIF binding, `gcloud` only ever gets `--access-token-file`. No gcloud account is used,
@@ -157,8 +157,8 @@ gcloud auth login <account> --no-activate
 ## Writing a version
 
 ```bash
-printf '%s' "$NEW_VALUE" | portunus gcp add-version ffe-cicd social-engine-prod-resend-api-key --stdin
-portunus gcp add-version ffe-cicd social-engine-prod-resend-api-key --value-file ./new-value.txt
+printf '%s' "$NEW_VALUE" | portunus gcp add-version example-project social-engine-prod-resend-api-key --stdin
+portunus gcp add-version example-project social-engine-prod-resend-api-key --value-file ./new-value.txt
 ```
 
 The value goes to `gcloud secrets versions add --data-file=-` on stdin. It never appears in argv,

@@ -16,7 +16,7 @@ from portunus.rotation import (
     rotation_adapter_for,
 )
 
-REF = "shop-mdostal-database-url-dev"
+REF = "shop-example-database-url-dev"
 API_KEY = "napi_FAKE_ADMIN_KEY"
 OLD_PW = "FAKE-old-pw"
 NEW_PW = "FAKE-n3w/pw@x"

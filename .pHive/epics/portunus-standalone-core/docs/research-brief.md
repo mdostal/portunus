@@ -4,7 +4,7 @@
 
 Re-scope Portunus around the north star captured at kickoff (`.pHive/project-profile.yaml` →
 `north_star`): a **standalone, releasable, containable secret finder/manager**, not primarily
-a Dostal-harness plugin. Three capability gaps drive this epic: metadata-tag lookup, boundary
+a Pantheon harness plugin. Three capability gaps drive this epic: metadata-tag lookup, boundary
 injection adapters per target, and a UI. Likely supersedes some/all of the existing
 `portunus-session-vault` epic.
 
@@ -46,7 +46,7 @@ via an LLM turn (README). The north star asks for agents to request additions/ro
 
 1. **Metadata-tag lookup.** Need a structured tag schema (provider/project/env/scope at
    minimum) and a resolution algorithm that takes a free-form/semantic query (e.g. "the secret
-   for vercel for mdostal.com") and returns exactly one match or fails closed on ambiguity.
+   for vercel for example.com") and returns exactly one match or fails closed on ambiguity.
    Today: only exact `name` lookup, plus two loose string fields.
 2. **Injection adapters per target.** Need adapter implementations beyond the current three
    boundary sinks: HTTP header, HTTP body/JSON field, environment variable (process env, not

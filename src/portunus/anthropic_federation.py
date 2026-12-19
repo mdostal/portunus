@@ -7,7 +7,7 @@ it reads a JWT from ``ANTHROPIC_IDENTITY_TOKEN_FILE``, exchanges it at
 and gets back a short-lived access token. Portunus supplies that JWT
 (identity_token.py) and the five env vars that point the workload at it.
 
-One profile per Anthropic org/account (e.g. ``mathew`` and ``ff-events``),
+One profile per Anthropic org/account (e.g. ``org-a`` and ``ff-events``),
 each with its own federation rule and Anthropic service account. A lane
 picks its account by running its agent under
 ``portunus anthropic-federation exec <name> -- <cmd>``.

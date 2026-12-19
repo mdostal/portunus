@@ -47,7 +47,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/resolver.py
       purpose: Existing boundary-only sink pattern (callable / temp-file / subprocess argv) to extend

@@ -1,6 +1,6 @@
 name: portunus-container-image
 title: containerize Portunus (CLI + MCP server) for sidecar / Kubernetes deployment
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd-for-python-live-proof-for-ui
 version_bump: patch
 

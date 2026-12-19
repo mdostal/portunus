@@ -45,7 +45,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/ProjectExplorer.tsx
       purpose: Existing backend/sync_mode dropdown (portunus-vault-routing) this story extends into the two-zone layout

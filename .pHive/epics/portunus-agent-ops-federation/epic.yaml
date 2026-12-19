@@ -5,7 +5,7 @@ description: >
   initiated add/rotate requests via portunus ask (request only, never value-supplying),
   a move/re-tag action for references, and an explicit --home vault override for cross-repo
   use. Cross-vault federated search is explicitly out of scope for this pass.
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

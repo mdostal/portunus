@@ -41,7 +41,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/views.py
       purpose: the new store, locked from day one

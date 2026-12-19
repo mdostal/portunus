@@ -3,7 +3,7 @@ title: Surface rotation_requested in the UI
 description: >
   Closes the loop portunus-agent-ops-federation opened: an agent's rotate request sets
   tags.rotation_requested, but nothing in the UI ever showed it. Pure frontend display change.
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: patch
 sidecar_retention: transient

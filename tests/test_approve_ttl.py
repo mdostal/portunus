@@ -31,7 +31,7 @@ def test_parse_ttl_rejects(raw):
 def _gated_ref(home):
     value_file = home / "v.txt"
     value_file.write_text("x-value\n")
-    assert main(["drop", "sudo-pw", "dostal-sudo", "--value-file", str(value_file)]) == 0
+    assert main(["drop", "sudo-pw", "demo-sudo", "--value-file", str(value_file)]) == 0
     assert main(["state", "sudo-pw", "enabled"]) == 0
     assert main(["gate", "sudo-pw"]) == 0
 

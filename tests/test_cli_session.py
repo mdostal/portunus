@@ -22,7 +22,7 @@ def _session_json():
     })
 
 
-def _store_expired_directly(home, site="example.test", account="dostal@example.test"):
+def _store_expired_directly(home, site="example.test", account="user@example.test"):
     """Bypass the CLI to write an already-expired record -- avoids real
     sleeping in tests, same technique as test_localvault.py."""
     backend = LocalEncryptedBackend()
@@ -44,7 +44,7 @@ def _local_backend(monkeypatch):
     monkeypatch.delenv("PORTUNUS_BACKEND", raising=False)
 
 
-def _store(home, ttl_seconds=3600, site="example.test", account="dostal@example.test"):
+def _store(home, ttl_seconds=3600, site="example.test", account="user@example.test"):
     value_file = home / "session.json"
     value_file.write_text(_session_json())
     rc = main(["session", "store", site, account, "--value-file", str(value_file),
@@ -64,7 +64,7 @@ def test_session_store_confirms_by_namespace_only(home, capsys):
 def test_session_store_malformed_json_fails_closed(home, capsys):
     value_file = home / "bad.json"
     value_file.write_text("not valid json{{{")
-    rc = main(["session", "store", "example.test", "dostal@example.test",
+    rc = main(["session", "store", "example.test", "user@example.test",
                "--value-file", str(value_file), "--ttl-seconds", "3600"])
     err = capsys.readouterr().err
     assert rc != 0
@@ -74,7 +74,7 @@ def test_session_store_malformed_json_fails_closed(home, capsys):
 def test_session_load_writes_tempfile_and_prints_path_only(home, capsys):
     _store(home)
     capsys.readouterr()
-    rc = main(["session", "load", "example.test", "dostal@example.test"])
+    rc = main(["session", "load", "example.test", "user@example.test"])
     captured = capsys.readouterr()
     assert rc == 0
     path = captured.out.strip()
@@ -91,7 +91,7 @@ def test_session_load_writes_tempfile_and_prints_path_only(home, capsys):
 def test_session_load_expired_refuses_without_allow_expired(home, capsys):
     _store_expired_directly(home)
 
-    rc = main(["session", "load", "example.test", "dostal@example.test"])
+    rc = main(["session", "load", "example.test", "user@example.test"])
     err = capsys.readouterr().err
     assert rc != 0
     assert "--allow-expired" in err
@@ -101,7 +101,7 @@ def test_session_load_expired_refuses_without_allow_expired(home, capsys):
 def test_session_load_expired_with_allow_expired_succeeds(home, capsys):
     _store_expired_directly(home)
 
-    rc = main(["session", "load", "example.test", "dostal@example.test", "--allow-expired"])
+    rc = main(["session", "load", "example.test", "user@example.test", "--allow-expired"])
     captured = capsys.readouterr()
     assert rc == 0
     path = captured.out.strip()
@@ -111,7 +111,7 @@ def test_session_load_expired_with_allow_expired_succeeds(home, capsys):
 def test_session_inspect_prints_metadata_only(home, capsys):
     _store(home)
     capsys.readouterr()
-    rc = main(["session", "inspect", "example.test", "dostal@example.test", "--json"])
+    rc = main(["session", "inspect", "example.test", "user@example.test", "--json"])
     out = capsys.readouterr().out
     assert rc == 0
     data = json.loads(out)
@@ -134,26 +134,26 @@ def test_session_list_shows_all_sessions_never_a_payload(home, capsys):
 
 def test_session_remove_confirms_by_namespace_and_actually_removes(home, capsys):
     _store(home)
-    rc = main(["session", "remove", "example.test", "dostal@example.test"])
+    rc = main(["session", "remove", "example.test", "user@example.test"])
     captured = capsys.readouterr()
     assert rc == 0
     assert "example.test" in captured.out
 
-    rc2 = main(["session", "inspect", "example.test", "dostal@example.test"])
+    rc2 = main(["session", "inspect", "example.test", "user@example.test"])
     assert rc2 != 0
 
 
 def test_session_store_load_remove_write_audit_entries_inspect_list_do_not(home, capsys):
     _store(home)
     capsys.readouterr()
-    main(["session", "load", "example.test", "dostal@example.test"])
+    main(["session", "load", "example.test", "user@example.test"])
     out = capsys.readouterr().out
     os.unlink(out.strip())
-    main(["session", "inspect", "example.test", "dostal@example.test"])
+    main(["session", "inspect", "example.test", "user@example.test"])
     capsys.readouterr()
     main(["session", "list"])
     capsys.readouterr()
-    main(["session", "remove", "example.test", "dostal@example.test"])
+    main(["session", "remove", "example.test", "user@example.test"])
     capsys.readouterr()
 
     audit = AuditChain()

@@ -40,7 +40,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: README.md
       purpose: feature documentation surface, same place every prior epic's closeout story documents new capabilities

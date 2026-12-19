@@ -42,7 +42,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/registry.py
       purpose: Reference dataclass, _STRUCTURED_TAG_FIELDS, add()/retag()/retag_bulk()/request()

@@ -10,7 +10,7 @@ from portunus.cli import main
 
 def test_retag_updates_and_prints_new_tags(home, capsys):
     reg = Registry()
-    reg.add("x", "sm-x", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("x", "sm-x", provider="vercel", project="example.com", env="staging")
 
     rc = main(["retag", "x", "--env", "prod"])
     out = capsys.readouterr().out
@@ -23,8 +23,8 @@ def test_retag_updates_and_prints_new_tags(home, capsys):
 
 def test_retag_collision_fails_with_distinct_exit_code_naming_collider(home, capsys):
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
 
     rc = main(["retag", "b", "--env", "prod"])
     err = capsys.readouterr().err
@@ -39,7 +39,7 @@ def test_retag_collision_fails_with_distinct_exit_code_naming_collider(home, cap
 
 def test_retag_writes_audit_entry_and_verify_passes(home):
     reg = Registry()
-    reg.add("x", "sm-x", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("x", "sm-x", provider="vercel", project="example.com", env="staging")
     main(["retag", "x", "--env", "prod"])
 
     audit = AuditChain()
@@ -53,9 +53,9 @@ def test_retag_never_bypasses_the_registry_collision_check(home, capsys):
     """Regression guard: retag must call Registry.retag(), not a hand-rolled
     CLI-level tag merge that could drift from the collision logic."""
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
-    rc = main(["retag", "b", "--provider", "vercel", "--project", "mdostal.com", "--env", "prod"])
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
+    rc = main(["retag", "b", "--provider", "vercel", "--project", "example.com", "--env", "prod"])
     capsys.readouterr()
     assert rc != 0
     reloaded = Registry().require("b")

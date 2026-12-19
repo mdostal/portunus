@@ -33,7 +33,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/api/roles/route.ts
       purpose: roles CRUD shell-out, mirrors /api/bindings's shape

@@ -61,7 +61,7 @@ WHAT WORKS AFTER THIS STEP:
 
 LAYERS TOUCHED:
   CLI:
-    - portunus find --tags provider=vercel,project=mdostal.com -> prints matching
+    - portunus find --tags provider=vercel,project=example.com -> prints matching
       reference metadata or a clear ambiguous/no-match error
 
 NOT YET:
@@ -113,7 +113,7 @@ COMMIT REPRESENTS: First two injection adapters work end-to-end, audited, bounda
 BUILDS ON: Step 1, Step 2, Step 3
 WHAT WORKS AFTER THIS STEP:
   An agent (or human) can express intent in natural language ("inject the vercel secret for
-  mdostal.com into env") via `portunus ask` or a thin Claude skill wrapper, which parses to a
+  example.com into env") via `portunus ask` or a thin Claude skill wrapper, which parses to a
   concrete tag set (failing closed with a clarifying question on ambiguity — never guessing)
   and dispatches to Step 3's adapters.
 

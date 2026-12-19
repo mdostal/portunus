@@ -41,7 +41,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: EXIT_NO_MATCH/EXIT_AMBIGUOUS convention and subcommand-wiring pattern this story follows

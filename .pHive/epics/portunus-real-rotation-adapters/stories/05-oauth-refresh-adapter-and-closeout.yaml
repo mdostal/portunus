@@ -68,7 +68,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: "OAuthBackend at :453 -- the proven mint + rotated-refresh-token write-back this adapter wraps; the comment at :540 explains why the write-back is not optional"

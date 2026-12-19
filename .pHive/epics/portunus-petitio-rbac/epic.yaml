@@ -1,6 +1,6 @@
 name: portunus-petitio-rbac
 title: activate Petitio -- per-agent scoped access control on top of the existing inert Identity/roles.py seam
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

@@ -30,7 +30,7 @@ steps:
     description: Write e2e tests covering round-trip auth, expiration, and revocation (incorporating PAN-7047).
     agent: tester
 context:
-  codebase: /Users/dostal/.minerva/runs/be0f019c-2c37-495f-9e77-5b0388c13842/workspace
+  codebase: /Users/example/.minerva/runs/be0f019c-2c37-495f-9e77-5b0388c13842/workspace
   tech_stack: {}
   key_files:
     - path: tests/e2e/playwright.config.ts

@@ -55,7 +55,7 @@ portunus audit --json
 portunus audit --since 2026-10-10 --until 2026-10-16
 
 # Only credential changes for one project's references in the last two weeks
-portunus audit --since 14d --project shop.mdostal.com --changes
+portunus audit --since 14d --project shop.example.com --changes
 ```
 
 Each line shows: sequence number, time (UTC), actor, action, secret name, and result. Entries
@@ -70,7 +70,7 @@ When something breaks and you don't know which credential is behind it, start fr
 and the project, not the secret name:
 
 ```bash
-portunus diagnose --since 2026-10-10 --project shop.mdostal.com
+portunus diagnose --since 2026-10-10 --project shop.example.com
 ```
 
 `diagnose` lists every credential change (rotations, re-stores, removals, imports) in the

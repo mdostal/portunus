@@ -46,7 +46,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: "new cmd_ui_open + `ui open` subparser; reuses the existing Registry lookup pattern (registry.get()) for the --fulfill validation, no new registry method needed"

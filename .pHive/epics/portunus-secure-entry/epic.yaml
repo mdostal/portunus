@@ -1,6 +1,6 @@
 name: portunus-secure-entry
 title: masked, trimmed, agent-openable secret entry -- portunus drop's interactive prompt, the dashboard's fulfill-request flow, and `portunus ui open`
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

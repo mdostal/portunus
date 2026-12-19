@@ -532,7 +532,7 @@ def _cmd_ask_add(args, registry, broker) -> int:
     if not args.name or not args.tags:
         return _err(
             "an 'add' request needs --name and --tags "
-            "(e.g. --name vercel-mdostal --tags provider=vercel,project=mdostal.com) -- "
+            "(e.g. --name vercel-example --tags provider=vercel,project=example.com) -- "
             "free text alone can't safely name a brand-new secret"
         )
     try:
@@ -605,7 +605,7 @@ def _cmd_ask_list(tag_set, registry, broker, *, as_json=False) -> int:
         broker.audit.append("semantic_op", "-", "list-no-project")
         return _err(
             "a 'list' request needs a recognizable project "
-            "(e.g. \"what secrets are available for mdostal.com\")"
+            "(e.g. \"what secrets are available for example.com\")"
         )
     refs = registry.list_by_project(
         project, provider=tag_set.get("provider") or None, env=tag_set.get("env") or None,
@@ -5060,12 +5060,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     fd = sub.add_parser("find", help="find a reference by tags (metadata only, never a value)")
     fd.add_argument("--tags", required=True,
-                     help="comma-separated k=v pairs, e.g. provider=vercel,project=mdostal.com")
+                     help="comma-separated k=v pairs, e.g. provider=vercel,project=example.com")
     fd.set_defaults(func=cmd_find)
 
     inj = sub.add_parser("inject", help="resolve by tags and inject at a boundary target")
     inj.add_argument("--tags", required=True,
-                      help="comma-separated k=v pairs, e.g. provider=vercel,project=mdostal.com")
+                      help="comma-separated k=v pairs, e.g. provider=vercel,project=example.com")
     inj.add_argument("--target", required=True, choices=("env", "file"))
     inj.add_argument("--var", default="", help="target env var name (--target env)")
     inj.add_argument("--path", default="", help="target file path (--target file)")
@@ -5086,7 +5086,7 @@ def build_parser() -> argparse.ArgumentParser:
     inj.set_defaults(func=cmd_inject)
 
     ask = sub.add_parser("ask", help="semantic front door: natural-language request -> injection")
-    ask.add_argument("request", help='e.g. "the vercel secret for mdostal.com"')
+    ask.add_argument("request", help='e.g. "the vercel secret for example.com"')
     ask.add_argument("--target", choices=("env", "file"), default="",
                       help="required to actually inject; omit to only resolve+report")
     ask.add_argument("--var", default="", help="target env var name (--target env)")
@@ -5100,9 +5100,9 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("--replace", action="store_true",
                       help="(--target file) replace an existing regular file at --path, as for inject")
     ask.add_argument("--json", action="store_true", help="machine-readable output for resolve-only calls (UI consumer)")
-    ask.add_argument("--name", default="", help="required for an 'add' request, e.g. --name vercel-mdostal")
+    ask.add_argument("--name", default="", help="required for an 'add' request, e.g. --name vercel-example")
     ask.add_argument("--tags", default="",
-                      help="required for an 'add' request: comma-separated k=v pairs, e.g. provider=vercel,project=mdostal.com")
+                      help="required for an 'add' request: comma-separated k=v pairs, e.g. provider=vercel,project=example.com")
     ask.set_defaults(func=cmd_ask)
 
     rt = sub.add_parser("retag", help="update a reference's org/provider/project/env/tags/metadata in place")
@@ -5328,7 +5328,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="put a secret INTO Arca (local-encrypted); lands state=dropped",
     )
     dr.add_argument("name", help="reference name, e.g. shared-anthropic")
-    dr.add_argument("sm_name", help="vault key, e.g. dostal-shared-anthropic")
+    dr.add_argument("sm_name", help="vault key, e.g. demo-shared-anthropic")
     dr.add_argument("--scope", default="")
     dr.add_argument("--kind", default="")
     dr.add_argument("--org", default="", help="organizational umbrella above project, e.g. firefly-events")
@@ -5382,7 +5382,7 @@ def build_parser() -> argparse.ArgumentParser:
              "gets metadata back (for agents)",
     )
     pr.add_argument("name", help="reference name, e.g. sudo-password")
-    pr.add_argument("sm_name", help="vault key, e.g. dostal-sudo")
+    pr.add_argument("sm_name", help="vault key, e.g. demo-sudo")
     pr.add_argument("--scope", default="")
     pr.add_argument("--kind", default="password",
                     help="default password (leading/trailing whitespace is kept). card asks "
@@ -5891,7 +5891,7 @@ def build_parser() -> argparse.ArgumentParser:
         "run",
         help="rotate a reference's credential (create→verify→store; retire old with --retire-old)",
     )
-    rot_run_cmd.add_argument("ref_name", help="reference name in the registry (e.g. ffe-cicd-sa-key)")
+    rot_run_cmd.add_argument("ref_name", help="reference name in the registry (e.g. example-project-sa-key)")
     rot_run_cmd.add_argument(
         "--retire-old",
         action="store_true",

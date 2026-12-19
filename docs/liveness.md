@@ -284,15 +284,15 @@ Convex `AUTUMN_SECRET_KEY` env var, ...) and confirms with
 ## Multica
 
 Multica (PANT-1128, GH #201) is the Hive planning-dispatch integration, so a dead
-`dostal-tech-multica-pat-token` silently breaks planning dispatch rather than a customer-facing
+`demo-tech-multica-pat-token` silently breaks planning dispatch rather than a customer-facing
 app. The `multica` probe (see the row above) makes it show up in
 `portunus liveness status --failing` instead:
 
 ```sh
 # --tags replaces the whole dict: include any tags the reference already has
-portunus retag dostal-tech-multica-pat-token \
+portunus retag demo-tech-multica-pat-token \
   --tags "liveness_provider=multica,multica_url=https://api.multica.ai"
-portunus liveness check dostal-tech-multica-pat-token
+portunus liveness check demo-tech-multica-pat-token
 ```
 
 Leave out `multica_url` for Multica Cloud. For a self-hosted instance, set it to that instance's
@@ -320,7 +320,7 @@ are `manual` in the [rotation matrix](provider-rotation-matrix.md#anthropic-llm-
   5xx. The Models API doesn't look at billing: a key whose organization has run out of credit still
   reads `live`.
 - **Claude Code OAuth setup-token** (`sk-ant-oat…`, `claude-code-oauth`,
-  `claude-code-oauth-ffevents-hive`): minted by `claude setup-token`, valid about a year, and only
+  `claude-code-oauth-demo-work`): minted by `claude setup-token`, valid about a year, and only
   meant for Claude Code. It is not sent to any API. The check reads the reference's `expires_at` tag
   (`YYYY-MM-DD` or an ISO-8601 timestamp) instead:
 
@@ -380,10 +380,10 @@ resolver boundary and picks the route from it.
 
 ```sh
 # --tags replaces the whole dict: include any tags the reference already has
-portunus retag mdostal-com-posthog-project-key --tags "liveness_provider=posthog"
-portunus liveness check mdostal-com-posthog-project-key
+portunus retag example-com-posthog-project-key --tags "liveness_provider=posthog"
+portunus liveness check example-com-posthog-project-key
 # self-hosted, or to pin one Cloud region:
-portunus retag ffe-posthog-api-key --tags "liveness_provider=posthog,posthog_host=https://eu.posthog.com"
+portunus retag work-posthog-api-key --tags "liveness_provider=posthog,posthog_host=https://eu.posthog.com"
 ```
 
 Checked against PostHog Cloud on 2026-11-20: a bogus `phx_` key got 401 from `/api/users/@me/` on

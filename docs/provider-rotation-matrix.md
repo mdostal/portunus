@@ -1,7 +1,7 @@
 # Provider Rotation Matrix
 
 **Researched**: 2026-09-14  
-**Scope**: Every provider represented in the Portunus vault as of this date — local-encrypted vault (Pantheon container) + `ffe-cicd` GCP project (343 secrets). Establishes the real rotation capability for each *stored credential type*, sourced from the provider's own API documentation.
+**Scope**: Every provider represented in the Portunus vault as of this date — local-encrypted vault (Pantheon container) + `example-project` GCP project (343 secrets). Establishes the real rotation capability for each *stored credential type*, sourced from the provider's own API documentation.
 
 ---
 
@@ -16,17 +16,17 @@
 | local name | provider | credential type |
 |---|---|---|
 | `claude-code-oauth` | anthropic | Claude Code OAuth setup-token (~1yr lifetime) stored in GCP SM `pantheon` project |
-| `claude-code-oauth-ffevents-hive` | anthropic | Claude Code OAuth setup-token (long-lived), local backend |
-| `github-pat-dostal` | github | GitHub PAT (`gho_...` OAuth token via `gh auth login`, repo scope) |
-| `dostal-tech-multica-pat-token` | multica | Multica workspace personal access token |
+| `claude-code-oauth-demo-work` | anthropic | Claude Code OAuth setup-token (long-lived), local backend |
+| `github-pat-demo` | github | GitHub PAT (`gho_...` OAuth token via `gh auth login`, repo scope) |
+| `demo-tech-multica-pat-token` | multica | Multica workspace personal access token |
 
 `load_vault_bindings()` — **no bindings configured** in this container.
 
 `load_rotation_bindings()` — **no rotation bindings configured**.
 
-### GCP `ffe-cicd` project
+### GCP `example-project` project
 
-`gcloud secrets list --project=ffe-cicd` — **343 secrets**. Providers inferred from naming conventions (`event-api-prod-stripe-secret-key` → Stripe, `orchestration-dev-linear-api-key` → Linear, etc.).
+`gcloud secrets list --project=example-project` — **343 secrets**. Providers inferred from naming conventions (`event-api-prod-stripe-secret-key` → Stripe, `orchestration-dev-linear-api-key` → Linear, etc.).
 
 `personalsites-487021` and `mercatus-liber-commerce` — both returned **0 secrets** (access denied or empty). Not researched further.
 
@@ -200,7 +200,7 @@ POST   https://zernio.com/api/v1/webhooks/logs/redeliver       # {webhookId, eve
 
 ### YouTrack personal permanent token (JetBrains Hub)
 
-**Vault examples**: `ffe-orchestration-dev-youtrack-api-key`
+**Vault examples**: `work-orchestration-dev-youtrack-api-key`
 
 **Credential type**: JetBrains Hub permanent personal token (`perm:...`), used to authenticate the YouTrack REST API.
 
@@ -233,7 +233,7 @@ Authorization: Bearer <new-token>
 
 ### Multica workspace personal access token
 
-**Vault examples**: `dostal-tech-multica-pat-token`
+**Vault examples**: `demo-tech-multica-pat-token`
 
 **Credential type**: Multica personal access token (`mul_...`), used by Hive planning dispatch. **Not** the per-run `mat_` agent token, which the server mints and expires on its own.
 
@@ -267,7 +267,7 @@ Authorization: Bearer <new-pat>
 
 ### PostHog project token and personal API key
 
-**Vault examples**: `mdostal-com-posthog-project-key`, `mercatus-liber-posthog-project-token`, `mdostal-personal-posthog-personal-key`, plus `*-posthog-api-key` / `*-posthog-server-key` / `*-posthog-key` in `ffe-cicd`. `*-posthog-host` and `*-posthog-tracking` are config.
+**Vault examples**: `example-com-posthog-project-key`, `mercatus-liber-posthog-project-token`, `example-personal-posthog-personal-key`, plus `*-posthog-api-key` / `*-posthog-server-key` / `*-posthog-key` in `example-project`. `*-posthog-host` and `*-posthog-tracking` are config.
 
 **Credential types**: two, and they are not interchangeable.
 
@@ -281,7 +281,7 @@ The stored value's prefix tells them apart. The reference name doesn't reliably 
 **Status**:
 
 - **Project token: `auto`-capable, hard cutover.** `PATCH /api/projects/{project_id}/reset_token/` mints a new token. It needs a personal API key with `project:write` from a user who is an admin of the project. Read from the source; not run against a real project, because it breaks the old token straight away. There is no overlap window: every app embedding the old token stops sending events until it is redeployed with the new one. So rotating means reset, store, push to every env target and redeploy, in one go. No adapter is built.
-- **Personal API key: manual.** The 2026-09-14 row cited `/api/users/@me/personal_api_keys/`; that route doesn't exist (404). The real routes are `/api/personal_api_keys/` and `POST /api/personal_api_keys/{id}/roll/`. But a personal API key can only *retrieve itself* through them (`PersonalApiKeySelfAccessPermission`); `roll`, create and delete need a browser session. So a stored personal key cannot roll itself or any other key, and `mdostal-personal-posthog-personal-key` is **not** `auto`-capable today. Roll it in PostHog → Settings → Personal API keys and drop the new value into Portunus.
+- **Personal API key: manual.** The 2026-09-14 row cited `/api/users/@me/personal_api_keys/`; that route doesn't exist (404). The real routes are `/api/personal_api_keys/` and `POST /api/personal_api_keys/{id}/roll/`. But a personal API key can only *retrieve itself* through them (`PersonalApiKeySelfAccessPermission`); `roll`, create and delete need a browser session. So a stored personal key cannot roll itself or any other key, and `example-personal-posthog-personal-key` is **not** `auto`-capable today. Roll it in PostHog → Settings → Personal API keys and drop the new value into Portunus.
 
 **Liveness** is built for both types (`posthog` probe, [liveness.md](liveness.md#posthog)).
 
@@ -334,10 +334,10 @@ DELETE https://www.grafana.com/api/v1/tokens/{tokenId}?region={region}
 ### Neon Postgres connection string (role password)
 
 **Added**: 2026-10-17 (PANT-1120). Neon was not in this vault when the matrix was first researched
-on 2026-09-14; it arrived with the `shop-mdostal-com` project.
+on 2026-09-14; it arrived with the `shop-example-com` project.
 
-**Vault examples**: `shop-mdostal-database-url`, `shop-mdostal-database-url-dev` (one per Neon
-branch, `shop-mdostal-com` project)
+**Vault examples**: `shop-example-database-url`, `shop-example-database-url-dev` (one per Neon
+branch, `shop-example-com` project)
 
 **Credential type**: A full `postgresql://role:password@ep-....neon.tech/db?sslmode=require` connection
 string. Only the role password rotates; it is per branch, so prod and dev rotate independently.
@@ -367,7 +367,7 @@ There is no old-credential retirement step: the reset itself retires the old pas
 GitHub OAuth App token reset.
 
 **Liveness**: the `neon` liveness probe connects with each stored string and runs `SELECT 1`. A
-password changed server-side (the 2026-10-16 incident on `shop-mdostal-database-url-dev`) reads
+password changed server-side (the 2026-10-16 incident on `shop-example-database-url-dev`) reads
 `dead` (SQLSTATE `28P01`).
 
 ---
@@ -476,7 +476,7 @@ against a throwaway database.
 
 ### Sentry auth tokens (user, organization, internal integration)
 
-**Vault examples**: `orchestration-dev-sentry-auth-token`, `monitoring-dev-sentry-org-token`, `shindig-prod-sentry-auth-token`, `ffe-cicd-sentry-admin-token`
+**Vault examples**: `orchestration-dev-sentry-auth-token`, `monitoring-dev-sentry-org-token`, `shindig-prod-sentry-auth-token`, `example-project-sentry-admin-token`
 
 **Credential type**: any Sentry API token. Sentry has three families: **user auth tokens** (`sntryu_...`, Settings > Account > User Auth Tokens), **organization auth tokens** (`sntrys_...`, Settings > Organization > Auth Tokens, CI-only scopes), and **internal integration tokens** (Settings > Custom Integrations). Tokens created before 2024 have no prefix (64 hex chars).
 
@@ -489,7 +489,7 @@ Every one of these endpoints sets `authentication_classes = (SessionNoAuthTokenA
 
 **Correction (PANT-1139)**: this section used to list Sentry user auth tokens as `auto`, with `POST /api/0/api-tokens/` authenticated by an `org:admin` bearer token. That call is rejected whatever the token's scopes are. No admin token can mint or revoke another Sentry token, so no unattended create, verify, retire cycle exists. Scripting a browser session (cookie + CSRF + SSO/2FA) against a private API is not a rotation path Portunus will build.
 
-**Which token is which**: the names don't settle the type, but it doesn't change the result. All three families are manual. `*-sentry-org-token` is probably an org auth token. `*-sentry-auth-token` and `ffe-cicd-sentry-admin-token` could be either a user or an org token. `ffe-cicd-sentry-admin-token` (`state: requested`) was presumably meant to be the admin credential for the old `auto` flow, and since that flow doesn't exist it has no rotation role. A one-time prefix check (`sntryu_` vs `sntrys_`) tells you the type if it matters for scope review.
+**Which token is which**: the names don't settle the type, but it doesn't change the result. All three families are manual. `*-sentry-org-token` is probably an org auth token. `*-sentry-auth-token` and `example-project-sentry-admin-token` could be either a user or an org token. `example-project-sentry-admin-token` (`state: requested`) was presumably meant to be the admin credential for the old `auto` flow, and since that flow doesn't exist it has no rotation role. A one-time prefix check (`sntryu_` vs `sntrys_`) tells you the type if it matters for scope review.
 
 **Human re-issue**:
 
@@ -514,7 +514,7 @@ Every one of these endpoints sets `authentication_classes = (SessionNoAuthTokenA
 
 Linear personal API keys are created and managed exclusively through the account settings UI. Linear's GraphQL API and OAuth 2.0 endpoint coverage is limited to **OAuth application tokens** (used when a third-party integration authenticates on behalf of a user). No Linear API endpoint exists for issuing or revoking personal API keys.
 
-**Why the distinction matters**: Linear does document OAuth token management (access tokens, refresh tokens) for registered OAuth applications. Reading that documentation and applying its capabilities to personal API keys would be incorrect. The secrets in `ffe-cicd` (`*-linear-api-key`) are personal API keys, not OAuth app tokens.
+**Why the distinction matters**: Linear does document OAuth token management (access tokens, refresh tokens) for registered OAuth applications. Reading that documentation and applying its capabilities to personal API keys would be incorrect. The secrets in `example-project` (`*-linear-api-key`) are personal API keys, not OAuth app tokens.
 
 **Portunus status (PANT-1133)**: rotation is `manual` for good. Liveness is covered by the `linear` probe (`{ viewer { id } }`, 401 = dead); see [liveness.md](liveness.md#linear).
 
@@ -536,7 +536,7 @@ No Anthropic REST API or SDK endpoint exists for creating, listing, or deleting 
 
 ### Anthropic Claude Code OAuth setup-token
 
-**Vault examples**: `claude-code-oauth`, `claude-code-oauth-ffevents-hive` (Pantheon local vault)
+**Vault examples**: `claude-code-oauth`, `claude-code-oauth-demo-work` (Pantheon local vault)
 
 **Credential type**: Long-lived Claude Code application OAuth setup-token (~1yr); distinct from a standard Anthropic LLM API key. Used for Claude Code CLI authentication, not for direct LLM API calls.
 
@@ -550,7 +550,7 @@ This token is obtained by running the `claude` CLI's own OAuth device-code flow.
 
 ### GitHub personal access token / gh CLI OAuth token
 
-**Vault examples**: `github-pat-dostal` (Pantheon vault), `orchestration-dev-gh-token` (ffe-cicd)
+**Vault examples**: `github-pat-demo` (Pantheon vault), `orchestration-dev-gh-token` (example-project)
 
 **Credential type**: GitHub classic PAT (`ghp_...`) or gh CLI OAuth token (`gho_...`) obtained via `gh auth login` device-code flow.
 
@@ -560,7 +560,7 @@ Classic GitHub PATs cannot be created via the REST API — creation requires bro
 
 Note: GitHub App installation tokens rotate automatically (1-hour TTL) and are not in scope here — none of the stored names indicate an installation token.
 
-**Update 2026-10-16 (PANT-1141):** an OAuth App token issued by an OAuth App *the operator owns* can be reset via `PATCH /applications/{client_id}/token`. `GitHubRotationAdapter` now does this. A `gh auth login` token (like `github-pat-dostal`) is issued by GitHub CLI's own OAuth App, so it is still manual. See the per-subtype breakdown in [rotation.md](rotation.md#github-per-credential-subtype).
+**Update 2026-10-16 (PANT-1141):** an OAuth App token issued by an OAuth App *the operator owns* can be reset via `PATCH /applications/{client_id}/token`. `GitHubRotationAdapter` now does this. A `gh auth login` token (like `github-pat-demo`) is issued by GitHub CLI's own OAuth App, so it is still manual. See the per-subtype breakdown in [rotation.md](rotation.md#github-per-credential-subtype).
 
 ---
 
@@ -769,7 +769,7 @@ Rotation is still `unknown` for these rows, but Browserbase, Firecrawl, Healthch
 
 ## Credential types that are not rotateable (config / IDs)
 
-The following secret names in `ffe-cicd` store configuration values (URLs, IDs, boolean flags, project names) rather than credentials. Rotation is not applicable.
+The following secret names in `example-project` store configuration values (URLs, IDs, boolean flags, project names) rather than credentials. Rotation is not applicable.
 
 - `*-node-env`, `*-app-url`, `*-port`, `*-log-level` — runtime configuration
 - `*-firebase-project-id`, `*-firebase-storage-base`, `*-google-cloud-project` — GCP project identifiers
@@ -781,7 +781,7 @@ The following secret names in `ffe-cicd` store configuration values (URLs, IDs, 
 - `*-qdrant-cloud-url` — Qdrant cluster URL
 - `monitoring-dev-otel-*` — OpenTelemetry export configuration
 - `*-slack-app-id`, `*-discord-*` — app identifiers
-- `ffe-orchestration-dev-youtrack-base-url` — YouTrack instance URL
+- `work-orchestration-dev-youtrack-base-url` — YouTrack instance URL
 - `*-google-play-package-name`, `*-android-sha256-fingerprint` — app identifiers
 - `game-library-dev-tabletop-bot-email`, `game-library-dev-tabletop-support-email` — email addresses
 - `shindig-mts-test-email` — test user identifier

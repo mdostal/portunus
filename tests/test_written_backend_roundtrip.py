@@ -2,7 +2,7 @@
 actually written to, until it is explicitly synced or migrated.
 
 The reported failure: `portunus_prompt` stored a new ref into the local vault
-(stored: true, state: enabled) for project `ffe-cicd`, whose VaultBinding is
+(stored: true, state: enabled) for project `example-project`, whose VaultBinding is
 GCP. `portunus_resolve_to_tempfile` on the same name then followed the
 project binding into gcloud and failed with a reauth error -- so the secret a
 human just typed could not be read back by the agent that asked for it.
@@ -20,10 +20,10 @@ from portunus import prompt as prompt_mod
 from portunus.backend import VaultBinding, save_vault_bindings
 from portunus.cli import main
 
-PROJECT = "ffe-cicd"
-NAME = "ffe-cicd-autumn-prod-webhook-signing-secret"
+PROJECT = "example-project"
+NAME = "example-project-autumn-prod-webhook-signing-secret"
 SM_NAME = "autumn-prod-webhook-signing-secret"
-GROUP = "ffe-cicd/social-engine/prod/autumn"
+GROUP = "example-project/social-engine/prod/autumn"
 SECRET = "whsec-roundtrip-0xBEEF"
 
 

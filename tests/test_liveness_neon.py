@@ -25,7 +25,7 @@ class FakeConnector:
             raise self.exc
 
 
-def _add(stack, value=URL, name="shop-mdostal-database-url-dev", provider="neon", tags=None):
+def _add(stack, value=URL, name="shop-example-database-url-dev", provider="neon", tags=None):
     stack["registry"].add(name, f"sm-{name}", provider=provider, tags=tags)
     stack["backend"].set(f"sm-{name}", value)
     return stack["registry"].get(name)

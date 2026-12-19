@@ -44,7 +44,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/adapters.py
       purpose: SecretAdapter protocol and existing adapters this story extends

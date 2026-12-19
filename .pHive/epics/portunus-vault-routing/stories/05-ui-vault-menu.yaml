@@ -44,7 +44,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/ProjectExplorer.tsx
       purpose: Existing wif_configured read-only badge (line ~217) this story upgrades to a real editable control

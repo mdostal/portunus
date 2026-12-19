@@ -20,7 +20,7 @@ from portunus.resolver import UnknownReference
 SECRET = "FAKE-CONSENT-VALUE-do-not-leak"
 SECRET2 = "FAKE-CONSENT-VALUE-2-do-not-leak"
 NAME = "deploy-token"
-SM = "dostal-deploy-token"
+SM = "demo-deploy-token"
 
 
 @pytest.fixture(autouse=True)
@@ -537,7 +537,7 @@ def test_module_structurally_never_fetches_a_value():
 def test_cli_request_approve_exec_flow(gated, exe, monkeypatch, capsys):
     # main() builds its own stack: route it to the in-memory mock backend.
     monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
-    monkeypatch.setenv("PORTUNUS_MOCK_DOSTAL_DEPLOY_TOKEN", SECRET)
+    monkeypatch.setenv("PORTUNUS_MOCK_DEMO_DEPLOY_TOKEN", SECRET)
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
     assert main(["consent", "request", "--scope", "once", "--purpose", "deploy",
                  "--exec", *_argv(exe)]) == 0

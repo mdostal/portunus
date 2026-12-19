@@ -46,7 +46,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/intent.py
       purpose: parse_intent() and AmbiguousIntent this story extends

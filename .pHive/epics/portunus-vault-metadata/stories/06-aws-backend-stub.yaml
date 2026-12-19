@@ -43,7 +43,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: SecretBackend protocol and existing MockBackend/GcloudBackend this story adds a sibling to

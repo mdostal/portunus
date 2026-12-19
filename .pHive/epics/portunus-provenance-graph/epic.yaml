@@ -1,6 +1,6 @@
 name: portunus-provenance-graph
 title: repo/source-file metadata + repo-facet tree view + bulk backfill
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

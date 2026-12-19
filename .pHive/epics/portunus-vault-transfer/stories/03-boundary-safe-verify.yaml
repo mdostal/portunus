@@ -52,7 +52,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/resolver.py
       purpose: "Resolver.resolve_call() (resolver.py:94) -- the exact boundary-safe fetch mechanism this story reuses; `del resolved` in its own finally block is the existing proof pattern"

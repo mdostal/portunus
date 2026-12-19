@@ -36,7 +36,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/mcp_server.py
       purpose: portunus_crawl_candidates -- the immediate precedent for a read-only, metadata-only MCP tool over an existing store

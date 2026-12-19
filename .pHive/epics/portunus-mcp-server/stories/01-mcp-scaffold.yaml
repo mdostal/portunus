@@ -44,14 +44,14 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: pyproject.toml
       purpose: dependencies/[project.scripts] this story extends
     - path: src/portunus/cli.py
       purpose: build_parser()/subcommand pattern this story's `mcp` subcommand follows
   references:
-    - path: /Users/mdostal/.claude/mcp/qdrant-nomic-mcp.py
+    - path: /Users/example/.claude/mcp/qdrant-nomic-mcp.py
       relevant_excerpt: "from mcp.server.fastmcp import FastMCP; mcp = FastMCP(name); @mcp.tool() def fn(...) -> str: ...; mcp.run()"
 
 files_to_modify:

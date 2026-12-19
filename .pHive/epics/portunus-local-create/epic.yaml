@@ -1,6 +1,6 @@
 name: portunus-local-create
 title: Local-only secret creation through MCP (portunus_drop + portunus_state)
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

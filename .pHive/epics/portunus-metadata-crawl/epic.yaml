@@ -1,6 +1,6 @@
 name: portunus-metadata-crawl
 title: metadata crawl (LLM-context bundling) + deploy-docs report generation
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd-for-python-live-proof-for-ui
 version_bump: minor
 

@@ -125,7 +125,7 @@ model is a *gift*, open it as an issue.
 curl -fsSL https://mdostal.github.io/portunus/install.sh | bash   # or: pip install -e ".[test]" from a clone
 
 # store a secret -- stdin/file only, never an inline flag (would land in shell history)
-echo -n "sk-ant-..." | portunus drop shared-anthropic dostal-shared-anthropic --stdin
+echo -n "sk-ant-..." | portunus drop shared-anthropic demo-shared-anthropic --stdin
 portunus state shared-anthropic enabled     # lands dropped/fail-closed by default; this makes it injectable
 
 # resolve it only at the boundary -- the value never touches your shell history, a log, or an LLM turn
@@ -145,7 +145,7 @@ secret instead of dropping a new one, tag-based lookup, the MCP server, and the 
 - **Long-term direction** (from this project's own planning doc,
   [`.pHive/project-profile.yaml`](.pHive/project-profile.yaml)):
   > Portunus is a standalone, releasable, containable secret finder/manager — not just a
-  > Dostal-harness plugin. [...] GCP Secret Manager is the store; Portunus is the
+  > Pantheon harness plugin. [...] GCP Secret Manager is the store; Portunus is the
   > resolver+injector layer on top — that split is decided, not open. Long-term it should also
   > self-declare as an L2 Pantheon plugin [...] while still standing up its own harness
   > integration (skill/CLI) and UI when run standalone.
@@ -184,7 +184,7 @@ actual outbound API / tool / build call, which runs *after* the model has produc
 > Secrets are referenced by **name**; the harness fetches and injects the real value at the boundary.
 > The model only ever sees `{{secret:slack-bot-token}}`.
 
-This is a **Dostal harness plugin** (`type: core`, engine `tool`) — one of the first runtime plugins
+This is a **Pantheon harness plugin** (`type: core`, engine `tool`) — one of the first runtime plugins
 alongside the Anonymizer (PII) and Approval plugins. Multica/Hive registers its `manifest.json` and
 links its Vault tab; agents call the `portunus` tool.
 
@@ -305,7 +305,7 @@ never through an LLM turn. It lands in `state=dropped` (fail-closed) so a separa
 copy-pasting a token from a web page or a Windows-authored file) is always trimmed:
 
 ```bash
-portunus drop shared-anthropic dostal-shared-anthropic --value-file /path/to/value   # or --stdin
+portunus drop shared-anthropic demo-shared-anthropic --value-file /path/to/value   # or --stdin
 portunus state shared-anthropic enabled     # now injectable
 portunus state shared-anthropic locked      # optional: freeze further changes, still injectable
 ```
@@ -316,7 +316,7 @@ agent's tool call: an agent's own tool-execution channel is fundamentally non-in
 live TTY), so this mode only ever helps a human running the command themselves:
 
 ```bash
-portunus drop shared-anthropic dostal-shared-anthropic
+portunus drop shared-anthropic demo-shared-anthropic
 value:
 value (confirm):
 ```
@@ -326,7 +326,7 @@ value (confirm):
 Use this instead of `drop` when the value already lives in the backend (e.g. an existing GCP secret):
 
 ```bash
-portunus reg add shared-anthropic dostal-shared-anthropic --scope shared --kind anthropic
+portunus reg add shared-anthropic demo-shared-anthropic --scope shared --kind anthropic
 portunus reg show
 ```
 
@@ -342,26 +342,26 @@ from portunus import LocalEncryptedBackend
 vault = LocalEncryptedBackend()
 vault.store_session(
     "example.test",
-    "dostal@example.test",
+    "user@example.test",
     storage_state,
     ttl_seconds=3600,
     rotation_interval_seconds=900,
 )
-metadata = vault.inspect_session("example.test", "dostal@example.test")
-record = vault.load_session("example.test", "dostal@example.test")  # raises SessionExpired past its TTL
+metadata = vault.inspect_session("example.test", "user@example.test")
+record = vault.load_session("example.test", "user@example.test")  # raises SessionExpired past its TTL
 ```
 
 Also available via the CLI — `session load` follows `resolve`'s exact boundary discipline: it
 writes a `0600` temp file and prints only the **path**, never the record:
 
 ```bash
-portunus session store example.test dostal@example.test --value-file storage_state.json --ttl-seconds 3600
-portunus session inspect example.test dostal@example.test    # metadata only
+portunus session store example.test user@example.test --value-file storage_state.json --ttl-seconds 3600
+portunus session inspect example.test user@example.test    # metadata only
 portunus session list                                        # every stored session, metadata only
-path=$(portunus session load example.test dostal@example.test)   # fails closed once expired (--allow-expired to override)
+path=$(portunus session load example.test user@example.test)   # fails closed once expired (--allow-expired to override)
 # ... use "$path" ...
 rm -f "$path"
-portunus session remove example.test dostal@example.test
+portunus session remove example.test user@example.test
 ```
 
 **Access control**: `--org`/`--project`/`--env`/`--repo` on `session store` are optional scope
@@ -400,17 +400,17 @@ is always an explicit error, never a guess.
 
 ```bash
 # Find a reference by tags -- metadata only, never a value:
-portunus find --tags provider=vercel,project=mdostal.com,env=prod
+portunus find --tags provider=vercel,project=example.com,env=prod
 
 # Resolve by tags and inject directly at a boundary target:
-portunus inject --tags provider=vercel,project=mdostal.com,env=prod --target env --var VERCEL_TOKEN
-portunus inject --tags provider=vercel,project=mdostal.com,env=prod --target file --format env --key VERCEL_TOKEN --path ./.env.local
+portunus inject --tags provider=vercel,project=example.com,env=prod --target env --var VERCEL_TOKEN
+portunus inject --tags provider=vercel,project=example.com,env=prod --target file --format env --key VERCEL_TOKEN --path ./.env.local
 # a file target must not exist yet (never overwritten, never written through a symlink);
 # add --replace to refresh a regular file you own
 
 # Semantic front door -- plain-language request instead of exact tags:
-portunus ask "the vercel secret for mdostal.com in prod" --target env --var VERCEL_TOKEN
-portunus ask "the vercel secret for mdostal.com in prod"   # resolve-only preview, no injection
+portunus ask "the vercel secret for example.com in prod" --target env --var VERCEL_TOKEN
+portunus ask "the vercel secret for example.com in prod"   # resolve-only preview, no injection
 ```
 
 `ask` never guesses either: an unrecognized or ambiguous request gets a clarifying question
@@ -429,14 +429,14 @@ a value at any point:
 portunus ask "add a new secret" --name gh-ci-token --tags provider=github,project=portunus,env=prod
 
 # Flags an existing reference for rotation (metadata only, value untouched):
-portunus ask "rotate the vercel secret for mdostal.com in prod"
+portunus ask "rotate the vercel secret for example.com in prod"
 ```
 
 ### Move a reference (re-tag in place)
 
 ```bash
-portunus retag vercel-mdostal --env staging
-portunus retag vercel-mdostal --tags team=platform
+portunus retag vercel-example --env staging
+portunus retag vercel-example --tags team=platform
 ```
 
 Rejects any change that would collide with a different existing reference's tag combination —
@@ -451,9 +451,9 @@ References carry `description` (what it is), `purpose` (what it's for), `injecte
 to the existing tag schema:
 
 ```bash
-portunus reg add stripe-prod dostal-stripe-live \
-  --scope shared --kind stripe --org firefly-events --project mdostal.com --env prod \
-  --group mdostal.com/stripe --related mdostal-com-mongodb-prod
+portunus reg add stripe-prod demo-stripe-live \
+  --scope shared --kind stripe --org firefly-events --project example.com --env prod \
+  --group example.com/stripe --related example-com-mongodb-prod
 # description/purpose/injected_as/group/related are also settable via retag or the UI's edit form
 ```
 
@@ -533,7 +533,7 @@ repo that reference the secret (a `docker-compose.yml`, a CI workflow) — same 
 human-filled posture as `related`, not auto-discovered:
 
 ```bash
-portunus reg add stripe-prod dostal-stripe-live --repo billing-service
+portunus reg add stripe-prod demo-stripe-live --repo billing-service
 portunus retag stripe-prod --source-files docker-compose.prod.yml,.github/workflows/deploy.yml
 portunus find --tags repo=billing-service
 ```
@@ -570,8 +570,8 @@ An agent can ask what's available without ever seeing a value — metadata only,
 never a fail-closed single-match requirement (it's a browse, not a resolve):
 
 ```bash
-portunus list --project mdostal.com
-portunus ask "what secrets are available for mdostal.com"
+portunus list --project example.com
+portunus ask "what secrets are available for example.com"
 ```
 
 ### `portunus search` — find a key without knowing its exact name
@@ -585,7 +585,7 @@ tags, and group, across one project or all of them at once:
 portunus search "linear"
 
 # Scope to one project
-portunus search "discord" --project ffe-cicd
+portunus search "discord" --project example-project
 
 # Machine-readable output (what the MCP tool and UI route use)
 portunus search "stripe" --json
@@ -604,7 +604,7 @@ you don't know the exact reference name:
 
 ```python
 # Agent: find the Linear token, then inject it
-refs = portunus_search("linear", project="ffe-cicd")
+refs = portunus_search("linear", project="example-project")
 # refs[0]["name"] → "linear-token"
 ```
 
@@ -651,7 +651,7 @@ re-creating them blind. Worked example, against a real project:
 $ portunus discover --provider gcp --project my-project-12345
 not-registered  AUTH_SECRET
 not-registered  SANITY_API_ADMIN_TOKEN labels={'project': 'dafshiq1', 'scope': 'admin', 'service': 'sanity', ...}
-not-registered  dostal-shared-gemini labels={'app': 'dostal-swarm', 'kind': 'gemini', 'scope': 'shared'}
+not-registered  demo-shared-gemini labels={'app': 'demo-swarm', 'kind': 'gemini', 'scope': 'shared'}
 ... (19 secrets total)
 
 $ portunus discover --provider gcp --project my-project-12345 --register
@@ -807,7 +807,7 @@ only have to type the value:
 
 ```bash
 portunus ui open                              # just opens the dashboard
-portunus ui open --fulfill vercel-mdostal     # deep-links straight into that pending request's form
+portunus ui open --fulfill vercel-example     # deep-links straight into that pending request's form
 ```
 
 Reads `PORTUNUS_UI_URL` (default `http://127.0.0.1:7781`, matching `npm run dev` below; set
@@ -1389,7 +1389,7 @@ ui/              standalone localhost-only UI (Console / Vault Map / Ask Bar)
 .claude/skills/       thin Claude skills wrapping the CLI/MCP surface: portunus-ask (fetch),
                  portunus-drop (create, single/bulk), portunus-vault-setup (bindings/sync)
 .github/ISSUE_TEMPLATE/adapter-request.yaml  request a new ARCA backend
-manifest.json    Dostal plugin manifest (type: core, engine: tool)
+manifest.json    Pantheon plugin manifest (type: core, engine: tool)
 ```
 
 ## License

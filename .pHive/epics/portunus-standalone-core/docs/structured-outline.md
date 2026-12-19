@@ -85,7 +85,7 @@ def migrate_legacy_tags(self) -> int: ...
 **Changes**
 
 1. `src/portunus/cli.py`
-   - New `find` subcommand: `portunus find --tags provider=vercel,project=mdostal.com` parses
+   - New `find` subcommand: `portunus find --tags provider=vercel,project=example.com` parses
      `--tags` into kwargs, calls `registry.resolve_by_tags(**kwargs)`, prints reference
      metadata (name, tags, state — never a value) or a clear error for `NoMatch`/`AmbiguousMatch`.
 
@@ -152,7 +152,7 @@ at the parsing step too.
      partial tag dict using deterministic keyword/pattern matching against known
      provider/project/env vocabulary already present in the registry (not a general NLP
      model — scope this to "recognize known tag values mentioned in the text," which is
-     enough for "the vercel secret for mdostal.com" and fails closed on anything it can't
+     enough for "the vercel secret for example.com" and fails closed on anything it can't
      confidently map).
 2. `src/portunus/cli.py`
    - New `ask` subcommand: `portunus ask "<request>"` → `parse_intent` → `resolve_by_tags` →

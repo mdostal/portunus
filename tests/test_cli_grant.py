@@ -6,14 +6,14 @@ from portunus.cli import main
 
 
 def test_grant_output_says_audit_only_and_no_iam_change(home, capsys):
-    Registry().add("x", "dostal-x", state="enabled")
+    Registry().add("x", "demo-x", state="enabled")
 
     rc = main(["grant", "x", "serviceAccount:agent-att@proj.iam"])
     out = capsys.readouterr().out
 
     assert rc == 0
     assert out.strip() == (
-        "recorded grant serviceAccount:agent-att@proj.iam -> dostal-x "
+        "recorded grant serviceAccount:agent-att@proj.iam -> demo-x "
         "in the audit log only -- no IAM change was made"
     )
     grants = [e for e in AuditChain().entries() if e["action"] == "grant"]

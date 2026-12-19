@@ -37,7 +37,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/SettingsPage.tsx
       purpose: existing Settings page this story adds a new section to, following the Crawl & report section's own just-shipped pattern

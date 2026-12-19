@@ -34,7 +34,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/VaultMap.tsx
       purpose: the component rewritten this story -- external props interface (refs/onSelect/onAdd) kept unchanged so page.tsx needed no edits

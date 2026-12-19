@@ -31,7 +31,7 @@ Portunus cannot show a T3 Code card itself. Only the agent can call T3 Code's to
                             "reason": "The value is stored in your Portunus vault as 'sudo-pw' and the agent never sees it.",
                             "delivery": "file"}},
      "then": {"tool": "portunus_prompt",
-              "arguments": {"name": "sudo-pw", "sm_name": "dostal-sudo",
+              "arguments": {"name": "sudo-pw", "sm_name": "demo-sudo",
                             "value_file": "<file path returned by the card>",
                             "description": "sudo on workstation"}},
      "note": "Call the card tool, then call portunus_prompt again with value_file set to the path it returned. Do not read, print or copy that file."}

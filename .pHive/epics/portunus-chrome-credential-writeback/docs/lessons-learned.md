@@ -63,7 +63,7 @@ routes failed:
 3. **In-browser digest.** `chrome.passwordsPrivate.requestCredentialsDetails` was refused, so the
    in-page hash could not run. This most likely means macOS requires OS reauth.
 
-**Linux: Chrome for Testing 147.0.7727.15, linux-x86_64 (dragon). Verified.**
+**Linux: Chrome for Testing 147.0.7727.15, linux-x86_64 (example-host). Verified.**
 `proof/linux-cft147.json` (default store, `--no-sandbox`) and `proof/linux-cft147-basic-store.json`
 (plus `--password-store=basic`):
 - Seed: ok, 1 row. Plan: driver `cdp-test-profile`, store `profile`.
@@ -76,7 +76,7 @@ routes failed:
   independent run on Playwright Chromium 159 also returned `stored` with a matching verify.
 
 The driver B live pytest (`test_live_cdp_driver_updates_a_throwaway_profile_row`) is not skipped
-on dragon: without `PORTUNUS_TEST_CHROME`, `_live_chrome()` falls back to a Playwright Chromium
+on example-host: without `PORTUNUS_TEST_CHROME`, `_live_chrome()` falls back to a Playwright Chromium
 under `~/.cache/ms-playwright/`, so it runs in the gate. An earlier draft of this file said it
 had never run; that was wrong.
 
@@ -98,11 +98,11 @@ had never run; that was wrong.
 3. **Leftover port file read as the new one (fixed) and leftover lock (not fixed, #300).** A Chrome
    that has just exited leaves `DevToolsActivePort`. `LaunchedChrome` accepted any port file
    within a 1 s mtime tolerance, so a relaunch right after the seed Chrome connected to a dead
-   port and failed with `error:cdp`. This is what made the live pytest flaky in the dragon gate.
-   On dragon, the unchanged test failed 19/20 runs at load ~45 and 12/12 at load 10–29; with the
+   port and failed with `error:cdp`. This is what made the live pytest flaky in the example-host gate.
+   On example-host, the unchanged test failed 19/20 runs at load ~45 and 12/12 at load 10–29; with the
    port file removed after seeding it passed 12/12. Fixed without deleting anything: the driver
    snapshots the file before launch and accepts only a rewritten one (12/12 live passes on
-   dragon afterwards). Separately, headless Chrome 158 on macOS leaves `SingletonLock` on every
+   example-host afterwards). Separately, headless Chrome 158 on macOS leaves `SingletonLock` on every
    exit (`Browser.close` crashes with rc -10/-11, and a clean SIGTERM leaves the lock too), so the
    next run hits `ProfileInUse`. The harness clears its own lock; the driver deletes nothing, so
    changing that is still #300. Linux left no lock.
@@ -111,7 +111,7 @@ had never run; that was wrong.
    keyring first, and on a desktop session with KWallet running it applied that key to a `v10`
    blob ("invalid PKCS7 padding"), so verify returned `verify_failed` with both the default and
    the basic store. Fixed: a Linux `v10` blob always uses the public key. Before the fix, the
-   failing run did fetch dragon's real "Chrome Safe Storage" keyring password to derive a key. It
+   failing run did fetch example-host's real "Chrome Safe Storage" keyring password to derive a key. It
    was never printed or stored, and no real saved login was read.
 
 None of these showed up in the unit tests. Every one needed a real Chrome binary.

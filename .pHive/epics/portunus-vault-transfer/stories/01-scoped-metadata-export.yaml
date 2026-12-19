@@ -52,7 +52,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backup.py
       purpose: "the sibling `vault export` module -- separate-module-per-concern precedent this story follows; NOT reused directly (backup.py's export_archive() is whole-vault + passphrase, a different shape), but its file-writing/module-organization conventions are"
