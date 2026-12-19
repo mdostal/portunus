@@ -1,0 +1,21 @@
+{
+  "browser": "Chrome/158.0.8127.108",
+  "chrome_args": [],
+  "digests": {
+    "new_sha256": "b3477f11b3ee4323024dd35e08a8ca4fe7895c4fc04963713f1069e00453bcbd",
+    "old_sha256": "57fc94e3f6e9c7cfc0a238e17ef285ba1cab8561a2653bb25fbd19791a7ed844"
+  },
+  "origin": "http://localhost:8765/login",
+  "platform": "darwin-arm64",
+  "proof": "portunus-chrome-credential-writeback live proof (Story 06, PANT-1427)",
+  "seed": {
+    "result": "resolved-but-no-row-saved",
+    "rows": 0
+  },
+  "stale_singleton_lock": {
+    "after_seed": true,
+    "seed_exit_code": -10
+  },
+  "username": "portunus-proof-user",
+  "values": "dummy, random per run, never recorded; only SHA-256 digests below"
+}

@@ -120,6 +120,22 @@ def test_skill_names_matches_packaged_directory():
     assert set(names) == {p.name for p in agent_setup.AGENT_SKILLS_DIR.iterdir() if (p / "SKILL.md").is_file()}
 
 
+def test_every_packaged_skill_forbids_bypassing_portunus():
+    """Every installed agent surface must reject raw provider/env fallbacks."""
+    required = (
+        "resolve through Portunus",
+        "gcloud secrets",
+        "vercel env pull",
+        "provider-dashboard environment dumps",
+        "whole environment files",
+        "GcpReauthRequired",
+    )
+    for name in agent_setup.skill_names():
+        skill = (agent_setup.AGENT_SKILLS_DIR / name / "SKILL.md").read_text()
+        for rule in required:
+            assert rule in skill, f"{name} is missing the rule {rule!r}"
+
+
 def test_install_skills_copies_every_packaged_skill(tmp_path):
     written = agent_setup.install_skills(dest=tmp_path)
     assert set(written) == set(agent_setup.skill_names())

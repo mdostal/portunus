@@ -12,6 +12,23 @@ def test_mcp_module_exposes_a_fastmcp_instance():
     assert mcp_server.mcp.name == "portunus"
 
 
+def test_mcp_instructions_require_portunus_and_forbid_raw_secret_access():
+    from portunus import mcp_server
+
+    instructions = mcp_server.mcp.instructions
+    assert instructions is not None
+    for rule in (
+        "Always resolve credentials through Portunus",
+        "gcloud secrets",
+        "vercel env pull",
+        "provider-dashboard environment dumps",
+        "whole environment files",
+        "GcpReauthRequired",
+        "report that remediation to the human",
+    ):
+        assert rule in instructions
+
+
 def test_portunus_health_registered_as_a_tool():
     from portunus import mcp_server
     tool_names = {t.name for t in mcp_server.mcp._tool_manager.list_tools()}
@@ -371,6 +388,40 @@ def test_resolve_to_tempfile_dropped_state_fails_closed(home, monkeypatch):
     assert "path" not in result
 
 
+def test_resolve_to_tempfile_requested_state_names_human_action(home, monkeypatch):
+    from portunus import Registry
+    from portunus import mcp_server
+
+    Registry().request("new-secret", sm_name="NEW_SECRET", provider="vercel")
+    monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
+
+    result = mcp_server.portunus_resolve_to_tempfile(name="new-secret")
+
+    assert "a human must fulfill it" in result["error"]
+    assert "portunus drop new-secret NEW_SECRET --stdin" in result["error"]
+    assert "portunus state new-secret enabled" in result["error"]
+
+
+def test_resolve_to_tempfile_reauth_names_human_action(home, monkeypatch):
+    from portunus import Registry
+    from portunus import mcp_server
+    from portunus.backend import GcpReauthRequired, gcp_reauth_remediation
+    from portunus.resolver import Resolver
+
+    Registry().add("gcp-key", "sm-gcp", project="demo")
+    remediation = gcp_reauth_remediation("demo")
+    monkeypatch.setattr(
+        Resolver,
+        "resolve_to_tempfile",
+        lambda self, text: (_ for _ in ()).throw(GcpReauthRequired(remediation)),
+    )
+
+    result = mcp_server.portunus_resolve_to_tempfile(name="gcp-key")
+
+    assert result == {"error": remediation}
+    assert "gcloud auth login <account> --no-activate" in result["error"]
+
+
 def test_resolve_to_tempfile_never_returns_a_value_source_check():
     """AST-level: every return in this function must come from a path
     variable or a safely-constructed error string -- never a resolved
@@ -578,7 +629,7 @@ def test_resolve_exec_capturing_runner_never_leaks_on_exception():
 def test_drop_minimal_stores_value(home, monkeypatch):
     from portunus import mcp_server
     result = mcp_server.portunus_drop(name="x", sm_name="sm-x", value="the-value")
-    assert result == {"name": "x", "sm_name": "sm-x", "state": "dropped"}
+    assert result == {"name": "x", "sm_name": "sm-x", "state": "dropped", "backend": "local"}
 
     from portunus import Registry
     reg = Registry()
@@ -597,7 +648,7 @@ def test_drop_full_metadata_passed_through_unmangled(home):
         purpose="payments", injected_as={"dev": "env:STRIPE_KEY"},
         group="gig-tracker/stripe", related=["gig-tracker-stripe-webhook"],
     )
-    assert result == {"name": "gig-tracker-stripe-key", "sm_name": "STRIPE_KEY", "state": "dropped"}
+    assert result == {"name": "gig-tracker-stripe-key", "sm_name": "STRIPE_KEY", "state": "dropped", "backend": "local"}
     ref = Registry().require("gig-tracker-stripe-key")
     assert ref.tags == {"team": "solo"}
     assert ref.injected_as == {"dev": "env:STRIPE_KEY"}
@@ -634,7 +685,7 @@ def test_drop_overwrites_on_duplicate_name_matching_cli_behavior(home):
     from portunus import mcp_server, Registry
     mcp_server.portunus_drop(name="x", sm_name="sm-x", value="first")
     result = mcp_server.portunus_drop(name="x", sm_name="sm-x-v2", value="second")
-    assert result == {"name": "x", "sm_name": "sm-x-v2", "state": "dropped"}
+    assert result == {"name": "x", "sm_name": "sm-x-v2", "state": "dropped", "backend": "local"}
     assert Registry().require("x").sm_name == "sm-x-v2"
 
 
@@ -731,7 +782,7 @@ def test_portunus_sync_no_cached_references(home):
 def test_portunus_drop_accepts_backend_override(home):
     from portunus import mcp_server, Registry
     result = mcp_server.portunus_drop(name="x", sm_name="sm-x", value="v", backend="local")
-    assert result == {"name": "x", "sm_name": "sm-x", "state": "dropped"}
+    assert result == {"name": "x", "sm_name": "sm-x", "state": "dropped", "backend": "local"}
     assert Registry().require("x").backend == "local"
 
 

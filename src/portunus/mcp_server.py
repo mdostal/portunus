@@ -18,9 +18,13 @@ from mcp.server.fastmcp import FastMCP
 
 from .backend import BackendError, SyncingBackend, load_vault_bindings
 from .broker import ApprovalRequired, Identity, NotAuthorized, NotInjectable
-from .cli import _build, _build_tree, _eager_sync_down, _TREE_KEY_FNS, _wif_configured
+from .cli import (
+    _build, _build_tree, _collision_message, _eager_sync_down, _TREE_KEY_FNS, _wif_configured,
+)
 from .crawl import crawl_candidates
+from .impact import impact as impact_of
 from .health import run_health
+from .localvault import written_backend_kind
 from .leakscan import (
     add_scan_path,
     load_leak_status,
@@ -32,12 +36,24 @@ from .leakscan import (
 )
 from .discover import DiscoverError, diff_against_registry, list_gcp_secrets, register_discovered
 from .search import search_references
+from . import bitwarden
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
 from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
-from .resolver import UnknownReference
+from .requests import request_states
+from .resolver import NotTotp, UnknownReference
+from .routing import reference_metadata
+from . import totp as totp_mod
 from .rotation import load_rotation_bindings, rotation_adapter_for, rotation_audit_data
 
-mcp = FastMCP("portunus")
+MCP_INSTRUCTIONS = """\
+Always resolve credentials through Portunus, using its metadata search and boundary-only
+resolve tools. Never use raw `gcloud secrets`, `vercel env pull`, provider-dashboard environment dumps, or whole environment files to obtain or work around a credential.
+Never read a resolved tempfile into agent context. If a resolve fails, report that remediation to the human exactly as
+Portunus returns it (including GcpReauthRequired) instead of working around it with another
+provider or credential-access path.
+"""
+
+mcp = FastMCP("portunus", instructions=MCP_INSTRUCTIONS)
 
 
 class AddressError(Exception):
@@ -81,7 +97,60 @@ def portunus_list(project: str) -> list:
     Use this to find the exact reference name you need before calling
     portunus_resolve_to_tempfile or portunus_resolve_exec."""
     registry = Registry()
-    return [ref.to_dict() for ref in registry.list_by_project(project)]
+    bindings = load_vault_bindings()
+    return [reference_metadata(ref, bindings) for ref in registry.list_by_project(project)]
+
+
+@mcp.tool()
+def portunus_describe(name: str) -> dict:
+    """Describe one reference by name, including effective backend and source."""
+    ref = Registry().get(name)
+    if ref is None:
+        return {"error": f"unknown reference: {name}"}
+    return reference_metadata(ref, load_vault_bindings())
+
+
+@mcp.tool()
+def portunus_consumers(name: str) -> dict:
+    """List the recorded consumers of a reference as metadata."""
+    ref = Registry().get(name)
+    if ref is None:
+        return {"error": f"unknown reference: {name}"}
+    return {"name": ref.name, "consumers": ref.consumers}
+
+
+@mcp.tool()
+def portunus_consumers_add(
+    name: str, consumer: str, kind: str = "service",
+    host: str = "", via: str = "", note: str = "",
+) -> dict:
+    """Record or update consumer metadata for a named reference."""
+    try:
+        ref = Registry().add_consumer(name, consumer, kind=kind, host=host, via=via, note=note)
+    except KeyError:
+        return {"error": f"unknown reference: {name}"}
+    except ValueError as exc:
+        return {"error": str(exc)}
+    return {"name": ref.name, "consumers": ref.consumers}
+
+
+@mcp.tool()
+def portunus_consumers_rm(
+    name: str, consumer: str, host: Optional[str] = None,
+    kind: Optional[str] = None, via: Optional[str] = None,
+) -> dict:
+    """Remove recorded consumers by name, optionally filtered by host, kind or via."""
+    try:
+        ref = Registry().remove_consumer(name, consumer, host=host, kind=kind, via=via)
+    except KeyError:
+        return {"error": f"unknown reference: {name}"}
+    return {"name": ref.name, "consumers": ref.consumers}
+
+
+@mcp.tool()
+def portunus_uses(consumer: str, host: Optional[str] = None) -> list:
+    """List references used by a consumer name or family, optionally on a given host."""
+    return Registry().used_by(consumer, host=host)
 
 
 @mcp.tool()
@@ -119,7 +188,8 @@ def portunus_search(
         env=env or None,
         state=state or None,
     )
-    return [ref.to_dict() for ref in results]
+    bindings = load_vault_bindings()
+    return [reference_metadata(ref, bindings) for ref in results]
 
 
 @mcp.tool()
@@ -141,6 +211,23 @@ def portunus_tree(project: str = "", by: str = "group") -> dict:
         return {"ungrouped": [], "tree": {}, "refs": {}}
     ungrouped, tree, refs_meta = _build_tree(refs, key_fn=key_fn)
     return {"ungrouped": sorted(ungrouped), "tree": tree, "refs": refs_meta}
+
+
+@mcp.tool()
+def portunus_impact(name: str, max_depth: Optional[int] = None, suggest: bool = True) -> dict:
+    """Blast radius of one reference -- "if this rotates, what breaks?".
+    Walks `related` transitively in both directions and returns every
+    reached reference (nodes/edges) plus a summary of the projects, repos,
+    source files, envs and injection targets they're wired into. Same shape
+    as `portunus impact --json`. `suggested_related` lists references that
+    share a repo/source file/group with this one but aren't linked -- a
+    proposal for a human, never applied. Metadata only, never a value."""
+    if max_depth is not None and max_depth < 1:
+        return {"error": "max_depth must be at least 1"}
+    try:
+        return impact_of(Registry(), name, max_depth=max_depth, suggest=suggest)
+    except KeyError:
+        return {"error": f"no reference {name!r} in registry"}
 
 
 @mcp.tool()
@@ -168,7 +255,7 @@ def portunus_ask_preview(request: str) -> dict:
         return {"error": f"no reference matches the inferred tags: {dict(tag_set)!r}"}
     except AmbiguousMatch as exc:
         return {"error": f"ambiguous match: {exc.candidates}"}
-    return ref.to_dict()
+    return reference_metadata(ref, load_vault_bindings())
 
 
 @mcp.tool()
@@ -199,8 +286,16 @@ def portunus_rotation_status(provider: str = "") -> dict:
     resolver, never a value this tool could see. Same values as
     `portunus rotation-bindings show --json`. Real adapters: `oauth`
     (wraps OAuthBackend -- drives every stored OAuth refresh credential
-    through a single job) and `gcp` (service-account key create/verify/
-    store). Stub adapters: vercel, github, stripe."""
+    through a single job), `gcp` (service-account key create/verify/
+    store), `resend` (API key), `grafana-cloud` (access policy token),
+    `youtrack` (JetBrains Hub permanent token), `vercel` (access token),
+    `neon` (Postgres role-password reset; needs --retire-old), `upstash`
+    (Redis REST token via password reset; needs --retire-old), `github`
+    (OAuth App token reset; other GitHub token types are refused per
+    reference as manual/not-applicable) and `stripe` (API key roll via the
+    v2 IAM preview API), `github-password` (web-account password reset
+    through the account's inbox, `portunus reset`). Manual (no programmatic
+    path exists): sentry."""
     bindings = load_rotation_bindings()
     if provider:
         binding = bindings.get(provider)
@@ -238,6 +333,101 @@ def portunus_rotation_audit() -> dict:
     except Exception:
         pass
     return rotation_audit_data(registry, rotation_bindings, local_backend)
+
+
+@mcp.tool()
+def portunus_liveness_check(names: Optional[List[str]] = None, all: bool = False) -> dict:
+    """Probe stored credentials against their provider's own API with one
+    cheap, read-only authenticated call -- the same as `portunus liveness
+    check --json`. Each result is live / dead (provider rejected the key) /
+    unknown (no adapter, not resolvable, network error, unexpected status).
+    The value is resolved only into the outbound request header; the
+    response body is never read. Results are recorded to the persisted
+    liveness status (see portunus_liveness_status) and the audit log.
+    Pass `names`, or `all=True` for every reference whose provider has a
+    liveness adapter."""
+    from . import liveness
+
+    registry, audit, broker, resolver = _build()
+    if all:
+        refs = liveness.checkable_references(registry)
+    else:
+        refs = []
+        for name in names or []:
+            ref = registry.get(name)
+            if ref is None:
+                return {"error": f"unknown reference: {name}"}
+            refs.append(ref)
+    results = []
+    for ref in refs:
+        result = liveness.check_reference(ref, resolver)
+        liveness.audit_liveness(audit, ref, result)
+        results.append(result)
+    liveness.record_results(results)
+    return {"results": [r.to_dict() for r in results]}
+
+
+@mcp.tool()
+def portunus_liveness_status(failing: bool = False) -> dict:
+    """Last recorded liveness verdict per reference (`portunus liveness
+    status --json`). A non-live reference keeps `first_failed_at` until a
+    live check clears it, so the age of a dead key is visible. Metadata
+    only -- never touches a backend or a value. `failing=True` lists only
+    non-live references, oldest failure first."""
+    from . import liveness
+
+    statuses = liveness.load_liveness_status()
+    rows = liveness.failing(statuses) if failing else sorted(
+        statuses.values(), key=lambda st: st.ref_name)
+    return {"statuses": [st.to_dict() for st in rows]}
+
+
+@mcp.tool()
+def portunus_parity_check(names: Optional[List[str]] = None, all: bool = False,
+                          targets: Optional[List[str]] = None) -> dict:
+    """Compare one reference's value across the places it is supposed to
+    live -- the same as `portunus parity check --json`. Each result groups
+    target names by equal value (`in_sync` when there is one group and no
+    unreadable target); values are compared as per-call HMACs inside the
+    resolver boundary, so no value or reusable fingerprint is ever returned.
+    Targets come from the reference's `parity_targets` tag, or `targets`:
+    `ref`, `gcp[:<project>]`, `local`, `convex:<deploy-key-ref>[:<VAR>]`.
+    Pass `names`, or `all=True` for every reference with that tag."""
+    from .cli import run_parity
+
+    results, error = run_parity(names, all, targets)
+    if error:
+        return {"error": error}
+    return {"results": [r.to_dict() for r in results]}
+
+
+@mcp.tool()
+def portunus_bitwarden_search(query: str = "", register: bool = False) -> dict:
+    """Read-only: search the human's Bitwarden vault (via the `bw` CLI) for
+    items -- returns id, name, username, URIs and custom-field NAMES only,
+    never a password or other value. Use when portunus_search comes up empty
+    for a login that may live in Bitwarden (e.g. a social-media account).
+
+    With register=True, login items are written as state=requested,
+    backend=bitwarden placeholders (never injectable until a human enables
+    them; name collisions are reported, never overwritten), so later
+    portunus_search calls find them. Requires an unlocked vault (BW_SESSION
+    exported in Portunus's environment); returns {"error": ...} otherwise.
+    Mirrors `portunus bitwarden list [--search Q] [--register] --json`."""
+    try:
+        items = bitwarden.list_items(query)
+    except bitwarden.BitwardenError as exc:
+        return {"error": str(exc)}
+    out: dict = {"items": [i.to_dict() for i in items]}
+    if register:
+        registry, audit, _broker, _resolver = _build()
+        report = bitwarden.register_items(registry, items)
+        for name in report.registered:
+            audit.append("bitwarden_register", name, "requested")
+        out.update(registered=report.registered,
+                   already_registered=report.already_registered,
+                   conflicts=report.conflicts)
+    return out
 
 
 @mcp.tool()
@@ -402,8 +592,9 @@ def portunus_leak_mark_rotated(name: str) -> dict:
 def portunus_suggest_metadata(
     name: str, description: str = "", purpose: str = "",
     group: str = "", tags: Optional[dict] = None,
+    consumers: Optional[List[dict]] = None,
 ) -> dict:
-    """Propose description/purpose/group/tags for a reference -- lands in a
+    """Propose description/purpose/group/tags/consumers for a reference -- lands in a
     provenance sidecar, NEVER the live field. A human must explicitly
     confirm (`portunus metadata confirm <name> <field>`, or the UI's
     accept/reject control) before it takes effect on the real reference.
@@ -420,6 +611,8 @@ def portunus_suggest_metadata(
         fields["group"] = group
     if tags:
         fields["tags"] = tags
+    if consumers:
+        fields["consumers"] = consumers
     if not fields:
         return {"error": f"at least one of {SUGGESTIBLE_FIELDS} is required"}
     try:
@@ -575,7 +768,11 @@ def portunus_drop(
     `related` is a plain list of reference names -- no CLI-style comma-
     separated string parsing. `backend` optionally overrides which backend
     THIS reference routes to later (e.g. "gcp") once you've dropped it here
-    locally -- empty means "use the project's default binding." `repo` is
+    locally -- empty (the normal case) records backend="local", because
+    that is where the value was written: the ref resolves from the local
+    vault even when its project's binding is GCP, until it is explicitly
+    synced or migrated (portunus#242). The return carries the recorded
+    `backend` so you can see where it went. `repo` is
     the git repo that consumes this secret (distinct from `project`, which
     can be one cloud project shared by many repos); `source_files` is a
     plain list of file paths in that repo, same posture as `related`.
@@ -597,17 +794,230 @@ def portunus_drop(
         }
     if not value:
         return {"error": "empty secret value; nothing dropped"}
-    ref = registry.add(
-        name, sm_name, scope=scope, kind=kind, state="dropped",
-        provider=provider, project=project, env=env, tags=tags,
-        description=description, purpose=purpose, injected_as=injected_as,
-        group=group, related=related, backend=backend,
-        repo=repo, source_files=source_files,
-    )
+    try:
+        ref = registry.add(
+            name, sm_name, scope=scope, kind=kind, state="dropped",
+            provider=provider, project=project, env=env, tags=tags,
+            description=description, purpose=purpose, injected_as=injected_as,
+            group=group, related=related, backend=written_backend_kind(local_backend, backend),
+            repo=repo, source_files=source_files, reject_collisions=True,
+        )
+    except AmbiguousMatch as exc:
+        return {"error": _collision_message(name, exc)}
     local_backend.store(ref.sm_name, value)
     del value
     broker.audit.append("drop", ref.sm_name, "stored")
-    return {"name": ref.name, "sm_name": ref.sm_name, "state": ref.state}
+    return {"name": ref.name, "sm_name": ref.sm_name, "state": ref.state,
+            "backend": ref.backend}
+
+
+@mcp.tool()
+def portunus_prompt(
+    name: str,
+    sm_name: str,
+    provider: str = "",
+    project: str = "",
+    org: str = "",
+    env: str = "",
+    kind: str = "password",
+    tags: Optional[dict] = None,
+    description: str = "",
+    purpose: str = "",
+    group: str = "",
+    enable: bool = False,
+    gate: bool = False,
+    confirm: bool = False,
+    surface: str = "auto",
+    timeout: int = 300,
+    value_file: str = "",
+    scope: str = "",
+    repo: str = "",
+    value_files: Optional[dict] = None,
+    secret_type: str = "",
+) -> dict:
+    """Ask the HUMAN to type a secret into Portunus directly -- use this
+    instead of portunus_drop whenever the human hasn't already pasted the
+    value to you (a sudo password, a master credential). The value goes
+    from a human-facing surface into the local vault and never enters your
+    context.
+
+    Outside T3 Code it opens a surface on the human's desktop (password
+    dialog, then a fresh terminal window as fallback) and blocks until the
+    human answers, cancels, or `timeout` seconds pass.
+
+    Inside T3 Code (surface="auto" picks "t3" there; you can also ask for
+    surface="t3") the surface is T3 Code's secret card, and it takes two
+    calls because only you can raise that card:
+      1. Call this tool. It stores nothing and returns {"stored": False,
+         "pending": True, "surface": "t3", "card": {"tool", "arguments"},
+         "then": {"tool", "arguments"}}.
+      2. Call the card tool named in "card" (mcp__t3-code__request_secret)
+         with exactly those arguments. It returns {"status": "saved",
+         "file": "<path>"}. Never read, print or copy that file.
+      3. Call this tool again with the arguments in "then", with value_file
+         set to that path. Portunus stores the value, deletes the file and
+         returns the usual metadata plus "file_removed".
+    If the result has file_removed False, delete the path yourself without
+    reading it. If the human dismisses the card, make no second call.
+
+    kind="card" stores a payment card (number, expiry, CVC, name, postal
+    code) as ONE reference. Portunus checks it (Luhn, expiry not in the
+    past, CVC length) before storing, and it is only ever shown as brand
+    plus last four ("visa ••••4242", the "card" field of the result and of
+    portunus_list). Desktop surfaces show one form (zenity) or ask one
+    field at a time. Inside T3 Code the first call returns "cards": one
+    card tool call per field (name and postal are optional, skip them if
+    the human does); then call this tool once with value_files mapping each
+    field to the path its card returned, e.g. {"number": "<path>",
+    "expiry": "<path>", "cvc": "<path>"}. A card that fails a check is not
+    stored and its files are deleted -- ask the human to enter it again.
+
+    Returns metadata only: {"name", "state", "stored": True, "gated",
+    "surface"}, {"cancelled": True} or {"error"} -- never the value, its
+    length or a hash. Lands state="dropped" unless enable=True; gate=True
+    additionally requires `portunus approve` before each use. `description`
+    is shown to the human in the prompt, so say what it's for.
+    surface="ui" instead opens the dashboard's fulfill deep link and
+    returns {"pending": True} immediately (the human finishes in the
+    browser). Fails with an error, not a hang, when there is no desktop
+    session to show a prompt on.
+
+    secret_type="totp" asks the human for a 2FA setup key (otpauth:// URI or
+    base32 seed) -- afterwards only portunus_otp reads it, as the current
+    code; the seed never resolves anywhere else. secret_type="recovery_code"
+    stores a one-time 2FA recovery code, always gated, burned (state=used)
+    after it resolves once."""
+    from . import prompt as prompt_mod
+    from .cli import _open_ui
+
+    registry, _audit, broker, resolver = _build()
+    if surface != "auto" and surface not in prompt_mod.SURFACES:
+        return {"error": f"unknown surface: {surface}"}
+    req = prompt_mod.PromptRequest(
+        name=name, sm_name=sm_name, scope=scope, kind=kind, org=org, provider=provider,
+        project=project, env=env, tags=dict(tags or {}), description=description,
+        purpose=purpose, group=group, repo=repo, enable=enable, gate=gate, confirm=confirm,
+        secret_type=secret_type,
+    )
+    return prompt_mod.run_prompt(
+        req, registry, broker, resolver.backend, surface=surface,
+        open_ui=_open_ui, timeout=timeout, value_file=value_file,
+        value_files=dict(value_files) if value_files else None,
+    )
+
+
+@mcp.tool()
+def portunus_request_approval(
+    name: str,
+    purpose: str = "",
+    amount: str = "",
+    merchant: str = "",
+    surface: str = "auto",
+    request_id: str = "",
+    code_file: str = "",
+) -> dict:
+    """Ask the HUMAN to allow ONE use of an approval-gated reference.
+
+    You cannot approve yourself: `portunus approve` refuses inside an agent.
+    Instead, call this with what the value is for (`purpose`, and for a
+    payment the `amount` and `merchant`). The human sees that text and
+    approves with a code from their authenticator app, which you cannot
+    reach. An approval lets exactly one resolve through, by you, within ten
+    minutes, and the audit log records requester, approver and channel.
+
+    In a T3 Code thread (surface t3) this is two calls: the first returns a
+    `card` to show with mcp__t3-code__request_secret; call this tool again
+    with `request_id` and `code_file` set to the path the card returned. Do
+    not read that file. With a desktop dialog the human answers inline.
+    Otherwise the result is pending with `ask_human_to_run`: tell the human
+    to run that command. Never returns a secret value.
+    """
+    from . import approval as approval_mod
+
+    registry, _audit, broker, _resolver = _build()
+    return approval_mod.run_request(
+        registry, broker, name, purpose=purpose, amount=amount, merchant=merchant,
+        surface=surface, request_id=request_id, code_file=code_file,
+    )
+
+
+@mcp.tool()
+def portunus_otp(name: str = "", tags: Optional[dict] = None) -> dict:
+    """Current 2FA code for a totp reference -- use it to answer a TOTP
+    prompt (GitHub sign-in, sudo mode, ...). Returns {"code",
+    "seconds_left", "period", "digits"}; if seconds_left is small, wait for
+    the next period before typing it. Never returns the seed or the
+    otpauth URI, on any path. Address by exact `name` or by `tags`, like
+    portunus_resolve_to_tempfile. Gated like any resolve (lifecycle state,
+    `portunus approve` if the reference is gated, roles) and every code
+    handed out is written to the audit chain."""
+    registry, _audit, _broker, resolver = _build()
+    try:
+        ref = _resolve_address(registry, name, tags)
+    except AddressError as exc:
+        return {"error": str(exc)}
+    except NoMatch:
+        return {"error": f"no reference matches tags: {tags!r}"}
+    except AmbiguousMatch as exc:
+        return {"error": f"ambiguous match: {exc.candidates}"}
+    try:
+        return resolver.otp(ref.name)
+    except UnknownReference:
+        return {"error": f"unknown reference: {ref.name}"}
+    except (NotTotp, totp_mod.TotpError) as exc:
+        return {"error": str(exc)}
+    except (NotInjectable, ApprovalRequired, NotAuthorized) as exc:
+        return {"error": str(exc)}
+    except BackendError as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+def portunus_browser_fill(name: str, fields: List[dict], tab: str = "", cdp: str = "") -> dict:
+    """Type a secret into fields of a browser tab the human can see -- the
+    value goes from the vault to the page over the Chrome DevTools protocol
+    and never through you. Returns only what was typed where:
+    {"name", "tab_origin", "fields": [{key, selector, origin, typed, method}]}
+    where `typed` is a character count.
+
+    `name`: exact reference name; `name#key` sets the default key for a
+    structured secret (a card stores number, exp_month, exp_year, cvc, name,
+    postal; derived keys: expiry (MM/YY), exp_mm, exp_yy, exp_yyyy).
+    `fields`: [{"selector": "<CSS>", "key": "<key>", "frame": "<origin>"}].
+    Each selector must match exactly one element across the tab and all its
+    frames, cross-origin iframes (e.g. Stripe's) included; `frame` narrows
+    the search to frames on one origin. `key` omitted: the whole value (or
+    the #key of `name`). `tab`: a target id or a fragment of the tab's URL or
+    title (required when more than one tab is open). `cdp`: a loopback
+    DevTools endpoint (default $PORTUNUS_BROWSER_CDP or
+    http://127.0.0.1:9222).
+
+    Refused, before the value is fetched, unless the tab's origin AND every
+    field's frame origin are on the reference's allowed origins -- set by a
+    human with `portunus browser allow <name> <origin>`; you cannot change
+    that list. Gated like any resolve: a gated reference needs `portunus
+    approve` first. Every field typed is written to the audit chain with
+    the origin it went to."""
+    from . import browser_fill
+    try:
+        ref_name, default_key = browser_fill.split_ref(name)
+        specs = []
+        for f in fields or []:
+            if not isinstance(f, dict) or not f.get("selector"):
+                return {"error": "each field needs a selector"}
+            frame = browser_fill.normalize_origin(f["frame"]) if f.get("frame") else ""
+            specs.append(browser_fill.FieldSpec(key=str(f.get("key") or default_key),
+                                                selector=str(f["selector"]), frame=frame))
+    except ValueError as exc:
+        return {"error": str(exc)}
+    _registry, _audit, _broker, resolver = _build()
+    try:
+        return browser_fill.fill(resolver, ref_name, specs, tab=tab, cdp=cdp)
+    except UnknownReference:
+        return {"error": f"unknown reference: {ref_name}"}
+    except (browser_fill.BrowserFillError, NotInjectable, ApprovalRequired, NotAuthorized,
+            BackendError) as exc:
+        return {"error": str(exc)}
 
 
 @mcp.tool()
@@ -648,12 +1058,16 @@ def portunus_drop_bulk(entries: List[dict]) -> dict:
                 env=entry.get("env", ""), tags=entry.get("tags"),
                 description=entry.get("description", ""), purpose=entry.get("purpose", ""),
                 injected_as=entry.get("injected_as"), group=entry.get("group", ""),
-                related=entry.get("related"), backend=entry.get("backend", ""),
+                related=entry.get("related"),
+                backend=written_backend_kind(local_backend, entry.get("backend", "")),
+                reject_collisions=True,
             )
             local_backend.store(ref.sm_name, entry_value)
             del entry_value
             broker.audit.append("drop", ref.sm_name, "stored")
             created.append(ref.name)
+        except AmbiguousMatch as exc:
+            failed.append({"name": entry_name, "error": _collision_message(entry_name, exc)})
         except (ValueError, KeyError) as exc:
             failed.append({"name": entry_name, "error": str(exc)})
     return {"created": created, "failed": failed}
@@ -663,7 +1077,7 @@ def portunus_drop_bulk(entries: List[dict]) -> dict:
 def portunus_state(name: str, state: str) -> dict:
     """Change a reference's lifecycle state -- the harness-side counterpart
     to `portunus state <name> <state>`. Valid states: enabled, locked,
-    dropped, revoked, requested. Typically used to promote a freshly
+    dropped, revoked, requested, used. Typically used to promote a freshly
     portunus_drop-ped secret (state=dropped) to state=enabled so it becomes
     injectable. Pure metadata -- no backend, no value, ever touched."""
     registry, *_ = _build()
@@ -674,6 +1088,48 @@ def portunus_state(name: str, state: str) -> dict:
     except ValueError as exc:
         return {"error": str(exc)}
     return {"name": ref.name, "state": ref.state}
+
+
+@mcp.tool()
+def portunus_requests() -> list:
+    """List every `state=requested` reference -- the secrets agents have asked
+    a human to add but nobody has fulfilled yet. Returns one object per
+    reference: {name, sm_name, ask_count (how many times agents tried to
+    resolve it while requested), first_ts, last_asked_ts, last_actor}. Pure
+    metadata, never a value. Use portunus_requests_fill to fulfill one."""
+    registry, audit, _broker, _resolver = _build()
+    return request_states([r for r in registry if r.state == "requested"],
+                          audit.entries())
+
+
+@mcp.tool()
+def portunus_requests_fill(name: str, surface: str = "auto", gate: bool = False) -> dict:
+    """Fulfill one `state=requested` reference by routing the HUMAN through
+    `portunus_prompt` -- the value goes from a human-facing surface into the
+    vault and never enters your context, and the reference is promoted to
+    state=enabled (so it can resolve afterwards). Address by exact `name`.
+    `surface`/`gate` behave exactly as on portunus_prompt. The reference's own
+    metadata (provider/project/env/tags/description) is carried into the
+    prompt so the collision and routing guards still apply."""
+    from . import prompt as prompt_mod
+    from .cli import _open_ui
+
+    registry, _audit, broker, resolver = _build()
+    ref = registry.get(name)
+    if ref is None:
+        return {"error": f"unknown reference: {name}"}
+    if ref.state != "requested":
+        return {"error": f"{name} is {ref.state}, not requested -- nothing to fill"}
+    req = prompt_mod.PromptRequest(
+        name=ref.name, sm_name=ref.sm_name or ref.name, scope=ref.scope,
+        kind=ref.kind or "password", org=ref.org, provider=ref.provider,
+        project=ref.project, env=ref.env, tags=dict(ref.tags),
+        description=ref.description, purpose=ref.purpose, group=ref.group,
+        repo=ref.repo, enable=True, gate=gate, secret_type=ref.secret_type or "",
+    )
+    return prompt_mod.run_prompt(
+        req, registry, broker, resolver.backend, surface=surface, open_ui=_open_ui,
+    )
 
 
 @mcp.tool()
@@ -692,7 +1148,7 @@ def portunus_sync(project: str) -> dict:
     synced, fresh, failed = [], [], []
     for ref in registry.list_by_project(project):
         try:
-            gated_ref = broker.check_injectable(ref.name, requester=Identity.from_env())
+            gated_ref = broker.check_injectable(ref.name, requester=Identity.from_env(), consume=False)
         except (NotInjectable, ApprovalRequired, NotAuthorized):
             continue
         backend = resolver.backend_for(gated_ref) if resolver.backend_for else resolver.backend

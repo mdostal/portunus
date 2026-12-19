@@ -4,6 +4,10 @@ Registry management, policy (gate/approve/grant), the audit chain, and the
 boundary-only resolver. No subcommand ever prints a secret value to stdout;
 ``resolve`` either execs a command with the value in argv, or writes a 0600
 temp file and prints its *path*.
+
+The one exception is ``t3 op``, the 1Password-CLI-compatible reader the T3
+Code server spawns: it writes a value to a pipe, never a terminal, and only
+after a human has turned it on. Its guard rails are in ``t3.py``.
 """
 from __future__ import annotations
 
@@ -17,26 +21,46 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import webbrowser
-from urllib.parse import urlparse
+from datetime import datetime, timezone
+from urllib.parse import quote, urlparse
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from . import __version__
 from . import agent_setup
+from . import card as card_mod
+from . import diagnose as diagnose_mod
 from . import health as health_mod
+from . import prompt as prompt_mod
+from . import t3 as t3_mod
+from . import totp as totp_mod
 from . import update as update_mod
 from .audit import AuditChain
 from .auth import AuthError, EnvOIDCTokenSource, GCPWorkloadIdentityAuth
-from . import chrome_discovery
+from . import anthropic_federation
+from .identity_token import (
+    DEFAULT_REFRESH_MARGIN as IDENTITY_TOKEN_REFRESH_MARGIN,
+    SOURCES as IDENTITY_TOKEN_SOURCES,
+    IdentityTokenMinter,
+    TokenRefresher,
+    decode_claims as decode_identity_claims,
+)
+from . import bitwarden, browser_fill, chrome_discovery, chrome_writeback, chrome_writeback_update
 from .backend import (
-    AWSSecretsManagerBackend, AzureKeyVaultBackend, BackendError, ChromeBackend, DopplerBackend,
+    AWSSecretsManagerBackend, AzureKeyVaultBackend, BackendError, BitwardenBackend, ChromeBackend, KeychainBackend, DopplerBackend,
     GcloudBackend, InfisicalBackend, MockBackend, OAuthBackend, OnePasswordConnectBackend,
     SyncingBackend,
-    VaultBinding, VaultServerBackend, load_vault_bindings, save_vault_bindings,
+    LocalFallbackBackend,
+    VaultBinding, VaultServerBackend, gcp_reauth_remediation, is_not_found, load_vault_bindings,
+    save_vault_bindings,
 )
 from .backup import ExportError, export_archive, import_archive
-from .paths import home
+from . import routing as routing_mod
+from .routing import REMOTE_STORE_KINDS
+from .paths import home, home_path
+from .profiles import PROVIDERS as PROFILE_PROVIDERS, ProfileError, add_profile, emit_mcp_headers, load_profiles, remove_profile, use_profile
 from .rotation import (
     RotationBinding, capability_for_status, load_rotation_bindings,
     rotation_audit_data, update_rotation_bindings,
@@ -52,6 +76,7 @@ from .roles import (
     set_policy,
 )
 from .crawl import crawl_candidates, generate_report
+from . import impact as impact_mod
 from .leakscan import (
     add_scan_path,
     add_scan_repo,
@@ -65,12 +90,13 @@ from .leakscan import (
     summarize,
 )
 from .discover import DiscoverError, list_gcp_secrets, register_discovered
-from .localvault import LocalEncryptedBackend, SessionExpired
+from .localvault import LocalEncryptedBackend, SessionExpired, written_backend_kind
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
-from .adapters import AdapterError, EnvVarAdapter, FileAdapter
+from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
-from .resolver import Resolver, UnknownReference
+from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .requests import format_age, request_states
+from .resolver import NotTotp, Resolver, UnknownReference
 from .vault_transfer import build_bundle, import_bundle, verify_access, write_bundle
 
 # Distinct exit codes so scripts can branch on the failure mode without
@@ -108,7 +134,7 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
         elif kind == "vault":
             inst = VaultServerBackend()
         elif kind == "infisical":
-            inst = InfisicalBackend()
+            inst = InfisicalBackend(local_backend=_for_kind("local"), audit=audit)
         elif kind == "doppler":
             inst = DopplerBackend()
         elif kind == "onepassword":
@@ -119,6 +145,10 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
             inst = OAuthBackend(local_backend=_for_kind("local"), audit=audit)
         elif kind == "chrome":
             inst = ChromeBackend(audit=audit)
+        elif kind == "bitwarden":
+            inst = BitwardenBackend(audit=audit)
+        elif kind == "keychain":
+            inst = KeychainBackend(audit=audit)
         else:
             inst = fallback_backend
         instances[kind] = inst
@@ -128,18 +158,31 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
         if "synced-gcp" not in instances:
             instances["synced-gcp"] = SyncingBackend(
                 _for_kind("gcp"), _for_kind("local"), home() / "sync-state.json",
+                audit=audit, where="gcp",
             )
         return instances["synced-gcp"]
 
+    def _with_local_fallback(kind: str):
+        """A remote store, but a reference whose value was written to the
+        local vault (drop/prompt/rotation) still resolves: on a remote
+        NOT_FOUND the plain local value is served, loudly (#246)."""
+        if kind not in REMOTE_STORE_KINDS:
+            return _for_kind(kind)
+        key = f"fallback-{kind}"
+        if key not in instances:
+            instances[key] = LocalFallbackBackend(
+                _for_kind(kind), _for_kind("local"), audit=audit, where=kind,
+            )
+        return instances[key]
+
     def router(ref):
-        if ref.backend:
-            return _for_kind(ref.backend)
-        binding = vault_bindings.get(ref.project)
-        if binding is not None:
-            if binding.backend == "gcp" and binding.sync_mode == "cached":
-                return _synced_gcp()
-            return _for_kind(binding.backend)
-        return fallback_backend
+        route = routing_mod.resolve_backend(ref, vault_bindings)
+        if route.source == "global-fallback":
+            return fallback_backend
+        if (route.kind == "gcp" and route.source != "ref-override"
+                and vault_bindings[ref.project].sync_mode == "cached"):
+            return _synced_gcp()
+        return _with_local_fallback(route.kind)
 
     return router
 
@@ -148,7 +191,7 @@ def _build(project: str = ""):
     registry = Registry()
     audit = AuditChain()
     broker = Broker(registry, audit)
-    backend_kind = os.environ.get("PORTUNUS_BACKEND", "local")
+    backend_kind = routing_mod.global_backend_kind()
     if backend_kind == "mock":
         # For local dry-runs only; values come from PORTUNUS_MOCK_<SM_NAME>.
         # Always wins outright -- never routed through vault-bindings.json,
@@ -161,7 +204,7 @@ def _build(project: str = ""):
         return registry, audit, broker, Resolver(registry, backend, broker)
 
     vault_bindings = load_vault_bindings()
-    if backend_kind == "gcloud":
+    if backend_kind == "gcp":
         backend = GcloudBackend(
             project=project or os.environ.get("PORTUNUS_GCP_PROJECT", ""),
             bindings=vault_bindings,
@@ -182,15 +225,21 @@ def _build(project: str = ""):
 
 # --- subcommand handlers -------------------------------------------------
 def cmd_reg(args) -> int:
-    registry, audit, broker, resolver = _build()
+    if args.action in ("show", "json"):
+        registry = Registry()
+    else:
+        registry, audit, broker, resolver = _build()
     if args.action == "show":
         if not len(registry):
             print("(empty registry)")
             return 0
+        bindings = load_vault_bindings()
         for ref in registry:
+            route = routing_mod.resolve_backend(ref, bindings)
             gate = "  [gated]" if ref.approval == "required" else ""
             print(f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
-                  f"(scope={ref.scope}, kind={ref.kind}, state={ref.state}){gate}")
+                  f"(scope={ref.scope}, kind={ref.kind}, state={ref.state}){gate}  "
+                  f"backend: {route.display()}")
         return 0
     if args.action == "add":
         try:
@@ -198,27 +247,54 @@ def cmd_reg(args) -> int:
             related = _parse_related(args.related) if args.related else None
         except ValueError as exc:
             return _err(str(exc))
-        ref = registry.add(args.name, args.sm_name, scope=args.scope,
-                           kind=args.kind, org=args.org or "", project=args.project or "",
-                           description=args.description or "", purpose=args.purpose or "",
-                           injected_as=injected_as, group=args.group or "", related=related,
-                           repo=args.repo or "")
+        try:
+            ref = registry.add(args.name, args.sm_name, scope=args.scope,
+                               kind=args.kind, org=args.org or "", project=args.project or "",
+                               provider=args.provider,
+                               description=args.description or "", purpose=args.purpose or "",
+                               injected_as=injected_as, group=args.group or "", related=related,
+                               repo=args.repo or "", reject_collisions=True)
+        except AmbiguousMatch as exc:
+            _err(_collision_message(args.name, exc))
+            return EXIT_AMBIGUOUS
         print(f"registered {{{{secret:{ref.name}}}}} -> {ref.sm_name}")
+        sharing = _refs_sharing_value(registry, resolver, ref)
+        if sharing:
+            _err(
+                f"warning: {{{{secret:{ref.name}}}}} shares stored value {ref.sm_name!r} "
+                f"in the same backend with: {', '.join(sharing)} -- they resolve to the "
+                "same secret, and purging it for one affects all of them"
+            )
+        _hint_consumer_reuse(registry, ref)
         return 0
     if args.action == "rm":
         ref = registry.get(args.name)
         if ref is None:
             print("no such reference")
             return 0
-        # Best-effort: also purge the underlying stored value from whichever
-        # backend actually serves this reference -- registry.remove() alone
-        # only drops the pointer, leaving the encrypted value (local
-        # backend) or the cloud secret (GCP/other) orphaned forever. Not
-        # every backend supports a programmatic remove (GCP Secret Manager
+        # Default: drop the registry pointer only. Purging the stored value is
+        # opt-in (--purge-value), because several references may share one
+        # backend + sm_name -- an unconditional purge silently destroyed a
+        # value other references still resolved to (portunus#247 / PANT-1407).
+        if not getattr(args, "purge_value", False):
+            registry.remove(args.name)
+            print(
+                f"removed {{{{secret:{args.name}}}}} -- registry entry only "
+                f"(stored value {ref.sm_name!r} kept; pass --purge-value to delete it)"
+            )
+            return 0
+        sharing = _refs_sharing_value(registry, resolver, ref)
+        if sharing:
+            return _err(
+                f"refusing to purge stored value {ref.sm_name!r}: still used by "
+                f"{', '.join(sharing)} in the same backend. Nothing was removed. "
+                "Run without --purge-value to drop only this registry entry."
+            )
+        # Not every backend supports a programmatic remove (GCP Secret Manager
         # deletion is deliberately out of scope here -- a human should do
-        # that explicitly in the console); those are skipped silently, the
-        # registry entry is still removed either way.
-        backend = resolver.backend_for(ref) if resolver.backend_for else resolver.backend
+        # that explicitly in the console); the registry entry is still
+        # removed either way.
+        backend = _backend_of(resolver, ref)
         purged_value = False
         if hasattr(backend, "remove"):
             try:
@@ -235,10 +311,106 @@ def cmd_reg(args) -> int:
             )
         return 0
     if args.action == "json":
-        import json
-        print(json.dumps({r.name: r.to_dict() for r in registry}, indent=2))
+        if args.with_backend:
+            bindings = load_vault_bindings()
+            data = {r.name: routing_mod.reference_metadata(r, bindings) for r in registry}
+        else:
+            data = {r.name: r.to_dict() for r in registry}
+        print(json.dumps(data, indent=2))
         return 0
     return _err(f"unknown reg action: {args.action}")
+
+
+def _backend_of(resolver, ref):
+    return resolver.backend_for(ref) if resolver.backend_for else resolver.backend
+
+
+def _storage_kinds(backend) -> set:
+    """The storage tiers a backend instance reads/writes, as a set of classes.
+    Compared by class, not identity: the router builds a separate
+    LocalEncryptedBackend for the fallback and for kind="local", but both
+    hit the same on-disk vault. A SyncingBackend counts as both its remote
+    and its local cache tier. Over-matching is deliberate -- a false
+    "shared" only blocks a purge, a false "unshared" loses data."""
+    kinds = {type(backend)}
+    for attr in ("remote", "local"):
+        inner = getattr(backend, attr, None)
+        if inner is not None and not isinstance(inner, (str, bytes, os.PathLike)):
+            kinds.add(type(inner))
+    return kinds
+
+
+def _hint_consumer_reuse(registry, ref) -> None:
+    signature = (ref.provider, ref.kind, ref.project)
+    if not ref.kind or not (ref.project or ref.provider):
+        return
+    for other in sorted(registry, key=lambda other: other.name):
+        if other.name != ref.name and (other.provider, other.kind, other.project) == signature:
+            _err(f"Is this the same credential as {other.name}? "
+                 f"If so, use `portunus consumers add {other.name} <consumer>` "
+                 "to record reuse.")
+            break
+
+
+def _consumer_line(consumer: dict) -> str:
+    details = [consumer["kind"]]
+    details.extend(consumer[key] for key in ("host", "via", "note") if consumer.get(key))
+    return f"{consumer['name']} ({', '.join(details)})"
+
+
+def cmd_consumers(args) -> int:
+    registry = Registry()
+    try:
+        if args.ref is None:
+            if any(value is not None for value in (args.kind, args.host, args.via, args.note)):
+                return _err("consumer options require add or rm")
+            ref = registry.require(args.action_or_ref)
+        elif args.action_or_ref == "add" and args.consumer:
+            ref = registry.add_consumer(
+                args.ref, args.consumer, kind=args.kind or "service",
+                host=args.host or "", via=args.via or "", note=args.note or "",
+            )
+        elif args.action_or_ref == "rm" and args.consumer and args.note is None:
+            ref = registry.remove_consumer(
+                args.ref, args.consumer, host=args.host, kind=args.kind, via=args.via,
+            )
+        else:
+            return _err("usage: portunus consumers <ref> or consumers add|rm <ref> <consumer>")
+    except KeyError as exc:
+        return _err(str(exc))
+    except ValueError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(ref.consumers))
+    else:
+        print("\n".join(_consumer_line(consumer) for consumer in ref.consumers)
+              or "(no consumers recorded)")
+    return 0
+
+
+def cmd_uses(args) -> int:
+    matches = Registry().used_by(args.consumer, host=args.host)
+    if args.json:
+        print(json.dumps(matches))
+    elif not matches:
+        print("(no matching references)")
+    else:
+        for match in matches:
+            consumers = ", ".join(_consumer_line(consumer) for consumer in match["consumers"])
+            print(f"{match['name']}  {consumers}")
+    return 0
+
+
+def _refs_sharing_value(registry, resolver, ref) -> list:
+    """Names of other references whose sm_name equals ref's and that resolve
+    to the same storage backend -- i.e. would lose their value if ref's
+    stored value were purged. Metadata only; never touches a value."""
+    mine = _storage_kinds(_backend_of(resolver, ref))
+    return sorted(
+        other.name for other in registry
+        if other.name != ref.name and other.sm_name == ref.sm_name
+        and mine & _storage_kinds(_backend_of(resolver, other))
+    )
 
 
 def _parse_tags(raw: str) -> dict:
@@ -290,7 +462,13 @@ def _adapter_from_args(args):
     key) and raise AdapterError -- no redundant pre-check here."""
     if args.target == "env":
         return EnvVarAdapter(), {"var_name": args.var}, f"env:{args.var}"
-    return FileAdapter(), {"path": args.path, "fmt": args.format, "key": args.key}, f"file:{args.path}"
+    return (
+        FileAdapter(),
+        {"path": args.path, "fmt": args.format, "key": args.key,
+         "mode": args.mode, "group": args.group,
+         "replace": bool(getattr(args, "replace", False))},
+        f"file:{args.path}",
+    )
 
 
 def _inject_resolved_ref(resolver, broker, ref, args, audit_action: str) -> int:
@@ -306,7 +484,16 @@ def _inject_resolved_ref(resolver, broker, ref, args, audit_action: str) -> int:
         broker.audit.append(audit_action, ref.sm_name, f"error:{target_desc}")
         return _err(str(exc))
     broker.audit.append(audit_action, ref.sm_name, f"ok:{target_desc}")
-    print(f"injected {{{{secret:{ref.name}}}}} -> {target_desc}")
+    message = f"injected {{{{secret:{ref.name}}}}} -> {target_desc}"
+    if getattr(args, "json", False):
+        result = {"message": message}
+        if args.target == "file":
+            # Who can actually read what was written (PANT-1142): "ok" alone
+            # only says Portunus wrote it, not that the caller can open it.
+            result["file"] = describe_file(args.path)
+        print(json.dumps(result))
+    else:
+        print(message)
     return 0
 
 
@@ -384,12 +571,29 @@ def _cmd_ask_rotate(tag_set, registry, broker) -> int:
     broker.audit.append("semantic_op", ref.sm_name, "requested:rotate")
     print(
         f"flagged {{{{secret:{ref.name}}}}} for rotation -- "
-        f"a human can rotate it via the UI or `portunus drop` a new value"
+        f"{_ask_rotate_next_step(ref)}"
     )
     return 0
 
 
-def _cmd_ask_list(tag_set, registry, broker) -> int:
+def _ask_rotate_next_step(ref) -> str:
+    """What to tell the requester after flagging. If the provider has an
+    automatic adapter (e.g. Stripe since PANT-1409), point at the one
+    command that rotates without the value ever entering chat; otherwise the
+    human paths. Metadata-only: never resolves the value."""
+    from .rotation import rotation_adapter_for
+
+    provider = ref.provider or (ref.sm_name.split(":")[0] if ":" in ref.sm_name else "")
+    adapter = rotation_adapter_for(provider) if provider else None
+    if adapter is not None and getattr(adapter, "capability", lambda: "stub")() == "auto":
+        return (
+            f"rotate it automatically with `portunus rotation run {ref.name}` "
+            f"(add --retire-old if the old value leaked)"
+        )
+    return "a human can rotate it via the UI or `portunus drop` a new value"
+
+
+def _cmd_ask_list(tag_set, registry, broker, *, as_json=False) -> int:
     """Agent-facing "what secrets exist for project X" query. Metadata only,
     zero-to-many, never a value -- routes through Registry.list_by_project(),
     which has no path to a backend at all. Requires a project in the
@@ -407,6 +611,10 @@ def _cmd_ask_list(tag_set, registry, broker) -> int:
         project, provider=tag_set.get("provider") or None, env=tag_set.get("env") or None,
     )
     broker.audit.append("semantic_op", f"project:{project}", f"listed:{len(refs)}")
+    if as_json:
+        bindings = load_vault_bindings()
+        print(json.dumps([routing_mod.reference_metadata(r, bindings) for r in refs]))
+        return 0
     if not refs:
         print(f"no references found for project={project}")
         return 0
@@ -416,11 +624,15 @@ def _cmd_ask_list(tag_set, registry, broker) -> int:
 
 def _print_reference_list(refs) -> None:
     """Metadata only, never a value."""
+    bindings = load_vault_bindings()
     for ref in sorted(refs, key=lambda r: r.name):
         print(
             f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
             f"(provider={ref.provider}, env={ref.env}, state={ref.state})"
         )
+        print(f"    backend:     {routing_mod.resolve_backend(ref, bindings).display()}")
+        if ref.card:
+            print(f"    card:        {card_mod.display(ref.card)}")
         if ref.description:
             print(f"    description: {ref.description}")
         if ref.purpose:
@@ -432,10 +644,12 @@ def _print_reference_list(refs) -> None:
 def cmd_list(args) -> int:
     """portunus list --project <id> -- direct CLI access to list_by_project(),
     the same metadata-only method the LLM-facing `ask` list intent uses."""
-    registry, *_ = _build()
+    registry = Registry()
     refs = registry.list_by_project(args.project, provider=args.provider or None, env=args.env or None)
     if args.json:
-        print(json.dumps([r.to_dict() for r in sorted(refs, key=lambda r: r.name)]))
+        bindings = load_vault_bindings()
+        print(json.dumps([routing_mod.reference_metadata(r, bindings)
+                          for r in sorted(refs, key=lambda r: r.name)]))
         return 0
     if not refs:
         print(f"no references found for project={args.project}")
@@ -447,7 +661,7 @@ def cmd_list(args) -> int:
 def cmd_search(args) -> int:
     """Free-text search across the registry -- metadata only, never a value."""
     from .search import search_references
-    registry, *_ = _build()
+    registry = Registry()
     results = search_references(
         registry,
         args.query,
@@ -457,7 +671,8 @@ def cmd_search(args) -> int:
         state=args.state or None,
     )
     if args.json:
-        print(json.dumps([r.to_dict() for r in results]))
+        bindings = load_vault_bindings()
+        print(json.dumps([routing_mod.reference_metadata(r, bindings) for r in results]))
         return 0
     if not results:
         scope_parts = []
@@ -500,9 +715,13 @@ def cmd_ask(args) -> int:
     flag on the existing reference) -- the value still flows exclusively
     through the existing harness-side-only `drop` path.
     """
-    registry, _audit, broker, resolver = _build()
-
     intent_kind = classify_intent_kind(args.request.lower())
+    if args.target and intent_kind == "fetch":
+        registry, _audit, broker, resolver = _build()
+    else:
+        registry = Registry()
+        broker = Broker(registry, AuditChain())
+
     if intent_kind == "add":
         return _cmd_ask_add(args, registry, broker)
 
@@ -516,7 +735,7 @@ def cmd_ask(args) -> int:
         return _cmd_ask_rotate(tag_set, registry, broker)
 
     if intent_kind == "list":
-        return _cmd_ask_list(tag_set, registry, broker)
+        return _cmd_ask_list(tag_set, registry, broker, as_json=args.json)
 
     try:
         ref = registry.resolve_by_tags(**tag_set)
@@ -536,8 +755,7 @@ def cmd_ask(args) -> int:
         # to an injection target. Metadata only, same as `find`.
         broker.audit.append("semantic_op", ref.sm_name, "resolved-only")
         if args.json:
-            import json
-            print(json.dumps(ref.to_dict()))
+            print(json.dumps(routing_mod.reference_metadata(ref, load_vault_bindings())))
         else:
             print(f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
                   f"(provider={ref.provider}, project={ref.project}, env={ref.env}, "
@@ -585,6 +803,10 @@ def cmd_retag(args) -> int:
         kwargs["repo"] = args.repo
     if source_files is not None:
         kwargs["source_files"] = source_files
+    if getattr(args, "backend", ""):
+        # "default" clears the pin so the ref follows its project's
+        # VaultBinding again -- metadata only, it never moves a value.
+        kwargs["backend"] = "" if args.backend == "default" else args.backend
 
     try:
         ref = registry.retag(args.name, **kwargs)
@@ -597,7 +819,8 @@ def cmd_retag(args) -> int:
 
     broker.audit.append("retag", ref.sm_name, "ok")
     print(f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
-          f"(org={ref.org}, provider={ref.provider}, project={ref.project}, env={ref.env}, tags={ref.tags})")
+          f"(org={ref.org}, provider={ref.provider}, project={ref.project}, env={ref.env}, "
+          f"tags={ref.tags}, backend={ref.backend or '(binding)'})")
     return 0
 
 
@@ -730,6 +953,300 @@ def cmd_browser_list(args) -> int:
         return 0
     for l in logins:
         print(f"  {l.origin_url}  {l.username_value}")
+    return 0
+
+
+def cmd_browser_update(args) -> int:
+    """Set a Chrome saved login's password to a Portunus reference's value.
+
+    Runs chrome_writeback.plan() (metadata only). With --dry-run it prints the
+    plan and never resolves --from. Otherwise it asks for consent (an
+    interactive confirm, or --yes; Chrome itself does not ask before updating,
+    spike F1), then chrome_writeback_update.update() delivers the value through
+    Chrome's own password store, verifies it by SHA-256 read-back and appends
+    exactly one chrome.writeback audit entry. Neither value is ever printed.
+    """
+    registry = Registry()
+    target = args.target
+    if not target.startswith("chrome:"):
+        ref = registry.get(target)
+        if ref is None:
+            return _err(f"no such reference: {target!r} (pass a registered chrome reference "
+                        "or 'chrome:<profile>:<origin>:<username>')")
+        if ref.backend != "chrome" and not ref.sm_name.startswith("chrome:"):
+            return _err(f"{target!r} is not a chrome reference (backend {ref.backend or 'default'!r})")
+        target = ref.sm_name
+
+    user_data_dir = Path(args.user_data_dir).expanduser() if args.user_data_dir else None
+    try:
+        write_plan = chrome_writeback.plan(target, args.source, user_data_dir=user_data_dir)
+    except chrome_writeback.WritebackError as exc:
+        return _err(str(exc))
+
+    def describe(out) -> None:
+        print(f"  target:         {write_plan.target_ref}", file=out)
+        print(f"  from reference: {write_plan.source_ref}", file=out)
+        print(f"  profile:        {write_plan.profile}", file=out)
+        print(f"  origin:         {write_plan.origin}", file=out)
+        print(f"  username:       {write_plan.username}", file=out)
+        print(f"  store:          {', '.join(write_plan.stores)}", file=out)
+        if write_plan.account_store_match:
+            print("  note:           this login is in the Google-account store (Login Data For Account)", file=out)
+        print(f"  chrome running: {'yes' if write_plan.chrome_running else 'no'}", file=out)
+        print(f"  driver: {write_plan.driver}  -- {write_plan.driver_note}", file=out)
+
+    if args.dry_run:
+        if args.json:
+            print(json.dumps({**write_plan.as_dict(), "dry_run": True}))
+            return 0
+        print("chrome write-back plan (dry run, nothing written):")
+        describe(sys.stdout)
+        print("  (--from not resolved)")
+        return 0
+
+    return _browser_update_deliver(args, write_plan, user_data_dir, describe)
+
+
+def _browser_update_deliver(args, write_plan, user_data_dir, describe) -> int:
+    """The non-dry-run half of `browser update`: consent, then deliver, verify
+    and audit through chrome_writeback_update. Kept out of cmd_browser_update
+    so the dry-run handler stays structurally unable to resolve anything."""
+    if not args.yes and not sys.stdin.isatty():
+        return _err("browser update: Chrome applies an update without asking, so Portunus asks instead -- "
+                    "re-run in a terminal to confirm, or pass --yes. Nothing was changed.")
+
+    def confirm(_plan) -> bool:
+        print("chrome write-back plan:", file=sys.stderr)
+        describe(sys.stderr)
+        return input("overwrite this saved password? [y/N] ").strip().lower() in ("y", "yes")
+
+    _registry, audit, _broker, resolver = _build()
+    try:
+        result = chrome_writeback_update.update(
+            resolver, write_plan, user_data_dir, audit,
+            yes=args.yes, confirm=confirm, target_name=args.target, binary=args.chrome,
+        )
+    except chrome_writeback.WritebackError as exc:
+        return _err(str(exc))
+
+    if args.json:
+        print(json.dumps(result.as_dict()))
+        return 0 if result.ok else 1
+    if result.ok:
+        print(f"updated Chrome saved login {result.target} from {result.source_ref}: verified "
+              f"(SHA-256 of Chrome's read-back matches; neither value printed)")
+        return 0
+    if result.result == chrome_writeback_update.RESULT_VERIFY_FAILED:
+        v = result.verify
+        return _err(f"browser update: verify_failed -- checked Chrome's {v.store} store ({v.store_file}), "
+                    f"{v.rows} matching row(s): {result.error}. Retry: {result.retry_command()}")
+    if result.result == chrome_writeback_update.RESULT_DISMISSED:
+        return _err("browser update: cancelled, nothing was written")
+    return _err(f"browser update: {result.audit_result.split(':from=')[0]}: {result.error}")
+
+
+def _fill_specs(raw_name: str, raw_fields) -> tuple:
+    """(name, [FieldSpec]) from `name[#key]` and repeated KEY=SELECTOR.
+    A field with an empty KEY takes the key after `#` in the name, if any."""
+    name, default_key = browser_fill.split_ref(raw_name)
+    specs = []
+    for raw in raw_fields or []:
+        spec = browser_fill.parse_field_spec(raw)
+        if not spec.key:
+            spec.key = default_key
+        specs.append(spec)
+    return name, specs
+
+
+def cmd_browser_fill(args) -> int:
+    """Type a reference (or keys of a structured one) into fields of a
+    browser tab over CDP. Prints what was typed where -- character counts and
+    origins, never the value (PANT-1400)."""
+    try:
+        name, specs = _fill_specs(args.name, args.field)
+    except ValueError as exc:
+        return _err(str(exc))
+    _registry, _audit, _broker, resolver = _build()
+    try:
+        result = browser_fill.fill(resolver, name, specs, tab=args.tab, cdp=args.cdp)
+    except (browser_fill.BrowserFillError, UnknownReference, NotInjectable, ApprovalRequired,
+            NotAuthorized, BackendError) as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(result))
+        return 0
+    for f in result["fields"]:
+        label = f"{name}#{f['key']}" if f["key"] else name
+        print(f"typed {f['typed']} characters of {{{{secret:{label}}}}} into {f['selector']} "
+              f"on {f['origin']} (tab {result['tab_origin']}, via {f['method']})")
+    return 0
+
+
+def cmd_browser_allow(args) -> int:
+    """Add origins a reference may be typed into by `browser fill`. A human
+    control, like `approve`: deliberately not exposed over MCP."""
+    registry = Registry()
+    ref = registry.get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    try:
+        added = [browser_fill.normalize_origin(o) for o in args.origins]
+    except ValueError as exc:
+        return _err(str(exc))
+    ref = registry.set_allowed_origins(args.name, list(ref.allowed_origins) + added)
+    AuditChain().append("browser_allow", ref.sm_name, f"allowed:{','.join(added)}")
+    print(f"{args.name} may be typed into: {', '.join(ref.allowed_origins)}")
+    return 0
+
+
+def cmd_browser_disallow(args) -> int:
+    registry = Registry()
+    ref = registry.get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    if args.all:
+        drop = set(ref.allowed_origins)
+    elif not args.origins:
+        return _err("name at least one ORIGIN, or pass --all")
+    else:
+        try:
+            drop = {browser_fill.normalize_origin(o) for o in args.origins}
+        except ValueError as exc:
+            return _err(str(exc))
+    ref = registry.set_allowed_origins(args.name, [o for o in ref.allowed_origins if o not in drop])
+    AuditChain().append("browser_allow", ref.sm_name, f"removed:{','.join(sorted(drop)) or '-'}")
+    print(f"{args.name} may be typed into: {', '.join(ref.allowed_origins) or '(nowhere)'}")
+    return 0
+
+
+def cmd_browser_origins(args) -> int:
+    ref = Registry().get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    if args.json:
+        print(json.dumps({"name": ref.name, "allowed_origins": list(ref.allowed_origins)}))
+    else:
+        print(f"{ref.name} may be typed into: {', '.join(ref.allowed_origins) or '(nowhere)'}")
+    return 0
+
+
+def cmd_infisical_map(args) -> int:
+    """Map a Portunus project to an Infisical project/environment (topology
+    only -- never a credential). Only explicitly passed fields change."""
+    from . import infisical
+    try:
+        mappings = infisical.load_mappings()
+    except infisical.InfisicalError as exc:
+        return _err(str(exc))
+    if args.remove:
+        if mappings.pop(args.project, None) is None:
+            return _err(f"no Infisical mapping for {args.project!r}")
+        infisical.save_mappings(mappings)
+        print(f"removed Infisical mapping for {args.project}")
+        return 0
+    old = mappings.get(args.project)
+    project_id = args.project_id or (old.project_id if old else "")
+    environment = args.env or (old.environment if old else "")
+    if not project_id or not environment:
+        return _err("--project-id and --env are required for a new mapping")
+    m = infisical.InfisicalMapping(
+        project=args.project, project_id=project_id, environment=environment,
+        secret_path=args.path or (old.secret_path if old else "/"),
+        site_url=args.site_url or (old.site_url if old else ""),
+        client_id_ref=args.client_id_ref or (old.client_id_ref if old else infisical.DEFAULT_CLIENT_ID_REF),
+        client_secret_ref=args.client_secret_ref
+        or (old.client_secret_ref if old else infisical.DEFAULT_CLIENT_SECRET_REF),
+    )
+    mappings[args.project] = m
+    infisical.save_mappings(mappings)
+    print(f"{args.project} -> infisical project {m.project_id} env {m.environment} path {m.secret_path}")
+    return 0
+
+
+def cmd_infisical_status(args) -> int:
+    """Show Infisical mappings and where credentials would come from. With
+    --check, perform a universal-auth login per site (never prints a token)."""
+    from . import infisical
+    try:
+        mappings = infisical.load_mappings()
+    except infisical.InfisicalError as exc:
+        return _err(str(exc))
+    client = infisical.Client(local_reader=LocalEncryptedBackend().access)
+    rows = []
+    for name, m in sorted(mappings.items()):
+        addr = infisical.parse_address("_probe", name, mappings)
+        row = {**{k: v for k, v in m.__dict__.items()}, "site_url": addr.site_url,
+               "credentials": client.credential_source(addr)}
+        if args.check:
+            try:
+                client._token(addr)
+                row["login"] = "ok"
+            except infisical.InfisicalError as exc:
+                row["login"] = str(exc)
+        rows.append(row)
+    if args.json:
+        print(json.dumps({"mappings": rows, "default_site_url": infisical.default_site_url()}))
+        return 0
+    if not rows:
+        print("no Infisical mappings (full `infisical:<project-id>:<env>:<path/NAME>` "
+              f"addresses still work against {infisical.default_site_url()})")
+    for r in rows:
+        print(f"{r['project']}: project {r['project_id']} env {r['environment']} path {r['secret_path']} "
+              f"@ {r['site_url']} -- credentials from {r['credentials']}"
+              + (f" -- login: {r['login']}" if "login" in r else ""))
+    return 1 if any(r.get("login", "ok") != "ok" for r in rows) else 0
+
+
+def cmd_bitwarden_status(args) -> int:
+    """Show whether the Bitwarden vault is reachable/unlocked. Metadata only."""
+    try:
+        st = bitwarden.status()
+    except bitwarden.BitwardenError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(st))
+        return 0
+    print(f"bitwarden: {st.get('status') or 'unknown'}"
+          + (f" ({st['userEmail']})" if st.get("userEmail") else "")
+          + (f" @ {st['serverUrl']}" if st.get("serverUrl") else ""))
+    if st.get("status") != "unlocked":
+        print(f"  -> {bitwarden.LOCKED_REMEDIATION}")
+    return 0
+
+
+def cmd_bitwarden_list(args) -> int:
+    """List Bitwarden items (names/usernames/URIs only, never a value);
+    --register writes login items as state=requested, backend=bitwarden
+    placeholders so `portunus search` finds them."""
+    try:
+        items = bitwarden.list_items(args.search)
+    except bitwarden.BitwardenError as exc:
+        return _err(str(exc))
+    report = None
+    if args.register:
+        registry, audit, _broker, _resolver = _build()
+        report = bitwarden.register_items(registry, items)
+        for name in report.registered:
+            audit.append("bitwarden_register", name, "requested")
+    if args.json:
+        out = {"items": [i.to_dict() for i in items]}
+        if report is not None:
+            out.update(registered=report.registered,
+                       already_registered=report.already_registered,
+                       conflicts=report.conflicts)
+        print(json.dumps(out))
+        return 0
+    if not items:
+        print("(no matching Bitwarden items)")
+    for i in items:
+        uri = i.uris[0] if i.uris else ""
+        print(f"  {i.id}  {i.name}  {i.username}  {uri}".rstrip())
+    if report is not None:
+        print(f"registered {len(report.registered)} (state=requested), "
+              f"{len(report.already_registered)} already registered, "
+              f"{len(report.conflicts)} name conflicts")
+        for c in report.conflicts:
+            print(f"  conflict: {c}")
     return 0
 
 
@@ -870,6 +1387,36 @@ def cmd_session_remove(args) -> int:
     return 0
 
 
+
+def _collision_message(name: str, exc: AmbiguousMatch) -> str:
+    others = [c for c in exc.candidates if c != name]
+    return (f"{name!r} would have exactly the same tags as {', '.join(others)} -- "
+            "two references must differ in at least one tag (e.g. add --tags key=<which>) "
+            "so they can be resolved and retagged independently; nothing was stored")
+
+
+def _warn_unpushed(ref) -> None:
+    """An explicit remote backend on a drop: the value is still only local."""
+    if ref.backend in REMOTE_STORE_KINDS:
+        print(f"note: {ref.name}'s value was written to the LOCAL vault; it resolves from "
+              f"there until {ref.sm_name} exists in {ref.backend} (for gcp: `portunus "
+              f"doctor --fix-routing --push --apply`)", file=sys.stderr)
+
+
+def _clean_value(raw: str, keep_whitespace: bool) -> str:
+    """Default: trim surrounding whitespace (pasted keys often carry a stray
+    space or newline). With keep_whitespace (--keep-whitespace, implied by
+    --kind password) only the single line terminator stdin/a file adds is
+    removed -- a password may really start or end with a space."""
+    if not keep_whitespace:
+        return raw.strip()
+    if raw.endswith("\r\n"):
+        return raw[:-2]
+    if raw.endswith("\n"):
+        return raw[:-1]
+    return raw
+
+
 def cmd_drop(args) -> int:
     """Put a secret INTO Arca. Harness-side only: the value never enters the
     LLM chat, ~/.claude, or a provider — it comes from stdin, a local file
@@ -887,11 +1434,22 @@ def cmd_drop(args) -> int:
             "drop requires the local-encrypted backend "
             "(unset PORTUNUS_BACKEND or set it to unset/local)"
         )
-    if args.stdin:
-        value = sys.stdin.readline().strip()
+    secret_type = _SECRET_TYPE_ARGS[args.secret_type]
+    keep = (args.keep_whitespace or args.kind == "password") and not secret_type
+    if args.qr:
+        try:
+            value = totp_mod.decode_qr(args.qr)
+        except totp_mod.TotpError as exc:
+            return _err(str(exc))
+        if not secret_type:
+            secret_type = totp_mod.SECRET_TYPE_TOTP
+        elif secret_type != totp_mod.SECRET_TYPE_TOTP:
+            return _err("--qr only imports a totp seed")
+    elif args.stdin:
+        value = _clean_value(sys.stdin.readline(), keep)
     elif args.value_file:
         try:
-            value = Path(args.value_file).read_text().strip()
+            value = _clean_value(Path(args.value_file).read_text(), keep)
         except OSError as exc:
             return _err(f"cannot read --value-file: {exc}")
     else:
@@ -903,8 +1461,8 @@ def cmd_drop(args) -> int:
         # twice, since masked input has zero visual feedback -- the same
         # reason passwd/ssh-keygen confirm twice.
         try:
-            value = getpass.getpass("value: ").strip()
-            confirm = getpass.getpass("value (confirm): ").strip()
+            value = _clean_value(getpass.getpass("value: "), keep)
+            confirm = _clean_value(getpass.getpass("value (confirm): "), keep)
         except EOFError:
             return _err(
                 "no interactive input available -- use --stdin or --value-file "
@@ -915,27 +1473,248 @@ def cmd_drop(args) -> int:
     if not value:
         return _err("empty secret value; nothing dropped")
     try:
+        value, typed_meta = prompt_mod.prepare_typed_value(secret_type, value)
+    except totp_mod.TotpError as exc:
+        return _err(f"{exc}; nothing dropped")
+    try:
         extra_tags = _parse_tags(args.tags) if args.tags else {}
         injected_as = _parse_tags(args.injected_as) if args.injected_as else {}
         related = _parse_related(args.related) if args.related else []
         source_files = _parse_related(args.source_files) if args.source_files else []
     except ValueError as exc:
         return _err(str(exc))
-    ref = registry.add(
-        args.name, args.sm_name, scope=args.scope, kind=args.kind, state="dropped",
-        org=args.org, provider=args.provider, project=args.project, env=args.env, tags=extra_tags,
-        description=args.description, purpose=args.purpose, injected_as=injected_as,
-        group=args.group, related=related, backend=args.backend, repo=args.repo,
-        source_files=source_files,
-    )
+    try:
+        ref = registry.add(
+            args.name, args.sm_name, scope=args.scope, kind=args.kind, state="dropped",
+            org=args.org, provider=args.provider, project=args.project, env=args.env,
+            tags=extra_tags, description=args.description, purpose=args.purpose,
+            injected_as=injected_as, group=args.group, related=related,
+            # Pin on write (#246): the value goes to the local vault, so the
+            # reference says so -- never "" left to follow a remote binding.
+            backend=written_backend_kind(backend, args.backend or ""), repo=args.repo,
+            source_files=source_files, reject_collisions=True, secret_type=secret_type,
+        )
+    except AmbiguousMatch as exc:
+        _err(_collision_message(args.name, exc))
+        return EXIT_AMBIGUOUS
     backend.store(ref.sm_name, value)
+    _warn_unpushed(ref)
+    _hint_consumer_reuse(registry, ref)
     del value  # scrub our local reference promptly
     broker.audit.append("drop", ref.sm_name, "stored")
+    if secret_type == totp_mod.SECRET_TYPE_TOTP:
+        who = "/".join(p for p in (typed_meta.get("issuer"), typed_meta.get("account")) if p)
+        print(
+            f"dropped totp {ref.name} -> {ref.sm_name} ({who or 'no label'}, "
+            f"{typed_meta['digits']} digits/{typed_meta['period']}s/{typed_meta['algorithm']}; "
+            f"state=dropped; run `portunus state {ref.name} enabled`, then `portunus otp {ref.name}`)"
+        )
+        return 0
+    if secret_type == totp_mod.SECRET_TYPE_RECOVERY_CODE:
+        broker.gate(ref.name, on=True)
+        print(
+            f"dropped recovery code {ref.name} -> {ref.sm_name} (gated, one-time: it moves to "
+            f"state=used after it resolves once; run `portunus state {ref.name} enabled`)"
+        )
+        return 0
     print(
-        f"dropped {{{{secret:{ref.name}}}}} -> {ref.sm_name} (state=dropped; "
+        f"dropped {{{{secret:{ref.name}}}}} -> {ref.sm_name} "
+        f"(backend={ref.backend or 'default'}, state=dropped; "
         f"run `portunus state {ref.name} enabled` to allow injection)"
     )
     return 0
+
+
+# --type on drop/prompt -> Reference.secret_type
+_SECRET_TYPE_ARGS = {
+    "secret": "",
+    "totp": totp_mod.SECRET_TYPE_TOTP,
+    "recovery-code": totp_mod.SECRET_TYPE_RECOVERY_CODE,
+}
+
+
+def cmd_otp(args) -> int:
+    """Print the CURRENT code of a totp reference and its seconds left --
+    never the seed or the otpauth URI. Gated and audited like any resolve."""
+    _, _, _, resolver = _build()
+    try:
+        result = resolver.otp(args.name)
+    except UnknownReference:
+        return _err(f"unknown reference: {args.name}")
+    except (NotTotp, totp_mod.TotpError) as exc:
+        return _err(str(exc))
+    except (NotInjectable, ApprovalRequired, NotAuthorized) as exc:
+        return _err(str(exc))
+    except BackendError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print(f"{result['code']}  ({result['seconds_left']}s left)")
+    return 0
+
+
+def cmd_prompt(args) -> int:
+    """Ask the HUMAN for a secret through an out-of-band surface (desktop
+    password dialog, a fresh terminal window, pinentry, or the dashboard)
+    and store it directly -- built for agents, which can run this but never
+    see the value. Prints one JSON object of metadata only: {"name",
+    "state", "stored": true}, {"cancelled": true} or {"error"}. Exit codes:
+    0 stored (or pending, for --surface ui and the first call of --surface
+    t3), 2 cancelled, 1 error.
+
+    --surface t3 (what auto picks inside a T3 Code thread) prints a handoff
+    naming the T3 Code card tool to call; --value-file PATH then stores what
+    that card saved and deletes the file.
+
+    --kind card asks for a payment card's fields (number, expiry, CVC,
+    name, postal code), checks them (Luhn, expiry not in the past) and
+    stores them as one reference shown only as brand + last four. Its t3
+    completion takes --value-file FIELD=PATH once per field."""
+    value_file = ""
+    value_files: dict = {}
+    for item in args.value_file or []:
+        key, sep, path = item.partition("=")
+        if sep and not os.path.isabs(item) and key in (card_mod.FIELD_KEYS + ("card",)):
+            if key in value_files:
+                return _err(f"--value-file {key}= given twice")
+            value_files[key] = path
+        elif value_file or value_files:
+            return _err("--value-file takes one PATH, or FIELD=PATH per card field (--kind card)")
+        else:
+            value_file = item
+    if value_file and value_files:
+        return _err("--value-file takes one PATH, or FIELD=PATH per card field (--kind card)")
+    if value_files and args.kind != card_mod.KIND:
+        return _err("--value-file FIELD=PATH is only for --kind card")
+    registry, _, broker, resolver = _build()
+    try:
+        tags = _parse_tags(args.tags) if args.tags else {}
+    except ValueError as exc:
+        return _err(str(exc))
+    req = prompt_mod.PromptRequest(
+        name=args.name, sm_name=args.sm_name, scope=args.scope, kind=args.kind,
+        org=args.org, provider=args.provider, project=args.project, env=args.env,
+        tags=tags, description=args.description, purpose=args.purpose,
+        group=args.group, repo=args.repo, enable=args.enable, gate=args.gate,
+        confirm=args.confirm, secret_type=_SECRET_TYPE_ARGS[args.secret_type],
+    )
+    result = prompt_mod.run_prompt(
+        req, registry, broker, resolver.backend, surface=args.surface,
+        open_ui=_open_ui, timeout=args.timeout, value_file=value_file,
+        value_files=value_files or None, cli=True,
+    )
+    if args.home and "cli" in result.get("then", {}):
+        # The completing call has to land in the same vault.
+        result["then"]["cli"][1:1] = ["--home", args.home]
+    print(json.dumps(result))
+    if "error" in result:
+        return 1
+    if result.get("cancelled"):
+        return 2
+    return 0
+
+
+# --- T3 Code ---------------------------------------------------------------
+def cmd_t3_status(args) -> int:
+    """Report how the T3 Code integration is set up -- never mutates
+    anything and never reads a value."""
+    report = t3_mod.status()
+    if args.json:
+        print(json.dumps(report))
+        return 0
+    launcher = report["launcher"]
+    print(f"reader: {'enabled' if report['enabled'] else 'disabled (run `portunus t3 enable`)'}")
+    if not launcher["installed"]:
+        print("launcher: no `op` on PATH (run `portunus t3 install-shim`)")
+    elif launcher["ours"]:
+        print(f"launcher: {launcher['path']} (Portunus)")
+    else:
+        print(f"launcher: {launcher['path']} is NOT the Portunus launcher "
+              "(probably the 1Password CLI)")
+    print(f"T3 Code thread: {'yes' if report['in_t3_thread'] else 'no'} "
+          f"(T3CODE_THREAD_ID {'set' if report['in_t3_thread'] else 'not set'}); "
+          f"`portunus prompt` picks the {report['prompt_surface']} surface")
+    provider = report["provider"]
+    print("In T3 Code: Settings -> Secrets -> Add provider")
+    print(f"  kind:    {provider['kind']}")
+    print(f"  name:    {provider['name']}")
+    print(f"  account: {provider['account']}")
+    print(f"reference format: {report['reference_format']}")
+    return 0
+
+
+def _cmd_t3_set_enabled(on: bool) -> int:
+    t3_mod.set_enabled(on)
+    AuditChain().append("t3_config_changed", "-", f"reader {'enabled' if on else 'disabled'}")
+    if on:
+        print("T3 Code reader: enabled. T3 Code can now read enabled references through the "
+              "`op` launcher (gated references still need `portunus approve`).")
+    else:
+        print("T3 Code reader: disabled.")
+    return 0
+
+
+def cmd_t3_enable(args) -> int:
+    """Turn the T3 Code reader on. Until this runs, `portunus t3 op` (the
+    `op` launcher) refuses every read."""
+    return _cmd_t3_set_enabled(True)
+
+
+def cmd_t3_disable(args) -> int:
+    return _cmd_t3_set_enabled(False)
+
+
+def cmd_t3_install_shim(args) -> int:
+    """Write the `op` launcher T3 Code's 1Password provider will run."""
+    try:
+        result = t3_mod.install_shim(args.dir or None, force=args.force)
+    except (t3_mod.ShimError, OSError) as exc:
+        return _err(str(exc))
+    print(f"installed {result['path']} -> {' '.join(result['command'])} t3 op")
+    for warning in result["warnings"]:
+        print(f"portunus: warning: {warning}", file=sys.stderr)
+    if not t3_mod.is_enabled():
+        print("the reader is still disabled: run `portunus t3 enable`")
+    return 0
+
+
+def cmd_t3_uninstall_shim(args) -> int:
+    try:
+        result = t3_mod.uninstall_shim(args.dir or None)
+    except (t3_mod.ShimError, OSError) as exc:
+        return _err(str(exc))
+    if not result["removed"]:
+        print("no Portunus launcher found; nothing removed")
+        return 0
+    for path in result["removed"]:
+        print(f"removed {path}")
+    return 0
+
+
+def cmd_t3_ref(args) -> int:
+    """Print the reference to type into T3 Code for one Portunus reference
+    name. A name, never a value."""
+    registry = Registry()
+    if args.name not in registry:
+        return _err(f"unknown reference: {args.name}")
+    try:
+        print(t3_mod.t3_reference(args.name))
+    except t3_mod.BadReference as exc:
+        return _err(str(exc))
+    return 0
+
+
+def cmd_t3_op(args) -> int:
+    """The 1Password-CLI-compatible entry point. main() normally routes
+    `t3 op` here before argparse sees op's own flags."""
+    return t3_mod.op_main(args.argv, _build)
+
+
+def cmd_tty_entry(args) -> int:
+    """Internal: the masked prompt that `prompt` runs inside a spawned
+    terminal window. Not meant to be called directly."""
+    return prompt_mod.tty_entry(args.fifo, args.banner, card=args.card)
 
 
 def cmd_drop_bulk(args) -> int:
@@ -973,12 +1752,17 @@ def cmd_drop_bulk(args) -> int:
                 env=entry.get("env", ""), tags=entry.get("tags"),
                 description=entry.get("description", ""), purpose=entry.get("purpose", ""),
                 injected_as=entry.get("injected_as"), group=entry.get("group", ""),
-                related=entry.get("related"), backend=entry.get("backend", ""),
+                related=entry.get("related"),
+                backend=written_backend_kind(backend, entry.get("backend", "")),
+                reject_collisions=True,
             )
             backend.store(ref.sm_name, value)
             del value
             broker.audit.append("drop", ref.sm_name, "stored")
+            _warn_unpushed(ref)
             created.append(ref.name)
+        except AmbiguousMatch as exc:
+            failed.append({"name": entry_name, "error": _collision_message(entry_name, exc)})
         except (ValueError, KeyError) as exc:
             failed.append({"name": entry_name, "error": str(exc)})
 
@@ -1054,6 +1838,15 @@ def cmd_resolve(args) -> int:
         text = sys.stdin.read() if args.stdin else (args.text or "")
         path = resolver.resolve_to_tempfile(text)
         print(path)  # path only, never the value
+        if not sys.stdout.isatty():
+            # GH #230: `... | portunus resolve --stdin | vercel env add` stores
+            # this PATH as the value. Say so where a pipe can't swallow it.
+            print(
+                "portunus: resolve printed a temp-file PATH, not the value"
+                + (" (the file keeps the template's trailing newline)" if text.endswith("\n") else "")
+                + " -- to hand the value to a command use `portunus resolve --exec cmd ... {{secret:NAME}}`",
+                file=sys.stderr,
+            )
         return 0
     except UnknownReference as exc:
         return _err(f"unknown reference {{{{secret:{exc.args[0]}}}}}")
@@ -1073,13 +1866,389 @@ def cmd_gate(args) -> int:
     return 0
 
 
+_DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
+def _parse_ttl(raw: str):
+    """`--ttl 3` keeps the original meaning (audit-clock ticks); `--ttl 90s`,
+    `30m`, `2h`, `1d` is wall-clock time. Returns ("ticks"|"seconds", n)."""
+    raw = raw.strip().lower()
+    if raw.isdigit():
+        return "ticks", int(raw)
+    if len(raw) >= 2 and raw[-1] in _DURATION_UNITS and raw[:-1].isdigit():
+        return "seconds", int(raw[:-1]) * _DURATION_UNITS[raw[-1]]
+    raise ValueError(f"invalid --ttl {raw!r}: use a tick count (3) or a duration (90s, 30m, 2h, 1d)")
+
+
+def _refuse_agent_approval(broker, name: str, what: str,
+                           ask: str = "portunus request-approval") -> Optional[int]:
+    """An agent may ask for an approval but never grant one (GH #251)."""
+    from . import approval as approval_mod
+
+    marker = approval_mod.agent_marker()
+    if not marker:
+        return None
+    ref = broker.registry.get(name) if name else None
+    broker.audit.append(what, ref.sm_name if ref else (name or "-"),
+                        f"refused:agent requester:{approval_mod.requester_name()} "
+                        f"marker:{marker}")
+    return _err(f"refused: {what} looks like it is running inside an agent ({marker} is "
+                "set). An agent cannot approve its own access. Ask for it with "
+                f"`{ask}` and let the human approve.")
+
+
+def _read_factor_code(args, prompt_text: str = "authenticator code: ") -> str:
+    code = getattr(args, "code", None)
+    if code:
+        return code.strip()
+    if not sys.stdin.isatty():
+        return ""
+    return getpass.getpass(prompt_text).strip()
+
+
 def cmd_approve(args) -> int:
+    from . import approval as approval_mod
+
     _, _, broker, _ = _build()
-    try:
-        broker.approve(args.name, ttl=args.ttl)
-    except KeyError:
+    refused = _refuse_agent_approval(broker, args.name, "approve")
+    if refused is not None:
+        return refused
+    if broker.registry.get(args.name) is None:
         return _err(f"unknown reference: {args.name}")
-    print(f"approved {args.name} for the next {args.ttl} access(es)")
+    req = None
+    if args.request:
+        try:
+            req = approval_mod.load_request(args.request)
+        except approval_mod.RequestError as exc:
+            return _err(str(exc))
+        if req.name != args.name:
+            return _err(f"request {req.id} is for {req.name}, not {args.name}")
+        if req.status != "pending":
+            return _err(f"request {req.id} is {req.status}")
+        print(f"request {req.id}: {req.summary()}", file=sys.stderr)
+    factor = ""
+    if approval_mod.factor_enrolled():
+        code = _read_factor_code(args)
+        if not code or not approval_mod.verify_code(code):
+            ref = broker.registry.get(args.name)
+            broker.audit.append("approve", ref.sm_name,
+                                "refused:bad-code channel:cli"
+                                + (f" request:{req.id}" if req else ""))
+            return _err("refused: the authenticator code did not match (pass --code or "
+                        "type it when asked)")
+        factor = "totp"
+    else:
+        print("warning: no approval factor is enrolled, so anything that can run "
+              "`portunus` as you can approve. Run `portunus approval enroll` once.",
+              file=sys.stderr)
+    approver = os.environ.get("USER") or "unknown"
+    if req is not None:
+        broker.approve(args.name, ttl_seconds=approval_mod.WINDOW_SECONDS,
+                       approver=approver, once=True, requester=req.requester,
+                       channel="cli", request_id=req.id, factor=factor)
+        approval_mod.decide(req, "approved", approver, "cli")
+        print(f"approved request {req.id}: one resolve of {args.name} by {req.requester} "
+              f"within {approval_mod.WINDOW_SECONDS // 60} minutes")
+        return 0
+    try:
+        unit, amount = _parse_ttl(str(args.ttl))
+    except ValueError as exc:
+        return _err(str(exc))
+    if amount <= 0:
+        return _err("--ttl must be positive")
+    kwargs = dict(approver=approver, once=args.once, channel="cli", factor=factor)
+    if unit == "seconds":
+        broker.approve(args.name, ttl_seconds=amount, **kwargs)
+    else:
+        broker.approve(args.name, ttl=amount, **kwargs)
+    once = " (one resolve)" if args.once else ""
+    if unit == "seconds":
+        print(f"approved {args.name} for {args.ttl} (wall-clock){once}")
+    else:
+        print(f"approved {args.name} for the next {amount} access(es){once}")
+    return 0
+
+
+def cmd_approvals(args) -> int:
+    """List the gate status of every gated reference (GH #257) -- or, with
+    --name, of one reference whether gated or not. Metadata only: gate
+    on/off, whether an approval is live and its time box, and whether an
+    access is waiting on a human. --pending keeps only the waiting ones."""
+    registry, _, broker, _ = _build()
+    if args.name:
+        try:
+            rows = [broker.approval_status(args.name)]
+        except KeyError:
+            return _err(f"unknown reference: {args.name}")
+    else:
+        rows = [broker.approval_status(r.name) for r in registry if r.approval == "required"]
+    # An agent's open request-approval (GH #251) is a pending approval too,
+    # and the factor decides whether approving needs an authenticator code.
+    from . import approval as approval_mod
+
+    factor = approval_mod.factor_enrolled()
+    asked = {}
+    for req in approval_mod.pending_requests():
+        asked[req.name] = req  # sorted by id; one open request per row is enough
+    for r in rows:
+        r["factor_required"] = factor
+        req = asked.get(r["name"])
+        r["request"] = None
+        if req is not None and r["gated"]:
+            r["request"] = {
+                "id": req.id, "requester": req.requester, "summary": req.summary(),
+                "expires_in_seconds": max(0, int(req.expires_at - time.time())),
+            }
+            r["pending"] = r["pending"] or not r["approved"]
+    if not args.name and args.pending:
+        rows = [r for r in rows if r["pending"]]
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return 0
+    if not rows:
+        print("no gated references" if not args.pending else "no pending approvals")
+        return 0
+    for r in rows:
+        if r["approved"]:
+            if r["expires_at"] is not None:
+                left = max(0, int(r["expires_at"] - time.time()))
+                box = f"approved until {datetime.fromtimestamp(r['expires_at'], timezone.utc):%Y-%m-%d %H:%M} UTC ({left // 60}m left)"
+            else:
+                box = f"approved for {r['ticks_left']} more access(es)"
+            if r["single_use"]:
+                box += ", one use"
+            if r["approved_for"]:
+                box += f", only for {r['approved_for']}"
+        elif r["pending"]:
+            box = "PENDING approval"
+            if r["request"]:
+                box += f" (request {r['request']['id']}: {r['request']['summary']})"
+        else:
+            box = "gated" if r["gated"] else "not gated"
+        print(f"{r['name']:<32} {r['state']:<10} {box}")
+    return 0
+
+
+def cmd_approval(args) -> int:
+    from . import approval as approval_mod
+
+    _, _, broker, _ = _build()
+    if args.action == "status":
+        pending = approval_mod.pending_requests()
+        out = {"factor_enrolled": approval_mod.factor_enrolled(),
+               "pending": [{"request_id": r.id, "name": r.name, "requester": r.requester,
+                            "summary": r.summary(),
+                            "expires_in_seconds": max(0, int(r.expires_at - time.time()))}
+                           for r in pending]}
+        if args.json:
+            print(json.dumps(out, indent=2))
+            return 0
+        print(f"approval factor: {'enrolled' if out['factor_enrolled'] else 'not enrolled'}")
+        if not pending:
+            print("no pending requests")
+        for r in out["pending"]:
+            print(f"  {r['request_id']}  {r['summary']}  "
+                  f"(expires in {r['expires_in_seconds'] // 60}m) -> "
+                  f"portunus approve {r['name']} --request {r['request_id']}")
+        return 0
+    refused = _refuse_agent_approval(broker, "", f"approval-{args.action}")
+    if refused is not None:
+        return refused
+    if not sys.stdin.isatty() and not getattr(args, "code", None):
+        return _err(f"`portunus approval {args.action}` needs a terminal")
+    if args.action == "remove":
+        if not approval_mod.factor_enrolled():
+            return _err("no approval factor is enrolled")
+        code = _read_factor_code(args, "current authenticator code: ")
+        if not approval_mod.verify_code(code):
+            return _err("refused: the authenticator code did not match")
+        approval_mod.remove_factor()
+        broker.audit.append("approval-remove", "-", "removed:totp")
+        print("approval factor removed")
+        return 0
+    # enroll
+    if approval_mod.factor_enrolled():
+        if not args.replace:
+            return _err("an approval factor is already enrolled (use --replace)")
+        code = _read_factor_code(args, "current authenticator code: ")
+        if not approval_mod.verify_code(code):
+            return _err("refused: the current authenticator code did not match")
+    secret = approval_mod.new_secret()
+    account = f"{os.environ.get('USER', 'user')}@{socket.gethostname()}"
+    print("Add this to an authenticator app on a device your agents cannot reach "
+          "(your phone, not this machine):")
+    print(f"  secret: {secret}")
+    print(f"  uri:    {approval_mod.provisioning_uri(secret, account)}")
+    confirm = getpass.getpass("type the 6-digit code it shows now: ").strip()
+    try:
+        approval_mod.enroll(secret, confirm)
+    except approval_mod.FactorError as exc:
+        return _err(str(exc))
+    broker.audit.append("approval-enroll", "-", "enrolled:totp")
+    print("approval factor enrolled. Approvals from T3 Code, a dialog or "
+          "`portunus approve` now need a code from that app.")
+    return 0
+
+
+def cmd_request_approval(args) -> int:
+    from . import approval as approval_mod
+
+    registry, _, broker, _ = _build()
+    out = approval_mod.run_request(
+        registry, broker, args.name, purpose=args.purpose or "", amount=args.amount or "",
+        merchant=args.merchant or "", surface=args.surface, request_id=args.request or "",
+        code_file=args.code_file or "", cli=True,
+    )
+    print(json.dumps(out, indent=2))
+    if out.get("error"):
+        return 1
+    return 0 if out.get("approved") or out.get("pending") else 1
+
+
+def cmd_consent(args) -> int:
+    """Exact-command secret consent (PANT-1792): a grant bound to caller,
+    executable identity, exact argv, directory, runtime and secret refs.
+    request/exec are the agent's side; approve/deny are the human's (an
+    agent marker is refused, same as `approve`). Every output is value-free:
+    previews and records keep {{secret:NAME}} placeholders intact."""
+    from . import approval as approval_mod
+    from . import command_consent as cc
+
+    action = args.consent_action
+    registry, audit, broker, resolver = _build()
+
+    if action == "request":
+        try:
+            binding = cc.build_binding(args.exec_argv)
+            for name in binding.refs:
+                if registry.get(name) is None:
+                    return _err(f"unknown reference: {name}")
+            ttl = cc.parse_duration(args.ttl) if args.ttl else None
+            grant = cc.create_request(binding, scope=args.scope,
+                                      task=args.task or cc.current_task(),
+                                      purpose=args.purpose or "", ttl_seconds=ttl)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        audit.append("consent_request", cc.secret_label(binding.refs, registry),
+                     f"requested:{grant.id} scope:{grant.scope} caller:{binding.caller}")
+        p = cc.preview(binding, grant.scope, grant.task, grant.purpose,
+                       grant.expires_at, status="pending")
+        if args.json:
+            print(json.dumps({"pending": True, "grant_id": grant.id, "preview": p,
+                              "ask_human_to_run": f"portunus consent approve {grant.id}",
+                              "expires_in_seconds": cc.REQUEST_TTL}, indent=2))
+        else:
+            print(cc.format_preview(p))
+            print(f"\npending grant {grant.id} -- a human approves with:")
+            print(f"  portunus consent approve {grant.id}")
+        return 0
+
+    if action in ("approve", "deny"):
+        refused = _refuse_agent_approval(broker, "", f"consent-{action}",
+                                         ask="portunus consent request --exec ...")
+        if refused is not None:
+            return refused
+        factor = ""
+        if action == "approve" and approval_mod.factor_enrolled():
+            code = _read_factor_code(args)
+            if not code or not approval_mod.verify_code(code):
+                audit.append("consent_approve", "-", "refused:bad-code channel:cli")
+                return _err("refused: the authenticator code did not match (pass --code "
+                            "or type it when asked)")
+            factor = "totp"
+        approver = os.environ.get("USER") or "unknown"
+        try:
+            grant = cc.decide(args.grant_id, "active" if action == "approve" else "denied",
+                              approver=approver, channel="cli", factor=factor)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        audit.append(f"consent_{action}", cc.secret_label(grant.binding.refs, registry),
+                     f"{action}:{grant.id} approver:{approver} scope:{grant.scope}"
+                     + (f" factor:{factor}" if factor else ""))
+        if action == "deny":
+            print(f"denied grant {grant.id}")
+            return 0
+        window = (f"until {datetime.fromtimestamp(grant.expires_at, timezone.utc):%Y-%m-%d %H:%M} UTC"
+                  if grant.expires_at else "no wall-clock expiry")
+        print(f"approved grant {grant.id}: {grant.scope} scope, {window}")
+        print(cc.format_preview(cc.preview(grant.binding, grant.scope, grant.task,
+                                           grant.purpose, grant.expires_at)))
+        return 0
+
+    if action == "exec":
+        try:
+            cc.consent_exec(resolver, broker, args.exec_argv)  # execs; does not return
+            return 0
+        except cc.ConsentRequired as exc:
+            print(f"portunus: {exc}", file=sys.stderr)
+            if exc.preview:
+                print(cc.format_preview(exc.preview), file=sys.stderr)
+            print("request consent with: portunus consent request --exec ...",
+                  file=sys.stderr)
+            return 1
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        except UnknownReference as exc:
+            return _err(f"unknown reference {{{{secret:{exc.args[0]}}}}}")
+        except (NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
+            return _err(str(exc))
+
+    if action == "list":
+        grants = cc.list_grants(status=args.status or "")
+        if args.json:
+            print(json.dumps([g.to_dict() for g in grants], indent=2))
+            return 0
+        if not grants:
+            print("no consent grants")
+            return 0
+        for g in grants:
+            box = g.status
+            if g.expires_at and g.status in ("pending", "active"):
+                left = max(0, int(g.expires_at - time.time()))
+                box += f" ({left // 60}m left)"
+            print(f"{g.id}  {g.scope:<10} {box:<22} {g.binding.caller}  "
+                  f"{os.path.basename(g.binding.exe_path)}  "
+                  f"{','.join(g.binding.refs)}  uses:{g.uses}")
+        return 0
+
+    if action == "show":
+        try:
+            grant = cc.load_grant(args.grant_id)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        p = cc.preview(grant.binding, grant.scope, grant.task, grant.purpose,
+                       grant.expires_at, status=grant.status)
+        p.update(grant_id=grant.id, approver=grant.approver, channel=grant.channel,
+                 uses=grant.uses, created_at=grant.created_at, decided_at=grant.decided_at)
+        if args.json:
+            print(json.dumps(p, indent=2))
+        else:
+            print(cc.format_preview(p))
+            print(f"grant:      {grant.id} ({grant.status})")
+            if grant.approver:
+                print(f"approver:   {grant.approver} via {grant.channel}")
+            print(f"uses:       {grant.uses}")
+        return 0
+
+    if action == "revoke":
+        try:
+            grant = cc.revoke(args.grant_id)
+        except cc.ConsentError as exc:
+            return _err(str(exc))
+        audit.append("consent_revoke", cc.secret_label(grant.binding.refs, registry),
+                     f"revoked:{grant.id}")
+        print(f"revoked grant {grant.id}")
+        return 0
+
+    # end-task
+    try:
+        revoked = cc.end_task(args.task)
+    except cc.ConsentError as exc:
+        return _err(str(exc))
+    for g in revoked:
+        audit.append("consent_end_task", cc.secret_label(g.binding.refs, registry),
+                     f"revoked:{g.id} task:{args.task}")
+    print(f"task {args.task}: revoked {len(revoked)} grant(s)")
     return 0
 
 
@@ -1106,6 +2275,60 @@ def cmd_state(args) -> int:
     return 0
 
 
+def cmd_requests(args) -> int:
+    """List every `state=requested` reference with its ask count and age --
+    the refs agents have asked a human to add but nobody has fulfilled yet.
+    Metadata only, never a value."""
+    registry, audit, _broker, _resolver = _build()
+    states = request_states([r for r in registry if r.state == "requested"],
+                            audit.entries())
+    if args.json:
+        print(json.dumps(states))
+        return 0
+    if not states:
+        print("no requested references")
+        return 0
+    for s in states:
+        age = ""
+        if s["first_ts"] is not None:
+            age = f", {format_age(s['first_ts'])} old"
+        who = f", last by {s['last_actor']}" if s["last_actor"] else ""
+        print(f"  {{{{secret:{s['name']}}}}}  ->  {s['sm_name']}  "
+              f"(asked {s['ask_count']}x{age}{who})")
+        print(f"    fill:  portunus requests fill {s['name']}")
+    return 0
+
+
+def cmd_requests_fill(args) -> int:
+    """Fulfill one `state=requested` reference by routing the human through
+    `portunus prompt` -- the value never enters the agent's context, lands in
+    the vault, and the reference is promoted to `enabled`. """
+    registry, audit, broker, resolver = _build()
+    ref = registry.get(args.name)
+    if ref is None:
+        return _err(f"unknown reference: {args.name}")
+    if ref.state != "requested":
+        return _err(f"{args.name} is {ref.state}, not requested -- nothing to fill")
+    req = prompt_mod.PromptRequest(
+        name=ref.name, sm_name=ref.sm_name or ref.name, scope=ref.scope,
+        kind=ref.kind or "password", org=ref.org, provider=ref.provider,
+        project=ref.project, env=ref.env, tags=dict(ref.tags),
+        description=ref.description, purpose=ref.purpose, group=ref.group,
+        repo=ref.repo, enable=True, gate=args.gate, confirm=False,
+        secret_type=ref.secret_type or "",
+    )
+    result = prompt_mod.run_prompt(
+        req, registry, broker, resolver.backend, surface=args.surface,
+        open_ui=_open_ui, timeout=args.timeout, cli=True,
+    )
+    print(json.dumps(result))
+    if "error" in result:
+        return 1
+    if result.get("cancelled"):
+        return 2
+    return 0
+
+
 def cmd_status(args) -> int:
     registry, *_ = _build()
     ref = registry.get(args.name)
@@ -1115,25 +2338,147 @@ def cmd_status(args) -> int:
     print(f"sm_name:       {ref.sm_name}")
     print(f"state:         {ref.state}")
     print(f"approval-gate: {'yes' if ref.approval == 'required' else 'no'}")
+    if ref.card:
+        print(f"card:          {card_mod.display(ref.card)}")
+    if ref.secret_type:
+        print(f"secret-type:   {ref.secret_type}")
     return 0
 
 
+def _window_args(args):
+    """(since, until) epoch bounds from --since/--until, or raises ValueError.
+    A bare date for --until means the end of that day."""
+    since = diagnose_mod.parse_when(args.since) if args.since else None
+    until = diagnose_mod.parse_when(args.until, end_of_day=True) if args.until else None
+    if since is not None and until is not None and since > until:
+        raise ValueError("--since is after --until")
+    return since, until
+
+
+def _untimed_note(untimed: int) -> None:
+    if untimed:
+        print(f"note: {untimed} older audit entr{'y' if untimed == 1 else 'ies'} predate "
+              "timestamps and cannot be placed in a time window", file=sys.stderr)
+
+
 def cmd_audit(args) -> int:
+    if args.n == "reseal":
+        audit = AuditChain()
+        info = audit.reseal(reason=getattr(args, "reason", ""))
+        if args.json:
+            print(json.dumps(info, indent=2))
+            return 0
+        e = info["entry"]
+        print(f"archived old log ({info['old_entries']} entries) -> {info['archive']}")
+        print(f"resealed audit chain at seq {e['seq']} (anchored to {info['old_tail']})")
+        return 0
+    n_limit = None
+    if args.n is not None:
+        try:
+            n_limit = int(args.n)
+        except ValueError:
+            return _err(f"invalid audit argument {args.n!r}: expected an integer count or 'reseal'")
+    try:
+        since, until = _window_args(args)
+    except ValueError as exc:
+        return _err(str(exc))
     audit = AuditChain()
     entries = audit.entries()
     if args.secret:
         entries = [e for e in entries if e.get("secret") == args.secret]
-    entries = entries[-args.n:]
+    if args.project:
+        names = set()
+        for ref in Registry():
+            if diagnose_mod.in_project(ref, args.project):
+                names.update(n for n in (ref.name, ref.sm_name) if n)
+        entries = [e for e in entries if e.get("secret") in names]
+    if args.changes:
+        entries = [e for e in entries if diagnose_mod.is_change(e)]
+    entries, untimed = diagnose_mod.in_window(entries, since, until)
+    # A window bounds the query on its own; the default tail of 25 only
+    # applies when no window was given or n was passed explicitly.
+    if n_limit is not None or (since is None and until is None):
+        entries = entries[-(n_limit if n_limit is not None else 25):]
     if args.json:
-        import json
         print(json.dumps(entries, indent=2))
         return 0
-    print(f"{'seq':<4} {'actor':<14} {'action':<10} {'secret':<28} result")
+    print(f"{'seq':<4} {'when (UTC)':<17} {'actor':<14} {'action':<10} {'secret':<28} result")
     for e in entries:
-        print(f"{str(e.get('seq', '?')):<4} {str(e.get('actor', ''))[:14]:<14} "
+        print(f"{str(e.get('seq', '?')):<4} {diagnose_mod.format_ts(e.get('ts')):<17} "
+              f"{str(e.get('actor', ''))[:14]:<14} "
               f"{str(e.get('action', '')):<10} {str(e.get('secret', ''))[:28]:<28} "
               f"{e.get('result', '')}")
+    _untimed_note(untimed)
     return 0
+
+
+def cmd_diagnose(args) -> int:
+    """Reverse rotation diagnosis (GitHub #208): what changed in a time
+    window, ranked by proximity to the project that broke. --check re-runs
+    liveness on the nearest candidates. Metadata only, never a value."""
+    if not args.since:
+        return _err("--since is required (e.g. --since 2026-10-10 or --since 14d)")
+    try:
+        since, until = _window_args(args)
+    except ValueError as exc:
+        return _err(str(exc))
+    registry, audit, _broker, resolver = _build()
+    report = diagnose_mod.diagnose(audit.entries(), registry, since, until,
+                                   project=args.project, include_all=args.all_actions)
+
+    checks = {}
+    if args.check:
+        from . import liveness
+        tiers = ("project", "related") if args.project else diagnose_mod.TIERS
+        results = []
+        for cand in report["candidates"]:
+            ref = registry.get(cand["reference"]) if cand["reference"] else None
+            if ref is None or cand["tier"] not in tiers:
+                continue
+            result = liveness.check_reference(ref, resolver)
+            liveness.audit_liveness(audit, ref, result)
+            results.append(result)
+            checks[ref.name] = result
+            cand["liveness"] = result.to_dict()
+        liveness.record_results(results)
+
+    if args.json:
+        print(json.dumps(report, indent=2))
+        return 2 if any(r.status == "dead" for r in checks.values()) else 0
+
+    window = (f"{diagnose_mod.format_ts(since)} .. "
+              f"{diagnose_mod.format_ts(until) if until is not None else 'now'}")
+    scope = f" near project {args.project!r}" if args.project else ""
+    kind = "audit events" if args.all_actions else "changes"
+    if not report["candidates"]:
+        print(f"no {kind} recorded in {window}{scope}")
+        _untimed_note(report["untimed_entries"])
+        return 0
+    print(f"{kind} in {window}{scope}, most likely first:")
+    tier = None
+    for cand in report["candidates"]:
+        if args.project and cand["tier"] != tier:
+            tier = cand["tier"]
+            print({"project": f"\n  in {args.project}:",
+                   "related": "\n  related (linked or same group):",
+                   "elsewhere": "\n  elsewhere:"}[tier])
+        label = cand["reference"] or f"{cand['audit_name']} (no matching reference)"
+        noun = "event(s)" if args.all_actions else "change(s)"
+        print(f"    {label}  provider={cand['provider'] or '-'}  {len(cand['events'])} {noun}")
+        for ev in cand["events"]:
+            print(f"      #{ev['seq']} {diagnose_mod.format_ts(ev['ts'])}  "
+                  f"{ev['action']}  {ev['result']}  by {ev['actor']}")
+        result = checks.get(cand["reference"] or "")
+        if result is not None:
+            print(f"      liveness now: {result.status.upper()}  {result.detail}")
+            if result.status == "dead" and cand["injected_as"]:
+                targets = ", ".join(f"{k}={v}" for k, v in sorted(cand["injected_as"].items()))
+                print(f"      re-inject once fixed -> {targets}")
+    _untimed_note(report["untimed_entries"])
+    if not args.check:
+        print("\nre-verify the nearest candidates now with --check "
+              "(or `portunus liveness check <name>`)")
+    return 2 if any(r.status == "dead" for r in checks.values()) else 0
 
 
 def cmd_verify(args) -> int:
@@ -1147,40 +2492,170 @@ def cmd_verify(args) -> int:
     return 2
 
 
-def cmd_health(args) -> int:
+def cmd_health(args, *, command="health") -> int:
     """Read-only deep self-check -- see health.py. Exits 0/1/2 for
     ok/degraded/down so a Docker HEALTHCHECK or supervisor can act on it."""
     result = health_mod.run_health()
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print(f"portunus health: {result['status'].upper()}")
+        print(f"portunus {command}: {result['status'].upper()}")
         for check in result["checks"]:
             mark = "ok  " if check["ok"] else "FAIL"
+            if check.get("warning"):
+                mark = "WARN"
             print(f"  {mark} {check['name']:<14} {check['detail']}")
     return health_mod.exit_code(result)
 
 
+def _routing_state():
+    """(registry, bindings, local vault key names, mismatches) -- metadata only."""
+    registry = Registry()
+    bindings = load_vault_bindings()
+    keys = routing_mod.local_vault_keys(home())
+    return registry, bindings, keys, routing_mod.find_mismatches(registry, bindings, keys)
+
+
+def _probe_remote(backend, kind: str, sm_name: str, project: str) -> str:
+    """'present' | 'absent' | 'unknown: <why>' -- a metadata-only recency
+    probe (gcp `versions describe`); other kinds can't be probed yet."""
+    if kind != "gcp":
+        return f"unknown: {kind} cannot be probed"
+    try:
+        backend.latest_version(sm_name, project=project)
+        return "present"
+    except (BackendError, AuthError, ValueError) as exc:
+        if is_not_found(exc):
+            return "absent"
+        return f"unknown: {str(exc)[:160]}"
+
+
+def _push_local_value(local, gcp, ref_sm_name: str, project: str) -> None:
+    """Copy a local-only value into GCP, read it back to verify, then drop
+    the plain local copy (it would otherwise shadow nothing but still read
+    as a routing mismatch). The value never leaves this process's memory."""
+    value = local.access(ref_sm_name)
+    try:
+        gcp.push(ref_sm_name, value, project=project)
+        if gcp.access(ref_sm_name, project=project) != value:
+            raise BackendError(f"read-back of {ref_sm_name} from gcp did not match; "
+                               "local copy kept")
+    finally:
+        del value
+    local.remove(ref_sm_name)
+
+
+def cmd_doctor(args) -> int:
+    """Check vault health, or dry-run a routing repair unless --apply is given."""
+    if not args.fix_routing:
+        if args.apply or args.push or args.prefer or args.no_probe:
+            return _err("routing repair options require --fix-routing")
+        return cmd_health(args, command="doctor")
+    registry, bindings, _keys, mismatches = _routing_state()
+    audit = AuditChain()
+    local = LocalEncryptedBackend()
+    gcp = GcloudBackend(bindings=bindings, audit=audit)
+
+    plan = []
+    for m in mismatches:
+        if args.push:
+            if m.routes_to != "gcp":
+                plan.append((m, "skip", f"--push supports gcp only (routes to {m.routes_to})"))
+            else:
+                plan.append((m, "push", "copy the local value into GCP, verify, drop local copy"))
+            continue
+        remote = "unknown: not probed (--no-probe)" if args.no_probe else \
+            _probe_remote(gcp, m.routes_to, m.sm_name, m.project)
+        if remote == "absent" or args.prefer == "local":
+            why = (f"not in {m.routes_to}" if remote == "absent"
+                   else f"--prefer local ({m.routes_to}: {remote})")
+            plan.append((m, "pin-local", why))
+        elif args.prefer == "remote":
+            plan.append((m, "pin-remote",
+                         f"--prefer remote ({m.routes_to}: {remote}); local copy becomes a fallback"))
+        elif remote == "present":
+            plan.append((m, "skip", f"value exists in BOTH local and {m.routes_to} -- "
+                                    "choose with --prefer local|remote"))
+        else:
+            plan.append((m, "skip", f"{m.routes_to} {remote} -- choose with --prefer local|remote"))
+
+    results = []
+    failed = 0
+    for m, action, why in plan:
+        outcome = "planned" if action != "skip" else "skipped"
+        if args.apply and action != "skip":
+            try:
+                if action == "pin-local":
+                    registry.retag(m.name, backend="local")
+                elif action == "pin-remote":
+                    registry.retag(m.name, backend=m.routes_to)
+                elif action == "push":
+                    _push_local_value(local, gcp, m.sm_name, m.project)
+                outcome = "applied"
+                audit.append("routing-fix", m.sm_name, f"ok:{action}")
+            except (BackendError, AuthError, KeyError, ValueError) as exc:
+                outcome, why = "failed", str(exc)[:200]
+                audit.append("routing-fix", m.sm_name, f"error:{action}")
+                failed += 1
+        if outcome == "skipped" and args.apply:
+            failed += 1
+        results.append({**m.to_dict(), "action": action, "reason": why, "outcome": outcome})
+
+    if args.json:
+        print(json.dumps({"dry_run": not args.apply, "mismatches": results}, indent=2))
+    else:
+        if not results:
+            print("routing ok: every reference resolves from where its value is")
+        else:
+            head = "would" if not args.apply else "did"
+            print(f"{len(results)} reference(s) route to a remote backend but their value "
+                  f"is in the local vault ({'dry run' if not args.apply else 'applied'}):")
+            for r in results:
+                print(f"  {r['outcome']:<8} {r['action']:<10} {r['name']}  "
+                      f"(project={r['project'] or '-'}, routes_to={r['routes_to']}) -- {r['reason']}")
+            if not args.apply:
+                print(f"re-run with --apply to make these changes ({head} change nothing yet)")
+    return 1 if failed else 0
+
+
+def _routing_report() -> dict:
+    """For `vault status`: the health routing check, standalone."""
+    _registry, _bindings, _keys, mismatches = _routing_state()
+    return {"ok": not mismatches, "mismatches": [m.name for m in mismatches],
+            "detail": (routing_mod.summarize(mismatches) if mismatches
+                       else "every reference resolves from where its value is")}
+
+
 def cmd_auth_gcp(args) -> int:
-    """Mint a GCP WIF access token and report identity/scope/expiry -- never the token."""
+    """Mint a GCP WIF access token and report identity/scope/expiry -- never the token.
+
+    When the project's binding (or --service-account) names a service
+    account, the federated token is exchanged for that account's token via
+    the IAM Credentials API -- the keyless, no-gcloud-login path."""
     audit = AuditChain()
     project = args.project or os.environ.get("PORTUNUS_GCP_PROJECT", "")
     bindings = load_vault_bindings()
+    binding = bindings.get(project)
     audience = args.audience
-    if not audience and project in bindings:
-        audience = bindings[project].wif_audience
+    if not audience and binding:
+        audience = binding.wif_audience
     if not audience:
         audience = os.environ.get("PORTUNUS_GCP_WIF_AUDIENCE", "")
+    service_account = args.service_account
+    if not service_account and binding:
+        service_account = binding.impersonate_service_account
     try:
         auth = GCPWorkloadIdentityAuth(
             audience=audience, token_source=EnvOIDCTokenSource(), audit=audit,
+            service_account=service_account,
         )
         minted = auth.mint()
     except AuthError as exc:
         return _err(str(exc))
+    sa_note = f" service_account={minted.service_account}" if minted.service_account else ""
     print(
         "gcp:wif ok "
-        f"identity={minted.identity} scope={minted.scope} expires_at={minted.expires_at}"
+        f"identity={minted.identity}{sa_note} scope={minted.scope} expires_at={minted.expires_at}"
     )
     return 0
 
@@ -1204,12 +2679,139 @@ def cmd_auth_login(args) -> int:
     return 0
 
 
+def _probe_gcloud_account(
+    account: str, impersonate_service_account: str = "", credential_file: str = "",
+) -> bool:
+    """True iff gcloud can mint a token for `account` (or, when set, the
+    `credential_file` identity) right now, without a prompt. Being listed in
+    `gcloud auth list` is not enough: a Workspace account whose session hit
+    its reauth policy is still listed but fails every call. The minted token
+    lands in proc.stdout and is dropped here -- only the exit code is used."""
+    cmd = ["gcloud", "auth", "print-access-token"]
+    kwargs = {}
+    if credential_file:
+        kwargs["env"] = {
+            **os.environ,
+            "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE": str(Path(credential_file).expanduser()),
+        }
+    else:
+        cmd.append(f"--account={account}")
+    if impersonate_service_account:
+        cmd.append(f"--impersonate-service-account={impersonate_service_account}")
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=30, **kwargs)
+    except subprocess.TimeoutExpired:
+        return False
+    return proc.returncode == 0
+
+
+def _wif_credential_state() -> str:
+    """Local, no-network readiness of the harness OIDC token WIF mints from:
+    "ready", "no-oidc-token", "oidc-unreadable" or "oidc-expired". Never
+    reads more of the token than EnvOIDCTokenSource itself does."""
+    try:
+        EnvOIDCTokenSource().get()
+    except AuthError as exc:
+        msg = str(exc)
+        if "expired" in msg or "expiry" in msg:
+            return "oidc-expired"
+        if "not readable" in msg:
+            return "oidc-unreadable"
+        return "no-oidc-token"
+    return "ready"
+
+
+def _binding_credential_state(binding, credentialed=None):
+    """(mode, state) for one GCP vault binding -- see cmd_auth_status.
+    `credentialed` is `gcloud auth list`'s account set; None skips the
+    listed-or-not check and relies on the mint probe alone."""
+    if binding.wif_audience:
+        return "wif", _wif_credential_state()
+    if binding.credential_file:
+        if not Path(binding.credential_file).expanduser().is_file():
+            return "credential-file", "missing"
+        if _probe_gcloud_account("", binding.impersonate_service_account, binding.credential_file):
+            return "credential-file", "ok"
+        return "credential-file", "expired"
+    if binding.account:
+        if credentialed is not None and binding.account not in credentialed:
+            return "account", "missing"
+        if _probe_gcloud_account(binding.account, binding.impersonate_service_account):
+            return "account", "ok"
+        return "account", "expired"
+    return "ambient", "unchecked"
+
+
+def cmd_profile_add(args) -> int:
+    registry = Registry()
+    try:
+        p = add_profile(args.provider, args.name, account=args.account, ref=args.ref, note=args.note, known_ref=lambda r: r in registry)
+    except ProfileError as exc:
+        return _err(str(exc))
+    print(f"added {args.provider} profile {p.name}" + (f" ({p.account})" if p.account else f" (ref {p.ref})"))
+    return 0
+
+
+def cmd_profile_use(args) -> int:
+    try:
+        p = use_profile(args.provider, args.name)
+    except ProfileError as exc:
+        return _err(str(exc))
+    extra = f": gcloud now uses {p.account}" if args.provider == "gcloud" else ": reconnect the PostHog MCP server (/mcp) to pick it up"
+    print(f"{args.provider} profile {p.name} is active{extra}")
+    return 0
+
+
+def cmd_profile_list(args) -> int:
+    data = load_profiles()
+    providers = [args.provider] if args.provider else list(data)
+    if args.json:
+        print(json.dumps({pr: {"active": data[pr].active, "profiles": {n: {"account": p.account, "ref": p.ref, "note": p.note} for n, p in data[pr].profiles.items()}} for pr in providers}))
+        return 0
+    for pr in providers:
+        print(f"{pr}:")
+        if not data[pr].profiles:
+            print("  (none)")
+        for n, p in sorted(data[pr].profiles.items()):
+            mark = "*" if n == data[pr].active else " "
+            print(f"  {mark} {n:<16} {p.account or p.ref}" + (f"  -- {p.note}" if p.note else ""))
+    return 0
+
+
+def cmd_profile_remove(args) -> int:
+    try:
+        remove_profile(args.provider, args.name)
+    except ProfileError as exc:
+        return _err(str(exc))
+    print(f"removed {args.provider} profile {args.name}")
+    return 0
+
+
+def cmd_mcp_headers(args) -> int:
+    """headersHelper boundary sink. The value goes only to stdout when stdout is Claude Code's pipe (see
+    profiles.emit_mcp_headers); errors go to stderr and name the profile, never the value."""
+    _, _, _, resolver = _build()
+    try:
+        emit_mcp_headers(args.provider, resolver, sys.stdout)
+    except ProfileError as exc:
+        return _err(str(exc))
+    except UnknownReference as exc:
+        return _err(f"the active {args.provider} profile points at a missing reference {exc.args[0]!r}")
+    except (NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
+        return _err(str(exc))
+    return 0
+
+
 def cmd_auth_status(args) -> int:
-    """Cross-reference every configured GCP project binding's account
-    against gcloud's locally credentialed accounts (`gcloud auth list`) --
-    reports which bindings are authenticated vs. missing, per-binding. Not
-    automatic reauth -- a status report plus `auth login` above it. Account
-    emails and gcloud's own credential list are not secret values."""
+    """Report, per configured GCP binding, whether Portunus can get a
+    credential for it right now -- before a write is attempted, not after it
+    fails. Modes: `wif` (keyless: harness OIDC token -> STS [-> service
+    account]), `account` (a local gcloud identity, optionally impersonating a
+    service account; probed with a real token mint so an expired / reauth-
+    required session shows as EXPIRED, not authenticated), `ambient`
+    (whatever gcloud considers active -- unchecked). `--strict` exits 1 when
+    any binding isn't usable. Account emails, service account emails and
+    states are not secret values; no token is ever printed."""
     bindings = load_vault_bindings()
     if not bindings:
         if args.json:
@@ -1218,8 +2820,11 @@ def cmd_auth_status(args) -> int:
             print("no bindings configured")
         return 0
 
+    have_gcloud = shutil.which("gcloud") is not None
     credentialed = set()
-    if shutil.which("gcloud") is not None:
+    if have_gcloud and any(
+        b.account and not b.wif_audience and not b.credential_file for b in bindings.values()
+    ):
         try:
             proc = subprocess.run(
                 ["gcloud", "auth", "list", "--format=json"], capture_output=True, text=True, timeout=30,
@@ -1229,16 +2834,113 @@ def cmd_auth_status(args) -> int:
         except (subprocess.TimeoutExpired, json.JSONDecodeError):
             credentialed = set()
 
-    report = {
-        project: {"account": binding.account, "authenticated": binding.account in credentialed}
-        for project, binding in bindings.items()
-    }
+    report = {}
+    for project, binding in bindings.items():
+        mode, state = _binding_credential_state(binding, credentialed)
+        unpinned = binding.backend == "gcp" and mode == "ambient"
+        entry = {
+            "account": binding.account,
+            "authenticated": state in ("ok", "ready"),
+            "mode": mode,
+            "state": state,
+            "impersonate_service_account": binding.impersonate_service_account,
+            "credential_file": binding.credential_file,
+        }
+        if unpinned:
+            entry["warning"] = (
+                "unpinned GCP binding -- depends on gcloud's single mutable active account; "
+                f"pin with `portunus bindings set {project} --account <acct>` "
+                "(or --wif-audience / --credential-file)"
+            )
+        report[project] = entry
+
+    unusable = [p for p, info in report.items() if info["state"] not in ("ok", "ready", "unchecked")]
     if args.json:
         print(json.dumps(report))
-        return 0
-    for project, info in report.items():
-        status = "authenticated" if info["authenticated"] else "MISSING"
-        print(f"{project}: {info['account'] or '(no account set)'} -- {status}")
+    else:
+        labels = {
+            "ok": "authenticated", "ready": "ready (keyless)", "missing": "MISSING",
+            "expired": "EXPIRED -- reauth required",
+            "no-oidc-token": "NO OIDC TOKEN", "oidc-unreadable": "OIDC TOKEN UNREADABLE",
+            "oidc-expired": "OIDC TOKEN EXPIRED",
+            "unchecked": "WARN: unpinned -- depends on gcloud's single mutable active account (unchecked)",
+        }
+        for project, info in report.items():
+            who = info["account"] or "(no account set)"
+            if info["mode"] == "wif":
+                who = "wif"
+            elif info["mode"] == "credential-file":
+                who = f"credential-file {info['credential_file']}"
+            if info["impersonate_service_account"]:
+                who += f" -> {info['impersonate_service_account']}"
+            print(f"{project}: {who} -- {labels[info['state']]}")
+            if info.get("warning"):
+                print(f"  warning: {info['warning']}")
+        for project in unusable:
+            info = report[project]
+            if info["mode"] == "credential-file":
+                if info["state"] == "missing":
+                    print(f"  fix: credential file not found -- re-point it with "
+                          f"`portunus bindings set {project} --credential-file <path>`")
+                else:
+                    print("  fix: the credential file was rejected (revoked/disabled key, or a "
+                          "missing impersonation grant) -- issue a new key and re-point it with "
+                          f"`portunus bindings set {project} --credential-file <path>`")
+            elif info["state"] == "expired":
+                print(
+                    f"  fix: gcloud auth login {info['account']} --no-activate"
+                    "  (keeps your active account unchanged)"
+                )
+                print(f"  avoid next time: {gcp_reauth_remediation(project, bindings[project])}")
+            elif info["state"] == "missing" and info["account"]:
+                print(f"  fix: gcloud auth login {info['account']} --no-activate")
+    if args.strict and unusable:
+        return 1
+    return 0
+
+
+def cmd_gcp_add_version(args) -> int:
+    """Write a new Secret Manager version through the project's binding
+    (WIF -> service account, or --account [+ impersonation]), after a
+    credential preflight -- so an expired login fails here with the fix,
+    not halfway through. The value comes from stdin or a file, never argv,
+    and is never printed or audited."""
+    if shutil.which("gcloud") is None:
+        return _err("gcloud CLI not found on PATH")
+    bindings = load_vault_bindings()
+    binding = bindings.get(args.project)
+    if binding is not None and binding.backend != "gcp":
+        return _err(f"{args.project} is bound to backend={binding.backend}, not gcp")
+    if binding is not None and not args.skip_preflight:
+        mode, state = _binding_credential_state(binding)
+        if state not in ("ok", "ready", "unchecked"):
+            hint = ""
+            if mode == "account":
+                hint = f" -- {gcp_reauth_remediation(args.project, binding)}"
+            elif mode == "credential-file":
+                hint = (" -- check the file, or re-point it with "
+                        f"`portunus bindings set {args.project} --credential-file <path>`")
+            return _err(f"credential preflight failed for {args.project}: {mode}/{state}{hint}")
+    if args.stdin:
+        value = _clean_value(sys.stdin.read(), args.keep_whitespace)
+    else:
+        try:
+            value = _clean_value(Path(args.value_file).read_text(), args.keep_whitespace)
+        except OSError as exc:
+            return _err(f"cannot read --value-file: {exc.strerror or 'unreadable'}")
+    if not value:
+        return _err("empty secret value; nothing written")
+    audit = AuditChain()
+    backend = GcloudBackend(project=args.project, bindings=bindings, audit=audit)
+    try:
+        version = backend.add_version(args.secret, value, project=args.project)
+    except (BackendError, AuthError) as exc:
+        del value
+        audit.append("gcp-add-version", args.secret, "error")
+        return _err(str(exc))
+    del value
+    audit.append("gcp-add-version", args.secret, "ok")
+    print(f"added version to {args.project}/{args.secret}: {version or '(created)'}")
     return 0
 
 
@@ -1289,13 +2991,16 @@ def cmd_discover(args) -> int:
     registry, _audit, _broker, resolver = _build()
     account = ""
     impersonate_service_account = ""
+    credential_file = ""
     binding = load_vault_bindings().get(args.project)
     if binding:
         account = binding.account
         impersonate_service_account = binding.impersonate_service_account
+        credential_file = binding.credential_file
     try:
         discovered = list_gcp_secrets(
-            args.project, account=account, impersonate_service_account=impersonate_service_account
+            args.project, account=account, impersonate_service_account=impersonate_service_account,
+            credential_file=credential_file,
         )
     except DiscoverError as exc:
         return _err(str(exc))
@@ -1357,16 +3062,80 @@ def cmd_bindings_set(args) -> int:
     wif_audience = (
         args.wif_audience if args.wif_audience else (existing.wif_audience if existing else "")
     )
+    impersonate_service_account = (
+        args.impersonate_service_account if args.impersonate_service_account
+        else (existing.impersonate_service_account if existing else "")
+    )
     backend = args.backend if args.backend else (existing.backend if existing else "gcp")
     sync_mode = args.sync_mode if args.sync_mode else (existing.sync_mode if existing else "direct")
-    bindings[args.project] = VaultBinding(
+    credential_file = existing.credential_file if existing else ""
+    cred_arg = getattr(args, "credential_file", "")
+    if cred_arg == "none":
+        credential_file = ""
+    elif cred_arg:
+        # Store an absolute path (the MCP server / daemon may run from another
+        # cwd). The file is read by gcloud, never by Portunus.
+        cred_path = Path(cred_arg).expanduser().resolve()
+        if not cred_path.is_file():
+            return _err(f"--credential-file not found: {cred_path}")
+        if cred_path.stat().st_mode & 0o077:
+            print(f"warning: {cred_path} is readable by group/other -- run `chmod 600 {cred_path}`",
+                  file=sys.stderr)
+        credential_file = str(cred_path)
+    new_binding = VaultBinding(
         project=args.project, wif_audience=wif_audience, account=account,
-        backend=backend, sync_mode=sync_mode,
+        impersonate_service_account=impersonate_service_account,
+        backend=backend, sync_mode=sync_mode, credential_file=credential_file,
     )
+    # Never silently strand local values (#246): references in this project
+    # that follow the binding but whose value is in the local vault would
+    # start resolving from a remote store that doesn't have them.
+    registry = Registry()
+    stranded = routing_mod.rerouted_by_binding(
+        registry, args.project, backend, routing_mod.local_vault_keys(home()),
+        previous_backend=existing.backend if existing else "local",
+    )
+    if stranded and not (args.pin_local or args.push or args.force):
+        print(f"refusing: binding {args.project} to {backend} would reroute "
+              f"{len(stranded)} reference(s) whose value is in the LOCAL vault:", file=sys.stderr)
+        for ref in stranded:
+            print(f"  {ref.name}  ({ref.sm_name}, state={ref.state})", file=sys.stderr)
+        push_hint = "  --push       copy them into GCP first (verified), then bind\n" \
+            if backend == "gcp" else ""
+        print("re-run with one of:\n"
+              "  --pin-local  keep them resolving from the local vault (backend=local)\n"
+              f"{push_hint}"
+              "  --force      bind anyway (they resolve from the local copy only while the "
+              "remote says NOT_FOUND)", file=sys.stderr)
+        return 1
+    if stranded and args.push:
+        if backend != "gcp":
+            return _err(f"--push supports gcp only, not {backend}")
+        audit = AuditChain()
+        gcp = GcloudBackend(bindings={**bindings, args.project: new_binding}, audit=audit)
+        local = LocalEncryptedBackend()
+        for ref in stranded:
+            try:
+                _push_local_value(local, gcp, ref.sm_name, args.project)
+            except (BackendError, AuthError) as exc:
+                audit.append("routing-fix", ref.sm_name, "error:push")
+                return _err(f"push of {ref.name} failed, binding NOT changed: {exc}")
+            audit.append("routing-fix", ref.sm_name, "ok:push")
+            print(f"  pushed  {ref.name} -> gcp {args.project}/{ref.sm_name}")
+    elif stranded and args.pin_local:
+        for ref in stranded:
+            registry.retag(ref.name, backend="local")
+            print(f"  pinned  {ref.name} -> backend=local")
+    elif stranded:
+        print(f"warning: --force: {len(stranded)} local-only reference(s) now route to "
+              f"{backend}: {', '.join(r.name for r in stranded)}", file=sys.stderr)
+    bindings[args.project] = new_binding
     save_vault_bindings(bindings)
     print(
         f"binding set: {args.project} (backend={backend}, sync_mode={sync_mode}, "
-        f"account={account or '-'}, wif_audience={wif_audience or '-'})"
+        f"account={account or '-'}, wif_audience={wif_audience or '-'}, "
+        f"impersonate_service_account={impersonate_service_account or '-'}, "
+        f"credential_file={credential_file or '-'})"
     )
     return 0
 
@@ -1425,8 +3194,10 @@ def cmd_rotation_run(args) -> int:
 
     Looks up the reference by name, resolves its provider's rotation adapter,
     and drives it through the full create→verify→store cycle. With
-    ``--retire-old`` the superseded key is also DISABLED (never deleted --
-    deletion requires a separate grace-period sweep). Only the key
+    ``--retire-old`` the superseded key is also retired: DISABLED where the
+    provider supports it (GCP -- deletion is left to a grace-period sweep),
+    DELETED where it has no disable (Resend, Vercel; Google Cloud API keys,
+    which Google can undelete for 30 days). Only the key
     identifier is reported; no credential material ever reaches stdout.
     """
     from .rotation import rotation_adapter_for, RotationAdapterError
@@ -1453,7 +3224,33 @@ def cmd_rotation_run(args) -> int:
         )
         return 1
 
+    # Blast-radius preview BEFORE anything runs (PANT-1122), on stderr so
+    # the "rotated ..." stdout line scripts parse stays unchanged. A real
+    # rotation that reaches other references needs a confirm (or --yes).
+    blast = impact_mod.impact(registry, ref.name, suggest=False)
     cap = getattr(adapter, "capability", lambda: "stub")()
+    if cap != "auto" or not blast["summary"]["other_references"] or args.yes:
+        print(impact_mod.summary_line(blast), file=sys.stderr)
+    else:
+        print(impact_mod.render_text(blast), file=sys.stderr)
+        if not sys.stdin.isatty():
+            _err(
+                f"rotating {ref.name!r} touches other references -- review "
+                f"`portunus impact {ref.name}` and re-run with --yes"
+            )
+            return 1
+        answer = input("continue? [y/N] ").strip().lower()
+        if answer not in ("y", "yes"):
+            _err("rotation cancelled")
+            return 1
+    if cap == "manual":
+        # A manual adapter's rotate() only raises, carrying the human
+        # re-issue instructions -- surface those rather than "stub".
+        try:
+            adapter.rotate(ref, resolver=resolver, retire_old=args.retire_old)
+        except RotationAdapterError as exc:
+            _err(str(exc))
+        return 1
     if cap != "auto":
         _err(
             f"rotation adapter for {provider!r} is a stub (capability={cap!r}) -- "
@@ -1472,7 +3269,370 @@ def cmd_rotation_run(args) -> int:
         f"rotated {result.ref_name}  "
         f"provider={result.provider}  phase={result.phase}  "
         f"retired_old={result.retired_old}"
+        + (f"  key_id={result.key_id}" if result.key_id else "")
     )
+    return 0
+
+
+def cmd_rotation_roll(args) -> int:
+    """Rotate a reference and push the new value to every consumer in its
+    `rotation_targets` tag, verify, then delete the old key; roll everything
+    back on failure (GH #230). Prints spec names and key ids, never a value."""
+    from . import rollout
+    from .rotation import RotationAdapterError
+
+    registry, audit, broker, resolver = _build()
+    ref = registry.get(args.ref_name)
+    if ref is None:
+        return _err(f"no reference {args.ref_name!r} in registry")
+    provider = ref.provider
+    factory = rollout.ROLLABLE.get(provider)
+    if factory is None:
+        return _err(
+            f"provider {provider!r} has no roll support yet (supported: "
+            f"{', '.join(sorted(rollout.ROLLABLE))}) -- use `portunus rotation run`"
+        )
+    try:
+        plan = rollout.build_plan(ref, registry, resolver, skip=tuple(args.skip_target or ()))
+    except RotationAdapterError as exc:
+        return _err(str(exc))
+    if args.dry_run:
+        for line in rollout.describe_plan(ref, plan, args.keep_old):
+            print(line)
+        return 0
+    if not args.yes:
+        for line in rollout.describe_plan(ref, plan, args.keep_old):
+            print(line, file=sys.stderr)
+        if not sys.stdin.isatty():
+            return _err(f"rolling {ref.name!r} writes to every target above -- re-run with --yes")
+        if input("continue? [y/N] ").strip().lower() not in ("y", "yes"):
+            return _err("roll cancelled")
+
+    local_backend = LocalEncryptedBackend()
+    adapter = factory(local_backend, audit)
+    try:
+        result = rollout.roll_everywhere(
+            ref, adapter, plan, resolver, local_backend, audit=audit,
+            provider=provider, keep_old=args.keep_old,
+        )
+    except (RotationAdapterError, NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
+        return _err(str(exc))
+    print(
+        f"rolled {result.ref_name}  provider={result.provider}  key_id={result.key_id}  "
+        f"targets={len(result.written)}  retired_old={result.retired_old}"
+    )
+    for spec in result.verified:
+        print(f"  verified     {spec}")
+    for spec in result.unverifiable:
+        print(f"  not checked  {spec}  (write-only target)")
+    if result.retire_error:
+        _err(f"new key is live everywhere, but the old key was not deleted: {result.retire_error}")
+        return 1
+    return 0
+
+
+def _zernio_ref(registry, args):
+    """Pick the one Zernio reference `rotate zernio` acts on: --ref, or the
+    live zernio references narrowed by kind, --env and --webhook."""
+    from .liveness import provider_for
+    from .zernio import WEBHOOK_TAG, zernio_kind
+
+    if args.ref:
+        ref = registry.get(args.ref)
+        if ref is None:
+            raise ValueError(f"no reference {args.ref!r} in registry")
+        return ref
+    kind = "webhook-secret" if (args.webhook or args.webhook_secret) else "api-key" if args.api_key else ""
+    if not kind:
+        raise ValueError("say what to rotate: --webhook <id> / --webhook-secret, --api-key, or --ref NAME")
+    found = [r for r in registry
+             if provider_for(r) == "zernio" and r.state not in ("dropped", "revoked")
+             and zernio_kind(r) == kind
+             and (not args.env or r.env == args.env)
+             and (not args.webhook or (r.tags or {}).get(WEBHOOK_TAG) == args.webhook)]
+    if len(found) != 1:
+        names = ", ".join(r.name for r in found) or "none"
+        raise ValueError(f"expected exactly one zernio {kind} reference, found {len(found)} ({names}) -- "
+                         "narrow with --env/--webhook or pass --ref NAME (the reference needs "
+                         "provider=zernio or a liveness_provider=zernio tag)")
+    return found[0]
+
+
+def cmd_rotate_zernio(args) -> int:
+    """Roll a Zernio webhook secret or API key and push it to every target
+    (Vercel / Convex env vars, local vault) in one ordered flow. Metadata
+    only on stdout/stderr -- never a value. See docs/zernio-rotation.md."""
+    from .envtargets import TargetSpecError
+    from .zernio import ZernioRotation, ZernioRotationError, targets_for, zernio_kind
+
+    registry, audit, broker, resolver = _build()
+    try:
+        ref = _zernio_ref(registry, args)
+        targets = targets_for(ref, args.target)
+    except (ValueError, TargetSpecError) as exc:
+        _err(str(exc))
+        return 1
+    kind = zernio_kind(ref)
+    if args.rollback and kind != "webhook-secret":
+        _err("--rollback applies to a webhook secret only")
+        return 1
+
+    interactive = sys.stdin.isatty()
+
+    def confirm(question: str) -> bool:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+
+    flow = ZernioRotation(resolver, registry=registry, audit=audit,
+                          confirm=confirm if interactive else None,
+                          redeploy=not args.no_redeploy)
+
+    def run(dry_run: bool):
+        if args.push_only:
+            return flow.push(ref, targets, dry_run=dry_run)
+        if args.rollback:
+            return flow.rollback_webhook_secret(ref, targets, dry_run=dry_run)
+        if kind == "webhook-secret":
+            return flow.rotate_webhook_secret(ref, targets, dry_run=dry_run, retire_old=args.retire_old)
+        if kind == "api-key":
+            return flow.rotate_api_key(ref, targets, dry_run=dry_run, retire_old=args.retire_old)
+        raise ZernioRotationError(f"{ref.name!r} is not a recognised Zernio credential -- set the "
+                                  "'liveness_kind' tag to webhook-secret or api-key")
+
+    def show(report) -> None:
+        if args.json:
+            print(json.dumps({"ref_name": report.ref_name, "kind": report.kind, "dry_run": report.dry_run,
+                              "steps": [{"name": s.name, "detail": s.detail} for s in report.steps],
+                              "key_id": report.key_id, "replayed": list(report.replayed),
+                              "retired_old": report.retired_old}, indent=2))
+            return
+        head = "plan" if report.dry_run else "done"
+        print(f"rotate zernio {report.kind} {report.ref_name} -- {head}")
+        for step in report.steps:
+            print(f"  {step.name:<9} {step.detail}")
+
+    try:
+        plan = run(dry_run=True)
+        if args.dry_run:
+            show(plan)
+            return 0
+        if not args.yes:
+            show(plan)
+            if not interactive:
+                _err("not a terminal -- review the plan above and re-run with --yes")
+                return 1
+            if not confirm("run it?"):
+                _err("cancelled")
+                return 1
+        show(run(dry_run=False))
+    except ZernioRotationError as exc:
+        _err(str(exc))
+        return 1
+    return 0
+
+
+def cmd_reset(args) -> int:
+    """Reset a web account's password through the account's own inbox
+    (PANT-1402): request the reset email, read the link with the inbox's
+    API key, store a new password, submit it headless. Metadata only on
+    stdout/stderr -- never the password or the reset link. See
+    docs/inbox-reset.md."""
+    from .inbox_reset import HumanCheckRequired, InboxPasswordReset, ResetError
+
+    registry, audit, broker, resolver = _build()
+    ref = registry.get(args.name)
+    if ref is None:
+        return _err(f"no reference {args.name!r} in registry")
+    interactive = sys.stdin.isatty()
+    flow = InboxPasswordReset(resolver, registry=registry, audit=audit)
+
+    def show(report) -> None:
+        if args.json:
+            print(json.dumps({"ref_name": report.ref_name, "provider": report.provider,
+                              "dry_run": report.dry_run,
+                              "steps": [{"name": s.name, "detail": s.detail} for s in report.steps],
+                              "warnings": list(report.warnings),
+                              "needs_person": report.needs_person}, indent=2))
+            return
+        print(f"reset {report.provider} {report.ref_name} -- {'plan' if report.dry_run else 'done'}")
+        for step in report.steps:
+            print(f"  {step.name:<9} {step.detail}")
+        for warning in report.warnings:
+            print(f"  warning   {warning}")
+        if report.needs_person:
+            print(f"  person    {report.needs_person}")
+
+    try:
+        plan = flow.reset(ref, dry_run=True, force=args.force)
+        if args.dry_run:
+            show(plan)
+            return 0
+        if not args.yes:
+            show(plan)
+            if not interactive:
+                return _err("not a terminal -- review the plan above and re-run with --yes")
+            if input("run it? [y/N] ").strip().lower() not in ("y", "yes"):
+                return _err("cancelled")
+        show(flow.reset(ref, force=args.force))
+    except HumanCheckRequired as exc:
+        _err(f"stopped for a person: {exc}")
+        return 2
+    except ResetError as exc:
+        return _err(str(exc))
+    return 0
+
+
+def _ago(ts) -> str:
+    if not ts:
+        return "-"
+    secs = max(0, int(time.time()) - int(ts))
+    for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
+        if secs >= size:
+            return f"{secs // size}{unit}"
+    return f"{secs}s"
+
+
+def cmd_liveness_check(args) -> int:
+    """Probe stored credentials against their provider's own API. Exit 0
+    when every probed reference is live, 2 if any is dead, 1 if any check
+    could not reach a verdict. Never prints a value or a response body."""
+    from . import liveness
+
+    registry, audit, broker, resolver = _build()
+    if args.all:
+        refs = liveness.checkable_references(registry)
+        if not refs:
+            print("(no references with a liveness adapter -- providers: "
+                  f"{', '.join(liveness.liveness_providers()) or 'none registered'})")
+            return 0
+    else:
+        if not args.names:
+            return _err("name a reference to check, or pass --all")
+        refs = []
+        for name in args.names:
+            ref = registry.get(name)
+            if ref is None:
+                return _err(f"no reference {name!r} in registry")
+            refs.append(ref)
+
+    results = []
+    for ref in refs:
+        result = liveness.check_reference(ref, resolver)
+        liveness.audit_liveness(audit, ref, result)
+        results.append(result)
+    statuses = liveness.record_results(results)
+
+    if args.json:
+        print(json.dumps({"results": [r.to_dict() for r in results]}))
+    else:
+        for r in results:
+            st = statuses[r.ref_name]
+            since = f"  failing for {_ago(st.first_failed_at)}" if r.status != liveness.LIVE else ""
+            print(f"  {r.status.upper():8} {r.ref_name}  provider={r.provider or '-'}  {r.detail}{since}")
+
+    if any(r.status == liveness.DEAD for r in results):
+        return 2
+    if any(r.status != liveness.LIVE for r in results):
+        return 1
+    return 0
+
+
+def cmd_liveness_status(args) -> int:
+    """Show the last persisted liveness verdict per reference (metadata only)."""
+    from . import liveness
+
+    statuses = liveness.load_liveness_status()
+    rows = liveness.failing(statuses) if args.failing else sorted(
+        statuses.values(), key=lambda st: st.ref_name)
+    if args.json:
+        print(json.dumps({"statuses": [st.to_dict() for st in rows]}))
+        return 0
+    if not rows:
+        print("(no failing references)" if args.failing else "(no liveness checks recorded)")
+        return 0
+    for st in rows:
+        line = (f"  {st.status.upper():8} {st.ref_name}  provider={st.provider or '-'}  "
+                f"checked {_ago(st.last_checked_at)} ago")
+        if st.status != liveness.LIVE:
+            line += f"  failing for {_ago(st.first_failed_at)} ({st.consecutive_failures} checks)"
+        print(line)
+    return 0
+
+
+def _parity_backend(kind: str, audit):
+    """A backend for a `<backend>[:<project>]` parity target. KeyError for an
+    unknown kind (reported as a bad target spec)."""
+    if kind == "gcp":
+        return GcloudBackend(bindings=load_vault_bindings(), audit=audit)
+    if kind == "local":
+        return LocalEncryptedBackend()
+    raise KeyError(kind)
+
+
+def run_parity(names, all_refs: bool, targets) -> tuple:
+    """Shared by `portunus parity check` and the MCP tool. Returns
+    (results, error) -- error is set only for an unknown reference name.
+    Results carry target names only, never a value."""
+    from . import liveness
+
+    registry, audit, broker, resolver = _build()
+    if all_refs:
+        refs = liveness.parity_references(registry)
+    else:
+        refs = []
+        for name in names or []:
+            ref = registry.get(name)
+            if ref is None:
+                return [], f"no reference {name!r} in registry"
+            refs.append(ref)
+    results = []
+    for ref in refs:
+        specs = list(targets) if targets else liveness.parity_specs(ref)
+        try:
+            fetchers = liveness.parity_fetchers(
+                ref, specs, registry, broker, resolver, lambda kind: _parity_backend(kind, audit))
+        except liveness.ParityTargetError as exc:
+            # A bad spec is a finding about this reference, not a reason to
+            # stop an unattended sweep. Its text names targets, never values.
+            result = liveness.ParityResult(ref.name, (), {"targets": f"ParityTargetError: {exc}"})
+            liveness.audit_parity(audit, ref, result)
+            results.append(result)
+            continue
+        result = liveness.parity_check(ref.name, fetchers)
+        liveness.audit_parity(audit, ref, result)
+        results.append(result)
+    return results, ""
+
+
+def cmd_parity_check(args) -> int:
+    """Compare a reference's value across its targets (GCP, the local vault,
+    a Convex deployment, ...). Exit 0 when every reference is in sync, 2 if
+    any has drifted, 1 if a target could not be read. Never prints a value
+    or a fingerprint -- only which targets agree."""
+    from . import liveness
+
+    if not args.all and not args.names:
+        return _err("name a reference to check, or pass --all")
+    results, error = run_parity(args.names, args.all, args.target)
+    if error:
+        return _err(error)
+    if args.all and not results:
+        print(f"(no references with a {liveness.PARITY_TAG!r} tag)")
+        return 0
+
+    if args.json:
+        print(json.dumps({"results": [r.to_dict() for r in results]}))
+    else:
+        for r in results:
+            state = "IN SYNC" if r.in_sync else ("DRIFT" if len(r.groups) > 1 else "ERROR")
+            groups = "  |  ".join(", ".join(g) for g in r.groups) or "-"
+            print(f"  {state:8} {r.ref_name}  agree: {groups}")
+            for target, exc in sorted(r.errors.items()):
+                print(f"           unreadable: {target} ({exc})")
+
+    if any(len(r.groups) > 1 for r in results):
+        return 2
+    if any(not r.in_sync for r in results):
+        return 1
     return 0
 
 
@@ -1561,18 +3721,26 @@ def cmd_bindings_show(args) -> int:
         print(json.dumps({
             proj: {
                 "account": b.account, "wif_audience": b.wif_audience,
+                "impersonate_service_account": b.impersonate_service_account,
                 "backend": b.backend, "sync_mode": b.sync_mode,
+                "credential_file": b.credential_file,
             }
             for proj, b in bindings.items()
         }))
         return 0
     if not bindings:
-        print("(no bindings configured)")
+        count = sum(
+            routing_mod.resolve_backend(ref, bindings).source == "global-fallback"
+            for ref in Registry()
+        )
+        print(f"(no bindings configured) {count} reference(s) use the global fallback")
         return 0
     for proj, b in bindings.items():
         print(
             f"  {proj}  backend={b.backend}  sync_mode={b.sync_mode}  "
-            f"account={b.account or '-'}  wif_audience={b.wif_audience or '-'}"
+            f"account={b.account or '-'}  wif_audience={b.wif_audience or '-'}  "
+            f"impersonate_service_account={b.impersonate_service_account or '-'}  "
+            f"credential_file={b.credential_file or '-'}"
         )
     return 0
 
@@ -1587,7 +3755,7 @@ def cmd_sync(args) -> int:
     synced, fresh, failed = [], [], []
     for ref in registry.list_by_project(args.project):
         try:
-            gated_ref = broker.check_injectable(ref.name, requester=Identity.from_env())
+            gated_ref = broker.check_injectable(ref.name, requester=Identity.from_env(), consume=False)
         except (NotInjectable, ApprovalRequired, NotAuthorized):
             continue  # not currently injectable/authorized -- nothing to sync, not a failure
         backend = resolver.backend_for(gated_ref) if resolver.backend_for else resolver.backend
@@ -1611,6 +3779,96 @@ def cmd_sync(args) -> int:
         print(f"  failed        {entry['name']}: {entry['error']}")
     if not (synced or fresh or failed):
         print("(no cached-mode references for this project)")
+    return 0
+
+
+def _keepalive_once(args):
+    from . import keepalive as keepalive_mod
+
+    registry, audit, _broker, resolver = _build()
+    router = resolver.backend_for or (lambda _ref: resolver.backend)
+    return keepalive_mod.run_keepalive(
+        registry, router, load_vault_bindings(), audit=audit,
+        projects=args.project or (), promote=not args.dry_run,
+        refresh=not args.no_refresh,
+    )
+
+
+def _print_keepalive(report) -> None:
+    order = ("promoted", "requested-available-upstream", "upstream-unreadable",
+             "missing-upstream", "unbound-project", "requested-no-upstream",
+             "stale", "error", "synced", "fresh", "live")
+    for status in order:
+        for e in (x for x in report.entries if x.status == status):
+            detail = f"  -- {e.detail}" if e.detail else ""
+            print(f"  {status:<29} {e.name}  project={e.project or '-'}{detail}")
+    for alert in report.open_alerts:
+        new = " (NEW)" if alert in report.new_alerts else ""
+        print(f"  ALERT{new}: {alert.account} sign-in expired for "
+              f"{', '.join(alert.projects)} -- fix: {alert.fix}")
+    for account in report.cleared_alerts:
+        print(f"  alert cleared: {account} reads again")
+    counts = {s: report.count(s) for s in order if report.count(s)}
+    print(f"{report.host}: " + (", ".join(f"{n} {s}" for s, n in counts.items()) or "nothing to check"))
+
+
+def cmd_keepalive_run(args) -> int:
+    """Promote readable `requested` GCP references to enabled, refresh
+    cached-mode references, and raise ONE alert per expired backend sign-in
+    (PANT-1553). --every N repeats forever, for a launchd/systemd timer or a
+    foreground loop. Metadata only: names, states, accounts, never a value."""
+    from . import keepalive as keepalive_mod
+
+    while True:
+        report = _keepalive_once(args)
+        if args.json:
+            print(json.dumps(report.to_dict()), flush=True)
+        else:
+            _print_keepalive(report)
+            sys.stdout.flush()
+        if not args.every:
+            break
+        time.sleep(max(60, args.every))
+    bad = (keepalive_mod.UNREADABLE, keepalive_mod.STALE, keepalive_mod.ERROR)
+    return 1 if any(e.status in bad for e in report.entries) else 0
+
+
+def cmd_keepalive_report(args) -> int:
+    """Per-host report of every requested/stale reference and open sign-in
+    alerts; --peer FILE (another host's `keepalive report --json`) adds what
+    each host has that the other lacks. Metadata only."""
+    from . import keepalive as keepalive_mod
+
+    peers = []
+    for path in args.peer or ():
+        try:
+            peers.append(json.loads(Path(path).expanduser().read_text()))
+        except (OSError, json.JSONDecodeError) as exc:
+            return _err(f"cannot read peer report {path}: {exc}")
+    report = keepalive_mod.build_host_report(Registry(), peers)
+    if args.json:
+        print(json.dumps(report))
+        return 0
+    print(f"host {report['host']}  (last keepalive run: {report['last_run_at'] or 'never'})")
+    if not report["attention"]:
+        print("  no requested or stale entries")
+    for e in report["attention"]:
+        detail = f"  -- {e['detail']}" if e["detail"] else ""
+        print(f"  {e['state']:<10} {e['status']:<29} {e['name']}  project={e['project'] or '-'}{detail}")
+    for a in report["open_alerts"]:
+        print(f"  ALERT: {a['account']} sign-in expired since {a['since']} "
+              f"({', '.join(a['projects'])}) -- fix: {a['fix']}")
+    for peer_host, diff in report["hosts"].items():
+        print(f"vs {peer_host}:")
+        labels = (("missing_here", f"on {peer_host}, missing on {report['host']}"),
+                  ("missing_there", f"on {report['host']}, missing on {peer_host}"),
+                  ("enabled_there_not_here", f"enabled on {peer_host}, not on {report['host']}"),
+                  ("enabled_here_not_there", f"enabled on {report['host']}, not on {peer_host}"))
+        for key, label in labels:
+            for name in diff[key]:
+                print(f"  {label}: {name}")
+        if not any(diff[k] for k, _ in labels):
+            print("  in step")
     return 0
 
 
@@ -1644,10 +3902,14 @@ def cmd_vault_status(args) -> int:
     rather than duplicated as filesystem logic in TypeScript."""
     base = home()
     initialized = (base / "registry.json").exists() or (base / "vault-bindings.json").exists()
+    # The health routing check (#246): a reference resolving from a backend
+    # that doesn't hold its value is the first thing worth knowing.
+    routing = _routing_report()
     if args.json:
-        print(json.dumps({"initialized": initialized}))
+        print(json.dumps({"initialized": initialized, "routing": routing}))
         return 0
     print("initialized" if initialized else "not yet initialized (first run)")
+    print(f"routing: {'ok' if routing['ok'] else 'DEGRADED'} -- {routing['detail']}")
     return 0
 
 
@@ -1700,6 +3962,61 @@ def cmd_vault_import(args) -> int:
     audit.append("vault_import", "-", f"imported {len(written)} file(s) from {args.archive}")
     print(f"imported {len(written)} file(s): {', '.join(written)}")
     return 0
+
+
+def _default_inventory_dir() -> Path:
+    return Path(os.environ.get("PORTUNUS_INVENTORY_DIR") or (home_path() / "inventory")).expanduser()
+
+
+def cmd_inventory_export(args) -> int:
+    """This instance's metadata-only inventory manifest (PANT-1675): the
+    `vault access export` bundle plus host label and keepalive status.
+    Copy it to the machine you merge on; it never holds a value."""
+    from . import inventory as inventory_mod
+
+    registry, audit, _, _ = _build()
+    manifest = inventory_mod.build_manifest(
+        registry, load_vault_bindings(), load_rotation_bindings(), host=args.host or "",
+    )
+    if args.json and not args.out:
+        print(json.dumps(manifest, indent=2))
+        return 0
+    path = Path(args.out).expanduser() if args.out else (
+        Path.cwd() / f"portunus-inventory-{manifest['host']}.json")
+    path.write_text(json.dumps(manifest, indent=2))
+    audit.append("inventory_export", "-",
+                 f"exported inventory of {len(manifest['references'])} reference(s) -> {path}")
+    print(f"exported inventory for host {manifest['host']}: "
+          f"{len(manifest['references'])} reference(s) -> {path}")
+    return 0
+
+
+def cmd_inventory_merge(args) -> int:
+    """Credential x instance table over manifests from `inventory export`
+    (PANT-1675). Identity is sm_name+provider. --self adds this instance
+    live; --dir (default PORTUNUS_INVENTORY_DIR or ~/.portunus/inventory)
+    adds every *.json in it. --strict exits 1 when a warning fires."""
+    from . import inventory as inventory_mod
+
+    manifests = []
+    if args.self_:
+        manifests.append(inventory_mod.build_manifest(
+            Registry(), load_vault_bindings(), load_rotation_bindings()))
+    directory = args.dir if args.dir is not None else (
+        str(_default_inventory_dir()) if not args.manifest else None)
+    try:
+        for path in inventory_mod.manifest_paths(args.manifest or (), directory):
+            manifests.append(inventory_mod.load_manifest(path))
+        if not manifests:
+            return _err("no manifests: pass FILE..., --dir DIR or --self")
+        merged = inventory_mod.merge_manifests(manifests)
+    except ValueError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(merged))
+    else:
+        print(inventory_mod.render_table(merged))
+    return 1 if merged["warnings"] and args.strict else 0
 
 
 def cmd_vault_access_export(args) -> int:
@@ -1797,7 +4114,16 @@ def cmd_vault_access_verify(args) -> int:
     return 0
 
 
-_DEFAULT_UI_URL = "http://localhost:3000"
+# Not 3000: many other dev servers default to it, so `ui open` could land the
+# human in the wrong app (GH #251). 127.0.0.1, not localhost, because the UI
+# binds 127.0.0.1 and "localhost" may resolve to ::1 first. The UI's npm
+# scripts read the same PORTUNUS_UI_PORT, so the two cannot disagree.
+_DEFAULT_UI_PORT = 7781
+
+
+def _default_ui_url() -> str:
+    port = os.environ.get("PORTUNUS_UI_PORT", "").strip() or str(_DEFAULT_UI_PORT)
+    return f"http://127.0.0.1:{port}"
 
 
 def _ui_reachable(url: str, timeout: float = 1.5) -> bool:
@@ -1823,9 +4149,6 @@ def cmd_ui_open(args) -> int:
     only ever constructs a URL and calls webbrowser.open() -- the deep
     link (?fulfill=<name>) points at Story 03's own pre-fill wiring in the
     dashboard, which is where a human would actually type the value."""
-    base_url = os.environ.get("PORTUNUS_UI_URL", _DEFAULT_UI_URL)
-    url = base_url
-
     if args.fulfill:
         registry, _, _, _ = _build()
         ref = registry.get(args.fulfill)
@@ -1835,17 +4158,25 @@ def cmd_ui_open(args) -> int:
             return _err(
                 f"{args.fulfill!r} is not a pending request (state={ref.state})"
             )
-        sep = "&" if "?" in url else "?"
-        url = f"{url}{sep}fulfill={args.fulfill}"
-
-    if not _ui_reachable(base_url):
-        return _err(
-            f"no local UI is running at {base_url} -- start one: cd ui && npm run dev"
-        )
-
-    webbrowser.open(url)
-    print(f"opened {url}")
+    result = _open_ui(args.fulfill or "")
+    if "error" in result:
+        return _err(result["error"])
+    print(f"opened {result['url']}")
     return 0
+
+
+def _open_ui(fulfill: str = "") -> dict:
+    """Open the dashboard (optionally at the ?fulfill=<name> deep link).
+    Returns {"url"} or {"error"}; shared by `ui open` and `prompt --surface ui`."""
+    base_url = os.environ.get("PORTUNUS_UI_URL") or _default_ui_url()
+    url = base_url
+    if fulfill:
+        sep = "&" if "?" in url else "?"
+        url = f"{url}{sep}fulfill={quote(fulfill)}"
+    if not _ui_reachable(base_url):
+        return {"error": f"no local UI is running at {base_url} -- start one: cd ui && npm run dev"}
+    webbrowser.open(url)
+    return {"url": url}
 
 
 def _view_to_dict(view) -> dict:
@@ -1987,10 +4318,12 @@ def cmd_crawl(args) -> int:
         print(json.dumps(candidates))
         return 0
     if not candidates:
-        print("(no candidates -- every matching reference already has description/purpose/org)")
+        print("(no candidates for metadata or consumer suggestions)")
         return 0
     for c in candidates:
         print(f"  {{{{secret:{c['name']}}}}}  sm_name={c['sm_name']}  group={c['group'] or '-'}")
+        for consumer in c.get("suggested", {}).get("consumers", []):
+            print(f"    proposed consumer {_consumer_line(consumer)}")
     return 0
 
 
@@ -2142,10 +4475,7 @@ def cmd_leak_mark_rotated(args) -> int:
 
 
 def cmd_metadata_confirm(args) -> int:
-    """Accept an agent-suggested field -- applies it via the SAME retag()
-    a manual edit would use (no second write path to drift from), then
-    clears the sidecar entry. Never a value; description/purpose/tags/group
-    only (Registry.SUGGESTIBLE_FIELDS)."""
+    """Apply a pending metadata suggestion after explicit confirmation."""
     registry, audit, _, _ = _build()
     try:
         ref = registry.require(args.name)
@@ -2155,10 +4485,15 @@ def cmd_metadata_confirm(args) -> int:
     if suggestion is None:
         return _err(f"no pending suggestion for {args.field!r} on {args.name}")
     try:
-        registry.retag(args.name, **{args.field: suggestion["value"]})
+        if args.field == "consumers":
+            suggestion = registry.confirm_consumer_suggestion(args.name)
+        else:
+            registry.retag(args.name, **{args.field: suggestion["value"]})
+            registry.clear_suggestion(args.name, args.field)
     except AmbiguousMatch as exc:
         return _err(f"confirming {args.field!r} would collide with: {', '.join(exc.candidates)}")
-    registry.clear_suggestion(args.name, args.field)
+    except KeyError:
+        return _err(f"no pending suggestion for {args.field!r} on {args.name}")
     audit.append("metadata_confirmed", ref.sm_name, f"{args.field} confirmed (suggested by {suggestion['by']})")
     print(f"confirmed {args.field} for {{{{secret:{args.name}}}}}")
     return 0
@@ -2211,6 +4546,7 @@ def _build_tree(refs, key_fn=None):
     """
     if key_fn is None:
         key_fn = lambda r: r.group  # noqa: E731
+    bindings = load_vault_bindings()
     names = {r.name for r in refs}
     ungrouped = []
     tree: dict = {}
@@ -2219,6 +4555,7 @@ def _build_tree(refs, key_fn=None):
         refs_meta[r.name] = {
             "sm_name": r.sm_name,
             "description": r.description,
+            **routing_mod.resolve_backend(r, bindings).metadata(),
             "related": [
                 {"name": rel, "unresolved": rel not in names} for rel in r.related
             ],
@@ -2247,14 +4584,19 @@ def _related_suffix(name: str, refs_meta: dict) -> str:
 
 def _render_tree_text(ungrouped: list, tree: dict, refs_meta: dict, bucket_label="(ungrouped)") -> str:
     lines: list = []
+    def ref_line(name: str) -> str:
+        meta = refs_meta[name]
+        return (f"{name}{_related_suffix(name, refs_meta)}  "
+                f"backend: {meta['resolved_backend']} ({meta['backend_source']})")
+
     if ungrouped:
         lines.append(bucket_label)
         for name in sorted(ungrouped):
-            lines.append(f"  {name}{_related_suffix(name, refs_meta)}")
+            lines.append(f"  {ref_line(name)}")
 
     def walk(node: dict, indent: int) -> None:
         for name in sorted(node.get("_refs", [])):
-            lines.append(f"{'  ' * indent}{name}{_related_suffix(name, refs_meta)}")
+            lines.append(f"{'  ' * indent}{ref_line(name)}")
         for seg in sorted(k for k in node if k != "_refs"):
             lines.append(f"{'  ' * indent}{seg}/")
             walk(node[seg], indent + 1)
@@ -2292,6 +4634,27 @@ def cmd_tree(args) -> int:
         print(json.dumps({"ungrouped": sorted(ungrouped), "tree": tree, "refs": refs_meta}))
         return 0
     print(_render_tree_text(ungrouped, tree, refs_meta, bucket_label=bucket_label))
+    return 0
+
+
+def cmd_impact(args) -> int:
+    """Blast radius of a reference: every reference reachable through
+    `related` (both directions), and every project/repo/file/env/injection
+    target those are wired into. Metadata only, never a value, never a
+    write -- suggested related links are shown, not applied."""
+    registry = Registry()
+    if args.depth is not None and args.depth < 1:
+        return _err("--depth must be at least 1")
+    try:
+        result = impact_mod.impact(
+            registry, args.name, max_depth=args.depth, suggest=not args.no_suggest,
+        )
+    except KeyError:
+        return _err(f"no reference {args.name!r} in registry")
+    if args.json:
+        print(json.dumps(result))
+        return 0
+    print(impact_mod.render_text(result))
     return 0
 
 
@@ -2404,6 +4767,217 @@ def cmd_update_run(args) -> int:
 
 
 # --- parser --------------------------------------------------------------
+
+# --- identity tokens / Anthropic Workload Identity Federation (PANT-1406) ---
+def _sleep_until_signal(refresher) -> int:
+    """Run `refresher.loop()` in the foreground until SIGTERM/SIGINT."""
+    import signal as _signal
+
+    def _stop(_signum, _frame):
+        refresher.stop()
+
+    for s in (_signal.SIGTERM, _signal.SIGINT):
+        try:
+            _signal.signal(s, _stop)
+        except (ValueError, OSError):
+            pass
+    try:
+        refresher.loop()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_identity_token_mint(args) -> int:
+    """Mint an OIDC identity token into --out (0600) and report its claims --
+    never the token. --watch keeps it fresh until interrupted."""
+    try:
+        minter = IdentityTokenMinter(
+            audience=args.audience, source=args.source, service_account=args.service_account,
+            account=args.account, wif_audience=args.wif_audience,
+            token_source=EnvOIDCTokenSource() if args.source == "wif" else None,
+        )
+        refresher = TokenRefresher(minter, Path(args.out), margin=args.refresh_margin)
+        minted = refresher.run_once()
+    except AuthError as exc:
+        return _err(str(exc))
+    print(f"wrote {refresher.path} {minted.describe()}")
+    if not args.watch:
+        return 0
+    sys.stdout.flush()
+    return _sleep_until_signal(refresher)
+
+
+def _fed_profile_dict(p) -> dict:
+    from dataclasses import asdict as _asdict
+    d = _asdict(p)
+    d["token_file"] = str(p.resolved_token_file())
+    return d
+
+
+def cmd_fed_set(args) -> int:
+    try:
+        p = anthropic_federation.upsert(
+            args.name, organization_id=args.organization_id, federation_rule_id=args.rule_id,
+            service_account_id=args.service_account_id, workspace_id=args.workspace_id,
+            token_file=args.token_file, audience=args.audience, source=args.source,
+            impersonate_service_account=args.impersonate_service_account,
+            gcloud_account=args.gcloud_account, wif_audience=args.wif_audience,
+            refresh_margin=args.refresh_margin, note=args.note,
+        )
+    except anthropic_federation.FederationError as exc:
+        return _err(str(exc))
+    print(f"saved anthropic federation profile {p.name} (rule {p.federation_rule_id}, token file {p.resolved_token_file()})")
+    return 0
+
+
+def cmd_fed_list(args) -> int:
+    try:
+        profiles = anthropic_federation.load()
+    except anthropic_federation.FederationError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps([_fed_profile_dict(p) for _, p in sorted(profiles.items())], indent=2))
+        return 0
+    if not profiles:
+        print("no anthropic federation profiles (add one: portunus anthropic-federation set NAME ...)")
+    for name, p in sorted(profiles.items()):
+        sa = p.service_account_id or "-"
+        print(f"{name}\torg={p.organization_id}\trule={p.federation_rule_id}\tsvac={sa}\tsource={p.source}"
+              + (f"\t{p.note}" if p.note else ""))
+    return 0
+
+
+def cmd_fed_show(args) -> int:
+    try:
+        p = anthropic_federation.get(args.name)
+    except anthropic_federation.FederationError as exc:
+        return _err(str(exc))
+    d = _fed_profile_dict(p)
+    if args.json:
+        print(json.dumps(d, indent=2))
+    else:
+        for k, v in d.items():
+            print(f"{k}: {v}")
+    return 0
+
+
+def cmd_fed_remove(args) -> int:
+    try:
+        anthropic_federation.remove(args.name)
+    except anthropic_federation.FederationError as exc:
+        return _err(str(exc))
+    print(f"removed anthropic federation profile {args.name} (token file left in place)")
+    return 0
+
+
+def cmd_fed_env(args) -> int:
+    """Shell lines (or JSON) that point a workload at the profile. IDs and a
+    path only -- the env carries no secret."""
+    try:
+        p = anthropic_federation.get(args.name)
+    except anthropic_federation.FederationError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps({"set": anthropic_federation.federation_vars(p),
+                          "unset": anthropic_federation.unset_vars(p)}, indent=2))
+    else:
+        print("\n".join(anthropic_federation.shell_lines(p)))
+    return 0
+
+
+def cmd_fed_refresh(args) -> int:
+    try:
+        p = anthropic_federation.get(args.name)
+        minter = p.minter(token_source=EnvOIDCTokenSource() if p.source == "wif" else None)
+        refresher = TokenRefresher(minter, p.resolved_token_file(), margin=p.refresh_margin)
+        minted = refresher.run_once()
+    except (anthropic_federation.FederationError, AuthError) as exc:
+        return _err(str(exc))
+    print(f"wrote {refresher.path} {minted.describe()}")
+    if not args.watch:
+        return 0
+    sys.stdout.flush()
+    return _sleep_until_signal(refresher)
+
+
+def _token_file_state(p) -> dict:
+    path = p.resolved_token_file()
+    state = {"profile": p.name, "token_file": str(path), "present": path.exists()}
+    if not path.exists():
+        return state
+    try:
+        claims = decode_identity_claims(path.read_text())
+    except (OSError, AuthError) as exc:
+        state["error"] = str(exc)
+        return state
+    exp = int(claims.get("exp", 0) or 0)
+    state.update(aud=claims.get("aud", ""), email=claims.get("email", ""), expires_at=exp,
+                 remaining_seconds=exp - int(time.time()) if exp else None)
+    return state
+
+
+def cmd_fed_status(args) -> int:
+    """What would stop a federated run: outranking creds in this env, an
+    apiKeyHelper in Claude settings, a missing/expired token file. Names only."""
+    try:
+        profiles = anthropic_federation.load()
+        if args.name:
+            profiles = {args.name: anthropic_federation.get(args.name)}
+    except anthropic_federation.FederationError as exc:
+        return _err(str(exc))
+    env_conflicts = anthropic_federation.conflicts()
+    settings_conflicts = anthropic_federation.claude_settings_conflicts()
+    tokens = [_token_file_state(p) for _, p in sorted(profiles.items())]
+    if args.json:
+        print(json.dumps({"env_conflicts": env_conflicts, "settings_conflicts": settings_conflicts,
+                          "profiles": tokens}, indent=2))
+    else:
+        if env_conflicts:
+            print("outranking credentials in this environment (exec strips them; a bare `claude` would use them): "
+                  + ", ".join(env_conflicts))
+        for c in settings_conflicts:
+            print(f"Claude settings outrank federation: {c}")
+        for t in tokens:
+            if not t["present"]:
+                print(f"{t['profile']}: no token file yet ({t['token_file']}); run `portunus anthropic-federation refresh {t['profile']}`")
+            elif "error" in t:
+                print(f"{t['profile']}: token file unreadable: {t['error']}")
+            else:
+                rem = t["remaining_seconds"]
+                state = "EXPIRED" if rem is not None and rem <= 0 else f"{rem}s left"
+                print(f"{t['profile']}: {t['token_file']} aud={t['aud']} email={t['email']} {state}")
+    bad = settings_conflicts or any(
+        not t["present"] or "error" in t or (t.get("remaining_seconds") or 0) <= 0 for t in tokens)
+    return 1 if (args.strict and bad) else 0
+
+
+def cmd_fed_verify(args) -> int:
+    """Mint a fresh JWT in memory and do one live exchange at Anthropic.
+    Reports only token_type/expires_in/scope; neither token is shown or kept."""
+    try:
+        p = anthropic_federation.get(args.name)
+        minted = p.minter(token_source=EnvOIDCTokenSource() if p.source == "wif" else None).mint()
+        result = anthropic_federation.exchange(p, minted.token)
+    except (anthropic_federation.FederationError, AuthError) as exc:
+        return _err(str(exc))
+    print(f"exchange ok for {p.name}: {minted.describe()} -> "
+          + " ".join(f"{k}={v}" for k, v in result.items()))
+    return 0
+
+
+def cmd_fed_exec(args) -> int:
+    cmd = list(args.command or [])
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    try:
+        p = anthropic_federation.get(args.name)
+        minter = p.minter(token_source=EnvOIDCTokenSource() if p.source == "wif" else None)
+        return anthropic_federation.run_exec(p, cmd, minter=minter)
+    except (anthropic_federation.FederationError, AuthError) as exc:
+        return _err(str(exc))
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="portunus", description=__doc__.split("\n")[0])
     p.add_argument("--version", action="version", version=f"portunus {__version__}")
@@ -2431,10 +5005,35 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--group", default="", help="hierarchical path, e.g. project-y/supabase/auth")
     a.add_argument("--related", default="", help="comma-separated reference names")
     a.add_argument("--repo", default="", help="the git repo that consumes this secret")
-    rm = rs.add_parser("rm", help="remove a reference")
+    a.add_argument("--provider", default="")
+    rm = rs.add_parser("rm", help="remove a reference (registry entry only by default)")
     rm.add_argument("name")
-    rs.add_parser("json", help="dump the registry as JSON")
+    rm.add_argument("--purge-value", action="store_true",
+                    help="also delete the stored value; refused while another reference "
+                         "shares the same backend + sm_name")
+    reg_json = rs.add_parser("json", help="dump the registry as JSON")
+    reg_json.add_argument("--with-backend", action="store_true", help="include effective routing metadata")
     r.set_defaults(func=cmd_reg)
+
+    consumers = sub.add_parser(
+        "consumers", help="list, add or remove consumers of a reference (metadata only)",
+        usage="portunus consumers <ref> | consumers add|rm <ref> <consumer> [options]",
+    )
+    consumers.add_argument("action_or_ref", metavar="ref|add|rm")
+    consumers.add_argument("ref", nargs="?")
+    consumers.add_argument("consumer", nargs="?")
+    consumers.add_argument("--kind", choices=CONSUMER_KINDS)
+    consumers.add_argument("--host")
+    consumers.add_argument("--via", help="env:VAR, file:path, or exec")
+    consumers.add_argument("--note", help="optional metadata for add")
+    consumers.add_argument("--json", action="store_true")
+    consumers.set_defaults(func=cmd_consumers)
+
+    uses = sub.add_parser("uses", help="find the references used by a consumer")
+    uses.add_argument("consumer", help="consumer name or hyphen-delimited family")
+    uses.add_argument("--host", help="filter by exact consumer host")
+    uses.add_argument("--json", action="store_true")
+    uses.set_defaults(func=cmd_uses)
 
     ls = sub.add_parser(
         "list",
@@ -2473,6 +5072,17 @@ def build_parser() -> argparse.ArgumentParser:
     inj.add_argument("--format", dest="format", default="", choices=("", "env", "json", "yaml"),
                       help="target file format (--target file)")
     inj.add_argument("--key", default="", help="key to template the value under (--target file)")
+    inj.add_argument("--mode", default="", choices=("", "0600", "0640", "0660"),
+                      help="file mode (--target file; default 0600). 0640/0660 with --group "
+                           "lets a caller running as another uid read the file")
+    inj.add_argument("--group", default="",
+                      help="group name or gid to own the file (--target file); portunus must "
+                           "belong to it, or it must be the directory's setgid group")
+    inj.add_argument("--replace", action="store_true",
+                      help="(--target file) replace an existing regular file at --path. Without it "
+                           "inject refuses any existing file, and a symlink is refused either way")
+    inj.add_argument("--json", action="store_true",
+                      help="print {message, file: {uid, gid, mode, readable_by}} on success")
     inj.set_defaults(func=cmd_inject)
 
     ask = sub.add_parser("ask", help="semantic front door: natural-language request -> injection")
@@ -2484,6 +5094,11 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("--format", dest="format", default="", choices=("", "env", "json", "yaml"),
                       help="target file format (--target file)")
     ask.add_argument("--key", default="", help="key to template the value under (--target file)")
+    ask.add_argument("--mode", default="", choices=("", "0600", "0640", "0660"),
+                      help="file mode (--target file; default 0600), as for inject")
+    ask.add_argument("--group", default="", help="group name or gid to own the file (--target file), as for inject")
+    ask.add_argument("--replace", action="store_true",
+                      help="(--target file) replace an existing regular file at --path, as for inject")
     ask.add_argument("--json", action="store_true", help="machine-readable output for resolve-only calls (UI consumer)")
     ask.add_argument("--name", default="", help="required for an 'add' request, e.g. --name vercel-mdostal")
     ask.add_argument("--tags", default="",
@@ -2506,6 +5121,13 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--repo", default="", help="the git repo that consumes this secret")
     rt.add_argument("--source-files", default="",
                      help="comma-separated file paths in that repo, replaces the source_files list")
+    rt.add_argument(
+        "--backend", default="",
+        choices=("", "default", "local", "gcp", "aws", "vault", "infisical", "doppler",
+                 "onepassword", "azure", "oauth", "chrome", "bitwarden", "keychain"),
+        help="pin which backend this reference resolves from ('default' clears the pin so it "
+             "follows the project's VaultBinding). Metadata only: it does not move the value",
+    )
     rt.set_defaults(func=cmd_retag)
 
     rtb = sub.add_parser(
@@ -2590,7 +5212,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     br = sub.add_parser(
         "browser",
-        help="Chrome saved-login discovery (metadata only -- see backend=chrome for resolving a value)",
+        help="Chrome saved-login discovery (metadata only), and typing a secret into a tab (fill)",
     )
     br_sub = br.add_subparsers(dest="action", required=True)
 
@@ -2606,6 +5228,100 @@ def build_parser() -> argparse.ArgumentParser:
     br_list.add_argument("--profile", required=True)
     br_list.add_argument("--json", action="store_true")
     br_list.set_defaults(func=cmd_browser_list)
+
+    br_fill = br_sub.add_parser(
+        "fill",
+        help="type a secret into fields of a browser tab over CDP -- the value never passes through you",
+    )
+    br_fill.add_argument("name", help="reference name, optionally name#key for a structured secret")
+    br_fill.add_argument("--field", action="append", required=True, metavar="KEY=SELECTOR",
+                         help="repeatable. KEY of a structured secret (empty: the whole value, or the "
+                              "#key of NAME) = CSS selector matching exactly one element across the tab "
+                              "and its frames. Append @https://origin to only look in that frame")
+    br_fill.add_argument("--tab", default="", help="target id, or a fragment of the tab's URL or title")
+    br_fill.add_argument("--cdp", default="",
+                         help="DevTools endpoint on loopback (default $PORTUNUS_BROWSER_CDP, "
+                              "else http://127.0.0.1:9222)")
+    br_fill.add_argument("--json", action="store_true")
+    br_fill.set_defaults(func=cmd_browser_fill)
+
+    br_allow = br_sub.add_parser("allow", help="let `browser fill` type a reference into these origins")
+    br_allow.add_argument("name")
+    br_allow.add_argument("origins", nargs="+", metavar="ORIGIN", help="e.g. https://checkout.stripe.com")
+    br_allow.set_defaults(func=cmd_browser_allow)
+
+    br_disallow = br_sub.add_parser("disallow", help="remove origins from a reference's fill allow-list")
+    br_disallow.add_argument("name")
+    br_disallow.add_argument("origins", nargs="*", metavar="ORIGIN")
+    br_disallow.add_argument("--all", action="store_true", help="clear the whole list")
+    br_disallow.set_defaults(func=cmd_browser_disallow)
+
+    br_origins = br_sub.add_parser("origins", help="show the origins a reference may be typed into")
+    br_origins.add_argument("name")
+    br_origins.add_argument("--json", action="store_true")
+    br_origins.set_defaults(func=cmd_browser_origins)
+
+    br_update = br_sub.add_parser(
+        "update",
+        help="set a Chrome saved login's password (Portunus-owned test profiles) to a reference's value, "
+             "verified by digest",
+    )
+    br_update.add_argument("target", metavar="CHROME_REF",
+                           help="registered chrome reference, or chrome:<profile>:<origin>:<username>")
+    br_update.add_argument("--from", dest="source", required=True, metavar="REF",
+                           help="Portunus reference holding the new value (resolved only at the delivery boundary)")
+    br_update.add_argument("--user-data-dir", default="",
+                           help="Chrome profile root; a Portunus-owned test profile "
+                                "(default: Chrome's own, which has no write-back driver)")
+    br_update.add_argument("--dry-run", action="store_true",
+                           help="print the plan (metadata only) and write nothing")
+    br_update.add_argument("--yes", action="store_true",
+                           help="consent without the interactive confirm (recorded in the audit entry)")
+    br_update.add_argument("--chrome", default="",
+                           help="Chrome binary (default $PORTUNUS_CHROME_BINARY, else found on PATH)")
+    br_update.add_argument("--json", action="store_true")
+    br_update.set_defaults(func=cmd_browser_update)
+
+    inf = sub.add_parser(
+        "infisical",
+        help="Infisical project/environment mappings for backend=infisical (no values)",
+    )
+    inf_sub = inf.add_subparsers(dest="action", required=True)
+    inf_map = inf_sub.add_parser("map", help="map a Portunus project to an Infisical project/environment")
+    inf_map.add_argument("project", help="Portunus project name (the reference's project)")
+    inf_map.add_argument("--project-id", default="", help="Infisical project (workspace) id")
+    inf_map.add_argument("--env", default="", help="Infisical environment slug, e.g. dev / prod")
+    inf_map.add_argument("--path", default="", help="base folder for plain sm_names (default /)")
+    inf_map.add_argument("--site-url", default="",
+                         help="self-hosted Infisical URL (default $INFISICAL_SITE_URL or app.infisical.com)")
+    inf_map.add_argument("--client-id-ref", default="",
+                         help=f"local-vault sm_name holding the machine identity client id")
+    inf_map.add_argument("--client-secret-ref", default="",
+                         help="local-vault sm_name holding the machine identity client secret")
+    inf_map.add_argument("--remove", action="store_true", help="delete this project's mapping")
+    inf_map.set_defaults(func=cmd_infisical_map)
+    inf_status = inf_sub.add_parser("status", help="list mappings and credential sources")
+    inf_status.add_argument("--check", action="store_true",
+                            help="also perform a universal-auth login per mapping (exit 1 on failure)")
+    inf_status.add_argument("--json", action="store_true")
+    inf_status.set_defaults(func=cmd_infisical_status)
+
+    bw = sub.add_parser(
+        "bitwarden",
+        help="Bitwarden vault discovery via the `bw` CLI (metadata only -- see backend=bitwarden for resolving a value)",
+    )
+    bw_sub = bw.add_subparsers(dest="action", required=True)
+    bw_status = bw_sub.add_parser("status", help="is the Bitwarden vault reachable and unlocked?")
+    bw_status.add_argument("--json", action="store_true")
+    bw_status.set_defaults(func=cmd_bitwarden_status)
+    bw_list = bw_sub.add_parser(
+        "list", help="list Bitwarden items (id, name, username, URIs -- never a value)",
+    )
+    bw_list.add_argument("--search", default="", help="filter like `bw list items --search`")
+    bw_list.add_argument("--register", action="store_true",
+                         help="write login items as state=requested backend=bitwarden references")
+    bw_list.add_argument("--json", action="store_true")
+    bw_list.set_defaults(func=cmd_bitwarden_list)
 
     dr = sub.add_parser(
         "drop",
@@ -2631,12 +5347,27 @@ def build_parser() -> argparse.ArgumentParser:
                      help="comma-separated file paths in that repo declaring/referencing this secret")
     dr.add_argument(
         "--backend",
-        choices=("", "local", "gcp", "aws", "vault", "infisical", "doppler", "onepassword", "azure", "oauth", "chrome"),
+        choices=("", "local", "gcp", "aws", "vault", "infisical", "doppler", "onepassword", "azure", "oauth", "chrome", "bitwarden", "keychain"),
         default="",
-        help="override which backend this one reference uses (default: '' -- follow the "
-             "project's VaultBinding/PORTUNUS_BACKEND as normal)",
+        help="which backend this reference resolves from (default: local -- where drop "
+             "writes the value; a remote backend here means you will push it there "
+             "yourself, until then it resolves from the local copy)",
+    )
+    dr.add_argument(
+        "--keep-whitespace", action="store_true",
+        help="keep leading/trailing whitespace in the value (only the final newline is "
+             "removed); implied by --kind password",
+    )
+    dr.add_argument(
+        "--type", dest="secret_type", choices=tuple(_SECRET_TYPE_ARGS), default="secret",
+        help="totp: the value is an otpauth:// URI or base32 setup key -- only `portunus otp` "
+             "ever reads it back, as the current code; recovery-code: a one-time 2FA recovery "
+             "code, gated, burned (state=used) after one resolve",
     )
     src = dr.add_mutually_exclusive_group(required=False)
+    src.add_argument("--qr", metavar="IMAGE",
+                     help="import a totp seed from an authenticator-setup QR image (needs zbarimg); "
+                          "implies --type totp")
     src.add_argument("--stdin", action="store_true", help="read the value from stdin")
     src.add_argument(
         "--value-file",
@@ -2644,6 +5375,121 @@ def build_parser() -> argparse.ArgumentParser:
              "given: prompt interactively, masked, twice)",
     )
     dr.set_defaults(func=cmd_drop)
+
+    pr = sub.add_parser(
+        "prompt",
+        help="have the HUMAN enter a secret in a dialog/terminal window; the caller only "
+             "gets metadata back (for agents)",
+    )
+    pr.add_argument("name", help="reference name, e.g. sudo-password")
+    pr.add_argument("sm_name", help="vault key, e.g. dostal-sudo")
+    pr.add_argument("--scope", default="")
+    pr.add_argument("--kind", default="password",
+                    help="default password (leading/trailing whitespace is kept). card asks "
+                         "for a payment card's fields, checks them and shows it only as "
+                         "brand + last four")
+    pr.add_argument("--org", default="")
+    pr.add_argument("--provider", default="")
+    pr.add_argument("--project", default="")
+    pr.add_argument("--env", default="")
+    pr.add_argument("--tags", default="", help="comma-separated k=v pairs")
+    pr.add_argument("--description", default="", help="shown to the human in the prompt")
+    pr.add_argument("--purpose", default="")
+    pr.add_argument("--group", default="")
+    pr.add_argument("--repo", default="")
+    pr.add_argument("--enable", action="store_true",
+                    help="set state=enabled after storing (default: lands state=dropped)")
+    pr.add_argument("--gate", action="store_true",
+                    help="require `portunus approve` before each use")
+    pr.add_argument("--confirm", action="store_true",
+                    help="ask twice in dialog surfaces (terminal surfaces always ask twice)")
+    pr.add_argument("--surface", default="auto", choices=("auto",) + prompt_mod.SURFACES,
+                    help="input surface (default auto: the T3 Code card inside a T3 Code "
+                         "thread, else the first available desktop dialog, then a terminal "
+                         "window; PORTUNUS_PROMPT_SURFACE overrides the pick). ui opens the "
+                         "dashboard and returns pending. t3 returns a handoff for the T3 "
+                         "Code secret card; finish it with --value-file")
+    pr.add_argument("--value-file", action="append", default=[],
+                    help="finish a t3 prompt: the absolute path the T3 Code card returned. "
+                         "The value is stored and the file is deleted. For --kind card, "
+                         "FIELD=PATH once per field (number, expiry, cvc, name, postal)")
+    pr.add_argument("--timeout", type=int, default=prompt_mod.DEFAULT_TIMEOUT,
+                    help="seconds to wait for the human (default %(default)s)")
+    pr.add_argument("--type", dest="secret_type", choices=tuple(_SECRET_TYPE_ARGS), default="secret",
+                    help="totp: the human enters an otpauth:// URI or base32 setup key; "
+                         "recovery-code: a one-time 2FA recovery code (always gated)")
+    pr.set_defaults(func=cmd_prompt)
+
+    otp = sub.add_parser(
+        "otp",
+        help="print the current code of a totp reference (never the seed); gated + audited",
+    )
+    otp.add_argument("name", help="totp reference name")
+    otp.add_argument("--json", action="store_true",
+                     help='print {"code", "seconds_left", "period", "digits"}')
+    otp.set_defaults(func=cmd_otp)
+
+    tty = sub.add_parser("_tty-entry")
+    tty.add_argument("fifo")
+    tty.add_argument("--banner", default="")
+    tty.add_argument("--card", action="store_true")
+    tty.set_defaults(func=cmd_tty_entry)
+
+    t3 = sub.add_parser(
+        "t3",
+        help="T3 Code integration: let T3 Code's secret-provider slot read from the vault "
+             "through a 1Password-CLI-compatible `op` launcher",
+    )
+    t3_sub = t3.add_subparsers(dest="action", required=True)
+
+    t3_status = t3_sub.add_parser(
+        "status", help="show whether the reader is enabled, which `op` is on PATH and what "
+                       "to type into T3 Code -- never mutates anything",
+    )
+    t3_status.add_argument("--json", action="store_true")
+    t3_status.set_defaults(func=cmd_t3_status)
+
+    t3_enable = t3_sub.add_parser(
+        "enable", help="allow T3 Code to read from the vault through the `op` launcher",
+    )
+    t3_enable.set_defaults(func=cmd_t3_enable)
+
+    t3_disable = t3_sub.add_parser("disable", help="refuse every read through the `op` launcher")
+    t3_disable.set_defaults(func=cmd_t3_disable)
+
+    t3_install = t3_sub.add_parser(
+        "install-shim", help="write the `op` launcher T3 Code's 1Password provider runs",
+    )
+    t3_install.add_argument(
+        "--dir", default="",
+        help="directory to write `op` into (default: next to the `portunus` executable, "
+             "else ~/.local/bin); it must be on the PATH of the T3 Code server",
+    )
+    t3_install.add_argument(
+        "--force", action="store_true",
+        help="install even when an `op` that is not ours (the 1Password CLI) is in the way",
+    )
+    t3_install.set_defaults(func=cmd_t3_install_shim)
+
+    t3_uninstall = t3_sub.add_parser(
+        "uninstall-shim", help="remove the `op` launcher (only one Portunus wrote)",
+    )
+    t3_uninstall.add_argument("--dir", default="", help="directory to remove `op` from "
+                                                        "(default: next to `portunus`, then PATH)")
+    t3_uninstall.set_defaults(func=cmd_t3_uninstall_shim)
+
+    t3_ref = t3_sub.add_parser(
+        "ref", help="print the op://portunus/<name>/value reference for a reference name",
+    )
+    t3_ref.add_argument("name")
+    t3_ref.set_defaults(func=cmd_t3_ref)
+
+    t3_op = t3_sub.add_parser(
+        "op", help="internal: what the `op` launcher runs. Accepts only the two calls T3 "
+                   "Code makes (`read`, `inject`) and refuses unless the reader is enabled",
+    )
+    t3_op.add_argument("argv", nargs=argparse.REMAINDER)
+    t3_op.set_defaults(func=cmd_t3_op)
 
     drb = sub.add_parser(
         "drop-bulk",
@@ -2667,8 +5513,102 @@ def build_parser() -> argparse.ArgumentParser:
 
     ap = sub.add_parser("approve", help="grant a time-boxed approval for a gated reference")
     ap.add_argument("name")
-    ap.add_argument("--ttl", type=int, default=3)
+    ap.add_argument(
+        "--ttl", default="3",
+        help="a tick count (default 3: audit-clock ticks, roughly accesses) or a wall-clock "
+             "duration such as 90s, 30m, 2h, 1d",
+    )
+    ap.add_argument("--once", action="store_true",
+                    help="the approval lets exactly one resolve through")
+    ap.add_argument("--request", metavar="ID",
+                    help="approve an agent's pending request: one resolve, by that "
+                         "requester, within 10 minutes")
+    ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     ap.set_defaults(func=cmd_approve)
+
+    aps = sub.add_parser(
+        "approvals", help="gate status of gated references: live approvals, time boxes, pending",
+    )
+    aps.add_argument("--name", default="", help="one reference (gated or not)")
+    aps.add_argument("--pending", action="store_true", help="only references waiting on approval")
+    aps.add_argument("--json", action="store_true", help="machine-readable output")
+    aps.set_defaults(func=cmd_approvals)
+
+    apf = sub.add_parser("approval", help="the human's approval factor and pending requests")
+    apf_sub = apf.add_subparsers(dest="action", required=True)
+    apf_en = apf_sub.add_parser("enroll", help="enroll an authenticator app (TOTP)")
+    apf_en.add_argument("--replace", action="store_true")
+    apf_en.add_argument("--code", help="current code, with --replace")
+    apf_st = apf_sub.add_parser("status", help="factor state and pending requests")
+    apf_st.add_argument("--json", action="store_true")
+    apf_rm = apf_sub.add_parser("remove", help="remove the enrolled factor")
+    apf_rm.add_argument("--code", help="current authenticator code")
+    apf.set_defaults(func=cmd_approval)
+
+    rqa = sub.add_parser("request-approval",
+                         help="ask the human to allow ONE use of a gated reference")
+    rqa.add_argument("name")
+    rqa.add_argument("--purpose", help="what the value is for (shown to the human)")
+    rqa.add_argument("--amount", help="amount, e.g. '$12.00' (shown to the human)")
+    rqa.add_argument("--merchant", help="who is paid (shown to the human)")
+    rqa.add_argument("--surface", default="auto",
+                     help="auto, t3, cli, or a dialog (osascript, kdialog, zenity, pinentry)")
+    rqa.add_argument("--request", metavar="ID", help="complete a pending t3 request")
+    rqa.add_argument("--code-file", help="the file the T3 Code card returned")
+    rqa.set_defaults(func=cmd_request_approval)
+
+    cs = sub.add_parser(
+        "consent",
+        help="exact-command secret consent: a human approves ONE exact invocation "
+             "(caller, executable, argv, directory, runtime, secret refs)",
+    )
+    cs_sub = cs.add_subparsers(dest="consent_action", required=True)
+    cs_req = cs_sub.add_parser(
+        "request", help="ask a human to approve one exact command (value-free preview)",
+    )
+    cs_req.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER, required=True,
+                        help="the exact command: --exec cmd args... {{secret:NAME}}")
+    cs_req.add_argument("--scope", choices=("once", "task", "persistent"), default="once",
+                        help="once: one delivery; task: repeats until the task ends; "
+                             "persistent: until revoked or an identity change")
+    cs_req.add_argument("--task", default="",
+                        help="task id for task scope (default: DOSTAL_TASK)")
+    cs_req.add_argument("--ttl", default="",
+                        help="use window after approval: 90s, 30m, 2h, 1d (once defaults "
+                             "to 10m; task/persistent default to no expiry)")
+    cs_req.add_argument("--purpose", default="", help="what the command is for (shown to the human)")
+    cs_req.add_argument("--json", action="store_true", help="machine-readable output")
+    cs_req.set_defaults(func=cmd_consent)
+    cs_ap = cs_sub.add_parser("approve", help="human: approve a pending exact-command grant")
+    cs_ap.add_argument("grant_id")
+    cs_ap.add_argument("--code", help="authenticator code (asked for when omitted)")
+    cs_ap.set_defaults(func=cmd_consent)
+    cs_dn = cs_sub.add_parser("deny", help="human: deny a pending exact-command grant")
+    cs_dn.add_argument("grant_id")
+    cs_dn.set_defaults(func=cmd_consent)
+    cs_ex = cs_sub.add_parser(
+        "exec", help="run the approved exact command; values enter only the child's argv",
+    )
+    cs_ex.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER, required=True,
+                       help="the exact approved command: --exec cmd args... {{secret:NAME}}")
+    cs_ex.set_defaults(func=cmd_consent)
+    cs_ls = cs_sub.add_parser("list", help="list consent grants (metadata only, never values)")
+    cs_ls.add_argument("--status", default="",
+                       choices=("", "pending", "active", "consumed", "revoked", "expired",
+                                "invalidated", "denied"),
+                       help="only grants in this status")
+    cs_ls.add_argument("--json", action="store_true", help="machine-readable output")
+    cs_ls.set_defaults(func=cmd_consent)
+    cs_sh = cs_sub.add_parser("show", help="one grant's value-free binding and state")
+    cs_sh.add_argument("grant_id")
+    cs_sh.add_argument("--json", action="store_true", help="machine-readable output")
+    cs_sh.set_defaults(func=cmd_consent)
+    cs_rv = cs_sub.add_parser("revoke", help="revoke a pending or active grant")
+    cs_rv.add_argument("grant_id")
+    cs_rv.set_defaults(func=cmd_consent)
+    cs_et = cs_sub.add_parser("end-task", help="the task ended: revoke every grant bound to it")
+    cs_et.add_argument("task")
+    cs_et.set_defaults(func=cmd_consent)
 
     gr = sub.add_parser(
         "grant", help="record an access widening in the audit log only (makes no IAM change)",
@@ -2679,18 +5619,60 @@ def build_parser() -> argparse.ArgumentParser:
 
     st = sub.add_parser("state", help="set lifecycle state (enabled/locked/dropped/revoked)")
     st.add_argument("name")
-    st.add_argument("state", choices=("enabled", "locked", "dropped", "revoked"))
+    st.add_argument("state", choices=("enabled", "locked", "dropped", "revoked", "used"))
     st.set_defaults(func=cmd_state)
 
     stat = sub.add_parser("status", help="show a reference's state + gate")
     stat.add_argument("name")
     stat.set_defaults(func=cmd_status)
 
+    rq = sub.add_parser("requests", help="list requested references and fulfill them")
+    rqsub = rq.add_subparsers(dest="requests_action", required=True)
+    rq_list = rqsub.add_parser("list", help="list state=requested references with ask count and age")
+    rq_list.add_argument("--json", action="store_true", help="print JSON")
+    rq_list.set_defaults(func=cmd_requests)
+    rq_fill = rqsub.add_parser("fill", help="fulfill a requested reference via `portunus prompt`")
+    rq_fill.add_argument("name")
+    rq_fill.add_argument("--surface", default="auto",
+                         help="prompt surface (auto picks; see `portunus prompt --help`)")
+    rq_fill.add_argument("--gate", action="store_true",
+                         help="require approval before the reference resolves")
+    rq_fill.add_argument("--timeout", type=int, default=300)
+    rq_fill.set_defaults(func=cmd_requests_fill)
+
     au = sub.add_parser("audit", help="view the tamper-evident access log")
-    au.add_argument("n", nargs="?", type=int, default=25)
+    au.add_argument("n", nargs="?", default=None,
+                    help="show the last n matching entries (default 25; all of them "
+                         "inside a --since/--until window), or 'reseal' to archive "
+                         "and reseal a broken chain")
+    au.add_argument("--reason", default="",
+                    help="reason recorded in the reseal entry (with 'audit reseal')")
     au.add_argument("--json", action="store_true", help="machine-readable output (UI consumer)")
     au.add_argument("--secret", default="", help="filter to one SM name (metadata only, never a value)")
+    au.add_argument("--since", default="",
+                    help="only entries at or after this time: 2026-10-15, 2026-10-15T09:30, "
+                         "epoch seconds, or an age like 36h / 14d")
+    au.add_argument("--until", default="", help="only entries at or before this time (same forms)")
+    au.add_argument("--project", default="",
+                    help="only entries for references in this project (project, repo or group root)")
+    au.add_argument("--changes", action="store_true",
+                    help="only events that change a credential (rotate, drop, store, remove, import)")
     au.set_defaults(func=cmd_audit)
+
+    dg = sub.add_parser(
+        "diagnose",
+        help="'this broke around time X' -- what changed in a window, ranked by proximity to a project",
+    )
+    dg.add_argument("--since", default="", help="window start (required): 2026-10-10, 14d, ...")
+    dg.add_argument("--until", default="", help="window end (default now)")
+    dg.add_argument("--project", default="",
+                    help="the project that broke -- its references rank first, then related ones")
+    dg.add_argument("--check", action="store_true",
+                    help="re-run liveness on the nearest candidates (exit 2 if any is dead)")
+    dg.add_argument("--all-actions", action="store_true",
+                    help="include reads/gates too, not just credential changes")
+    dg.add_argument("--json", action="store_true")
+    dg.set_defaults(func=cmd_diagnose)
 
     ve = sub.add_parser("verify", help="verify the audit hash chain")
     ve.set_defaults(func=cmd_verify)
@@ -2703,20 +5685,154 @@ def build_parser() -> argparse.ArgumentParser:
     hl.add_argument("--json", action="store_true")
     hl.set_defaults(func=cmd_health)
 
+    doc = sub.add_parser(
+        "doctor",
+        help="diagnose vault health; --fix-routing pins or migrates references that route "
+             "to a remote backend while their value is in the local vault (dry run first)",
+    )
+    doc.add_argument("--fix-routing", action="store_true",
+                     help="find references whose routed backend doesn't hold their value")
+    doc.add_argument("--apply", action="store_true", help="make the changes (default: dry run)")
+    doc.add_argument("--prefer", choices=("local", "remote"), default="",
+                     help="when the remote also has (or can't be checked for) the value: pin to "
+                          "local, or pin to the remote with the local copy as fallback")
+    doc.add_argument("--push", action="store_true",
+                     help="gcp: copy each local-only value into GCP (verified), then drop the "
+                          "local copy -- instead of pinning local")
+    doc.add_argument("--no-probe", action="store_true",
+                     help="don't ask the remote whether it has the value (offline)")
+    doc.add_argument("--json", action="store_true")
+    doc.set_defaults(func=cmd_doctor)
+
     auth_p = sub.add_parser("auth", help="check keyless cloud credential minting")
     auth_sub = auth_p.add_subparsers(dest="provider", required=True)
     auth_gcp = auth_sub.add_parser("gcp", help="mint a GCP WIF access token without printing it")
     auth_gcp.add_argument("--project", default="")
     auth_gcp.add_argument("--audience", default="")
+    auth_gcp.add_argument("--service-account", default="",
+                          help="service account to impersonate after the STS exchange "
+                               "(default: the binding's impersonate_service_account)")
     auth_gcp.set_defaults(func=cmd_auth_gcp)
     auth_login = auth_sub.add_parser("login", help="wrap `gcloud auth login <email>` -- the one command to remember")
     auth_login.add_argument("email")
     auth_login.set_defaults(func=cmd_auth_login)
     auth_status = auth_sub.add_parser(
-        "status", help="cross-reference configured bindings against gcloud's credentialed accounts",
+        "status", help="per binding: can Portunus get a GCP credential right now (wif/account/ambient)",
     )
     auth_status.add_argument("--json", action="store_true")
+    auth_status.add_argument("--strict", action="store_true",
+                             help="exit 1 if any binding's credential is missing or expired")
     auth_status.set_defaults(func=cmd_auth_status)
+
+    idt_p = sub.add_parser("identity-token", help="mint OIDC identity tokens for another system into a file (never printed)")
+    idt_sub = idt_p.add_subparsers(dest="identity_token_cmd", required=True)
+    idt_mint = idt_sub.add_parser("mint", help="mint an identity token for --audience into --out (0600), optionally keep it fresh")
+    idt_mint.add_argument("--audience", required=True, help="the token's aud, e.g. https://api.anthropic.com")
+    idt_mint.add_argument("--out", required=True, help="file to write the JWT to (atomically, 0600)")
+    idt_mint.add_argument("--source", choices=IDENTITY_TOKEN_SOURCES, default="gcloud")
+    idt_mint.add_argument("--service-account", default="",
+                          help="GCP service account the token is for (gcloud: impersonated; wif: generateIdToken target)")
+    idt_mint.add_argument("--account", default="", help="gcloud: which local login does the impersonating")
+    idt_mint.add_argument("--wif-audience", default="", help="wif: the GCP workload identity provider audience")
+    idt_mint.add_argument("--watch", action="store_true", help="keep refreshing until interrupted")
+    idt_mint.add_argument("--refresh-margin", type=int, default=IDENTITY_TOKEN_REFRESH_MARGIN,
+                          help="refresh this many seconds before exp (or at half-life, whichever is first)")
+    idt_mint.set_defaults(func=cmd_identity_token_mint)
+
+    fed_p = sub.add_parser("anthropic-federation",
+                           help="Anthropic Workload Identity Federation: per-org profiles, env, refresh, exec")
+    fed_sub = fed_p.add_subparsers(dest="fed_cmd", required=True)
+    fed_set = fed_sub.add_parser("set", help="create or update a profile (IDs from the Console; no secret)")
+    fed_set.add_argument("name")
+    fed_set.add_argument("--organization-id", help="Anthropic organization UUID")
+    fed_set.add_argument("--rule-id", help="federation rule ID (fdrl_...)")
+    fed_set.add_argument("--service-account-id", help="Anthropic service account ID (svac_...)")
+    fed_set.add_argument("--workspace-id", help="workspace ID (wrkspc_...), needed if the rule covers several")
+    fed_set.add_argument("--token-file", help="JWT path (default PORTUNUS_HOME/anthropic-federation/NAME.jwt)")
+    fed_set.add_argument("--audience", help="identity token audience (default https://api.anthropic.com)")
+    fed_set.add_argument("--source", choices=IDENTITY_TOKEN_SOURCES)
+    fed_set.add_argument("--impersonate-service-account", help="GCP service account the identity token is minted for")
+    fed_set.add_argument("--gcloud-account", help="gcloud source: which local login impersonates")
+    fed_set.add_argument("--wif-audience", help="wif source: GCP workload identity provider audience")
+    fed_set.add_argument("--refresh-margin", type=int)
+    fed_set.add_argument("--note")
+    fed_set.set_defaults(func=cmd_fed_set)
+    fed_list = fed_sub.add_parser("list", help="list profiles")
+    fed_list.add_argument("--json", action="store_true")
+    fed_list.set_defaults(func=cmd_fed_list)
+    fed_show = fed_sub.add_parser("show", help="show one profile")
+    fed_show.add_argument("name")
+    fed_show.add_argument("--json", action="store_true")
+    fed_show.set_defaults(func=cmd_fed_show)
+    fed_rm = fed_sub.add_parser("remove", help="remove a profile")
+    fed_rm.add_argument("name")
+    fed_rm.set_defaults(func=cmd_fed_remove)
+    fed_env = fed_sub.add_parser("env", help="print unset/export lines that point a shell at the profile")
+    fed_env.add_argument("name")
+    fed_env.add_argument("--json", action="store_true")
+    fed_env.set_defaults(func=cmd_fed_env)
+    fed_ref = fed_sub.add_parser("refresh", help="mint the profile's identity token into its token file")
+    fed_ref.add_argument("name")
+    fed_ref.add_argument("--watch", action="store_true", help="keep refreshing until interrupted")
+    fed_ref.set_defaults(func=cmd_fed_refresh)
+    fed_st = fed_sub.add_parser("status", help="outranking credentials, Claude apiKeyHelper, token file freshness")
+    fed_st.add_argument("name", nargs="?", default="")
+    fed_st.add_argument("--json", action="store_true")
+    fed_st.add_argument("--strict", action="store_true", help="exit 1 on a settings conflict or missing/expired token")
+    fed_st.set_defaults(func=cmd_fed_status)
+    fed_ver = fed_sub.add_parser("verify", help="one live token exchange at Anthropic; reports expiry/scope only")
+    fed_ver.add_argument("name")
+    fed_ver.set_defaults(func=cmd_fed_verify)
+    fed_exec = fed_sub.add_parser("exec", help="run a command federated: fresh token kept refreshed, conflicting creds stripped")
+    fed_exec.add_argument("name")
+    fed_exec.add_argument("command", nargs=argparse.REMAINDER, help="-- cmd args...")
+    fed_exec.set_defaults(func=cmd_fed_exec)
+
+    prof_p = sub.add_parser("profile", help="several logins per provider (gcloud, posthog), one active, swapped with `use`")
+    prof_sub = prof_p.add_subparsers(dest="profile_cmd", required=True)
+    prof_add = prof_sub.add_parser("add", help="add or replace a profile (the first one for a provider becomes active)")
+    prof_add.add_argument("provider", choices=PROFILE_PROVIDERS)
+    prof_add.add_argument("name")
+    prof_add.add_argument("--account", default="", help="gcloud: the logged-in account email")
+    prof_add.add_argument("--ref", default="", help="posthog: the vault reference holding a PostHog personal API key")
+    prof_add.add_argument("--note", default="")
+    prof_add.set_defaults(func=cmd_profile_add)
+    prof_use = prof_sub.add_parser("use", help="make a profile active (gcloud: also `gcloud config set account`)")
+    prof_use.add_argument("provider", choices=PROFILE_PROVIDERS)
+    prof_use.add_argument("name")
+    prof_use.set_defaults(func=cmd_profile_use)
+    prof_list = prof_sub.add_parser("list", help="list profiles and which is active (names only)")
+    prof_list.add_argument("provider", nargs="?", choices=PROFILE_PROVIDERS)
+    prof_list.add_argument("--json", action="store_true")
+    prof_list.set_defaults(func=cmd_profile_list)
+    prof_rm = prof_sub.add_parser("remove", help="remove a profile")
+    prof_rm.add_argument("provider", choices=PROFILE_PROVIDERS)
+    prof_rm.add_argument("name")
+    prof_rm.set_defaults(func=cmd_profile_remove)
+
+    mh_p = sub.add_parser(
+        "mcp-headers",
+        help="Claude Code MCP headersHelper: print the active profile's headers as JSON (only into Claude Code's pipe)",
+    )
+    mh_p.add_argument("provider", choices=PROFILE_PROVIDERS)
+    mh_p.set_defaults(func=cmd_mcp_headers)
+
+    gcp_p = sub.add_parser("gcp", help="write to GCP Secret Manager through a project's binding")
+    gcp_sub = gcp_p.add_subparsers(dest="action", required=True)
+    gcp_add = gcp_sub.add_parser(
+        "add-version",
+        help="add a new version of an existing secret (value from stdin/file, never argv)",
+    )
+    gcp_add.add_argument("project")
+    gcp_add.add_argument("secret", help="Secret Manager secret id")
+    gcp_src = gcp_add.add_mutually_exclusive_group(required=True)
+    gcp_src.add_argument("--stdin", action="store_true", help="read the value from stdin")
+    gcp_src.add_argument("--value-file", default="", help="read the value from this file")
+    gcp_add.add_argument("--keep-whitespace", action="store_true",
+                         help="only drop the trailing line terminator, not all surrounding whitespace")
+    gcp_add.add_argument("--skip-preflight", action="store_true",
+                         help="don't check the binding's credential before writing")
+    gcp_add.set_defaults(func=cmd_gcp_add_version)
 
     disc = sub.add_parser(
         "discover",
@@ -2745,6 +5861,21 @@ def build_parser() -> argparse.ArgumentParser:
     bnd_set.add_argument("--account", default="",
                           help="local gcloud CLI identity to use for this project, e.g. user@example.com")
     bnd_set.add_argument("--wif-audience", default="", help="WIF provider resource name")
+    bnd_set.add_argument("--impersonate-service-account", default="",
+                          help="service account email to act as: via the IAM Credentials API "
+                               "after a WIF mint, or gcloud --impersonate-service-account with --account")
+    bnd_set.add_argument("--credential-file", default="",
+                          help="service account key or external_account (WIF) config JSON gcloud loads "
+                               "for this project -- non-interactive, never hits a reauth prompt; "
+                               "only the path is stored ('none' clears it)")
+    strand = bnd_set.add_mutually_exclusive_group()
+    strand.add_argument("--pin-local", action="store_true",
+                        help="if references in this project have local-only values, pin them "
+                             "to backend=local before rebinding")
+    strand.add_argument("--push", action="store_true",
+                        help="gcp only: copy local-only values into GCP (verified) before rebinding")
+    strand.add_argument("--force", action="store_true",
+                        help="rebind even though local-only values would be rerouted")
     bnd_set.set_defaults(func=cmd_bindings_set)
     bnd_show = bnd_sub.add_parser("show", help="show one or all bindings (real values, not presence-only)")
     bnd_show.add_argument("project", nargs="?", default="")
@@ -2758,22 +5889,131 @@ def build_parser() -> argparse.ArgumentParser:
     rot_sub = rot_run.add_subparsers(dest="rotation_action", required=True)
     rot_run_cmd = rot_sub.add_parser(
         "run",
-        help="rotate a reference's credential (create→verify→store; disable old with --retire-old)",
+        help="rotate a reference's credential (create→verify→store; retire old with --retire-old)",
     )
     rot_run_cmd.add_argument("ref_name", help="reference name in the registry (e.g. ffe-cicd-sa-key)")
     rot_run_cmd.add_argument(
         "--retire-old",
         action="store_true",
         default=False,
-        help="disable the superseded credential after storing the new one (never deletes in the same call)",
+        help="retire the superseded credential after storing the new one (GCP: disable, never delete; Resend, YouTrack, Vercel: delete -- they have no disable)",
+    )
+    rot_run_cmd.add_argument(
+        "--yes",
+        action="store_true",
+        default=False,
+        help="skip the confirm prompt shown when the rotation touches other references "
+             "(see `portunus impact`); required when stdin is not a terminal",
     )
     rot_run_cmd.set_defaults(func=cmd_rotation_run)
+    rot_roll = rot_sub.add_parser(
+        "roll",
+        help="rotate and push the new value to every target in the ref's rotation_targets tag, "
+             "verify, delete the old key; roll back on failure",
+    )
+    rot_roll.add_argument("ref_name", help="reference name in the registry (e.g. flayr-resend-api-key)")
+    rot_roll.add_argument("--dry-run", action="store_true", help="print the plan; change nothing")
+    rot_roll.add_argument("--keep-old", action="store_true",
+                          help="don't delete the old key after a verified roll")
+    rot_roll.add_argument("--skip-target", action="append", metavar="SPEC",
+                          help="leave this rotation_targets entry out (repeatable)")
+    rot_roll.add_argument("--yes", action="store_true",
+                          help="skip the confirm prompt; required when stdin is not a terminal")
+    rot_roll.set_defaults(func=cmd_rotation_roll)
     rot_audit = rot_sub.add_parser(
         "audit",
         help="group registry refs by provider, join to rotation capability, report superseded keys",
     )
     rot_audit.add_argument("--json", action="store_true")
     rot_audit.set_defaults(func=cmd_rotation_audit)
+
+    rot = sub.add_parser(
+        "rotate",
+        help="roll a provider credential and push it to every target it is injected into",
+    )
+    rot_providers = rot.add_subparsers(dest="rotate_provider", required=True)
+    rz = rot_providers.add_parser(
+        "zernio",
+        help="Zernio webhook signing secret or API key: rotate -> push (Vercel/Convex env) -> "
+             "verify -> retire, in order; see docs/zernio-rotation.md",
+    )
+    rz_what = rz.add_mutually_exclusive_group()
+    rz_what.add_argument("--webhook", metavar="ID", default="",
+                         help="the webhook-secret reference tagged zernio_webhook_id=ID")
+    rz_what.add_argument("--webhook-secret", action="store_true", help="a webhook-secret reference")
+    rz_what.add_argument("--api-key", action="store_true", help="an api-key reference")
+    rz.add_argument("--ref", default="", help="the reference by name (overrides the selectors)")
+    rz.add_argument("--env", default="", help="narrow the selection by reference env (prod, dev, ...)")
+    rz.add_argument("--target", action="append", default=[], metavar="SPEC",
+                    help="target spec (repeatable; overrides the zernio_targets tag): "
+                         "convex:<deploy-key-ref>:<VAR> or "
+                         "vercel:<token-ref>:<project>[@<team>]:<VAR>[:<target>+...]")
+    rz_mode = rz.add_mutually_exclusive_group()
+    rz_mode.add_argument("--push-only", action="store_true",
+                         help="push the local vault's current value to the targets; mint nothing")
+    rz_mode.add_argument("--rollback", action="store_true",
+                         help="webhook secret: put the stashed previous secret back everywhere")
+    rz.add_argument("--dry-run", action="store_true", help="preflight and print the plan; change nothing")
+    rz.add_argument("--retire-old", action="store_true",
+                    help="after a verified rotation, DELETE the old API key / drop the stashed old secret")
+    rz.add_argument("--no-redeploy", action="store_true",
+                    help="don't redeploy Vercel production; ask the operator to confirm a manual redeploy")
+    rz.add_argument("--yes", action="store_true", help="skip the confirm prompt (required without a terminal)")
+    rz.add_argument("--json", action="store_true")
+    rz.set_defaults(func=cmd_rotate_zernio)
+
+    rs = sub.add_parser(
+        "reset",
+        help="reset a web account's password through the account's own inbox (GitHub); "
+             "see docs/inbox-reset.md",
+    )
+    rs.add_argument("name", help="the reference holding the account's password, tagged "
+                                 "reset_email / reset_inbox_ref (reset_provider defaults to its provider)")
+    rs.add_argument("--dry-run", action="store_true",
+                    help="check the inbox and the reset page and print the plan; change nothing")
+    rs.add_argument("--yes", action="store_true", help="skip the confirm prompt (required without a terminal)")
+    rs.add_argument("--force", action="store_true",
+                    help="start even though an earlier reset of this reference did not finish")
+    rs.add_argument("--json", action="store_true")
+    rs.set_defaults(func=cmd_reset)
+
+    lv = sub.add_parser(
+        "liveness",
+        help="probe stored credentials against their provider's own API (live/dead/unknown)",
+    )
+    lv_sub = lv.add_subparsers(dest="liveness_action", required=True)
+    lv_check = lv_sub.add_parser(
+        "check", help="probe references now; exit 0 all live, 2 any dead, 1 any unknown",
+    )
+    lv_check.add_argument("names", nargs="*", help="reference names to probe")
+    lv_check.add_argument("--all", action="store_true",
+                          help="probe every reference whose provider has a liveness adapter")
+    lv_check.add_argument("--json", action="store_true")
+    lv_check.set_defaults(func=cmd_liveness_check)
+    lv_status = lv_sub.add_parser("status", help="show the last recorded verdict per reference")
+    lv_status.add_argument("--failing", action="store_true",
+                           help="only references whose last check was not live, oldest failure first")
+    lv_status.add_argument("--json", action="store_true")
+    lv_status.set_defaults(func=cmd_liveness_status)
+
+    par = sub.add_parser(
+        "parity",
+        help="compare a reference's value across GCP / the vault / Convex (hash-only)",
+    )
+    par_sub = par.add_subparsers(dest="parity_action", required=True)
+    par_check = par_sub.add_parser(
+        "check", help="exit 0 all in sync, 2 any drift, 1 any target unreadable",
+    )
+    par_check.add_argument("names", nargs="*", help="reference names to compare")
+    par_check.add_argument("--all", action="store_true",
+                           help="every reference with a parity_targets tag")
+    par_check.add_argument(
+        "--target", action="append", default=[],
+        help="target spec, repeatable; replaces the parity_targets tag: ref | gcp[:<project>] "
+             "| local | convex:<deploy-key-ref>[:<VAR>]",
+    )
+    par_check.add_argument("--json", action="store_true")
+    par_check.set_defaults(func=cmd_parity_check)
 
     rbnd = sub.add_parser(
         "rotation-bindings",
@@ -2799,6 +6039,51 @@ def build_parser() -> argparse.ArgumentParser:
     sy.add_argument("project")
     sy.add_argument("--json", action="store_true")
     sy.set_defaults(func=cmd_sync)
+
+    ka = sub.add_parser(
+        "keepalive",
+        help="keep GCP-backed references live: promote readable requested ones, refresh, alert on expired sign-ins",
+    )
+    ka_sub = ka.add_subparsers(dest="action", required=True)
+    ka_run = ka_sub.add_parser(
+        "run", help="one pass (or --every N seconds): promote, refresh, alert once per expired sign-in",
+    )
+    ka_run.add_argument("--project", action="append", help="limit to this project (repeatable)")
+    ka_run.add_argument("--dry-run", action="store_true",
+                        help="report requested entries that are readable upstream without promoting them")
+    ka_run.add_argument("--no-refresh", action="store_true",
+                        help="skip re-checking enabled references (only handle requested ones)")
+    ka_run.add_argument("--every", type=int, default=0, metavar="SECONDS",
+                        help="repeat forever every SECONDS (minimum 60)")
+    ka_run.add_argument("--json", action="store_true")
+    ka_run.set_defaults(func=cmd_keepalive_run)
+    ka_rep = ka_sub.add_parser(
+        "report", help="per-host report of requested/stale references and open alerts (metadata only)",
+    )
+    ka_rep.add_argument("--peer", action="append", metavar="FILE",
+                        help="another host's `portunus keepalive report --json` output to compare with (repeatable)")
+    ka_rep.add_argument("--json", action="store_true")
+    ka_rep.set_defaults(func=cmd_keepalive_report)
+
+    inv = sub.add_parser(
+        "inventory", help="cross-instance inventory: which vault holds what, and who uses it (metadata only)",
+    )
+    inv_sub = inv.add_subparsers(dest="action", required=True)
+    inv_exp = inv_sub.add_parser("export", help="write this instance's inventory manifest")
+    inv_exp.add_argument("--out", help="file to write (default ./portunus-inventory-<host>.json)")
+    inv_exp.add_argument("--host", help="host label (default PORTUNUS_HOST_NAME or the short hostname)")
+    inv_exp.add_argument("--json", action="store_true", help="print the manifest to stdout instead of writing a file")
+    inv_exp.set_defaults(func=cmd_inventory_export)
+    inv_mrg = inv_sub.add_parser("merge", help="merge manifests into a credential x instance table")
+    inv_mrg.add_argument("manifest", nargs="*", help="manifest files from `portunus inventory export`")
+    inv_mrg.add_argument("--dir", default=None,
+                         help="also read every *.json here (default when no FILE is given: "
+                              "PORTUNUS_INVENTORY_DIR or ~/.portunus/inventory)")
+    inv_mrg.add_argument("--self", dest="self_", action="store_true",
+                         help="include this instance live, without exporting it first")
+    inv_mrg.add_argument("--strict", action="store_true", help="exit 1 when a warning fires")
+    inv_mrg.add_argument("--json", action="store_true")
+    inv_mrg.set_defaults(func=cmd_inventory_merge)
 
     vault = sub.add_parser(
         "vault", help="portable, passphrase-locked vault backup (export/import)",
@@ -3038,6 +6323,19 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--json", action="store_true", help="machine-readable output (UI/LLM consumer)")
     tr.set_defaults(func=cmd_tree)
 
+    im = sub.add_parser(
+        "impact",
+        help="what a reference touches -- related refs (transitively), projects, repos, files, "
+             "envs -- i.e. what breaks if it rotates (metadata only, never a value)",
+    )
+    im.add_argument("name")
+    im.add_argument("--depth", type=int, default=None,
+                    help="stop after this many related hops (default: walk everything reachable)")
+    im.add_argument("--no-suggest", action="store_true",
+                    help="omit auto-suggested related references (shared repo/file/group)")
+    im.add_argument("--json", action="store_true", help="machine-readable output (UI/LLM consumer)")
+    im.set_defaults(func=cmd_impact)
+
     mcp_p = sub.add_parser(
         "mcp", help="start the Portunus MCP stdio server (for other agents/harnesses)",
     )
@@ -3087,7 +6385,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ui_open = ui_sub.add_parser(
         "open",
-        help="open the vault UI in a browser (PORTUNUS_UI_URL, default http://localhost:3000)",
+        help="open the vault UI in a browser (PORTUNUS_UI_URL, else http://127.0.0.1:$PORTUNUS_UI_PORT, default port 7781)",
     )
     ui_open.add_argument(
         "--fulfill", default="",
@@ -3098,14 +6396,46 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _t3_op_argv(argv: List[str]) -> Optional[tuple]:
+    """(home, op argv) when `argv` is `[--home X] t3 op ...`, else None.
+    That call is routed around argparse: its arguments are 1Password CLI
+    flags (`--cache=false`, `--account=...`), and a mistake must produce one
+    short line on stderr, not a usage screen."""
+    rest = list(argv)
+    home_override = ""
+    if rest[:1] == ["--home"] and len(rest) >= 2:
+        home_override, rest = rest[1], rest[2:]
+    elif rest and rest[0].startswith("--home="):
+        home_override, rest = rest[0].split("=", 1)[1], rest[1:]
+    if rest[:2] == ["t3", "op"]:
+        return home_override, rest[2:]
+    return None
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    t3_op = _t3_op_argv(raw_argv)
+    if t3_op is not None:
+        # No update notice and no background update check on this path.
+        home_override, op_argv = t3_op
+        if not home_override:
+            return t3_mod.op_main(op_argv, _build)
+        prior = os.environ.get("PORTUNUS_HOME")
+        os.environ["PORTUNUS_HOME"] = home_override
+        try:
+            return t3_mod.op_main(op_argv, _build)
+        finally:
+            if prior is None:
+                os.environ.pop("PORTUNUS_HOME", None)
+            else:
+                os.environ["PORTUNUS_HOME"] = prior
     parser = build_parser()
     args = parser.parse_args(argv)
     # `mcp` is a long-running stdio server (a passive-check subprocess/stderr
     # write would be pointless at best, protocol-adjacent noise at worst);
     # `update` already does its own live check -- a stale passive notice on
     # top of it would be confusing, not helpful.
-    skip_notify = args.cmd in ("mcp", "update", "health")
+    skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation")
     if not args.home:
         rc = args.func(args)
         if not skip_notify:

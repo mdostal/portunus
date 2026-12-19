@@ -2,8 +2,8 @@
 
 This is the adopter-facing reference — the one page meant to answer "how does this actually
 work" without reading five source files first. For narrative/prose context see the main
-[README](../README.md); for the historical design record behind these decisions see
-`.pHive/epics/*/docs/`.
+[README](https://github.com/mdostal/portunus#readme); for the historical design record behind these decisions see
+[Process & Design](process/index.md) (published from `.pHive/epics/*/docs/`).
 
 ## 1. Component diagram
 
@@ -31,7 +31,7 @@ graph TD
     subgraph ARCA["ARCA — the vault store (per-reference/per-project router)"]
         Router["backend router<br/>(_make_backend_router)"]
         Real["Real backends<br/>Local · GCP (+ sync-down cache)"]
-        Stub["Honest stubs<br/>AWS · Vault · Infisical · Doppler · 1Password · Azure"]
+        Stub["Honest stubs<br/>AWS · Vault · Doppler · 1Password · Azure"]
     end
 
     Audit[("Audit chain<br/>(audit.py)<br/>tamper-evident hash chain")]
@@ -184,19 +184,30 @@ sequenceDiagram
 
 A second, genuinely different kind of "real vs. stub" split from ARCA's own (§2, §1's `Stub`
 node): ARCA answers *where a value lives*, `RotationBinding`/`RotationAdapter` (`rotation.py`)
-answer *who would rotate it, and whether Portunus can yet*. **Two adapters are real today and
+answer *who would rotate it, and whether Portunus can yet*. **Eight adapters are real today and
 report `capability() == "auto"`:** `OAuthRefreshRotationAdapter` (OAuth refresh tokens, wrapping
-`OAuthBackend`) and `GCPServiceAccountKeyRotationAdapter` (GCP service-account keys:
+`OAuthBackend`), `GCPServiceAccountKeyRotationAdapter` (GCP service-account keys:
 create → verify → store, with opt-in `--retire-old` that disables, never deletes, the superseded
-key). Both run via `portunus rotation run <ref>`. **Vercel, GitHub and Stripe are still stubs**
-that raise `RotationAdapterError` and report `capability() == "unknown"`. The per-provider
+key), `GoogleCloudAPIKeyRotationAdapter` (Google Cloud `AIza...` API keys, provider
+`google-api-key`: copies the old key's restrictions, and `--retire-old` deletes, which Google can
+undo for 30 days), `ResendRotationAdapter` (Resend API keys: same cycle, but `--retire-old` deletes because
+Resend has no disable), `GrafanaCloudRotationAdapter` (Grafana Cloud org access policy tokens:
+same cycle, `--retire-old` deletes), `YouTrackRotationAdapter` (JetBrains Hub permanent tokens: same
+cycle, `--retire-old` deletes because Hub has no disable), `VercelRotationAdapter` (Vercel
+access tokens: same cycle, `--retire-old` deletes because Vercel has no disable) and `GitHubRotationAdapter` (OAuth App tokens
+from an App the operator owns, reset in place; every other GitHub subtype is refused as
+manual/not-applicable, decided per reference by `capability_for(ref)`). `StripeRotationAdapter` (Stripe API keys: roll through the v2 IAM preview API with a grace
+window, then decrypt → verify → store; `--retire-old` expires the old key). All run via
+`portunus rotation run <ref>`. No stub adapters remain. **Sentry is manual**: it has no
+bearer-token rotation API, so its adapter raises `RotationAdapterError` with the human re-issue
+steps and reports `capability() == "manual"`. The per-provider
 capability matrix lives in [`docs/rotation.md`](rotation.md), and
 `tests/test_rotation_docs_drift.py` fails if an `auto` adapter isn't listed as auto there.
 
 ```mermaid
 graph TD
-    accTitle: Rotation provenance -- two real adapters, three stubs
-    accDescr: RotationBinding records which provider and what account context. The adapter registry maps oauth and gcp to real adapters and vercel, github and stripe to stubs that raise. A real adapter that needs an admin credential resolves it through Portunus's own resolver, never a special-cased credential path.
+    accTitle: Rotation provenance -- nine real adapters
+    accDescr: RotationBinding records which provider and what account context. The adapter registry maps oauth, gcp, google-api-key, resend, grafana-cloud, youtrack, vercel, github and stripe to real adapters. A real adapter that needs an admin credential resolves it through Portunus's own resolver, never a special-cased credential path.
 
     RB["RotationBinding<br/>(provider, status: real|stub|manual, account)<br/>PORTUNUS_HOME/rotation-bindings.json"]
     Registry["RotationAdapter registry<br/>(rotation_adapter_for)"]
@@ -205,11 +216,25 @@ graph TD
     Run --> Registry
     Registry -->|oauth| OAuth["OAuthRefreshRotationAdapter<br/>capability: auto"]
     Registry -->|gcp| GCP["GCPServiceAccountKeyRotationAdapter<br/>capability: auto"]
-    Registry -->|vercel · github · stripe| Stub["stub: raises RotationAdapterError<br/>capability: unknown"]
+    Registry -->|google-api-key| GKey["GoogleCloudAPIKeyRotationAdapter<br/>capability: auto"]
+    Registry -->|resend| Resend["ResendRotationAdapter<br/>capability: auto"]
+    Registry -->|grafana-cloud| Grafana["GrafanaCloudRotationAdapter<br/>capability: auto"]
+    Registry -->|youtrack| YT["YouTrackRotationAdapter<br/>capability: auto"]
+    Registry -->|github| GH["GitHubRotationAdapter<br/>capability: auto (OAuth App tokens)<br/>manual/n.a. per subtype"]
+    Registry -->|vercel| Vercel["VercelRotationAdapter<br/>capability: auto"]
+    Registry -->|stripe| Stripe["StripeRotationAdapter<br/>capability: auto (v2 IAM preview)"]
     RB -.->|provider context| Registry
 
     GCP -->|optional admin_credential_ref resolved via| SelfResolve["resolver.resolve_call(<br/>'{{secret:...}}', boundary=...)"]
     SelfResolve -->|same boundary-only sink<br/>every other value uses| ProviderAPI["gcloud iam service-accounts keys ..."]
+    Resend -->|admin key ref resolved via| SelfResolve
+    SelfResolve --> ResendAPI["api.resend.com /api-keys"]
+    GKey -->|admin token ref resolved via| SelfResolve
+    SelfResolve --> GKeyAPI["apikeys.googleapis.com v2"]
+    Vercel -->|admin token ref resolved via| SelfResolve
+    SelfResolve --> VercelAPI["api.vercel.com /v3/user/tokens"]
+    GH -->|App client secret resolved via| SelfResolve
+    YT -->|current token authenticates its replacement| HubAPI["Hub REST API<br/>users/{id}/permanenttokens"]
     OAuth -->|OAuthBackend.access()| TokenEndpoint["provider token endpoint<br/>(rotated refresh_token persisted back)"]
 ```
 
@@ -218,8 +243,11 @@ authenticates to its provider using a credential that is **itself just another P
 `Reference`** — resolved through the same `Resolver.resolve_call()` boundary sink every other
 value in this codebase already uses, never hardcoded into the adapter and never handled outside
 the normal resolve path. `GCPServiceAccountKeyRotationAdapter` already does this when given an
-`admin_credential_ref`; the stub adapters (Vercel is the confirmed priority target for the next
-real one) are meant to follow the same pattern once built.
+`admin_credential_ref`, and `ResendRotationAdapter` always does (its admin key is the
+`resend_admin_ref` reference, or the rotated reference itself), and so do `VercelRotationAdapter`
+(`vercel_admin_ref`, or the rotated reference itself) and `GoogleCloudAPIKeyRotationAdapter`
+(when `google_api_key_admin_ref` is set), and `StripeRotationAdapter` (`stripe_admin_ref`, or the
+rotated reference itself).
 
 ## 6. The desktop app is packaging, not a new component
 
@@ -740,12 +768,15 @@ can already inject so it should be able to help setup and get that going" — `v
 exact same `Resolver.resolve_call()` boundary a real `resolve`/`ask`/`mcp` call already uses, no
 new fetch mechanism.
 
-**`resolved_backend` is computed once, at export time, on the source.** `resolved_backend_kind()`
-mirrors `cli.py::_make_backend_router()`'s own 3-level precedence (explicit `ref.backend`
-override → project's `VaultBinding.backend` → the global `PORTUNUS_BACKEND` fallback,
-normalizing the env var's own `"gcloud"` spelling to the `"gcp"` kind string every other field in
-this codebase uses) — but returns a plain string, baked into each exported reference. This can
-only be computed correctly on the source: an unscoped reference relying on the source's own
+**`resolved_backend` is computed once, at export time, on the source.**
+`routing.resolve_backend()` supplies both `resolved_backend` and `backend_source`
+for the router and metadata views. It selects the explicit reference override,
+then the project's vault binding, then the global fallback. The `gcloud` global
+setting reports as `gcp`, and mock dry-runs use the global mock backend for every reference.
+The `sm_path` field is informational. Health and doctor warn when it has a GCP
+Secret Manager shape and the selected backend is outside GCP.
+
+Export provenance reflects the source instance: an unscoped reference relying on the source's own
 global fallback has no equivalent on the target, which doesn't share that fallback value. Import
 never re-derives it — `import_bundle()` only ever reads the precomputed field and pins it
 directly into the target's own `ref.backend`, an explicit override that makes the target resolve
@@ -983,9 +1014,66 @@ the corrected chain against a real Chromium browser context — a real `cookies(
 (01/02/04 done-elsewhere per its 2026-08-19 note; 03/05 shipped here, re-scoped against current
 code rather than resurrecting the old branches' own now-superseded designs).
 
+## 22. Exact-command secret consent (PANT-1792)
+
+The approval gate (§3) and approval windows (`approval.py`, GH #251) are scoped to a **reference
+name**: while an approval is live, any matching resolve passes. `command_consent.py` adds the
+narrower grant from the Infinitary-patterns design (pantheon-v2
+`docs/research/2026-12-02/infinitary-patterns-design.md`, "Portunus — approve secret use for an
+exact command"): a human approves **one exact invocation**, enforced at the execution boundary.
+No Infinitary package, service or runtime is involved — it is built entirely on Portunus's own
+components.
+
+**The binding is the grant.** Each `CommandGrant` carries an immutable `CommandBinding`: caller
+(`approval.requester_name`), resolved executable identity (canonical path + SHA-256 of its
+bytes), the exact ordered argv with `{{secret:NAME}}` placeholders intact, the canonical working
+directory, the runtime identity (`host:uid:interpreter`) and the exact sorted set of secret
+references. `consent exec` rebuilds the binding from the ACTUAL environment and requires an
+exact match — changed arguments, executable, directory, runtime, caller or references all mean
+fresh consent. Wildcard arguments and opaque shell evaluation (a shell with `-c`) are refused
+outright: what the human reviewed must be exactly what runs. The exec uses the canonical path
+that was hashed, not whatever `argv[0]` resolves to at delivery time.
+
+**Scopes and atomic consumption.** `once` (default) is claimed under the store's `flock` —
+re-read, re-verify, mark consumed — so of N concurrent attempts exactly one delivers; a failed
+delivery does not restore it. `task` permits repeated exact matches while the ambient
+`DOSTAL_TASK` names the grant's task, until `consent end-task` revokes every grant bound to it.
+`persistent` permits exact matches until revoked or **invalidated permanently** by an identity
+change: when the executable's bytes or the runtime differ under the same path/caller/references,
+the grant is marked `invalidated` and restoring the old binary does not resurrect it. When
+several grants match, the narrowest scope wins (once before task before persistent). Grants
+live in `PORTUNUS_HOME/command-grants/<id>.json` (0600, dir 0700); every mutation wraps
+load→mutate→save in one `flock_path` acquisition, the discipline `views.py` established.
+
+**One chokepoint, unchanged.** `Broker.check_injectable()` gains an optional duck-typed
+`command_grant` (a frozen `ConsentProof`: grant id, scope, refs, expiry — `covers()`/`live()`):
+when present it is the ONLY authority for the approval gate, and the classic name-scoped token
+is neither consulted nor consumed. Lifecycle guard and `roles.evaluate()` apply exactly as
+before, rechecked per reference immediately before delivery. `Resolver.resolve_exec()` threads
+the proof to every placeholder's gate check; with no proof (every pre-PANT-1792 caller) both
+paths are byte-identical. A consent proof never satisfies plain `resolve` — the full binding is
+only verified at the consent boundary, so a gated reference cannot be exec'd around it.
+
+**Value-free by construction.** The preview, grant records and audit chain hold placeholders,
+names, hashes and grant ids — never a resolved value. `command_consent.py` structurally never
+fetches a value (an AST test proves it calls no `.access()`/`_substitute()`/`resolve_call()`);
+its one value handoff is `Resolver.resolve_exec()`, whose only sink is the exec'd child's argv.
+Audit actions: `consent_request`, `consent_approve`, `consent_deny`, `consent_exec`
+(`ok grant:<id> scope:<scope>` / `denied:<reason>`), `consent_revoke`, `consent_end_task`,
+`consent_invalidated` — with actor and task. The audit records delivery INTO the boundary; with
+the default runner `os.execvp` replaces the process, so the child's own outcome is not
+observable here.
+
+**Human-only approval, same factor.** `consent request`/`exec` are the agent's side;
+`consent approve`/`deny` refuse agent markers and require the enrolled TOTP factor, exactly like
+`approve` (GH #251). Approving never recomputes the binding from the approver's environment —
+the human approves precisely what the requester's environment produced. CLI-only today: no MCP
+tool or UI surface ships with this epic (a card/dialog approval surface is natural follow-up
+work, deliberately not assumed here).
+
 ## See also
 
-- [README.md](../README.md) — component model table, install/usage, MCP tool reference
+- [README.md](https://github.com/mdostal/portunus#readme) — component model table, install/usage, MCP tool reference
 - `.pHive/CONTEXT.md` — terminology glossary
 - `.pHive/epics/portunus-swappable-trio/docs/` — the research and design record behind this
   page (6-product vault-adapter research, RBAC/escalation-pattern research, OSS

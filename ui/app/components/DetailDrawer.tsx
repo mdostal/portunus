@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { AuditEntry, LeakFindingDetail, LeakSummary, PortunusReference, PortunusView } from "../types";
+import { useEffect, useRef, useState } from "react";
+import type { ApprovalStatus, AuditEntry, LeakFindingDetail, LeakSummary, PortunusReference, PortunusView } from "../types";
+import { cardDisplay } from "../types";
 import StatePill from "./StatePill";
 import RotationBadge from "./RotationBadge";
 import CompletenessBadge from "./CompletenessBadge";
 import LeakBadge from "./LeakBadge";
 import InjectControls from "./InjectControls";
+import ImpactPanel from "./ImpactPanel";
+import GateControls from "./GateControls";
+import GateBadge from "./GateBadge";
 
 /** {a: "1", b: "2"} -> "a=1,b=2" -- the same k=v,k2=v2 convention tags/
  * injected_as already use everywhere else (AddSecretForm, /api/retag). A
@@ -47,7 +51,11 @@ export default function DetailDrawer({
   onFulfill,
   onMoved,
   onSelectRelated,
+  approvalStatus,
+  onAccessChanged = () => {},
 }: {
+  approvalStatus?: ApprovalStatus;
+  onAccessChanged?: () => void;
   reference: PortunusReference;
   allRefs: PortunusReference[];
   leakSummary?: LeakSummary;
@@ -206,8 +214,9 @@ export default function DetailDrawer({
 
   // Auto-rotate button state is DERIVED from the rotation-provenance
   // bindings, not hardcoded -- enabled only when the provider's binding
-  // says status="real" (only the oauth and gcp adapters are real today;
-  // vercel/github/stripe are stubs), no UI change needed as more ship. A missing/unconfigured provider is absent from
+  // says status="real" (the oauth, gcp, resend, grafana-cloud, youtrack, vercel
+  // and github adapters are real today -- github for OAuth App tokens only; stripe
+  // is a stub), no UI change needed as more ship. A missing/unconfigured provider is absent from
   // the response entirely, which reads the same as status !== "real".
   useEffect(() => {
     let cancelled = false;
@@ -282,18 +291,37 @@ export default function DetailDrawer({
     }
   }
 
+  // Opening (or switching) the drawer moves keyboard focus to its title, so
+  // a keyboard or screen-reader user lands on what they just picked.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true });
+  }, [reference.name]);
+
   return (
-    <aside className="drawer">
+    <aside className="drawer" aria-label={`Details for ${reference.name}`}>
       <div className="drawer-head">
-        <span className="ref-name">{reference.name}</span>
+        <h2 className="ref-name drawer-title" tabIndex={-1} ref={titleRef}>
+          {reference.name}
+        </h2>
         <button className="btn quiet" onClick={onClose}>
           Close
         </button>
       </div>
       <StatePill state={reference.state} />
+      <GateBadge reference={reference} status={approvalStatus} />
       <RotationBadge reference={reference} prominent />
       <CompletenessBadge reference={reference} prominent />
       <LeakBadge summary={leakSummary} prominent />
+
+      {reference.state === "requested" && (
+        <button className="btn solid" onClick={() => onFulfill(reference)}>
+          Fill this request…
+        </button>
+      )}
+      {reference.state !== "requested" && (
+        <GateControls reference={reference} status={approvalStatus} onChanged={onAccessChanged} />
+      )}
 
       {leakDetail?.severity && (
         <div className="leak-history">
@@ -408,6 +436,37 @@ export default function DetailDrawer({
         </div>
       )}
 
+      {cardDisplay(reference.card) && (
+        <div className="metadata-block">
+          <p className="metadata-line">
+            <span className="k">card</span> {cardDisplay(reference.card)}
+          </p>
+        </div>
+      )}
+
+      {reference.resolved_backend && reference.backend_source && (
+        <div className="metadata-block">
+          <p className="metadata-line">
+            <span className="k">backend:</span>{" "}
+            {reference.resolved_backend} ({reference.backend_source})
+          </p>
+        </div>
+      )}
+
+      {!!reference.consumers?.length && (
+        <div className="metadata-block">
+          <p className="metadata-line"><span className="k">Consumers</span></p>
+          <ul>
+            {reference.consumers.map(({ name, kind, host, via, note }) => (
+              <li key={JSON.stringify([name, host])}>
+                <strong>{name}</strong> ({[kind, host, via].filter(Boolean).join(", ")})
+                {note && <> · {note}</>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {(reference.description || reference.purpose || Object.keys(reference.injected_as || {}).length > 0
         || reference.group || reference.repo || (reference.related || []).length > 0
         || (reference.source_files || []).length > 0) && (
@@ -468,6 +527,10 @@ export default function DetailDrawer({
       )}
 
       <InjectControls reference={reference} />
+
+      {/* Blast radius right above Rotate…/Auto-rotate… (PANT-1122): what
+          else a rotation of this reference touches, before the click. */}
+      <ImpactPanel reference={reference} allRefs={allRefs} onSelect={onSelectRelated} />
 
       {/* Rotate falls back to the add-secret human-entry path rather than a
           hidden server-side regenerate shortcut -- no backend support for
@@ -546,7 +609,7 @@ export default function DetailDrawer({
                 className="field"
                 value={moveDraft.org}
                 onChange={(e) => setMoveDraft((d) => ({ ...d, org: e.target.value }))}
-                placeholder="firefly-events"
+                placeholder="acme"
               />
             </label>
             <label className="form-field">

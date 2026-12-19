@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import type { AddSecretDraft, LeakSummary, PortunusReference } from "./types";
+import type { AddSecretDraft, ApprovalStatus, LeakSummary, PortunusReference } from "./types";
 import Console from "./components/Console";
 import VaultMap from "./components/VaultMap";
 import AskBar from "./components/AskBar";
@@ -14,8 +14,92 @@ import SettingsPage from "./components/SettingsPage";
 import SetupWizard from "./components/SetupWizard";
 import AboutPage from "./components/AboutPage";
 import SearchBar from "./components/SearchBar";
+import RequestsView from "./components/RequestsView";
+import InventoryPage from "./components/InventoryPage";
+import { fetchApprovals } from "./actions";
 
-type Tab = "console" | "map" | "project" | "settings" | "about" | "search";
+type Tab = "console" | "requests" | "map" | "project" | "inventory" | "settings" | "about" | "search";
+const TABS: Tab[] = ["console", "requests", "map", "project", "inventory", "settings", "about", "search"];
+const TAB_LABELS: [Tab, string][] = [
+  ["console", "Console"],
+  ["requests", "Requests"],
+  ["map", "Vault Map"],
+  ["project", "Project Explorer"],
+  ["inventory", "Inventory"],
+  ["search", "Search"],
+  ["settings", "Settings"],
+  ["about", "About"],
+];
+/** One heading and one plain sentence per section, so a first-time reader
+ * knows what each tab is for without opening About. */
+const PANELS: Record<Tab, { title: string; lede: string }> = {
+  console: {
+    title: "Console",
+    lede: "Every secret Portunus knows, by reference name. Values are never shown here: pick a row to see its metadata, gate and audit trail.",
+  },
+  requests: {
+    title: "Requests",
+    lede: "Everything waiting on you: values an agent asked for, gated secrets waiting for approval, and stored values not yet enabled.",
+  },
+  map: {
+    title: "Vault Map",
+    lede: "Browse the vault by org, then project, then provider.",
+  },
+  project: {
+    title: "Project Explorer",
+    lede: "Open one project to see its references, compare them with what its cloud vault holds, and choose where its values live.",
+  },
+  inventory: {
+    title: "Inventory",
+    lede: "The same credential across every machine that runs Portunus, and who consumes it.",
+  },
+  search: {
+    title: "Search",
+    lede: "Ranked search over names, tags and descriptions. Use it when you remember what a secret is for, not what it is called.",
+  },
+  settings: {
+    title: "Settings",
+    lede: "Org hierarchy, vault bindings, crawl reports, leak scanning and roles.",
+  },
+  about: {
+    title: "About",
+    lede: "What Portunus is, how its three parts fit together, and how to keep a large vault tidy.",
+  },
+};
+
+/** Placeholder rows while the registry loads: same shape as the table, so
+ * nothing jumps when the data arrives. */
+function TableSkeleton({ label }: { label: string }) {
+  return (
+    <div className="skeleton" role="status" aria-live="polite">
+      <span className="visually-hidden">{label}…</span>
+      {[0, 1, 2, 3].map((i) => (
+        <div className="skeleton-row" key={i} aria-hidden="true">
+          <span className="skeleton-bar w-40" />
+          <span className="skeleton-bar w-20" />
+          <span className="skeleton-bar w-15" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Rewrite the query string in place (no navigation, no reload). Next.js
+ * keeps useSearchParams in step with native history.replaceState. Empty
+ * values are removed. */
+function replaceParams(update: Record<string, string | null>) {
+  const params = new URLSearchParams(window.location.search);
+  for (const [k, v] of Object.entries(update)) {
+    if (v) params.set(k, v);
+    else params.delete(k);
+  }
+  const qs = params.toString();
+  window.history.replaceState(
+    window.history.state,
+    "",
+    window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash,
+  );
+}
 
 /** {a: "1", b: "2"} -> "a=1,b=2" -- same convention as DetailDrawer's own
  * local dictToKvString (not imported from there to keep this a plain,
@@ -70,8 +154,70 @@ export default function Home() {
 }
 
 function HomeInner() {
-  const [tab, setTab] = useState<Tab>("console");
+  const searchParams = useSearchParams();
+  // Deep-link state lives in the URL (GH #257) so a reload, or a preview
+  // pane re-opening the page, lands where the human was:
+  //   ?tab=requests   which tab
+  //   ?q=<text>       Console filter; an exact reference name also opens it
+  //   ?project=<p>    only that project's references (fixed for the load)
+  //   ?fulfill=<ref>  the fill form for a requested reference
+  const initialTab = searchParams.get("tab") as Tab | null;
+  const [tab, setTabState] = useState<Tab>(
+    initialTab && TABS.includes(initialTab) ? initialTab : "console",
+  );
+  const [query, setQueryState] = useState(() => searchParams.get("q") || "");
+  const [project] = useState(() => (searchParams.get("project") || "").trim());
+  const [approvals, setApprovals] = useState<Record<string, ApprovalStatus>>({});
+  const qParamHandled = useRef(false);
+
+  const setTab = useCallback((t: Tab) => {
+    setTabState(t);
+    replaceParams({ tab: t === "console" ? null : t });
+  }, []);
+  const setQuery = useCallback((q: string) => {
+    setQueryState(q);
+    replaceParams({ q: q || null });
+  }, []);
   const [askOpen, setAskOpen] = useState(false);
+
+  // Theme: follow the system unless the human picks one (kept in localStorage).
+  type ThemePref = "system" | "light" | "dark";
+  const [theme, setTheme] = useState<ThemePref>("system");
+  useEffect(() => {
+    const saved = window.localStorage.getItem("portunus-theme");
+    if (saved === "light" || saved === "dark") setTheme(saved);
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "system") delete root.dataset.theme;
+    else root.dataset.theme = theme;
+  }, [theme]);
+  const cycleTheme = useCallback(() => {
+    setTheme((t) => {
+      const next: ThemePref = t === "system" ? "light" : t === "light" ? "dark" : "system";
+      if (next === "system") window.localStorage.removeItem("portunus-theme");
+      else window.localStorage.setItem("portunus-theme", next);
+      return next;
+    });
+  }, []);
+
+  // Phones: keep the active tab in view in the scrolling strip, and drop the
+  // edge fade once the strip is scrolled to its end.
+  const navRef = useRef<HTMLElement>(null);
+  const [navAtEnd, setNavAtEnd] = useState(false);
+  const onNavScroll = useCallback(() => {
+    const n = navRef.current;
+    if (n) setNavAtEnd(n.scrollLeft + n.clientWidth >= n.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    const active = navRef.current?.querySelector('[aria-current="page"]') as HTMLElement | null;
+    const n = navRef.current;
+    if (active && n && n.scrollWidth > n.clientWidth) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      n.scrollTo({ left: Math.max(0, active.offsetLeft - 24), behavior: reduce ? "auto" : "smooth" });
+    }
+    onNavScroll();
+  }, [tab, onNavScroll]);
   const [refs, setRefs] = useState<PortunusReference[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +231,6 @@ function HomeInner() {
   // deep link (Story 04's `portunus ui open --fulfill`).
   const [fulfillDraft, setFulfillDraft] = useState<PortunusReference | null>(null);
   const [fulfillError, setFulfillError] = useState<string | null>(null);
-  const searchParams = useSearchParams();
   const fulfillParamHandled = useRef(false);
   // First-run setup wizard (Slice 8) -- null while unknown (avoids a flash
   // of the wizard OR the main app before we actually know), then true/false
@@ -121,11 +266,21 @@ function HomeInner() {
     refreshLeakMap();
   }, [refreshLeakMap]);
 
+  const refreshApprovals = useCallback(() => {
+    fetchApprovals(project)
+      .then(setApprovals)
+      .catch(() => setApprovals({}));
+  }, [project]);
+
+  useEffect(() => {
+    refreshApprovals();
+  }, [refreshApprovals]);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/registry");
+      const res = await fetch(project ? `/api/registry?project=${encodeURIComponent(project)}` : "/api/registry");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "failed to load registry");
       setRefs(data);
@@ -140,6 +295,40 @@ function HomeInner() {
     refresh();
   }, [refresh]);
 
+  // After a gate/approve/enable/drop: reload the list and the gate status.
+  const refreshAll = useCallback(() => {
+    refresh();
+    refreshApprovals();
+  }, [refresh, refreshApprovals]);
+
+  // Keep the open drawer on the fresh copy of its reference after a reload,
+  // so a just-changed state or gate shows at once.
+  useEffect(() => {
+    setSelected((cur) => (cur ? refs.find((r) => r.name === cur.name) || cur : cur));
+  }, [refs]);
+
+  // ?q=<exact reference name> opens that reference (GH #257): a deep link
+  // such as ?q=free-reign-card-1 lands on the one entry, not the full list.
+  useEffect(() => {
+    if (qParamHandled.current || refs.length === 0) return;
+    qParamHandled.current = true;
+    const q = (searchParams.get("q") || "").trim();
+    const exact = q && refs.find((r) => r.name === q);
+    if (exact) setSelected(exact);
+  }, [refs, searchParams]);
+
+  const openFulfill = useCallback((ref: PortunusReference) => {
+    setFulfillDraft(ref);
+    setSelected(null);
+    replaceParams({ fulfill: ref.name });
+  }, []);
+  const closeForms = useCallback(() => {
+    setAddDraftProvider(null);
+    setRotateDraft(null);
+    setFulfillDraft(null);
+    replaceParams({ fulfill: null });
+  }, []);
+
   // Runs once, after the first successful registry load -- never re-fires
   // on a later refresh() (e.g. right after the human successfully submits
   // the fulfill form), which would otherwise misreport a just-fulfilled
@@ -152,14 +341,40 @@ function HomeInner() {
     const ref = refs.find((r) => r.name === name);
     if (!ref) {
       setFulfillError(`No reference named "${name}" was found.`);
+      replaceParams({ fulfill: null });
       return;
     }
     if (ref.state !== "requested") {
       setFulfillError(`"${name}" is not a pending request (current state: ${ref.state}).`);
+      replaceParams({ fulfill: null });
+      setSelected(ref);
       return;
     }
     setFulfillDraft(ref);
   }, [refs, searchParams]);
+
+  // Keyboard: "/" jumps to the Console filter, Escape closes the detail drawer.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setTab("console");
+        requestAnimationFrame(() =>
+          (document.querySelector('[data-testid="console-filter"]') as HTMLInputElement | null)?.focus(),
+        );
+      } else if (e.key === "Escape" && !typing && document.querySelector(".modal") === null) {
+        setSelected(null);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setTab]);
+
+  const waitingCount =
+    refs.filter((r) => r.state === "requested").length +
+    refs.filter((r) => r.approval === "required" && approvals[r.name]?.pending).length;
 
   const addOpen = addDraftProvider !== null || rotateDraft !== null || fulfillDraft !== null;
 
@@ -178,50 +393,98 @@ function HomeInner() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#panel">
+        Skip to content
+      </a>
       <header className="topbar">
         <div className="topbar-title">
-          <span className="eyebrow">Portunus</span>
-          <h1>Vault</h1>
+          <img className="brand-mark" src="/icon.png" alt="" width={28} height={28} />
+          <div className="brand-text">
+            <h1>Portunus</h1>
+            <span className="eyebrow">Vault console</span>
+          </div>
         </div>
-        <nav className="tabs">
-          <button className={`tab-btn ${tab === "console" ? "active" : ""}`} onClick={() => setTab("console")}>
-            Console
-          </button>
-          <button className={`tab-btn ${tab === "map" ? "active" : ""}`} onClick={() => setTab("map")}>
-            Vault Map
-          </button>
-          <button className={`tab-btn ${tab === "project" ? "active" : ""}`} onClick={() => setTab("project")}>
-            Project Explorer
-          </button>
-          <button className={`tab-btn ${tab === "settings" ? "active" : ""}`} onClick={() => setTab("settings")}>
-            Settings
-          </button>
-          <button className={`tab-btn ${tab === "search" ? "active" : ""}`} onClick={() => setTab("search")}>
-            Search
-          </button>
-          <button className={`tab-btn ${tab === "about" ? "active" : ""}`} onClick={() => setTab("about")}>
-            About
-          </button>
+        <nav className={`tabs ${navAtEnd ? "at-end" : ""}`} aria-label="Vault sections" ref={navRef} onScroll={onNavScroll}>
+          {TAB_LABELS.map(([t, label]) => (
+            <button
+              key={t}
+              className={`tab-btn ${tab === t ? "active" : ""}`}
+              aria-current={tab === t ? "page" : undefined}
+              onClick={() => setTab(t)}
+            >
+              {label}
+              {t === "requests" && waitingCount > 0 && (
+                <span className="tab-count" aria-label={`${waitingCount} waiting`}>
+                  {waitingCount}
+                </span>
+              )}
+            </button>
+          ))}
         </nav>
         <div className="topbar-actions">
-          <button className="btn quiet" onClick={() => setAddDraftProvider("")}>
+          <button className="btn solid" onClick={() => setAddDraftProvider("")}>
             + Add secret
           </button>
-          <button className="btn quiet" onClick={() => setOauthFormOpen(true)}>
-            + Add OAuth credential
+          <button className="btn quiet" onClick={() => setOauthFormOpen(true)} aria-label="Add OAuth credential">
+            + <span className="long-label">Add </span>OAuth<span className="long-label"> credential</span>
           </button>
-          <button className={`btn ${askOpen ? "solid" : "quiet"}`} onClick={() => setAskOpen((v) => !v)}>
+          <button
+            className={`btn ${askOpen ? "solid" : "quiet"}`}
+            aria-pressed={askOpen}
+            onClick={() => setAskOpen((v) => !v)}
+          >
             Ask
+          </button>
+          <button
+            className="btn quiet theme-btn"
+            onClick={cycleTheme}
+            aria-label={`Theme: ${theme}. Change theme`}
+            title={`Theme: ${theme} (click to change)`}
+          >
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+              {theme === "dark" ? (
+                <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z" />
+              ) : theme === "light" ? (
+                <>
+                  <circle cx="8" cy="8" r="3" />
+                  <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" />
+                </>
+              ) : (
+                <>
+                  <circle cx="8" cy="8" r="6" />
+                  <path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor" />
+                </>
+              )}
+            </svg>
           </button>
         </div>
       </header>
 
       <div className="layout">
-        <main className="main">
-          {loading && <p className="inline-status">loading registry…</p>}
-          {error && <p className="inline-status error">✗ {error}</p>}
+        <main className="main" id="panel" aria-labelledby="panel-title" tabIndex={-1}>
+          <div className="panel-head">
+            <h2 id="panel-title">{PANELS[tab].title}</h2>
+            <p className="panel-lede">{PANELS[tab].lede}</p>
+          </div>
+          <div className="panel-body" key={tab}>
+          {project && (
+            <p className="scope-banner" data-testid="scope-banner">
+              Showing project <strong>{project}</strong> only.{" "}
+              <a href="?">Show all projects</a>
+            </p>
+          )}
+          {loading && <TableSkeleton label="Loading the registry" />}
+          {error && (
+            <div className="empty-state error" role="alert">
+              <p className="empty-title">The registry did not load</p>
+              <p className="empty-body">{error}</p>
+              <button className="btn" onClick={refresh}>
+                Try again
+              </button>
+            </div>
+          )}
           {fulfillError && (
-            <p className="inline-status error">
+            <p className="inline-status error" role="alert">
               ✗ {fulfillError}{" "}
               <button className="btn quiet" onClick={() => setFulfillError(null)}>
                 dismiss
@@ -229,7 +492,25 @@ function HomeInner() {
             </p>
           )}
           {!loading && !error && tab === "console" && (
-            <Console refs={refs} onSelect={setSelected} leakMap={leakMap} />
+            <Console
+              waitingCount={waitingCount}
+              onOpenRequests={() => setTab("requests")}
+              refs={refs}
+              onSelect={setSelected}
+              leakMap={leakMap}
+              approvals={approvals}
+              query={query}
+              onQueryChange={setQuery}
+            />
+          )}
+          {!loading && !error && tab === "requests" && (
+            <RequestsView
+              refs={refs}
+              approvals={approvals}
+              onFill={openFulfill}
+              onSelect={setSelected}
+              onChanged={refreshAll}
+            />
           )}
           {!loading && !error && tab === "map" && (
             <VaultMap
@@ -239,10 +520,23 @@ function HomeInner() {
               leakMap={leakMap}
             />
           )}
-          {tab === "project" && <ProjectExplorer onSelect={setSelected} leakMap={leakMap} />}
+          {tab === "project" && (
+            <ProjectExplorer
+              onSelect={setSelected}
+              leakMap={leakMap}
+              knownProjects={[...new Set(refs.map((r) => r.project).filter(Boolean))].sort()}
+            />
+          )}
+          {tab === "inventory" && <InventoryPage skeleton={<TableSkeleton label="Loading the inventory" />} />}
           {!loading && !error && tab === "settings" && <SettingsPage refs={refs} />}
-          {tab === "search" && <SearchBar />}
+          {tab === "search" && (
+            <SearchBar
+              onSelect={(r) => setSelected(refs.find((x) => x.name === r.name) || r)}
+              examples={[...new Set([...refs.map((r) => r.project), ...refs.map((r) => r.name)].filter(Boolean))].slice(0, 4)}
+            />
+          )}
           {tab === "about" && <AboutPage />}
+          </div>
         </main>
 
         {askOpen && <AskBar onAdd={() => setAddDraftProvider("")} />}
@@ -258,10 +552,9 @@ function HomeInner() {
               setRotateDraft(ref);
               setSelected(null);
             }}
-            onFulfill={(ref) => {
-              setFulfillDraft(ref);
-              setSelected(null);
-            }}
+            onFulfill={openFulfill}
+            approvalStatus={approvals[selected.name]}
+            onAccessChanged={refreshAll}
             onMoved={() => {
               setSelected(null);
               refresh();
@@ -286,16 +579,11 @@ function HomeInner() {
               ? referenceToDraft(fulfillDraft)
               : { provider: addDraftProvider || "" }
           }
-          onClose={() => {
-            setAddDraftProvider(null);
-            setRotateDraft(null);
-            setFulfillDraft(null);
-          }}
+          fulfilling={fulfillDraft !== null && rotateDraft === null}
+          onClose={closeForms}
           onAdded={() => {
-            setAddDraftProvider(null);
-            setRotateDraft(null);
-            setFulfillDraft(null);
-            refresh();
+            closeForms();
+            refreshAll();
           }}
         />
       )}

@@ -10,7 +10,8 @@ Every event recorded to the audit log follows this shape:
 
 | Field | Contents |
 |-------|----------|
-| `seq` | Monotonic sequence number (from a `.clock` file, never a wall clock) |
+| `seq` | Monotonic sequence number (from a `.clock` file, never a wall clock). The ordering authority. |
+| `ts` | Wall-clock time of the event, epoch seconds (UTC). Covered by the hash. Absent on entries written before timestamps were added; those still verify. |
 | `actor` | The identity making the request (`DOSTAL_AGENT` env var for agents, `USER` for humans) |
 | `task` | The task identifier (`DOSTAL_TASK` env var, if set) |
 | `action` | What happened: `resolve`, `drop`, `approve`, `gate`, `grant`, `retag`, `session_store`, `session_load`, etc. |
@@ -49,9 +50,36 @@ portunus audit --n 100
 
 # Output as JSON
 portunus audit --json
+
+# Everything in a time window, no secret name needed
+portunus audit --since 2026-10-10 --until 2026-10-16
+
+# Only credential changes for one project's references in the last two weeks
+portunus audit --since 14d --project shop.mdostal.com --changes
 ```
 
-Each line shows: sequence number, actor, action, secret name, and result.
+Each line shows: sequence number, time (UTC), actor, action, secret name, and result. Entries
+written before timestamps existed have no `ts`. A windowed query can't place them in time, so
+it skips them and prints a note with how many were skipped.
+
+---
+
+## Diagnosing "it stopped working around then"
+
+When something breaks and you don't know which credential is behind it, start from the time
+and the project, not the secret name:
+
+```bash
+portunus diagnose --since 2026-10-10 --project shop.mdostal.com
+```
+
+`diagnose` lists every credential change (rotations, re-stores, removals, imports) in the
+window, grouped by reference and ranked by proximity to the project. The project's own
+references come first (matched on project, repo or group root). Next come references linked
+to them through `related` or sharing their group root, then the rest of the vault. Within a
+tier, more changes rank higher, then the most recent. Add `--check` to re-run liveness on the
+nearest candidates. A candidate that comes back dead lists the `injected_as` targets the fixed
+value must be re-injected into. See [`diagnose`](cli-reference.md#diagnose).
 
 ---
 
@@ -71,6 +99,24 @@ Run this after a vault restore or whenever you suspect tampering. The reported l
 ### The sequence counter
 
 `seq` comes from a counter file (`.clock`) in the state home. If `.clock` is missing, unparseable, or behind the log, the next `seq` is recovered from the highest `seq` already in `audit.log` and `.clock` is rewritten, so the sequence never restarts while the log has entries. Approval TTLs (measured in audit-clock ticks) use the same recovery, so deleting `.clock` does not change whether an approval is still valid.
+
+---
+
+## Resealing a broken chain
+
+If an older installation's `audit.log` was broken (for example, by a pre-v0.16.2 concurrent append race or a restored backup with a non-monotonic `seq`), `portunus verify` and `portunus health` will continue reporting the break until the log is resealed.
+
+```bash
+portunus audit reseal --reason "archive pre-v0.16.2 broken chain"
+```
+
+What `portunus audit reseal` does:
+
+1. **Archives the original log untouched** — moves `audit.log` to `audit.log.archived.<YYYYMMDDTHHMMSSZ>` (mode `0600`) in the state home. It never rewrites or truncates the original log in place, and never overwrites an existing archive.
+2. **Starts a new chain anchored to the old tail** — creates a fresh `audit.log` whose first entry has `action: "reseal"` and `prev` set to the hash (`h`) of the last hashed entry in the archived log (or `"genesis"` if none existed). Its `result` records the archive filename, old tail hash, old entry count, and optional `--reason`.
+3. **Keeps `seq` monotonic** — continues `seq` from `max(.clock, old_log_max_seq) + 1` and updates `.clock`, so existing approval TTLs remain valid and `portunus health` reports both `audit_chain` intact and `audit_clock` ok.
+
+Pass `--json` for machine-readable output (`entry`, `archive`, `old_tail`, `old_entries`).
 
 ---
 

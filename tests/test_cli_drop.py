@@ -127,7 +127,7 @@ def test_drop_accepts_backend_flag(home, capsys):
     assert ref.backend == "local"
 
 
-def test_drop_backend_defaults_empty(home, capsys):
+def test_drop_backend_defaults_to_local_where_it_was_written(home, capsys):
     value_file = home / "value.txt"
     value_file.write_text(SECRET + "\n")
 
@@ -136,7 +136,7 @@ def test_drop_backend_defaults_empty(home, capsys):
 
     from portunus import Registry
     ref = Registry().require("shared-test")
-    assert ref.backend == ""
+    assert ref.backend == "local"
 
 
 def test_drop_stdin_trims_leading_and_trailing_whitespace(home, monkeypatch, capsys):
@@ -298,3 +298,22 @@ def test_drop_interactive_eof_is_caught_cleanly_not_a_raw_traceback(home, monkey
 
     from portunus import Registry
     assert "shared-test" not in Registry()
+
+
+def test_drop_kind_password_keeps_surrounding_whitespace(home, monkeypatch, capsys):
+    """A password may really start/end with a space: --kind password (or
+    --keep-whitespace) removes only the line terminator (PANT-1119)."""
+    from portunus.localvault import LocalEncryptedBackend
+
+    monkeypatch.setattr("sys.stdin", io.StringIO(f"  {SECRET} \r\n"))
+    assert main(["drop", "pw", "dostal-pw", "--kind", "password", "--stdin"]) == 0
+    assert LocalEncryptedBackend().access("dostal-pw") == f"  {SECRET} "
+
+
+def test_drop_keep_whitespace_flag_value_file(home, capsys):
+    from portunus.localvault import LocalEncryptedBackend
+
+    value_file = home / "value.txt"
+    value_file.write_text(f" {SECRET}\t\n")
+    assert main(["drop", "pw", "dostal-pw", "--keep-whitespace", "--value-file", str(value_file)]) == 0
+    assert LocalEncryptedBackend().access("dostal-pw") == f" {SECRET}\t"

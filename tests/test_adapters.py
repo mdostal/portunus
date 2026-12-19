@@ -106,10 +106,152 @@ def test_file_adapter_file_is_never_group_or_world_readable(tmp_path, monkeypatc
     assert (target.stat().st_mode & 0o777) == 0o600
 
 
-def test_file_adapter_tightens_a_preexisting_file(tmp_path):
+# --- FileAdapter never overwrites or follows a link (first-cut-trust t1c) ---
+
+def test_file_adapter_refuses_a_preexisting_file_and_leaves_it_alone(tmp_path):
     target = tmp_path / "out.env"
     target.write_text("old")
     os.chmod(target, 0o644)
-    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K")
+    with pytest.raises(AdapterError) as exc_info:
+        FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K")
+    assert "already exists" in str(exc_info.value)
+    assert SENTINEL not in str(exc_info.value)
+    assert target.read_text() == "old"
+    assert (target.stat().st_mode & 0o777) == 0o644
+
+
+def test_file_adapter_refuses_a_symlink_and_never_writes_through_it(tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("untouched")
+    link = tmp_path / "out.env"
+    link.symlink_to(victim)
+    with pytest.raises(AdapterError) as exc_info:
+        FileAdapter().inject(SENTINEL, path=str(link), fmt="env", key="K")
+    assert SENTINEL not in str(exc_info.value)
+    assert link.is_symlink()
+    assert victim.read_text() == "untouched"
+
+
+def test_file_adapter_refuses_a_dangling_symlink_and_never_creates_its_target(tmp_path):
+    # A dangling link is the classic plant: O_CREAT without O_EXCL would
+    # create the file the link points at, wherever that is.
+    pointed_at = tmp_path / "elsewhere" / "planted.env"
+    pointed_at.parent.mkdir()
+    link = tmp_path / "out.env"
+    link.symlink_to(pointed_at)
+    with pytest.raises(AdapterError):
+        FileAdapter().inject(SENTINEL, path=str(link), fmt="env", key="K")
+    assert not pointed_at.exists()
+    assert link.is_symlink()
+
+
+def test_file_adapter_replace_swaps_a_regular_file_and_tightens_it(tmp_path):
+    target = tmp_path / "out.env"
+    target.write_text("old")
+    os.chmod(target, 0o644)
+    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", replace=True)
     assert (target.stat().st_mode & 0o777) == 0o600
     assert target.read_text() == f"K={SENTINEL}\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["out.env"]  # no temp left
+
+
+def test_file_adapter_replace_creates_a_missing_file(tmp_path):
+    target = tmp_path / "out.env"
+    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", replace=True)
+    assert target.read_text() == f"K={SENTINEL}\n"
+
+
+def test_file_adapter_replace_still_refuses_a_symlink(tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("untouched")
+    link = tmp_path / "out.env"
+    link.symlink_to(victim)
+    with pytest.raises(AdapterError) as exc_info:
+        FileAdapter().inject(SENTINEL, path=str(link), fmt="env", key="K", replace=True)
+    assert "symlink" in str(exc_info.value)
+    assert victim.read_text() == "untouched"
+    assert link.is_symlink()
+
+
+def test_file_adapter_replace_failure_keeps_the_old_file_and_leaves_no_temp(tmp_path, monkeypatch):
+    def deny(*a, **k):
+        raise PermissionError(1, "Operation not permitted")
+    monkeypatch.setattr(os, "fchown", deny)
+    target = tmp_path / "out.env"
+    target.write_text("old")
+    with pytest.raises(AdapterError) as exc_info:
+        FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode="0640",
+                             group=str(os.getgid() + 12345), replace=True)
+    assert SENTINEL not in str(exc_info.value)
+    assert target.read_text() == "old"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["out.env"]
+
+
+# --- FileAdapter mode/group (PANT-1142) ---------------------------------
+
+def test_file_adapter_group_readable_mode_and_group(tmp_path):
+    target = tmp_path / "out.env"
+    gid = os.getgid()
+    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode="0640", group=str(gid))
+    st = os.stat(target)
+    assert stat.S_IMODE(st.st_mode) == 0o640
+    assert st.st_gid == gid
+    assert target.read_text() == f"K={SENTINEL}\n"
+
+
+def test_file_adapter_accepts_group_name(tmp_path):
+    import grp
+    name = grp.getgrgid(os.getgid()).gr_name
+    target = tmp_path / "out.env"
+    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode="0660", group=name)
+    assert stat.S_IMODE(os.stat(target).st_mode) == 0o660
+
+
+@pytest.mark.parametrize("mode", ["0644", "0666", "0700", "0755", "abc"])
+def test_file_adapter_rejects_world_or_exec_modes(tmp_path, mode):
+    target = tmp_path / "out.env"
+    with pytest.raises(AdapterError) as exc_info:
+        FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode=mode)
+    assert SENTINEL not in str(exc_info.value)
+    assert not target.exists()
+
+
+def test_file_adapter_unknown_group_fails_before_writing(tmp_path):
+    target = tmp_path / "out.env"
+    with pytest.raises(AdapterError):
+        FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", group="no-such-group-xyz")
+    assert not target.exists()
+
+
+def test_file_adapter_group_it_cannot_set_removes_the_file_and_never_writes_value(tmp_path, monkeypatch):
+    def deny(*a, **k):
+        raise PermissionError(1, "Operation not permitted")
+    monkeypatch.setattr(os, "fchown", deny)
+    other_gid = os.getgid() + 12345
+    target = tmp_path / "out.env"
+    with pytest.raises(AdapterError) as exc_info:
+        FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode="0640", group=str(other_gid))
+    assert SENTINEL not in str(exc_info.value)
+    assert not target.exists()
+
+
+def test_file_adapter_skips_chown_when_file_already_has_the_group(tmp_path, monkeypatch):
+    # A setgid shared directory already hands new files its group; the owner
+    # can't chown to a group it isn't in, so the adapter mustn't try.
+    def deny(*a, **k):
+        raise PermissionError(1, "Operation not permitted")
+    monkeypatch.setattr(os, "fchown", deny)
+    target = tmp_path / "out.env"
+    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K", mode="0640", group=str(os.getgid()))
+    assert stat.S_IMODE(os.stat(target).st_mode) == 0o640
+
+
+def test_describe_file_reports_owner_group_mode(tmp_path):
+    from portunus.adapters import describe_file
+    target = tmp_path / "out.env"
+    FileAdapter().inject(SENTINEL, path=str(target), fmt="env", key="K")
+    info = describe_file(str(target))
+    assert info["mode"] == "0600"
+    assert info["uid"] == os.getuid()
+    assert "only" in info["readable_by"]
+    assert SENTINEL not in json.dumps(info)

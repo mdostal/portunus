@@ -15,6 +15,8 @@ Every decision is written to the audit chain.
 from __future__ import annotations
 
 import os
+import secrets
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional
@@ -23,6 +25,11 @@ from . import roles
 from .audit import AuditChain
 from .paths import home
 from .registry import Registry, Reference
+
+
+def _label(name: str, sm_name: str) -> str:
+    """`ref-name (vault-key)`, or just the name when the two are the same."""
+    return name if not sm_name or sm_name == name else f"{name} ({sm_name})"
 
 
 class NotInjectable(RuntimeError):
@@ -77,7 +84,8 @@ class Broker:
             pass
 
     # --- lifecycle guard -------------------------------------------------
-    def check_injectable(self, name: str, requester: Optional[Identity] = None) -> Reference:
+    def check_injectable(self, name: str, requester: Optional[Identity] = None,
+                         consume: bool = True, command_grant=None) -> Reference:
         """Return the Reference iff it may be injected right now, else raise.
 
         Enforces the lifecycle state and the approval gate. This is the
@@ -94,6 +102,22 @@ class Broker:
         allows -- enforcement only ever denies within a scope that has at
         least one policy, for a principal not named there
         (design-discussion.md §5, "permissive-if-unconfigured").
+
+        A single-use approval (an approved request, GH #251) is used up by
+        the call that passes the gate. Bulk callers that only look (leak
+        scan, sync) pass ``consume=False``: a single-use approval then
+        counts as no approval, so they can neither use it up nor read
+        through it.
+
+        `command_grant` (PANT-1792, exact-command consent) is a frozen
+        ``command_consent.ConsentProof`` duck-typed here (covers()/live()):
+        when present it is the ONLY authority for the approval gate -- it
+        must cover this exact reference and be unexpired, and the classic
+        name-scoped approval token is neither consulted nor consumed. The
+        full binding (caller, executable identity, argv, directory, runtime)
+        was already verified by the consent boundary before this call;
+        lifecycle and roles policy still apply unchanged. With no proof
+        (every pre-PANT-1792 caller) behavior is byte-identical.
         """
         ref = self.registry.require(name)
         state = ref.state or "enabled"
@@ -103,19 +127,45 @@ class Broker:
         # silently treat an unrecognized future state as injectable.
         if state not in ("enabled", "locked"):
             self.audit.append("resolve", ref.sm_name, f"denied-{state}")
+            vault_key = ref.sm_name or "<vault-key>"
             hints = {
-                "dropped": "re-enable it",
-                "requested": "a human must fulfill it via `portunus drop`",
+                "dropped": f"re-enable it: portunus state {name} enabled",
+                "requested": (
+                    "a human must fulfill it with "
+                    f"`portunus drop {name} {vault_key} --stdin`, then run "
+                    f"`portunus state {name} enabled`"
+                ),
+                "used": "a one-time recovery code that was already handed out",
             }
+            # Lead with the reference name the caller typed (GH #257): the
+            # vault key alone is hard to match back to `{{secret:NAME}}`.
             raise NotInjectable(
-                f"{ref.sm_name} is {state} — not injectable "
+                f"{_label(name, ref.sm_name)} is {state} — not injectable "
                 f"({hints.get(state, 'contact the owner')})"
             )
-        if ref.approval == "required" and not self._has_valid_approval(name):
-            self.audit.append("resolve", ref.sm_name, "pending-approval")
-            raise ApprovalRequired(
-                f"{ref.sm_name} needs approval — a human must run: portunus approve {name}"
-            )
+        if ref.approval == "required":
+            if command_grant is not None:
+                if not command_grant.covers(name):
+                    self.audit.append("resolve", ref.sm_name,
+                                      f"consent-not-for:{name} grant:{command_grant.grant_id}")
+                    raise ApprovalRequired(
+                        f"{_label(name, ref.sm_name)} is not covered by command consent "
+                        f"{command_grant.grant_id} — fresh consent is needed for this reference"
+                    )
+                if not command_grant.live():
+                    self.audit.append("resolve", ref.sm_name,
+                                      f"consent-expired grant:{command_grant.grant_id}")
+                    raise ApprovalRequired(
+                        f"{_label(name, ref.sm_name)}: command consent "
+                        f"{command_grant.grant_id} has expired — request fresh consent"
+                    )
+                self.audit.append("resolve", ref.sm_name, f"consent:{command_grant.grant_id}")
+            elif not self._has_valid_approval(name, consume=consume):
+                self.audit.append("resolve", ref.sm_name, "pending-approval")
+                raise ApprovalRequired(
+                    f"{_label(name, ref.sm_name)} needs approval — a human must run: "
+                    f"portunus approve {name}"
+                )
         if requester is not None:
             decision = roles.evaluate(roles.load_policies(), requester, ref)
             verb = "would-allow" if decision.allow else "would-deny"
@@ -176,32 +226,162 @@ class Broker:
         self.audit.append("gate", ref.sm_name, "required" if on else "off")
         return ref
 
-    def approve(self, name: str, ttl: int = 3, approver: Optional[str] = None) -> Path:
-        """Grant a time-boxed approval (measured in audit-clock ticks)."""
+    def approve(self, name: str, ttl: int = 3, approver: Optional[str] = None,
+                ttl_seconds: Optional[int] = None, once: bool = False,
+                requester: str = "", channel: str = "", request_id: str = "",
+                factor: str = "") -> Path:
+        """Grant a time-boxed approval. By default it lasts `ttl` audit-clock
+        ticks; pass `ttl_seconds` instead for a wall-clock window (e.g. a
+        two-hour sudo session), which isn't capped by access count.
+
+        `once` makes it single-use: exactly one resolve passes the gate,
+        then the approval is gone. `requester` binds it to that requester
+        (see approval.requester_name); anyone else is refused. `channel`,
+        `request_id` and `factor` are recorded in the audit entry."""
         ref = self.registry.require(name)
         approver = approver or os.environ.get("USER", "unknown")
-        now = self._clock_now()
         token = self.approvals_dir / name
-        token.write_text(f"approved_by={approver} exp={now + ttl}\n")
-        os.chmod(token, 0o600)
-        self.audit.append("approve", ref.sm_name, f"approved:{approver}")
+        if ttl_seconds is not None:
+            expiry = f"exp_at={int(time.time()) + int(ttl_seconds)}"
+        else:
+            expiry = f"exp={self._clock_now() + ttl}"
+        fields = [f"approved_by={approver}", expiry]
+        if once:
+            fields.append("uses=1")
+        if requester:
+            fields.append(f"for={requester}")
+        if request_id:
+            fields.append(f"req={request_id}")
+        tmp = self.approvals_dir / f".{name}.{secrets.token_hex(4)}.tmp"
+        tmp.write_text(" ".join(fields) + "\n")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, token)
+        result = f"approved:{approver}"
+        for key, val in (("requester", requester), ("channel", channel),
+                         ("request", request_id), ("factor", factor)):
+            if val:
+                result += f" {key}:{val}"
+        if once:
+            result += " uses:1"
+        self.audit.append("approve", ref.sm_name, result)
         return token
 
-    def _has_valid_approval(self, name: str) -> bool:
+    def approval_status(self, name: str) -> dict:
+        """Read-only view of one reference's gate (GH #257, the UI's gate
+        controls): whether it is gated, whether an approval is live and
+        until when, and whether an access is waiting on a human. Never
+        deletes an expired token (unlike ``_has_valid_approval``), never
+        touches a value.
+
+        ``pending`` is true when the gate is on, no approval is live, and
+        the audit log holds a ``pending-approval`` denial newer than the
+        last ``approve`` of this reference -- someone tried and is waiting.
+        """
+        ref = self.registry.require(name)
+        status = {
+            "name": ref.name,
+            "sm_name": ref.sm_name,
+            "state": ref.state or "enabled",
+            "gated": ref.approval == "required",
+            "approved": False,
+            "approved_by": "",
+            "expires_at": None,   # epoch seconds, wall-clock approvals
+            "ticks_left": None,   # audit-clock approvals
+            "single_use": False,  # one resolve, then the approval is gone
+            "approved_for": "",   # the only requester the approval works for
+            "pending": False,
+            "last_requested_seq": None,
+            "last_requested_ts": None,
+        }
         token = self.approvals_dir / name
-        if not token.exists():
+        try:
+            fields = self._parse_token(token.read_text())
+        except OSError:
+            fields = {}
+        try:
+            exp = int(fields["exp"]) if "exp" in fields else None
+            exp_at = int(fields["exp_at"]) if "exp_at" in fields else None
+        except ValueError:
+            exp = exp_at = None
+        if exp_at is not None:
+            if time.time() <= exp_at:
+                status["approved"] = True
+                status["expires_at"] = exp_at
+        elif exp is not None:
+            left = exp - self._clock_now()
+            if left >= 0:
+                status["approved"] = True
+                status["ticks_left"] = left
+        if status["approved"]:
+            status["approved_by"] = fields.get("approved_by", "")
+            # A single-use approval lets one resolve through; a bound one
+            # only works for the requester it names (GH #251).
+            status["single_use"] = "uses" in fields
+            status["approved_for"] = fields.get("for", "")
+        last_approve = -1
+        last_pending = None
+        for entry in self.audit.entries():
+            if entry.get("secret") != ref.sm_name:
+                continue
+            if entry.get("action") == "approve":
+                last_approve = int(entry.get("seq", 0))
+            elif entry.get("action") == "resolve" and entry.get("result") == "pending-approval":
+                last_pending = entry
+        if last_pending is not None and int(last_pending.get("seq", 0)) > last_approve:
+            status["last_requested_seq"] = last_pending.get("seq")
+            status["last_requested_ts"] = last_pending.get("ts")
+            status["pending"] = status["gated"] and not status["approved"]
+        return status
+
+    @staticmethod
+    def _parse_token(text: str) -> dict:
+        out: dict = {}
+        for part in text.split():
+            key, _, raw = part.partition("=")
+            out[key] = raw
+        return out
+
+    def _has_valid_approval(self, name: str, consume: bool = True) -> bool:
+        from .approval import requester_name
+
+        token = self.approvals_dir / name
+        try:
+            fields = self._parse_token(token.read_text())
+        except OSError:
             return False
-        exp = 0
-        for part in token.read_text().split():
-            if part.startswith("exp="):
-                try:
-                    exp = int(part[4:])
-                except ValueError:
-                    exp = 0
-        if exp >= self._clock_now():
+        try:
+            exp = int(fields.get("exp", "0"))
+            exp_at = int(fields["exp_at"]) if "exp_at" in fields else None
+            uses = int(fields["uses"]) if "uses" in fields else None
+        except ValueError:
+            token.unlink(missing_ok=True)
+            return False
+        if exp_at is not None:
+            live = time.time() <= exp_at
+        else:
+            live = exp >= self._clock_now()
+        if not live:
+            token.unlink(missing_ok=True)
+            return False
+        bound = fields.get("for", "")
+        if bound and bound != requester_name():
+            ref = self.registry.get(name)
+            self.audit.append("resolve", ref.sm_name if ref else name,
+                              f"approval-not-for:{requester_name()}")
+            return False
+        if uses is None:
             return True
-        token.unlink(missing_ok=True)
-        return False
+        if not consume:
+            return False
+        # Single use: claim the token with an atomic rename so that of two
+        # concurrent resolves exactly one gets through.
+        claimed = self.approvals_dir / f".{name}.claimed.{os.getpid()}.{secrets.token_hex(4)}"
+        try:
+            os.rename(token, claimed)
+        except OSError:
+            return False
+        claimed.unlink(missing_ok=True)
+        return True
 
     def _clock_now(self) -> int:
         # Same recovery as AuditChain._tick(): a missing/corrupt .clock falls

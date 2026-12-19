@@ -1,0 +1,92 @@
+product: Portunus
+wordmark: PORTUNUS
+personality:
+  statement: A calm, precise custodian of the boundary between an agent and a vault.
+  tone: Plainspoken, accountable, quiet
+  voice_principles:
+    - Say what happened to the value. "No value was released" beats "Request failed".
+    - Name the reference, never the secret. Examples use fictional names such as demo-deploy.
+    - Be honest about scope. Call a stub a stub, and say when a policy is recorded but not enforced.
+    - Pair every status colour with a word (enabled, requested, gated) so colour is never the only cue.
+identity:
+  app: ui/app/icon.png
+  pages: assets/hero-key.png (gh-pages branch)
+  desktop: ui/src-tauri/icons/
+  guidance: >-
+    Keep the existing brass key on a near-black rounded square. It is the logo on the
+    console, the desktop app and the Pages site. Keep clear space of one bow width on
+    every side and never recolour the key.
+  exploration: >-
+    Optional only. The logo-explorations/ folder holds image-model candidates as ideas for
+    the operator; none of them replaces the shipped key.
+concept_directions:
+  - A Roman warded key whose bow is a square keyhole, cast in brass on near-black
+  - A stone arch over a single verdigris keyhole, flat and geometric
+  - A doorkeeper's ring of two keys crossing, monoline brass
+colors:
+  primary:
+    name: Brass
+    hex: "#7f5418"
+    rgb: "rgb(127, 84, 24)"
+    usage: Links, the active tab, focus rings and the primary action in light mode. White-ish text (#fffaf0) on solid brass.
+  primary-dark:
+    name: Lamplit brass
+    hex: "#d7a866"
+    rgb: "rgb(215, 168, 102)"
+    usage: The same roles in dark mode, with dark text (#1b1408) on solid brass.
+  secondary:
+    name: Verdigris
+    hex: "#235e55"
+    rgb: "rgb(35, 94, 85)"
+    usage: Selection, the detail drawer edge and secondary emphasis.
+  neutral:
+    name: Ink
+    hex: "#18282a"
+    rgb: "rgb(24, 40, 42)"
+    usage: Reference names, headings and body text in light mode.
+  surface:
+    name: Porcelain
+    hex: "#f7f8f6"
+    rgb: "rgb(247, 248, 246)"
+    usage: Raised surfaces (header, tables, cards) above the paper canvas (#e9ecea).
+  pages-canvas:
+    name: Parchment
+    hex: "#f4eee0"
+    rgb: "rgb(244, 238, 224)"
+    usage: Pages site background in light mode. The site keeps a warmer ground than the console.
+  status:
+    ok: { light: "#21664a", dark: "#6fc49a", usage: enabled, approved }
+    warn: { light: "#7a520e", dark: "#e2b65c", usage: missing metadata, rotation due, approval pending }
+    request: { light: "#28568a", dark: "#90b6df", usage: requested by an agent }
+    crit: { light: "#982e25", dark: "#e98d83", usage: revoked, leak findings, errors, denied }
+typography:
+  console:
+    heading: Futura / Century Gothic / Avenir Next, then system-ui (no web fonts; the console runs offline and inside the desktop app)
+    body: system-ui
+    identifiers: ui-monospace (reference names, commands, counts with tabular numerals)
+  pages:
+    display: Cinzel (wordmark, section headings)
+    body: Inter
+    code: IBM Plex Mono
+  scale_rem: { xs: 0.6875, sm: 0.78125, md: 0.875, base: 0.9375, lg: 1.125, xl: 1.375 }
+spacing: [4, 8, 12, 16, 24, 32, 48]
+radius: { sm: 4, md: 6, lg: 10, pill: 999 }
+motion:
+  durations_ms: { fast: 120, base: 180, slow: 260 }
+  easing: cubic-bezier(0.2, 0.8, 0.2, 1)
+  rules:
+    - Motion explains a change of place or state (a panel arriving, a drawer opening, a pill changing). Nothing loops for decoration.
+    - Every transition is removed under prefers-reduced-motion.
+accessibility:
+  - Every text token passes WCAG AA (4.5:1) on every surface token in both themes; tokens.py checks it.
+  - Touch targets are at least 44px on phones.
+  - Focus is a 2px brass outline with a 2px offset.
+tokens:
+  source: .pHive/brand/tokens.py
+  outputs: [.pHive/brand/tokens.json, ui/app/tokens.css]
+assumptions:
+  - Derived non-interactively from the README, the existing console CSS and the existing Pages site; no operator interview.
+  - The product already has a logo (the brass key), so it stays. Logo exploration is offered, not shipped.
+  - Operators scan many names and need legible status text in either theme, so muted text was darkened rather than enlarged.
+  - The console stays on system fonts. Pages keeps its Cinzel and Inter pairing.
+  - Agents ask for references; people review scope and enter values privately. The console must read as a place where values never appear.

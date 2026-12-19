@@ -99,3 +99,74 @@ def test_inject_failure_path_never_leaks_value_on_bad_target(home, capsys):
     error_entries = [e for e in audit.entries() if e["action"] == "adapter_resolution"]
     assert len(error_entries) == 1
     assert SECRET not in json.dumps(error_entries[0])
+
+
+def test_inject_file_target_mode_group_json(home, capsys):
+    # PANT-1142: a caller on another uid asks for a group-readable file and
+    # gets back the file's real owner/group/mode, never the value.
+    _register()
+    target = home / "out.env"
+    gid = os.getgid()
+
+    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+               "--target", "file", "--path", str(target), "--format", "env", "--key", "K",
+               "--mode", "0640", "--group", str(gid), "--json"])
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    out = json.loads(captured.out)
+    assert out["file"]["mode"] == "0640"
+    assert out["file"]["gid"] == gid
+    assert out["file"]["readable_by"] == f"owner and group {gid}"
+    assert stat.S_IMODE(os.stat(target).st_mode) == 0o640
+    assert SECRET not in captured.out
+    assert SECRET not in captured.err
+
+
+# --- never overwrite, never follow a link (first-cut-trust t1c) ---------------
+
+def test_inject_refuses_an_existing_file_and_audits_the_error(home, capsys):
+    _register()
+    target = home / "out.env"
+    target.write_text("KEEP=me\n")
+
+    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+               "--target", "file", "--path", str(target), "--format", "env", "--key", "K"])
+    captured = capsys.readouterr()
+
+    assert rc != 0
+    assert "already exists" in captured.err
+    assert target.read_text() == "KEEP=me\n"
+    assert SECRET not in captured.out + captured.err
+    entries = [e for e in AuditChain().entries() if e["action"] == "adapter_resolution"]
+    assert entries[-1]["result"].startswith("error:")
+
+
+def test_inject_refuses_a_symlink_target(home, capsys):
+    _register()
+    victim = home / "victim.txt"
+    victim.write_text("untouched")
+    link = home / "out.env"
+    link.symlink_to(victim)
+
+    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+               "--target", "file", "--path", str(link), "--format", "env", "--key", "K"])
+
+    assert rc != 0
+    assert victim.read_text() == "untouched"
+    assert SECRET not in capsys.readouterr().err
+
+
+def test_inject_replace_flag_refreshes_an_existing_regular_file(home, capsys):
+    _register()
+    target = home / "out.env"
+    target.write_text("OLD=1\n")
+
+    rc = main(["inject", "--tags", "provider=vercel,project=mdostal.com",
+               "--target", "file", "--path", str(target), "--format", "env", "--key", "K",
+               "--replace"])
+
+    assert rc == 0
+    assert target.read_text() == f"K={SECRET}\n"
+    assert stat.S_IMODE(os.stat(target).st_mode) == 0o600
+    assert SECRET not in capsys.readouterr().out

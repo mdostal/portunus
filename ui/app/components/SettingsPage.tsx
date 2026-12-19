@@ -362,7 +362,7 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
             </div>
           ))}
           {Object.keys(bindings).length === 0 && !bindingsError && (
-            <p className="inline-status">(no bindings configured)</p>
+            <p className="empty-line">No project has a binding yet. Choose a backend for a project in Project Explorer.</p>
           )}
         </div>
       </section>
@@ -407,7 +407,7 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
         {crawlBundle && (
           <div className="settings-hierarchy-list">
             {crawlBundle.length === 0 ? (
-              <p className="inline-status">(no candidates -- every matching reference already has description/purpose/org)</p>
+              <p className="empty-line">Nothing to crawl: every reference already has a description, purpose and org.</p>
             ) : (
               crawlBundle.map((c) => (
                 <div className="settings-hierarchy-row" key={c.name}>
@@ -421,8 +421,14 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
         )}
       </section>
 
-      <section className="settings-section">
-        <h2>Leak scan</h2>
+      <details className="settings-section settings-disclosure" open={leakStatuses.length > 0}>
+        <summary>
+          <h2>Leak scan</h2>
+          <span className="summary-meta">
+            {scanPaths.length} path{scanPaths.length === 1 ? "" : "s"} · {scanRepos.length} repo
+            {scanRepos.length === 1 ? "" : "s"} · {leakStatuses.length} with findings
+          </span>
+        </summary>
         <p className="stub-banner">
           Detective, not preventive: this finds secrets that already leaked into the paths you
           configure below -- it does not stop the next paste into a chat window, and it never
@@ -447,12 +453,13 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
               </button>
             </div>
           ))}
-          {scanPaths.length === 0 && <p className="inline-status">(no scan paths configured)</p>}
+          {scanPaths.length === 0 && <p className="empty-line">No scan paths yet. Add a glob below, for example your agent transcripts.</p>}
         </div>
 
         <form className="settings-policy-form" onSubmit={addScanPath}>
           <input
             className="field"
+            aria-label="path glob to scan"
             placeholder="path glob, e.g. ~/.claude/projects/**/*.jsonl"
             value={newScanPath}
             disabled={leakBusy}
@@ -478,12 +485,13 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
               </button>
             </div>
           ))}
-          {scanRepos.length === 0 && <p className="inline-status">(no repos configured)</p>}
+          {scanRepos.length === 0 && <p className="empty-line">No repos yet.</p>}
         </div>
 
         <form className="settings-policy-form" onSubmit={addScanRepo}>
           <input
             className="field"
+            aria-label="local git repo to scan"
             placeholder="path to a local git repo clone"
             value={newScanRepo}
             disabled={leakBusy}
@@ -516,13 +524,16 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
             </div>
           ))}
           {leakStatuses.length === 0 && (
-            <p className="inline-status">(no references with active leak findings)</p>
+            <p className="empty-line">No reference has an active leak finding.</p>
           )}
         </div>
-      </section>
+      </details>
 
-      <section className="settings-section settings-stub">
-        <h2>Roles &amp; policies</h2>
+      <details className="settings-section settings-stub settings-disclosure" open={Object.keys(policies).length > 0}>
+        <summary>
+          <h2>Roles &amp; policies</h2>
+          <span className="summary-meta">audit-only · {Object.keys(policies).length} recorded</span>
+        </summary>
         <p className="stub-banner">
           ⚠ AUDIT-ONLY -- these records persist for real and now feed a would-allow/would-deny
           line on every resolve's audit entry, but check_injectable()/retag() never raise on
@@ -549,11 +560,13 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
             </div>
           ))}
           {Object.keys(policies).length === 0 && (
-            <p className="inline-status">(no policies configured)</p>
+            <p className="empty-line">No policies recorded.</p>
           )}
         </div>
 
         <form className="settings-policy-form" onSubmit={submitPolicy}>
+          <label className="form-field">
+          <span>scope type</span>
           <select
             className="field"
             value={draft.scope_type}
@@ -566,39 +579,52 @@ export default function SettingsPage({ refs }: { refs: PortunusReference[] }) {
               </option>
             ))}
           </select>
+          </label>
+          <label className="form-field">
+          <span>scope value</span>
           <input
             className="field"
-            placeholder="scope value, e.g. firefly-events"
+            placeholder="e.g. acme"
             value={draft.scope_value}
             disabled={busy}
             onChange={(e) => setDraft((d) => ({ ...d, scope_value: e.target.value }))}
           />
+          </label>
+          <label className="form-field">
+          <span>role</span>
           <input
             className="field"
-            placeholder="role, e.g. dev"
+            placeholder="e.g. dev"
             value={draft.role}
             disabled={busy}
             onChange={(e) => setDraft((d) => ({ ...d, role: e.target.value }))}
           />
+          </label>
+          <label className="form-field">
+          <span>actions</span>
           <input
             className="field"
-            placeholder="actions, e.g. read,test"
+            placeholder="e.g. read,test"
             value={draft.actions}
             disabled={busy}
             onChange={(e) => setDraft((d) => ({ ...d, actions: e.target.value }))}
           />
+          </label>
+          <label className="form-field">
+          <span>principal (blank = everyone)</span>
           <input
             className="field"
-            placeholder="principal (blank = everyone), e.g. claude-ffe"
+            placeholder="e.g. deploy-agent"
             value={draft.principal}
             disabled={busy}
             onChange={(e) => setDraft((d) => ({ ...d, principal: e.target.value }))}
           />
+          </label>
           <button className="btn quiet" type="submit" disabled={busy || !draft.scope_value.trim() || !draft.role.trim()}>
             + add policy
           </button>
         </form>
-      </section>
+      </details>
     </div>
   );
 }

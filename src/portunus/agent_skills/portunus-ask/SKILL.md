@@ -14,6 +14,11 @@ conversation.
 command and report success/failure — never to read, echo, or otherwise handle the injected
 value.
 
+**Always resolve through Portunus.** Never use raw `gcloud secrets`, `vercel env pull`,
+provider-dashboard environment dumps, or whole environment files to fetch a credential or work
+around a failed resolve. If a resolve fails, report the remediation Portunus returns (including
+`GcpReauthRequired`) to the human instead of bypassing Portunus.
+
 ## When to use
 
 - You need a credential for a task ("deploy to vercel for mdostal.com") and don't know its

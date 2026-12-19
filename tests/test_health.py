@@ -9,6 +9,7 @@ import inspect
 import json
 import os
 import subprocess
+from functools import partial
 
 import pytest
 
@@ -213,8 +214,7 @@ def test_gcp_probe_uses_versions_describe_not_access(gcp_home):
     runner = _Runner()
     result = health_mod.run_health(runner=runner)
     assert result["status"] == "ok", result
-    assert len(runner.calls) == 1
-    cmd = runner.calls[0]
+    cmd = next(c for c in runner.calls if "versions" in c)
     assert cmd[:2] == ["gcloud", "--account=me@example.com"]
     assert ["secrets", "versions", "describe", "latest"] == cmd[2:6]
     assert "access" not in cmd
@@ -271,3 +271,167 @@ def test_text_output_lists_every_check(healthy, capsys):
     assert rc == 0
     assert out.startswith("portunus health: OK")
     assert "audit_chain" in out
+
+
+def test_unpinned_gcp_binding_warns(healthy, capsys):
+    save_vault_bindings({
+        "ffe-cicd": VaultBinding("ffe-cicd"),
+        "local-proj": VaultBinding("local-proj", backend="local"),
+    })
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    assert result["status"] == "ok"
+    check = _check(result, "bindings:gcp-pinning")
+    assert check["ok"] is True
+    assert check.get("warning") is True
+    assert "ffe-cicd" in check["detail"]
+    assert "local-proj" not in check["detail"]
+    assert "single mutable active account" in check["detail"]
+
+
+def test_pinned_gcp_bindings_have_no_pinning_warning(
+    healthy, tmp_path, capsys, gcloud_on_path, monkeypatch,
+):
+    # Exercise the user-account check without relying on a real gcloud login.
+    runner = _Runner(stdout="")
+    monkeypatch.setattr(health_mod, "run_health", partial(health_mod.run_health, runner=runner))
+    key = tmp_path / "sa.json"
+    key.write_text("{}")
+    save_vault_bindings({
+        "proj-acct": VaultBinding("proj-acct", account="me@example.com"),
+        "proj-wif": VaultBinding("proj-wif", wif_audience="//iam.googleapis.com/p"),
+        "proj-file": VaultBinding("proj-file", credential_file=str(key)),
+    })
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    assert all(c["name"] != "bindings:gcp-pinning" for c in result["checks"])
+    assert runner.calls == [["gcloud", "auth", "print-access-token", "--account=me@example.com"]]
+
+
+# --- requested references (PANT-1431) -----------------------------------------
+def _requested_home(healthy, monkeypatch, asks=0):
+    """A healthy home plus one `state=requested` reference that agents have
+    tried (and failed) to resolve `asks` times."""
+    monkeypatch.delenv("PORTUNUS_BACKEND", raising=False)
+    monkeypatch.delenv("PORTUNUS_GCP_PROJECT", raising=False)
+    from portunus.broker import Broker, NotInjectable
+
+    registry = Registry()
+    ref = registry.request("zernio-key", provider="zernio", project="social-engine-prod")
+    audit = AuditChain()
+    broker = Broker(registry, audit)
+    for _ in range(asks):
+        try:
+            broker.check_injectable("zernio-key")
+        except NotInjectable:
+            pass
+    return ref, broker
+
+
+def test_requested_ref_with_no_asks_is_only_a_warning(healthy, monkeypatch, capsys):
+    _requested_home(healthy, monkeypatch, asks=0)
+    rc, result = _run_cli(capsys)
+    assert rc == 0  # advisory only, still ok
+    check = _check(result, "requests")
+    assert check["ok"] is True and check.get("warning") is True
+    assert "zernio-key" in check["detail"]
+
+
+def test_requested_ref_warning_includes_the_ask_count(healthy, monkeypatch, capsys):
+    _requested_home(healthy, monkeypatch, asks=2)
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    check = _check(result, "requests")
+    assert "asked 2x" in check["detail"]
+
+
+def test_repeated_asks_escalate_requested_ref_to_degraded(healthy, monkeypatch, capsys):
+    _requested_home(healthy, monkeypatch, asks=health_mod.ESCALATION_ASK_THRESHOLD)
+    rc, result = _run_cli(capsys)
+    assert rc == 1
+    check = _check(result, "requests")
+    assert check["ok"] is False
+    assert str(health_mod.ESCALATION_ASK_THRESHOLD) in check["detail"]
+
+
+# --- credential liveness & expiry (PANT-1435) ---------------------------------
+class _FakeResolver:
+    def __init__(self, secret: str = "vcp_fake_token"):
+        self._secret = secret
+
+    def resolve_call(self, placeholder, boundary):
+        return boundary(self._secret)
+
+
+def test_liveness_dead_credential_degrades_health(healthy, capsys):
+    from portunus.liveness import VercelLivenessAdapter, record_results
+    from portunus.registry import Reference
+
+    def fake_transport(method, url, headers, timeout):
+        return 403, {"invalid_token": True, "expires_at": None}
+
+    adapter = VercelLivenessAdapter(transport=fake_transport)
+    ref = Reference(name="vercel-deploy-token", sm_name="vercel-deploy-token", provider="vercel")
+    record_results([adapter.check(ref, _FakeResolver())])
+
+    rc, result = _run_cli(capsys)
+    assert rc == 1
+    assert result["status"] == health_mod.DEGRADED
+    check = _check(result, "liveness")
+    assert check["ok"] is False
+    assert "vercel-deploy-token" in check["detail"]
+    assert "dead credential(s)" in check["detail"]
+
+
+def test_liveness_near_expiry_credential_warns_in_health(healthy, capsys):
+    from portunus.liveness import VercelLivenessAdapter, record_results
+    from portunus.registry import Reference
+
+    now = 1_800_000_000.0
+    five_days_ms = int((now + 5 * 86400) * 1000)
+
+    def fake_transport(method, url, headers, timeout):
+        return 200, {"invalid_token": False, "expires_at": five_days_ms}
+
+    adapter = VercelLivenessAdapter(transport=fake_transport, now=lambda: now)
+    ref = Reference(name="vercel-deploy-token", sm_name="vercel-deploy-token", provider="vercel")
+    record_results([adapter.check(ref, _FakeResolver())])
+
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    check = _check(result, "liveness")
+    assert check["ok"] is True
+    assert check.get("warning") is True
+    assert "vercel-deploy-token" in check["detail"]
+    assert "EXPIRES " in check["detail"]
+
+
+def test_liveness_healthy_credential_passes_without_warning(healthy, capsys):
+    from portunus.liveness import VercelLivenessAdapter, record_results
+    from portunus.registry import Reference
+
+    now = 1_800_000_000.0
+    sixty_days_ms = int((now + 60 * 86400) * 1000)
+
+    def fake_transport(method, url, headers, timeout):
+        return 200, {"invalid_token": False, "expires_at": sixty_days_ms}
+
+    adapter = VercelLivenessAdapter(transport=fake_transport, now=lambda: now)
+    ref = Reference(name="vercel-deploy-token", sm_name="vercel-deploy-token", provider="vercel")
+    record_results([adapter.check(ref, _FakeResolver())])
+
+    rc, result = _run_cli(capsys)
+    assert rc == 0
+    check = _check(result, "liveness")
+    assert check["ok"] is True
+    assert not check.get("warning")
+
+
+def test_liveness_corrupt_status_file_degrades_health(healthy, capsys):
+    (healthy / "liveness-status.json").write_text("{not valid json")
+    (healthy / "liveness-status.json").chmod(0o600)
+    rc, result = _run_cli(capsys)
+    assert rc == 1
+    check = _check(result, "liveness")
+    assert check["ok"] is False
+    assert "does not parse" in check["detail"]

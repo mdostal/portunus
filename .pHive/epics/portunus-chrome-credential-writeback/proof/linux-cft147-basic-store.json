@@ -1,0 +1,54 @@
+{
+  "audit": {
+    "chrome_writeback_entries": 1,
+    "holds_new_value": false,
+    "holds_old_value": false
+  },
+  "browser": "Chrome/147.0.7727.15",
+  "chrome_args": [
+    "--no-sandbox",
+    "--password-store=basic"
+  ],
+  "ciphertext_changed": true,
+  "digests": {
+    "ciphertext_after_sha256": "4bc35eea0db6d0e954d90f9b4d49b8b526288a62251b7c04328b563820e99946",
+    "ciphertext_before_sha256": "7d3fc9a22dc604984e94fbae5b20fd59c54da31dc73564a5a9ff94e94b684a38",
+    "in_browser_after_sha256": "f45d124331a70ee2b18137cca85d82a4b90e5cddb34cafa82361134fa48bf3df",
+    "new_sha256": "f45d124331a70ee2b18137cca85d82a4b90e5cddb34cafa82361134fa48bf3df",
+    "old_sha256": "129934415ecba657883227545c13b66087cfcf438d275581846a06fdb4f8a8c4"
+  },
+  "in_browser": {
+    "equals_new": true,
+    "equals_old": false,
+    "rows_matching": 1
+  },
+  "origin": "http://localhost:8765/login",
+  "plan": {
+    "driver": "cdp-test-profile",
+    "stores": [
+      "profile"
+    ]
+  },
+  "platform": "linux-x86_64",
+  "proof": "portunus-chrome-credential-writeback live proof (Story 06, PANT-1427)",
+  "seed": {
+    "result": "ok",
+    "rows": 1
+  },
+  "stale_singleton_lock": {
+    "after_seed": false,
+    "after_update_present": false,
+    "seed_exit_code": 0
+  },
+  "update": {
+    "audit_result": "stored:from=proof-new-pw:consent=yes-flag",
+    "delivery_outcome": "stored",
+    "result": "stored",
+    "stored_in": "DEVICE",
+    "verify_detail": "",
+    "verify_matched": true,
+    "verify_rows": 1
+  },
+  "username": "portunus-proof-user",
+  "values": "dummy, random per run, never recorded; only SHA-256 digests below"
+}

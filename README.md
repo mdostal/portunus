@@ -1,5 +1,7 @@
 # Portunus
 
+[![mdostal/portunus MCP server](https://glama.ai/mcp/servers/mdostal/portunus/badges/score.svg)](https://glama.ai/mcp/servers/mdostal/portunus)
+
 <!-- shared:tagline -->
 > A secret broker that finds secrets by metadata and injects them — without them ever touching your LLM. Free & open source.
 <!-- /shared:tagline -->
@@ -41,6 +43,10 @@ throttled to once a day, never installs anything by itself — opt out any time 
 **[portunus site →](https://mdostal.github.io/portunus/)** — landing page, install snippets, and
 the component-model pitch in one place.
 
+**[Documentation →](https://mdostal.github.io/portunus/docs/)** — quickstart, concepts,
+architecture, CLI/MCP reference, and [Process & Design](https://mdostal.github.io/portunus/docs/process/),
+the design record behind every feature, published from `.pHive/` and rebuilt on every push to `main`.
+
 ## The problem
 
 AI agents need real secrets to do real work — deploy tokens, API keys, DB creds. But the moment a
@@ -60,6 +66,9 @@ That's portunus.
   wrong secret.
 - **Inject at the boundary** — env var, file (env/json/yaml), subprocess argv, or a `0600`
   tempfile. The agent gets a *reference* or a *path*, never the value.
+- **Type into a browser field** — `portunus browser fill` (or the `portunus_browser_fill` MCP
+  tool) types a password or card fields into an open tab over loopback CDP, including Stripe-style
+  cross-origin iframes, only on origins a human allow-listed. The agent gets "typed N characters".
 - **Bring your own vault** — **GCP Secret Manager** (keyless, via Workload Identity Federation),
   a **local-encrypted vault** (Fernet: AES-128-CBC + HMAC-SHA256, zero cloud setup), and
   **Chrome's own saved logins** (macOS Keychain / Linux Secret Service-KWallet, read-only — see
@@ -81,15 +90,21 @@ That's portunus.
 - [ ] Native HTTP-client injection adapter *(today it's `portunus resolve --exec curl ...`, or a
       caller-supplied boundary callable via the library's `resolve_call` — works, but there's no
       built-in `HttpHeaderAdapter`/`HttpBodyAdapter` class yet, only `EnvVarAdapter`/`FileAdapter`)*
-- [ ] More secret-rotation adapters *(two real adapters ship today — OAuth refresh tokens and GCP
-      service-account keys, both `auto` via `portunus rotation run`; Vercel, GitHub and Stripe are
-      still stubs that raise. See [docs/rotation.md](docs/rotation.md) for the capability matrix)*
+- [ ] More secret-rotation adapters *(eight real adapters ship today, all run via
+      `portunus rotation run`: OAuth refresh tokens, GCP service-account keys, Google Cloud API keys,
+      Resend API keys, Grafana Cloud access policy tokens, YouTrack/Hub permanent tokens, Vercel access tokens, and
+      GitHub OAuth App tokens from an App you own. GitHub PATs are `manual` because GitHub has no
+      reissue API. Stripe API keys rotate through Stripe's v2 IAM preview API. `portunus liveness check` flags dead GitHub
+      tokens. See [docs/rotation.md](docs/rotation.md) for the per-subtype capability matrix)*
 - [ ] Scope-aware `list`/`tree` — these two MCP tools still return full-vault metadata regardless
       of the caller's own access scope; only the actual `resolve`/inject path is gated today
       *(a real, named gap — not started; portunus-petitio-rbac design-discussion.md's self-grill)*
 - [ ] Approval tokens (`portunus approve`) are scoped to a reference name only, not to the
       identity that requested it — a different concurrently-running agent can walk through the
-      same approval window *(also a real, named gap, same source)*
+      same approval window *(also a real, named gap, same source)*. For secret use bound to one
+      exact invocation, `portunus consent` (PANT-1792) ships the narrower grant: caller,
+      executable identity, exact argv, directory, runtime and secret references, with
+      once/task/persistent scopes — see [docs/access-control.md](docs/access-control.md)
 
 ## Honest scope
 
@@ -154,8 +169,8 @@ their own (Latin, theme-consistent) names:
 | Component | Role | Where it lives today |
 |---|---|---|
 | **OSTIARIUS** | The gatekeeper API — the *only* way to request things from the vault or deposit things into it (the request/deposit boundary), including metadata-only queries like "what secrets exist for this project". **Three entry points, one implementation**: the `portunus` CLI, the standalone UI's API routes, and an MCP stdio server for other agents/harnesses | `resolver.py` + the `portunus` CLI (`cli.py`) + `mcp_server.py` (`portunus mcp`) |
-| **ARCA** | The vault store — **pluggable backends behind one interface**, actually selected per-Reference/per-project (a reference's own `backend` override, else its project's `VaultBinding`, else the global fallback), not one global choice. **Real today:** local-encrypted (default), GCP Secret Manager (keyless via WIF, optionally with a recency-aware pull-only sync-down cache that survives a real network outage by serving the last-known-good cached value), OAuth refresh-token broker, and Chrome's own saved logins (macOS Keychain / Linux Secret Service-KWallet, read-only, Windows deferred — `docs/backends.md`). **Honest stubs, not yet real:** AWS Secrets Manager, HashiCorp Vault, Infisical, Doppler, 1Password, Azure Key Vault — each fails closed with a clear error and a link to [request it](.github/ISSUE_TEMPLATE/adapter-request.yaml), never silently mis-routes. See `docs/architecture.md` for the full picture. | `localvault.py` (`LocalEncryptedBackend`, default); `backend.py` (`SecretBackend`, `GcloudBackend`, `SyncingBackend`, `VaultBinding`, and the six stub classes); `auth.py` (keyless WIF/OIDC credential minting); `discover.py` (read-only enumeration of what already exists in a live provider project) |
-| **Petitio** | The approval-gate wrapper — wraps every OSTIARIUS request so access is always gated (grant / gate / approve + lifecycle guard). **Per-agent access control is real and opt-in**: every call threads an `Identity` (`requester`) through `check_injectable()`, which evaluates it against `roles.py`'s `PolicyRecord`s (`org`/`project`/`env`/`repo` scope + `principal`) via `roles.evaluate()` — every resolve gets a `would-allow`/`would-deny` audit line regardless, but only actually *raises* `NotAuthorized` when `portunus roles enforce on` has been explicitly run for that vault (default: off; a scope with zero configured policies always stays open). Not yet scope-aware: the `list`/`tree` MCP tools, and `approve()`'s token (scoped to a reference name, not the requesting identity) — see Roadmap. Adjacent, not the same thing: **rotation provenance** (`rotation.py`) records which provider could rotate a reference and whether Portunus has a real adapter for it. Two adapters are real (`auto`): OAuth refresh tokens (`OAuthRefreshRotationAdapter`) and GCP service-account keys (`GCPServiceAccountKeyRotationAdapter`), run via `portunus rotation run`. Vercel, GitHub and Stripe are still stubs that raise. See `docs/rotation.md`. See `docs/architecture.md` §3/§17. | `broker.py`, `roles.py`, `rotation.py` |
+| **ARCA** | The vault store — **pluggable backends behind one interface**, actually selected per-Reference/per-project (a reference's own `backend` override, else its project's `VaultBinding`, else the global fallback), not one global choice. **Real today:** local-encrypted (default), GCP Secret Manager (keyless via WIF, optionally with a recency-aware pull-only sync-down cache that survives a real network outage by serving the last-known-good cached value), OAuth refresh-token broker, and Chrome's own saved logins (macOS Keychain / Linux Secret Service-KWallet, read-only, Windows deferred — `docs/backends.md`), and a Bitwarden personal/org vault via the `bw` CLI (read-only, metadata-only discovery with `portunus bitwarden list` / `portunus_bitwarden_search`). **Honest stubs, not yet real:** AWS Secrets Manager, HashiCorp Vault, Infisical, Doppler, 1Password, Azure Key Vault — each fails closed with a clear error and a link to [request it](.github/ISSUE_TEMPLATE/adapter-request.yaml), never silently mis-routes. See `docs/architecture.md` for the full picture. | `localvault.py` (`LocalEncryptedBackend`, default); `backend.py` (`SecretBackend`, `GcloudBackend`, `SyncingBackend`, `VaultBinding`, and the six stub classes); `auth.py` (keyless WIF/OIDC credential minting); `discover.py` (read-only enumeration of what already exists in a live provider project); `bitwarden.py` (Bitwarden `bw` CLI discovery + `BitwardenBackend`) |
+| **Petitio** | The approval-gate wrapper — wraps every OSTIARIUS request so access is always gated (grant / gate / approve + lifecycle guard). **Per-agent access control is real and opt-in**: every call threads an `Identity` (`requester`) through `check_injectable()`, which evaluates it against `roles.py`'s `PolicyRecord`s (`org`/`project`/`env`/`repo` scope + `principal`) via `roles.evaluate()` — every resolve gets a `would-allow`/`would-deny` audit line regardless, but only actually *raises* `NotAuthorized` when `portunus roles enforce on` has been explicitly run for that vault (default: off; a scope with zero configured policies always stays open). Not yet scope-aware: the `list`/`tree` MCP tools, and `approve()`'s token (scoped to a reference name, not the requesting identity) — see Roadmap. Adjacent, not the same thing: **rotation provenance** (`rotation.py`) records which provider could rotate a reference and whether Portunus has a real adapter for it. Nine adapters are real (`auto`), all run via `portunus rotation run`: OAuth refresh tokens (`OAuthRefreshRotationAdapter`), GCP service-account keys (`GCPServiceAccountKeyRotationAdapter`), Google Cloud API keys (`GoogleCloudAPIKeyRotationAdapter`), Resend API keys (`ResendRotationAdapter`), Grafana Cloud org-level access policy tokens (`GrafanaCloudRotationAdapter`), YouTrack/Hub permanent tokens (`YouTrackRotationAdapter`), Vercel access tokens (`VercelRotationAdapter`), and GitHub OAuth App tokens from an App you own (`GitHubRotationAdapter`; GitHub PATs are `manual`, since GitHub has no reissue API). Stripe API keys rotate through Stripe's v2 IAM preview API (`StripeRotationAdapter`). See `docs/rotation.md`. See `docs/architecture.md` §3/§17. | `broker.py`, `roles.py`, `rotation.py` |
 | *(audit)* | Tamper-evident hash-chain access log underneath all of the above | `audit.py` |
 
 So: an agent talks to **OSTIARIUS**; **Petitio** decides whether the request may proceed; only then
@@ -229,6 +244,16 @@ docker build -t portunus .
 docker run --rm -v portunus-home:/home/portunus/.portunus portunus resolve --exec curl \
   -H "Authorization: Bearer {{secret:shared-anthropic}}" https://api.anthropic.com/v1/messages
 ```
+
+**Prebuilt image + MCP Registry.** Release tags also publish a multi-arch image to
+`ghcr.io/mdostal/portunus:<version>` (and `:latest`) and list it in the official
+[MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.mdostal/portunus`, so an
+MCP client can run the server as
+`docker run -i --rm -v portunus-home:/home/portunus/.portunus ghcr.io/mdostal/portunus mcp`.
+Inside a container only the backends that can reach their store from there work: local-encrypted
+(through the mounted `PORTUNUS_HOME` volume) and GCP Secret Manager (with credentials you mount or
+inject). The Chrome saved-login backend reads your host's Chrome profile, so it is not available
+from the container image.
 
 **⚠️ `PORTUNUS_HOME` must be a real, persistent volume for the local-encrypted backend.** The
 image declares it as a `VOLUME`, so an unmounted run still gets a persistent anonymous volume —
@@ -380,6 +405,8 @@ portunus find --tags provider=vercel,project=mdostal.com,env=prod
 # Resolve by tags and inject directly at a boundary target:
 portunus inject --tags provider=vercel,project=mdostal.com,env=prod --target env --var VERCEL_TOKEN
 portunus inject --tags provider=vercel,project=mdostal.com,env=prod --target file --format env --key VERCEL_TOKEN --path ./.env.local
+# a file target must not exist yet (never overwritten, never written through a symlink);
+# add --replace to refresh a regular file you own
 
 # Semantic front door -- plain-language request instead of exact tags:
 portunus ask "the vercel secret for mdostal.com in prod" --target env --var VERCEL_TOKEN
@@ -463,6 +490,37 @@ demo-cicd/
 entry naming a reference outside the current result set is marked `(unresolved)`, never
 silently dropped. The Project Explorer UI tab renders the identical tree client-side from
 the same data.
+
+### `portunus impact` — what a rotation actually touches
+
+`tree` shows structure. `impact` answers "if I rotate this, what breaks?" for one reference. It
+follows `related` transitively in both directions and lists every reference it reaches, along with
+the projects, repos, `source_files`, envs and `injected_as` targets they're wired into:
+
+```bash
+$ portunus impact supabase-service-key
+rotating supabase-service-key touches 3 other references in 3 projects (edge-fns, project-y, worker)
+
+supabase-service-key
+    project=project-y  env=prod  repo=project-y-api  group=project-y/supabase/auth  state=enabled
+    injected_as prod=env:SUPABASE_SERVICE_KEY
+    file project-y-api:docker-compose.prod.yml
+  supabase-jwt-secret  (related)
+    edge-fn-key  (related)
+        file edge-fns:.env.production
+  worker-supabase-key  (lists supabase-service-key as related)
+      injected_as prod=file:/run/secrets/supabase
+...
+suggested related -- NOT linked, not walked above; ...
+  supabase-anon-key  [shared source file: docker-compose.prod.yml; shared group parent: project-y/supabase; same repo: project-y-api]
+```
+
+The traversal only follows the human-curated `related` list. The *suggested related* block is
+derived on read from a shared source file, group, group parent or repo. It is never written, never
+walked and never counted, so `related` stays a list a human chose. `rotation run` prints the same
+summary before it runs. When a real rotation reaches other references, it asks for confirmation
+(or needs `--yes` when there's no terminal). The UI detail drawer shows the same tree above the
+Rotate buttons.
 
 ### `repo`/`source_files` — which git repo (and file) actually consumes a secret
 
@@ -570,7 +628,10 @@ with no explicit identity follows whichever account gcloud considers "active," a
 pointer. `vault-bindings.json`'s `account` field fixes this: set it per project and every
 Portunus GCP call for that project passes `--account=<email>` explicitly, regardless of
 gcloud's ambient active account. (Mutually exclusive with a WIF binding on the same
-project — a minted access token already carries identity.)
+project — a minted access token already carries identity.) Add `--impersonate-service-account`
+to act as a least-privilege service account. With WIF, that impersonation happens in-process
+through the IAM Credentials API, so no gcloud login is needed at all. See
+`docs/gcp-keyless.md`.
 
 ```bash
 portunus bindings set demo-cicd --account work@example.com
@@ -653,8 +714,8 @@ via `gcloud auth login`), so neither is masked in the UI.
 A rotation binding's `account` (the free-text context hint `portunus rotation-bindings set
 <provider> --account ...` already accepted, e.g. a Vercel team slug) is likewise editable inline
 in a reference's detail view, next to the Auto-rotate button. `status` (`stub`/`real`) stays
-code-driven and is never reachable from the UI — only the OAuth and GCP service-account adapters
-are real today (Vercel/GitHub/Stripe are stubs), and a UI control that could flip a stub to real
+code-driven and is never reachable from the UI — only the OAuth, GCP service-account, Resend,
+Grafana Cloud, YouTrack, Vercel, GitHub (OAuth App token) and Multica (workspace PAT) adapters are real today (Stripe too, through the v2 IAM preview API), and a UI control that could flip a stub to real
 would misrepresent what actually happens on click.
 
 Bulk-import many secrets at once — e.g. importing a batch of candidate passwords/keys before
@@ -749,8 +810,8 @@ portunus ui open                              # just opens the dashboard
 portunus ui open --fulfill vercel-mdostal     # deep-links straight into that pending request's form
 ```
 
-Reads `PORTUNUS_UI_URL` (default `http://localhost:3000`, matching `npm run dev`'s own default
-below). Refuses clearly — before ever opening a browser — if `--fulfill NAME` doesn't exist or
+Reads `PORTUNUS_UI_URL` (default `http://127.0.0.1:7781`, matching `npm run dev` below; set
+`PORTUNUS_UI_PORT` to move both the UI and this default together). Refuses clearly — before ever opening a browser — if `--fulfill NAME` doesn't exist or
 isn't `state=requested` anymore, and if no UI is reachable at that URL at all (never opens a
 browser to a broken page). The same "Fulfill…" action is also reachable by hand: click any
 `requested`-state reference in the Console/Project Explorer, then "Fulfill…" in its detail
@@ -792,6 +853,18 @@ portunus state shared-anthropic revoked  # emergency: blocks all injection
 portunus status shared-anthropic
 ```
 
+For secret use bound to ONE exact command rather than a reference name, `portunus consent`
+(PANT-1792) binds a grant to the caller, executable identity (path + SHA-256), exact argv,
+directory, runtime and secret references — once/task/persistent scopes, atomic single-use,
+revocation, and a value-free preview and audit:
+
+```bash
+# agent asks; human reviews the value-free preview and approves; agent runs it
+portunus consent request --scope once --exec vercel deploy --token {{secret:vercel-token}}
+portunus consent approve <grant-id>
+portunus consent exec --exec vercel deploy --token {{secret:vercel-token}}
+```
+
 ### Audit
 
 ```bash
@@ -826,15 +899,25 @@ the actual usage conventions (when to use `ask` vs. `drop`, the fail-closed-mean
 discipline, never echoing a value back after a successful store) that the raw MCP tool table
 below doesn't — a fresh agent gets the *judgment*, not just the tool names.
 
+**T3 Code.** Inside a [T3 Code](docs/t3-code.md) thread, `portunus_prompt` uses T3 Code's own
+secret card as its input surface: the agent raises the card, the human types into it, and
+Portunus stores the value and deletes the card's file. In the other direction,
+`portunus t3 enable` plus `portunus t3 install-shim` let T3 Code's secret-provider slot read a
+reference such as `op://portunus/sudo-pw/value` from the vault. Setup, guard rails and
+troubleshooting are in [docs/t3-code.md](docs/t3-code.md).
+
 **Tools:**
 
 | Tool | Returns |
 |---|---|
 | `portunus_health(shallow=False)` | Read-only deep self-check, same as `portunus health --json`; `shallow=True` is liveness only |
 | `portunus_list(project)` | Every reference's metadata for a project — never a value |
+| `portunus_describe(name)` | One reference by exact name, including effective backend and source |
 | `portunus_tree(project="")` | Group hierarchy + related links, same shape as `portunus tree --json` |
+| `portunus_impact(name, max_depth=None, suggest=True)` | Blast radius of a reference (what a rotation touches), same shape as `portunus impact --json` — read-only, never a value |
 | `portunus_ask_preview(request)` | What a plain-language fetch request would resolve to — metadata only, previews, never injects |
 | `portunus_bindings_show(project="")` | Configured per-project vault bindings (backend/sync_mode/account/WIF audience) |
+| `portunus_bitwarden_search(query="", register=False)` | Metadata-only search of a Bitwarden vault via `bw` (needs `BW_SESSION`); `register=True` writes login items as `state=requested`, `backend=bitwarden` references |
 | `portunus_discover(project, register=False)` | Read-only diff against a live GCP Secret Manager project; `register=True` writes not-yet-registered secrets as `state=requested` |
 | `portunus_suggest_metadata(name, description="", purpose="", group="", tags=None)` | Propose description/purpose/group/tags — lands in a pending sidecar, **never the live field**; a human confirms via `portunus metadata confirm` or the UI |
 | `portunus_crawl_candidates(org="", project="")` | Discovery bundle (sm_name/group/project/org/repo/vault-binding/rotation-binding) for every reference missing metadata — never a value, never a write; read it, then call `portunus_suggest_metadata` for whichever fields you have a real proposal for |
@@ -848,7 +931,7 @@ below doesn't — a fresh agent gets the *judgment*, not just the tool names.
 | `portunus_drop_bulk(entries)` | Create many local-vault secrets in one call — `{"created": [names], "failed": [{"name","error"}]}`, never a value |
 | `portunus_state(name, state)` | Change a reference's lifecycle state — `{name, state}` |
 | `portunus_sync(project)` | Force a recency check for every cached-mode reference in a project — `{"synced", "already_fresh", "failed"}`, names only |
-| `portunus_rotation_status(provider="")` | Configured per-provider rotation bindings (status/account/capability) — one provider or all. `capability` comes from the adapter registry: `auto` for `oauth` and `gcp`, `unknown` for the Vercel/GitHub/Stripe stubs |
+| `portunus_rotation_status(provider="")` | Configured per-provider rotation bindings (status/account/capability) — one provider or all. `capability` comes from the adapter registry: `auto` for `oauth`, `gcp`, `resend`, `grafana-cloud`, `youtrack`, `vercel`, `github` and `stripe` (GitHub's per-token-type split is in `docs/rotation.md`), `manual` for `sentry` |
 
 The injection tools use the same **dual addressing** as the CLI's own `inject`/`ask`: give an
 exact `name` (from a prior `portunus_list`/`portunus_tree` call) or `tags` — never raw
@@ -887,14 +970,22 @@ portunus_resolve_exec(
 
 ```bash
 portunus auth login user@example.com   # thin wrapper around `gcloud auth login` -- the one command to remember
-portunus auth status [--json]          # cross-references every vault-bindings.json account against `gcloud auth list`
+portunus auth status [--json] [--strict]  # per binding: wif ready / account ok|missing|EXPIRED; --strict exits 1
 ```
 
 Bounded on purpose — not automatic reauth. `login` still opens a real browser (Portunus doesn't
-remove that step); `status` reports which configured bindings are currently authenticated vs.
-missing, per-project, so a stale credential shows up before an injection call fails on it.
+remove that step); `status` reports, per project, whether each configured binding is
+authenticated, missing, or expired. It mints a real token to check, so a listed account that is
+stuck behind a reauth wall shows as EXPIRED. That way a stale credential shows up before an
+injection or write fails on it.
 Neither command ever touches a secret value — only account emails and gcloud's own credential
 metadata.
+
+To stop depending on a human session at all, bind the project to a non-interactive identity:
+`portunus bindings set <project> --credential-file <sa-key-or-external-account.json>`, or
+`--account <reauth-free identity> --impersonate-service-account <sa>`, or WIF. See
+[docs/gcp-keyless.md](docs/gcp-keyless.md). When a reauth does hit, the `backend:gcp` check in
+`portunus health` lists those fixes instead of only the raw `gcloud auth login` prompt.
 
 ### OAuth token broker: store a refresh token, mint access tokens on demand
 
@@ -935,7 +1026,7 @@ detected local `gcloud` ADC file** (read directly by the Next.js server; the `cl
 `client_secret`/`refresh_token` values are never sent to or shown in the browser — the form
 shows only "detected: yes/no," never the values themselves) or **enter manually** (masked
 `client_secret`/`refresh_token` fields, same `type="password"` discipline as every other secret
-value in this UI). One submit both stores the credential (`portunus oauth store`) and registers
+value in this UI; leave `client_secret` blank for a public/PKCE client, which has none). One submit both stores the credential (`portunus oauth store`) and registers
 the pointing reference (`portunus drop --backend oauth`) — no behavioral difference from doing
 both by hand.
 
@@ -1125,7 +1216,7 @@ auto-block anything; v1 is deliberately advisory-only (docs/architecture.md §11
 ```bash
 cd ui
 npm install
-npm run dev   # http://localhost:3000
+npm run dev   # http://127.0.0.1:7781 (PORTUNUS_UI_PORT to change)
 ```
 
 **Bind address.** Every way of starting the UI (`npm run dev`, `npm start`, and the standalone
@@ -1140,14 +1231,44 @@ rejected with **403** if it carries an `Origin` other than the UI's own, or if i
 `localhost` / `127.0.0.1` / `[::1]` (this stops DNS rebinding; the check is skipped once you set
 `PORTUNUS_UI_HOST`). It is rejected with **415** if its `Content-Type` isn't
 `application/json`. That means another web page open in your browser can't drive the vault
-through the UI's API. A client with no `Origin` header, such as `curl`, still works as long as it
-sends JSON.
+through the UI's API.
+
+**Write credential.** Those checks stop a web page, not a client that sets its own headers, such
+as `curl` from a container that can reach the host's loopback port. So every non-GET `/api/*`
+request also needs `X-Portunus-Write-Token: <token>`. The server reads the expected token from
+the file named by `PORTUNUS_WRITE_TOKEN_FILE` on every write, so rewriting the file rotates the
+token. A missing or wrong token gets **401**, and the request never reaches the CLI. If no token
+file is configured, every write is refused with **503**. On a single-user machine where nothing
+else can reach the port, set `PORTUNUS_ALLOW_UNAUTHENTICATED_WRITES=1` instead. The server then
+prints a warning banner and runs with writes open. GET routes stay open, and none of them
+returns a secret value.
+
+```bash
+umask 077 && openssl rand -hex 32 > ~/.portunus/ui-write-token
+PORTUNUS_WRITE_TOKEN_FILE=~/.portunus/ui-write-token npm run dev
+```
+
+The page asks for the token the first time it writes and keeps it for that tab. The desktop app
+mints its own token on each launch, so it needs no setup. The CLI and `portunus mcp` change the
+vault directly and never go through HTTP, so they need no token.
+[docs/http-routes.md](docs/http-routes.md) classifies every route and covers rollout for a
+deployment that already has HTTP writers.
+
+**Deploying behind a non-loopback name (containers, reverse proxies).** If anything reaches the
+UI by a name other than `localhost` / `127.0.0.1` / `[::1]`, for example another container
+calling `http://portunus-ui:7802` by its compose service name, set `PORTUNUS_UI_HOST` up front.
+Without it every write from that caller is rejected with `403 {"error":"non-loopback Host
+rejected"}` while reads keep working. The deep `GET /api/health` runs the same Host check on its
+own request, so that caller sees `status: "down"` (HTTP 503) with a failed `ui-write-host`
+check instead of a green result. `?shallow=1` skips that check. Note that a container health
+probe which curls `localhost` from inside the container sends a loopback `Host` and will still
+pass; probe health over the same name your real callers use.
 
 ### Running as a supervised service (L2 plugin lifecycle)
 
 The UI also builds as a self-contained, host-supervisable service — `GET /api/health` returns
 the result of `portunus health --json` (`{status: ok|degraded|down, checks}`; HTTP 503 when
-down), `GET /api/health?shallow=1` returns `{"status":"ok"}` without touching the CLI (the
+down) plus the `ui-write-host` check described above, `GET /api/health?shallow=1` returns `{"status":"ok"}` without touching the CLI (the
 desktop app's readiness poll uses this), and
 `next.config.mjs` sets `output: "standalone"` so a single fixed entrypoint can be supervised
 directly:
@@ -1247,10 +1368,15 @@ src/portunus/
                  returns/prints minted credentials
   discover.py    ARCA discovery — read-only enumeration of a live provider project's secrets
                  (names/labels only); structurally cannot reach a value (no backend import)
+  bitwarden.py   ARCA — Bitwarden vault via the `bw` CLI: metadata-only discovery/registration
+                 + the one value read BitwardenBackend calls at the resolver boundary
   broker.py      Petitio — grant / gate / approve + lifecycle guard, wired to audit; Identity +
                  requester feeds real, opt-in access-control enforcement (`roles enforce on`)
   roles.py       PolicyRecord store (org/project/env/repo scope + principal) + roles.evaluate()
                  -- the single seam all scope/precedence logic lives in, per check_injectable()
+  command_consent.py  exact-command secret consent (PANT-1792) -- grants bound to caller,
+                 executable identity (path + SHA-256), exact argv, directory, runtime and
+                 secret refs; once/task/persistent scopes, atomic single-use, value-free audit
   audit.py       tamper-evident hash-chain access log
   resolver.py    OSTIARIUS — boundary-only {{secret:NAME}} resolution  ← the core
   adapters.py    boundary injection adapters (env var, file) -- see Roadmap for HTTP-client

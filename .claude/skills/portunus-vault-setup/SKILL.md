@@ -11,6 +11,11 @@ precedence: a reference's own `backend` override, else its project's binding, el
 process-wide default. This skill covers the middle level — per-project configuration —
 which is almost always the right level to set things at.
 
+**Always resolve through Portunus.** Never use raw `gcloud secrets`, `vercel env pull`,
+provider-dashboard environment dumps, or whole environment files to fetch a credential or work
+around a failed resolve. If a resolve fails, report the remediation Portunus returns (including
+`GcpReauthRequired`) to the human instead of bypassing Portunus.
+
 ## When to use
 
 - Setting up secrets for a brand-new project and deciding where they should live:

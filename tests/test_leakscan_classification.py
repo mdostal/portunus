@@ -15,8 +15,12 @@ def _init_repo(tmp_path, name="repo", remote=None):
     repo = tmp_path / name
     repo.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    identity = subprocess.run(
+        ["git", "var", "GIT_AUTHOR_IDENT"], cwd=repo, capture_output=True,
+    )
+    if identity.returncode != 0:
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "user.name", "Portunus Leak Scan Fixture"], cwd=repo, check=True)
     if remote:
         subprocess.run(["git", "remote", "add", "origin", remote], cwd=repo, check=True)
     return repo

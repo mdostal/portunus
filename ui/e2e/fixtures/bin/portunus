@@ -3,15 +3,46 @@
 # puts this directory first on the UI server's PATH). Records every
 # invocation so a spec can assert whether a route reached the CLI at all.
 [ -n "$PORTUNUS_STUB_LOG" ] && echo "$*" >> "$PORTUNUS_STUB_LOG"
+if [ "$*" = "reg json --with-backend" ]; then
+  echo '{"demo":{"name":"demo","resolved_backend":"local","backend_source":"global-fallback"}}'
+  exit 0
+fi
+# `inventory merge --self --json` (e2e/inventory.spec.ts): two instances, one
+# credential held only locally on mac but consumed on hive.
+if [ "$1" = "inventory" ] && [ "$2" = "merge" ]; then
+  cat <<'JSON'
+{"kind":"portunus-inventory-merge","identity":"sm_name+provider","hosts":[{"host":"mac","generated_at":"2026-12-05T00:00:00Z","references":2},{"host":"hive","generated_at":"2026-12-05T00:00:00Z","references":1}],"credentials":[{"sm_name":"claude-code-oauth","provider":"anthropic","names":["claude-code-oauth"],"instances":{"hive":{"name":"claude-code-oauth","state":"enabled","resolved_backend":"local","backend_source":"global-fallback"}},"consumers":[{"name":"heimdall-probe","kind":"service","runs_on":"hive","declared_on":"hive"},{"name":"multica-daemon","kind":"daemon","runs_on":"hive","declared_on":"hive"}],"held_remotely":false},{"sm_name":"codex-dostal-oauth","provider":"openai","names":["codex-dostal-oauth"],"instances":{"mac":{"name":"codex-dostal-oauth","state":"enabled","resolved_backend":"local","backend_source":"global-fallback"}},"consumers":[{"name":"heimdall-probe","kind":"service","runs_on":"hive","declared_on":"mac"}],"held_remotely":false}],"warnings":[{"code":"local-only-consumed-elsewhere","sm_name":"codex-dostal-oauth","provider":"openai","consumer":"heimdall-probe","consumer_host":"hive","held_on":["mac"],"message":"codex-dostal-oauth is held only locally on mac, but heimdall-probe uses it on hive, which has no copy"}]}
+JSON
+  exit 0
+fi
+# `health --json` answers like a healthy home, so /api/health's own checks
+# (e2e/health.spec.ts) are what decide its result.
+if [ "$1" = "health" ]; then
+  echo '{"status": "ok", "checks": [{"name": "home", "ok": true, "detail": "stub"}]}'
+  exit 0
+fi
+# `oauth store ... --stdin` records which keys the credential bundle on stdin
+# carries (names only, never a value), so e2e/oauth-store.spec.ts can tell a
+# public-client bundle (no client_secret key) from a confidential one.
+if [ "$1" = "oauth" ] && [ "$2" = "store" ] && [ -n "$PORTUNUS_STUB_LOG" ]; then
+  keys="$(grep -o '"[a-z_]*":' | tr -d '":' | sort | tr '\n' ' ')"
+  echo "oauth-store-keys $3 $4: $keys" >> "$PORTUNUS_STUB_LOG"
+fi
 # A file-target inject whose path contains "slow-" behaves like a slow vault
 # backend: it waits, then writes the file (see e2e/inject-abort.spec.ts).
 path=""
+json=""
 while [ $# -gt 0 ]; do
   [ "$1" = "--path" ] && path="$2"
+  [ "$1" = "--json" ] && json=1
   shift
 done
 case "$path" in
   *slow-*) sleep 2; echo "VALUE=stub" > "$path" ;;
 esac
-echo "stub ok"
+if [ -n "$json" ]; then
+  echo '{"message": "stub ok", "file": null}'
+else
+  echo "stub ok"
+fi
 exit 0

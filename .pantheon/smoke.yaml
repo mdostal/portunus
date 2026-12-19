@@ -1,0 +1,38 @@
+# Smoke checks the Pantheon test bed runs after every NEW deploy of the
+# `portunus` compose service (pantheon-v2 tb-04, PANT-1586 / PANT-1625).
+# Schema: pantheon-v2 schemas/smoke.schema.json; docs: docs/smoke-checks.md.
+#
+# Liveness (gods.yaml health_endpoint GET /api/health) runs first. These add:
+#   - the Next.js process answering on its own, without the CLI;
+#   - the deep health result saying Pantheon's writes (POST /api/inject over
+#     Host portunus:7802) are accepted by ui/proxy.ts's Host guard;
+#   - the Python CLI working inside the container on its own.
+#
+# All of them are read-only: `portunus health` never resolves, decrypts or
+# writes anything (src/portunus/health.py). "degraded" (e.g. an unreachable
+# gcloud backend) passes on purpose: Portunus still serves then. "down"
+# fails. Output reaches the deploy ticket, so nothing here prints a value;
+# the CLI check prints only its status line.
+checks:
+  - name: ui-shallow-health
+    http:
+      path: /api/health?shallow=1
+      port: 7802
+      expect_status: 200
+      expect_contains: '"status":"ok"'
+      timeout_s: 30
+
+  - name: ui-write-host-accepted
+    http:
+      path: /api/health
+      port: 7802
+      expect_status: 200
+      expect_contains: '{"name":"ui-write-host","ok":true'
+      timeout_s: 30
+
+  - name: cli-health-not-down
+    command:
+      - sh
+      - -c
+      - 'portunus health > /dev/null; rc=$?; echo "portunus health exit $rc (0 ok, 1 degraded, 2 down)"; [ "$rc" -le 1 ]'
+    timeout_s: 60

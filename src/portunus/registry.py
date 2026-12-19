@@ -18,11 +18,13 @@ from typing import Dict, Iterator, List, Optional
 from .atomicio import atomic_write
 from .filelock import LockTimeout, flock_path
 from .paths import home
+from .totp import SECRET_TYPES as _SECRET_TYPES
 
 # Lifecycle states, mirroring bin/secrets. "enabled"/"locked" are injectable;
 # "dropped"/"revoked"/"requested" fail closed. "requested" is an agent-initiated
-# placeholder (no value stored yet) -- see Registry.request().
-VALID_STATES = ("enabled", "locked", "dropped", "revoked", "requested")
+# placeholder (no value stored yet) -- see Registry.request(). "used" is a
+# one-time recovery code that has already been handed out (PANT-1404).
+VALID_STATES = ("enabled", "locked", "dropped", "revoked", "requested", "used")
 
 # Tag keys resolved against Reference's own fields; anything else is looked
 # up in the open `tags` dict. Keep in sync with Reference's structured fields.
@@ -36,7 +38,9 @@ _STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", 
 # description/purpose/tags/group is annoying, not dangerous -- that's the
 # whole reason these four, and only these four, get the lighter suggest/
 # confirm workflow (portunus-vault-trust-and-access design-discussion.md §2).
-SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group")
+CONSUMER_KINDS = ("service", "agent", "daemon", "ci", "repo", "host")
+
+SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group", "consumers")
 
 
 class NoMatch(KeyError):
@@ -49,6 +53,46 @@ class AmbiguousMatch(KeyError):
     def __init__(self, candidates: List[str]):
         self.candidates = candidates
         super().__init__(f"ambiguous match: {candidates!r}")
+
+
+def _consumer_entry(
+    name: str, kind: str = "service", host: str = "", via: str = "", note: str = "",
+) -> dict:
+    if not all(isinstance(value, str) for value in (name, kind, host, via, note)):
+        raise ValueError("consumer metadata must contain strings")
+    if not name.strip():
+        raise ValueError("consumer name is required")
+    if kind not in CONSUMER_KINDS:
+        raise ValueError(f"consumer kind must be one of {', '.join(CONSUMER_KINDS)}")
+    if via and via != "exec":
+        scheme, _, target = via.partition(":")
+        if scheme not in ("env", "file") or not target.strip():
+            raise ValueError("consumer via must be env:VAR, file:path, or exec")
+    entry = {"name": name, "kind": kind}
+    entry.update({key: value for key, value in (
+        ("host", host), ("via", via), ("note", note),
+    ) if value})
+    return entry
+
+
+def _consumer_key(entry: dict) -> tuple:
+    return entry["name"], entry.get("host", "")
+
+
+def _stored_dict(ref: "Reference") -> dict:
+    """The on-disk form of a Reference. `secret_type` (PANT-1404) is only
+    written when set: an older Portunus loads entries with Reference(**v)
+    and would fail on an unknown key, so a registry with no typed secrets
+    stays readable by it."""
+    data = ref.to_dict()
+    if not data.get("secret_type"):
+        data.pop("secret_type", None)
+    # Same rule for allowed_origins (PANT-1400): only written when set.
+    if not data.get("allowed_origins"):
+        data.pop("allowed_origins", None)
+    if not data["consumers"]:
+        data.pop("consumers")
+    return data
 
 
 class RegistryLocked(RuntimeError):
@@ -85,16 +129,34 @@ class Reference:
     suggested: dict = field(default_factory=dict)  # {field_name: {"value":..., "by":..., "at":...}}
                             # agent-proposed metadata, pending human confirm/reject -- NEVER
                             # applied to the live field except via Registry.confirm_suggestion()
-                            # (portunus-vault-trust-and-access). Only description/purpose/tags/
-                            # group are ever suggestible -- see SUGGESTIBLE_FIELDS.
+                            # (portunus-vault-trust-and-access). See SUGGESTIBLE_FIELDS.
+    card: dict = field(default_factory=dict)  # kind=card only: {"brand", "last4"} --
+                            # the ONLY card data kept outside the vault, so list/status/
+                            # MCP/UI can show "visa ••••4242" (portunus/card.py, GH #251)
+    secret_type: str = ""  # "" (opaque secret) | "totp" | "recovery_code" -- see totp.py.
+                            # A totp reference never resolves through {{secret:NAME}};
+                            # only `portunus otp` / portunus_otp hand out its current code.
+    allowed_origins: list = field(default_factory=list)  # web origins this secret may be
+                            # typed into by `portunus browser fill` (PANT-1400), e.g.
+                            # ["https://checkout.stripe.com"]. Empty = never typed into a page.
+
+    consumers: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     def matches_tag(self, key: str, value: str) -> bool:
-        """Exact-value match only -- never substring/fuzzy. See resolve_by_tags()."""
+        """Exact-value match only -- never substring/fuzzy. See resolve_by_tags().
+
+        A structured key (scope, kind, ...) left empty on the reference
+        falls back to the same key in tags{}: a reference tagged
+        scope=account-wide but never given a structured scope otherwise
+        resolves through `ask` (whose output shows that tag) and not through
+        `inject --tags scope=account-wide` (PANT-1142)."""
         if key in _STRUCTURED_TAG_FIELDS:
-            return getattr(self, key) == value
+            structured = getattr(self, key)
+            if structured:
+                return structured == value
         return self.tags.get(key) == value
 
 
@@ -122,7 +184,7 @@ class Registry:
         self._data = {k: Reference(**v) for k, v in raw.items()}
 
     def _flush(self) -> None:
-        atomic_write(self.path, json.dumps({k: v.to_dict() for k, v in self._data.items()}, indent=2))
+        atomic_write(self.path, json.dumps({k: _stored_dict(v) for k, v in self._data.items()}, indent=2))
 
     @contextmanager
     def _locked(self):
@@ -156,7 +218,7 @@ class Registry:
         scope: str = "",
         kind: str = "",
         state: str = "enabled",
-        approval: str = "",
+        approval: Optional[str] = None,
         org: str = "",
         project: str = "",
         provider: str = "",
@@ -170,12 +232,38 @@ class Registry:
         backend: str = "",
         repo: str = "",
         source_files: Optional[list] = None,
+        reject_collisions: bool = False,
+        secret_type: str = "",
     ) -> Reference:
-        """Register (or overwrite) a reference. Value is never accepted here."""
+        """Register (or overwrite) a reference. Value is never accepted here.
+
+        reject_collisions=True (reg add / drop / drop-bulk / prompt) raises
+        AmbiguousMatch when ANOTHER reference already carries the exact same
+        org/provider/project/env/repo/tags set -- two such references can
+        never be told apart by `inject --tags` nor retagged independently,
+        so the error belongs here, not in a later unrelated retag (#246).
+        Raised before anything is written, so a drop stores no value.
+
+        approval=None (the default) keeps an existing reference's gate when
+        this call overwrites it (GH #257): re-dropping or fulfilling a gated
+        reference must never quietly ungate it. Only `gate --off` (or an
+        explicit approval="") clears a gate."""
         if state not in VALID_STATES:
             raise ValueError(f"invalid state: {state!r} (want one of {VALID_STATES})")
+        if secret_type not in _SECRET_TYPES:
+            raise ValueError(f"invalid secret_type: {secret_type!r} (want one of {_SECRET_TYPES})")
         sm_path = f"projects/{project}/secrets/{sm_name}" if project else ""
         with self._locked():
+            existing = self._data.get(name)
+            if approval is None:
+                approval = existing.approval if existing is not None else ""
+            if reject_collisions:
+                clash = self.identical_tags(
+                    name, org=org, provider=provider, project=project, env=env,
+                    repo=repo, tags=tags or {},
+                )
+                if clash:
+                    raise AmbiguousMatch(sorted(clash + [name]))
             ref = Reference(
                 name=name, sm_name=sm_name, scope=scope, kind=kind,
                 state=state, approval=approval, sm_path=sm_path, org=org,
@@ -184,9 +272,37 @@ class Registry:
                 injected_as=dict(injected_as or {}),
                 group=group, related=list(related or []), backend=backend,
                 repo=repo, source_files=list(source_files or []),
+                secret_type=secret_type,
+                consumers=existing.consumers if existing else [],
             )
             self._data[name] = ref
         return ref
+
+    @staticmethod
+    def _full_tag_set(org: str, provider: str, project: str, env: str, repo: str,
+                      tags: dict) -> Dict[str, str]:
+        full: Dict[str, str] = {}
+        for field_name, val in (("org", org), ("provider", provider), ("project", project),
+                                ("env", env), ("repo", repo)):
+            if val:
+                full[field_name] = val
+        full.update(tags or {})
+        return full
+
+    def identical_tags(self, name: str, *, org: str = "", provider: str = "",
+                       project: str = "", env: str = "", repo: str = "",
+                       tags: Optional[dict] = None) -> List[str]:
+        """Names of OTHER references whose full tag set equals this one's.
+        An empty tag set never collides (untagged references are common)."""
+        mine = self._full_tag_set(org, provider, project, env, repo, tags or {})
+        if not mine:
+            return []
+        return sorted(
+            other.name for other in self._data.values()
+            if other.name != name and self._full_tag_set(
+                other.org, other.provider, other.project, other.env, other.repo, other.tags,
+            ) == mine
+        )
 
     def remove(self, name: str) -> bool:
         with self._locked():
@@ -201,10 +317,26 @@ class Registry:
             ref.state = state
         return ref
 
+    def set_allowed_origins(self, name: str, origins: List[str]) -> Reference:
+        """Replace the web origins `portunus browser fill` may type this
+        reference into (PANT-1400). The caller normalizes the origins."""
+        with self._locked():
+            ref = self.require(name)
+            ref.allowed_origins = list(dict.fromkeys(origins))
+        return ref
+
     def set_approval(self, name: str, required: bool) -> Reference:
         with self._locked():
             ref = self.require(name)
             ref.approval = "required" if required else ""
+        return ref
+
+    def set_card(self, name: str, meta: Optional[dict]) -> Reference:
+        """Record a card's display metadata (brand + last four, nothing else)."""
+        allowed = {k: str(v) for k, v in (meta or {}).items() if k in ("brand", "last4")}
+        with self._locked():
+            ref = self.require(name)
+            ref.card = allowed
         return ref
 
     def migrate_legacy_tags(self) -> int:
@@ -245,6 +377,11 @@ class Registry:
         revoked, so a placeholder can never accidentally become injectable
         on its own.
         """
+        if not sm_name:
+            # Key the placeholder to its own name, so the audit `denied-requested`
+            # entries that result from agents trying to resolve it are correlateable
+            # back to this reference (see requests.py).
+            sm_name = name
         with self._locked():
             ref = Reference(
                 name=name, sm_name=sm_name, state="requested", org=org,
@@ -309,13 +446,21 @@ class Registry:
                     full_tags[field_name] = val
             full_tags.update(new_tags_dict)
 
-            colliding = [
+            # Only a change to the tag set can create a collision. A retag
+            # that leaves org/provider/project/env/repo/tags as they are
+            # (say, only --description) is never refused for an overlap that
+            # already existed (GH #251).
+            old_tags = self._full_tag_set(ref.org, ref.provider, ref.project, ref.env,
+                                          ref.repo, ref.tags)
+            colliding = [] if full_tags == old_tags else [
                 other.name for other in self._data.values()
                 if other.name != name and full_tags
                 and all(other.matches_tag(k, v) for k, v in full_tags.items())
             ]
             if colliding:
-                raise AmbiguousMatch(sorted(colliding + [name]))
+                # Name only the OTHER references: the one being retagged
+                # is not something it collides with.
+                raise AmbiguousMatch(sorted(colliding))
 
             ref.org = new_org
             ref.provider = new_provider
@@ -342,12 +487,76 @@ class Registry:
         invalid = sorted(set(fields) - set(SUGGESTIBLE_FIELDS))
         if invalid:
             raise ValueError(f"not suggestible: {invalid} (only {SUGGESTIBLE_FIELDS})")
+        if "consumers" in fields:
+            try:
+                consumers = fields["consumers"]
+                if not isinstance(consumers, list):
+                    raise ValueError("consumers must be a list")
+                fields = {**fields, "consumers": [_consumer_entry(**item) for item in consumers]}
+            except TypeError as exc:
+                raise ValueError("invalid consumer fields") from exc
         now = datetime.now(timezone.utc).isoformat()
         with self._locked():
             ref = self.require(name)
             for field_name, value in fields.items():
                 ref.suggested[field_name] = {"value": value, "by": by, "at": now}
         return ref
+
+    def add_consumer(
+        self, ref_name: str, name: str, *, kind: str = "service",
+        host: str = "", via: str = "", note: str = "",
+    ) -> Reference:
+        entry = _consumer_entry(name, kind=kind, host=host, via=via, note=note)
+        with self._locked():
+            ref = self.require(ref_name)
+            entries = {_consumer_key(consumer): consumer for consumer in ref.consumers}
+            entries[_consumer_key(entry)] = entry
+            ref.consumers = list(entries.values())
+        return ref
+
+    def confirm_consumer_suggestion(self, name: str) -> dict:
+        """Add proposed consumers while preserving existing entries."""
+        with self._locked():
+            ref = self.require(name)
+            suggestion = ref.suggested.pop("consumers")
+            entries = {_consumer_key(consumer): consumer for consumer in ref.consumers}
+            for consumer in suggestion["value"]:
+                entries.setdefault(_consumer_key(consumer), consumer)
+            ref.consumers = list(entries.values())
+        return suggestion
+
+    def remove_consumer(
+        self, ref_name: str, name: str, *, host: Optional[str] = None,
+        kind: Optional[str] = None, via: Optional[str] = None,
+    ) -> Reference:
+        with self._locked():
+            ref = self.require(ref_name)
+            ref.consumers = [
+                consumer for consumer in ref.consumers
+                if not (
+                    consumer["name"] == name
+                    and (host is None or consumer.get("host", "") == host)
+                    and (kind is None or consumer["kind"] == kind)
+                    and (via is None or consumer.get("via", "") == via)
+                )
+            ]
+        return ref
+
+    def used_by(self, name: str, *, host: Optional[str] = None) -> list:
+        """Match a consumer name or its hyphen-delimited service family."""
+        name = name.casefold().strip()
+        results = []
+        for ref in sorted(self, key=lambda ref: ref.name):
+            matches = [
+                consumer.copy() for consumer in ref.consumers
+                if name and (
+                    consumer["name"].casefold() == name
+                    or consumer["name"].casefold().startswith(name + "-")
+                ) and (host is None or consumer.get("host", "") == host)
+            ]
+            if matches:
+                results.append({"name": ref.name, "consumers": matches})
+        return results
 
     def clear_suggestion(self, name: str, field_name: str) -> Reference:
         """Drop one field's pending suggestion, whether it was just applied

@@ -6,16 +6,23 @@ repo_url: https://github.com/mdostal/portunus
 repo_name: mdostal/portunus
 theme:
   name: material
+  # Colours are overridden by docs/stylesheets/portunus.css (landing-page
+  # palette); `custom` lets those CSS variables take effect.
+  logo: assets/logo.png
+  favicon: assets/favicon.png
+  font:
+    text: Inter
+    code: IBM Plex Mono
   palette:
     - scheme: default
-      primary: deep orange
-      accent: orange
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
     - scheme: slate
-      primary: deep orange
-      accent: orange
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
@@ -26,8 +33,12 @@ theme:
     - content.code.copy
     - search.suggest
     - toc.follow
+extra_css:
+  - stylesheets/portunus.css
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight
@@ -40,13 +51,27 @@ nav:
   - Core Concepts: concepts.md
   - Architecture: architecture.md
   - Backends & Configuration: backends.md
+  - Keyless GCP Access: gcp-keyless.md
+  - Keyless Claude Access (Anthropic WIF): anthropic-wif.md
   - Security:
     - Access Control (Petitio): access-control.md
     - Audit Log: audit.md
+    - HTTP Routes & Write Credential: http-routes.md
   - Rotation: rotation.md
   - Provider Rotation Matrix: provider-rotation-matrix.md
+  - n8n Rotation Runbook: n8n-rotation-runbook.md
+  - Mobile Credentials Runbook: mobile-credentials-runbook.md
+  - Zernio Rotation Runbook: zernio-rotation.md
+  - Inbox Password Reset: inbox-reset.md
+  - Liveness & Parity: liveness.md
   - Reference:
     - CLI Reference: cli-reference.md
     - MCP Server & Agent Integration: mcp-server.md
+    - Portunus with T3 Code: t3-code.md
+  # Expanded at build time by scripts/mkdocs_process_hook.py into the curated
+  # .pHive design story (foundations + one design record per epic).
+  - Process & Design: process/index.md
 plugins:
   - search
+hooks:
+  - scripts/mkdocs_process_hook.py

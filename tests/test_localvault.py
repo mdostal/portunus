@@ -5,6 +5,7 @@ import os
 import stat
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -106,6 +107,35 @@ def test_remove_deletes_entry(home):
     assert backend.remove("dostal-shared-anthropic") is False
     with pytest.raises(BackendError):
         backend.access("dostal-shared-anthropic")
+
+
+def test_concurrent_first_use_creates_one_master_key(home, tmp_path):
+    """PANT-1612: on a fresh home, processes starting together each wrote
+    their own master.key, so values encrypted under an overwritten key
+    could not be decrypted ("cannot decrypt key-0"). Creation now runs under
+    the vault lock and re-checks, so every process ends up with one key.
+    The `go` file lines all 20 processes up so they race for real."""
+    go = tmp_path / "go"
+    script = (
+        "import sys, time\n"
+        "from pathlib import Path\n"
+        "from portunus.localvault import LocalEncryptedBackend\n"
+        "while not Path(sys.argv[1]).exists():\n"
+        "    time.sleep(0.001)\n"
+        "print(LocalEncryptedBackend()._fernet.encrypt(b'probe').decode())\n"
+    )
+    procs = [
+        subprocess.Popen([sys.executable, "-c", script, str(go)], env=os.environ.copy(),
+                         stdout=subprocess.PIPE, text=True)
+        for _ in range(20)
+    ]
+    time.sleep(1.0)  # let every process finish importing and reach the wait
+    go.touch()
+    tokens = [p.communicate(timeout=60)[0].strip() for p in procs]
+    assert all(p.returncode == 0 for p in procs)
+    final = LocalEncryptedBackend()._fernet  # the key that ended up on disk
+    for token in tokens:
+        assert final.decrypt(token.encode()) == b"probe"
 
 
 def test_concurrent_store_from_separate_processes_never_loses_a_write(home):

@@ -18,7 +18,7 @@ A **Reference** is a named credential slot — a metadata record that says "ther
 2. The project's `VaultBinding` (configured with `portunus bindings set <project> --backend ...`).
 3. The global `PORTUNUS_BACKEND` environment variable as the final fallback.
 
-Real backends today: `local` (local-encrypted vault, the default) and `gcp` (GCP Secret Manager, keyless via Workload Identity Federation). All others (`aws`, `vault`, `infisical`, `doppler`, `onepassword`, `azure`) are honest stubs that fail closed with a clear error. `mock` always short-circuits the entire selection tree — used for tests and dry runs only.
+Real backends today: `local` (local-encrypted vault, the default), `gcp` (GCP Secret Manager, keyless via Workload Identity Federation), `infisical` (universal auth), and the read-only `chrome`, `bitwarden` and `keychain` (OS keystore) backends. The others (`aws`, `vault`, `doppler`, `onepassword`, `azure`) are honest stubs that fail closed with a clear error. `mock` always short-circuits the entire selection tree — used for tests and dry runs only.
 
 ---
 
@@ -45,11 +45,27 @@ Portunus injects a secret at the **execution boundary** — the actual outbound 
 
 These modes exist to cover different execution shapes — a CLI command, a subprocess environment, a config file — while keeping the invariant consistent: the value never enters the model's context, a log line, or a return value.
 
+There is one more sink, off unless a human turns it on: the [T3 Code reader](t3-code.md). T3 Code's secret-provider slot can only take a value from the stdout of a command it runs, so `portunus t3 op` writes one there, to a pipe and never a terminal, and only when the T3 Code server is the caller. It goes through the same `check_injectable()` gate as the four modes above.
+
 ---
 
 ## Audit chain
 
 Every resolve decision — allowed or denied — is appended to a tamper-evident hash chain (`audit.py`). Each entry carries the reference name, the SM name, and the outcome; it never carries the value. The chain is keyed by reference name so the audit record is meaningful and inspectable without ever storing what was actually fetched. `portunus verify` walks the entire chain and confirms each entry's hash matches the previous one — proving the log has not been modified since it was written. The chain also records policy decisions (`would-allow:<reason>`, `would-deny:<reason>`) even when enforcement is off, so the audit trail reflects what access control *would have done* before it's ever activated.
+
+---
+
+## TOTP seeds and recovery codes
+
+A reference can carry a `secret_type`. With `totp`, the vault holds an `otpauth://totp/...` URI (seed, algorithm, digits, period, issuer, account). Whoever has the seed can mint codes forever, so the seed never leaves Portunus. The only way out is `portunus otp <ref>` (MCP: `portunus_otp`), which returns the current code and the seconds it stays valid (RFC 6238; SHA1/SHA256/SHA512, 6-10 digits). A totp reference is refused by every template sink (`resolve`, `inject`, `resolve_exec`, `resolve_to_tempfile`), so `{{secret:NAME}}` can't smuggle the seed out either.
+
+`otp` passes through Petitio like any resolve: lifecycle state, roles, and the approval gate. Gate a seed with `portunus gate <ref>`, then approve per use (`approve <ref> --ttl 1`) or for a session (`approve <ref> --ttl 2h`). Every code handed out writes an `otp … issued` audit line.
+
+Seeds get in without passing through chat: the human types or pastes them into `portunus prompt <ref> <sm> --type totp` (dialog or terminal window), or imports the setup QR image with `portunus drop <ref> <sm> --qr IMAGE` (needs `zbarimg`). Either form accepts a full URI or a bare base32 setup key.
+
+`recovery_code` references are one-time: gated when created, and moved to `state=used` right after the resolve that hands one out. A second resolve fails. The burn happens when the value is fetched, so a sink that fails afterwards still uses the code up.
+
+`leak-scan` searches for a totp reference's base32 seed (canonical uppercase form), which also catches any otpauth URI carrying it. A seed written in lowercase or split into groups is not caught.
 
 ---
 

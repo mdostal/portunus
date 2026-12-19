@@ -11,6 +11,11 @@ the vault, and does anything need attention" rather than resolving/injecting a v
 secret's value shown up somewhere it shouldn't). None of these ever return, print, or need you
 to handle a secret value.
 
+**Always resolve through Portunus.** Never use raw `gcloud secrets`, `vercel env pull`,
+provider-dashboard environment dumps, or whole environment files to fetch a credential or work
+around a failed resolve. If a resolve fails, report the remediation Portunus returns (including
+`GcpReauthRequired`) to the human instead of bypassing Portunus.
+
 ## When to use
 
 - "What's missing from the vault's metadata?" / "help me fill in descriptions" -> crawl.

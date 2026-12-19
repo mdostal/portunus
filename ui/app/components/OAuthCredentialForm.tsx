@@ -189,12 +189,11 @@ export default function OAuthCredentialForm({
             </label>
             <div className="form-row">
               <label className="form-field">
-                <span>client_secret</span>
+                <span>client_secret (blank for a public client)</span>
                 <input
                   className="field"
                   type="password"
                   autoComplete="off"
-                  required={!useLocalAdc}
                   {...manualField("client_secret")}
                 />
               </label>
@@ -219,11 +218,11 @@ export default function OAuthCredentialForm({
         <div className="form-row">
           <label className="form-field">
             <span>org (umbrella above project)</span>
-            <input className="field" {...field("org")} placeholder="firefly-events" />
+            <input className="field" {...field("org")} placeholder="acme" />
           </label>
           <label className="form-field">
             <span>project</span>
-            <input className="field" {...field("project")} placeholder="mdostal.com" />
+            <input className="field" {...field("project")} placeholder="example-site" />
           </label>
           <label className="form-field">
             <span>env</span>

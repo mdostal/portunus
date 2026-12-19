@@ -1,0 +1,91 @@
+/* GENERATED from .pHive/brand/tokens.json (tokens.py). Edit the tokens, not this file.
+   Every text token passes WCAG AA (4.5:1) on every surface token, in both themes. */
+:root {
+  --paper: #e9ecea;
+  --paper-raised: #f7f8f6;
+  --ink: #18282a;
+  --ink-soft: #3d4a4d;
+  --steel: #535f63;
+  --steel-faint: #a9b3b5;
+  --hair: #ccd3d3;
+  --brass: #7f5418;
+  --brass-soft: #f3e9d8;
+  --on-brass: #fffaf0;
+  --verdigris: #235e55;
+  --verdigris-soft: #dde9e5;
+  --ok: #21664a;
+  --ok-bg: #e0eee6;
+  --warn: #7a520e;
+  --warn-bg: #f5ead5;
+  --request: #28568a;
+  --request-bg: #e0e9f2;
+  --neutral-state: #525b62;
+  --neutral-state-bg: #e5e8e9;
+  --crit: #982e25;
+  --crit-bg: #f6e3e0;
+  --fs-xs: 0.6875rem;
+  --fs-sm: 0.78125rem;
+  --fs-md: 0.875rem;
+  --fs-base: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px; --radius-pill: 999px;
+  --dur-fast: 120ms; --dur-base: 180ms; --dur-slow: 260ms; --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font-display: "Futura", "Century Gothic", "Avenir Next", system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121518;
+    --paper-raised: #1a1e21;
+    --ink: #e8eaeb;
+    --ink-soft: #bdc3c7;
+    --steel: #98a2a9;
+    --steel-faint: #3e464c;
+    --hair: #2d3338;
+    --brass: #d7a866;
+    --brass-soft: #2a2216;
+    --on-brass: #1b1408;
+    --verdigris: #7bb5aa;
+    --verdigris-soft: #1c2a28;
+    --ok: #6fc49a;
+    --ok-bg: #1a2a22;
+    --warn: #e2b65c;
+    --warn-bg: #2b2416;
+    --request: #90b6df;
+    --request-bg: #1b2633;
+    --neutral-state: #a6aeb4;
+    --neutral-state-bg: #24282b;
+    --crit: #e98d83;
+    --crit-bg: #2d1d1b;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121518;
+  --paper-raised: #1a1e21;
+  --ink: #e8eaeb;
+  --ink-soft: #bdc3c7;
+  --steel: #98a2a9;
+  --steel-faint: #3e464c;
+  --hair: #2d3338;
+  --brass: #d7a866;
+  --brass-soft: #2a2216;
+  --on-brass: #1b1408;
+  --verdigris: #7bb5aa;
+  --verdigris-soft: #1c2a28;
+  --ok: #6fc49a;
+  --ok-bg: #1a2a22;
+  --warn: #e2b65c;
+  --warn-bg: #2b2416;
+  --request: #90b6df;
+  --request-bg: #1b2633;
+  --neutral-state: #a6aeb4;
+  --neutral-state-bg: #24282b;
+  --crit: #e98d83;
+  --crit-bg: #2d1d1b;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

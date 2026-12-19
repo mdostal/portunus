@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pantheon-portunus"
-version = "0.34.0"
+version = "0.35.0"
 description = "A standalone, boundary-only secret broker — reference a secret by name, the value is injected only at the execution boundary, never inside an LLM or agent context."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -30,6 +30,11 @@ classifiers = [
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+# HTTP/2 client for the APNs liveness probe (APNs speaks only HTTP/2).
+apns = ["h2>=4,<5"]
+# MongoDB driver for the MongoDB Atlas rotation adapter's real-connection verify.
+mongodb = ["pymongo>=4,<5"]
+docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.7,<10"]
 
 [project.scripts]
 portunus = "portunus.cli:main"

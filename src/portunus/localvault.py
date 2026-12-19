@@ -14,7 +14,6 @@ boundary sinks may touch).
 from __future__ import annotations
 
 import json
-import os
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -35,6 +34,23 @@ OAUTH_CREDENTIAL_SCHEMA = "portunus.oauth-credential.v1"
 class SessionExpired(BackendError):
     """The stored session's TTL has elapsed. Subclasses BackendError so
     existing `except BackendError` call sites stay correct without change."""
+
+
+def written_backend_kind(store_backend, explicit: str = "") -> str:
+    """The ``Reference.backend`` value to record for a ref whose value was
+    just written through ``store_backend`` (portunus#242 / PANT-1218).
+
+    A reference resolves from the backend it was actually written to until
+    it is explicitly synced or migrated. Without this pin, a value dropped or
+    prompted into the local vault for a project whose VaultBinding points at
+    GCP resolved through gcloud instead and failed -- silently, since the
+    store itself reported success. An explicit caller-supplied ``explicit``
+    kind still wins (that IS the explicit "route it elsewhere" step); a
+    non-local store backend (MockBackend in dry runs) records nothing so its
+    own routing is unchanged."""
+    if explicit:
+        return explicit
+    return "local" if isinstance(store_backend, LocalEncryptedBackend) else ""
 
 
 class LocalEncryptedBackend:
@@ -71,13 +87,23 @@ class LocalEncryptedBackend:
 
     # --- master key --------------------------------------------------------
     def _load_or_create_key(self) -> bytes:
+        """The master key, created on first use.
+
+        Creation runs under the vault lock (the one backup restore already
+        holds for master.key) and re-checks for a key once it holds it. Before
+        PANT-1612, processes starting together on a fresh home each wrote their
+        own key, and values encrypted under a key that was then overwritten
+        could never be decrypted again. atomic_write means an unlocked reader
+        sees either no key or the whole key, never a partial file."""
         if self.key_path.exists():
             return self.key_path.read_bytes().strip()
-        key = Fernet.generate_key()
         self.key_path.parent.mkdir(parents=True, exist_ok=True)
-        self.key_path.write_bytes(key)
-        os.chmod(self.key_path, 0o600)
-        return key
+        with self._locked():
+            if self.key_path.exists():
+                return self.key_path.read_bytes().strip()
+            key = Fernet.generate_key()
+            atomic_write(self.key_path, key, mode=0o600)
+            return key
 
     # --- vault persistence ---------------------------------------------------
     def _load(self) -> Dict[str, str]:
@@ -110,6 +136,10 @@ class LocalEncryptedBackend:
             raise BackendError(
                 f"local vault: cannot decrypt {sm_name} (wrong master key or corrupt data)"
             ) from exc
+
+    def has(self, sm_name: str) -> bool:
+        """Key presence only -- nothing is decrypted."""
+        return sm_name in self._load()
 
     def remove(self, sm_name: str) -> bool:
         with self._locked():

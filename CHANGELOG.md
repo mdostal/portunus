@@ -4,6 +4,664 @@ All notable changes to Portunus are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Exact-command secret consent (PANT-1792).** `portunus consent` binds a human-approved grant
+  to one exact invocation: caller, resolved executable identity (canonical path + SHA-256 of its
+  bytes), exact ordered argv with `{{secret:NAME}}` placeholders intact, canonical working
+  directory, runtime identity (host, uid, interpreter) and the exact secret references.
+  `consent request` prints a value-free preview; `consent approve`/`deny` are human-only (agent
+  markers refused, enrolled TOTP factor required); `consent exec` rebuilds the binding from the
+  actual environment, requires an exact match, rechecks lifecycle/roles policy per reference,
+  consumes the grant and substitutes values only into the exec'd child's argv. Scopes: `once`
+  (atomic single-use — of concurrent attempts exactly one delivers), `task` (repeats until
+  `consent end-task`), `persistent` (until revoked or permanently invalidated by an executable
+  or runtime identity change). Wildcard arguments and opaque shell evaluation (`sh -c`) are
+  refused. `list`/`show`/`revoke` round out the surface. A consent proof satisfies a gated
+  reference's approval gate only through `consent exec`; the classic name-scoped approval token
+  is neither consulted nor consumed there, and every pre-existing path is byte-identical without
+  a proof. Previews, grant records and the audit chain never hold a resolved value (AST-level
+  structural test included). CLI-only: no MCP tool or UI surface yet.
+
+## [0.35.0] - 2026-12-08
+
+Closes the Chrome credential write-back epic (#182). Only the CDP test-profile driver exists;
+the extension driver and the CSV import driver were not built (operator decisions, 2026-12-08).
+
+### Added
+
+- **Chrome write-back live proof harness (PANT-1427, #182 story 06).**
+  `scripts/chrome_writeback_live_proof.py` seeds a dummy login into a throwaway profile, runs
+  `browser update` end to end against a dummy origin, and writes an artifact that holds only
+  SHA-256 digests and metadata; it refuses to write if a value appears anywhere in it.
+  The macOS (Chrome 158) and Linux (Chrome for Testing 147) artifacts are under
+  `.pHive/epics/portunus-chrome-credential-writeback/proof/`.
+
+- **Chrome write-back: `portunus browser update` delivers, verifies and audits (PANT-1426, #182 story 05).**
+  Without `--dry-run`, `portunus browser update <chrome-ref> --from <ref> --user-data-dir <test-profile>`
+  asks for consent (an interactive confirm, or `--yes`; Chrome itself applies an update without
+  asking), resolves `--from` once at the boundary, delivers it through the CDP test-profile
+  driver, then re-reads the row through `ChromeBackend` and compares SHA-256 digests in-process.
+  Only a match/no-match leaves; neither value is printed. Verify also requires exactly one
+  matching row in `Login Data`. Every outcome appends exactly one `chrome.writeback` audit entry
+  (`stored`, `dismissed`, `verify_failed` or `error`, plus the source ref name and the consent
+  given), never a value. A `verify_failed` names the store checked and the retry command.
+  `--also-update-chrome` on rotation runs is not built (operator decision Q4: standalone first).
+
+- **Chrome write-back plan: `portunus browser update --dry-run` (PANT-1423, #182 story 02).**
+  Prints the metadata-only plan for setting a Chrome saved login's password from a Portunus
+  reference: profile, origin, username, which store holds the row (profile and/or Google
+  account), whether Chrome is running, and the driver. It never resolves `--from` and never
+  imports `chrome_crypto`. `ChromeBackend` and the planner now share one
+  `chrome:<profile>:<origin>:<username>` parser, which keeps ported origins whole. Without
+  `--dry-run` the command refuses; delivery lands in a later story.
+
+- **Cross-instance inventory (PANT-1675).** `portunus inventory export` writes a
+  metadata-only manifest per instance (host label, effective backend and source,
+  consumers); `portunus inventory merge` combines manifests into a credential x
+  instance table keyed by `sm_name` + provider, and warns when a credential held
+  only locally is consumed on another host. The UI has a matching Inventory tab.
+
+- **Reference backend provenance (PANT-1673).** CLI queries, MCP metadata tools,
+  and the UI reference drawer show the effective backend and its source.
+  `health` and `doctor` warn when GCP-shaped path metadata routes elsewhere,
+  while keeping the health status unchanged.
+
+- **Vault UI: gate and approval controls, a Requests tab, a working filter, project scoping (PANT-1401, GH #257).**
+  Each row shows whether a reference is gated, approved or waiting for approval. The detail drawer
+  turns the gate on or off and approves for a chosen time box (15m to 1d, or the next 1 or 3
+  accesses), showing when the current approval ends. A new Requests tab lists requested secrets
+  (with Fill), accesses waiting for approval (with Approve) and stored-but-not-enabled references
+  (with Enable). The Console filter narrows the list as you type and lives in `?q=`; a deep link
+  whose `q` is an exact reference name opens that reference. `?project=<name>` shows only that
+  project's references. The fill form no longer closes on a stray click outside it, stays in the
+  URL as `?fulfill=`, can enable the reference on save, and works at narrow widths. New CLI
+  command `portunus approvals [--name] [--pending] [--json]`; new routes `/api/approvals`,
+  `/api/approve`, `/api/gate`, `/api/state`.
+  The controls follow the approval rules from GH #251: when an authenticator is enrolled the
+  Approve button asks for its 6-digit code, an agent's pending `request-approval` shows with its
+  summary and an "Approve this request" button (one use, by that requester), and a one-use or
+  requester-bound approval is labelled as such.
+- **`portunus keepalive`: keep GCP-backed references live (PANT-1553).** `keepalive run`
+  promotes a `state=requested` reference to `enabled` when its GCP copy exists and is readable.
+  Cached-mode projects sync the value down first; direct-mode projects read-check it. The same pass
+  re-syncs stale cached copies. When a gcloud sign-in has expired, it raises one alert per account
+  per outage (stderr, `PORTUNUS_ALERT_CMD`, desktop notification) naming the account and the fix,
+  e.g. `gcloud auth login <account> --no-activate`, and clears it once reads succeed again.
+  `--every N` repeats forever for a timer. `keepalive report` lists every requested or stale entry
+  on this host, with open alerts. `--peer <other-host-report.json>` shows what each host has that
+  the other lacks. Tag a reference `auto_promote=false` to keep it manual. Metadata only: no value
+  is ever printed or written outside the local encrypted cache.
+
+- **Autumn secret key liveness probe (PANT-1150, GH #143).** `portunus liveness check` now
+  probes Autumn secret keys (`am_sk_live_` / `am_sk_test_`) with `POST /v1/plans.list`, which
+  returns only the pricing catalog. Autumn uses 401 for every auth failure, so a key reads `dead`
+  only on 401 `invalid_secret_key`, the response the incident key got. The error body is reduced
+  to that code (its message echoes part of the key). Publishable keys and webhook secrets are not
+  sent. Tag keys stored under `gcp` with `liveness_provider=autumn`. Autumn has no API to rotate
+  an organization's secret key, so a dead key still has to be regenerated in the dashboard.
+
+- **`portunus browser fill`: type a secret into a browser tab field (PANT-1400, GH #258).** Over
+  the Chrome DevTools Protocol (stdlib client, loopback endpoints only) Portunus types a value into
+  a field of an open tab and returns only "typed N characters" plus the origin. Fields of a JSON
+  secret are addressed by key (`card-1#number`, `cvc`, `expiry`, ...), including inside
+  cross-origin iframes such as Stripe's. Each reference has an exact-origin allow-list
+  (`portunus browser allow/disallow/origins`, CLI only); the tab's origin and every frame's origin
+  must be on it, checked before the value is fetched. The approval gate applies, and the audit log
+  records the origin typed into. Also exposed as the `portunus_browser_fill` MCP tool.
+
+- **Infisical backend: `backend=infisical` is now a real adapter (PANT-1403, GH #254).** It used
+  to be a stub that always failed. It is read-only and logs in with a machine identity through
+  universal auth. Credentials come from `INFISICAL_TOKEN`, from
+  `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID`/`_SECRET`, or from the local vault. Address a secret with
+  `infisical:<project-id>:<env>:<path/NAME>`, or map a Portunus project with
+  `portunus infisical map <project> --project-id ... --env ...` and use plain names through
+  `bindings set <project> --backend infisical`. Missing credentials, a rejected login, a denied
+  read or an unreachable server all fail closed. `portunus infisical status [--check]` and
+  `portunus health` report mappings and where credentials come from.
+- **`portunus reset <name>`: reset a web account's password through its inbox (PANT-1402, GH #256).**
+  For accounts whose email is an inbox Portunus can read (AgentMail first), Portunus requests the
+  provider's reset email, reads the link with the inbox's API key, and stores a new random
+  password before submitting the reset form headless. GitHub is the first recipe. A captcha or
+  other human check stops the flow before anything changes (exit 2). A refused password puts the
+  previous value back. Each reset is recorded in the audit log, the `github-password` rotation
+  binding, and the `password_reset_at`/`password_reset_by` tags. Also reachable from
+  `rotation run`. See docs/inbox-reset.md.
+- **OS keystore backend: `backend=keychain` (PANT-1403, GH #254).** Resolves a reference straight
+  from the operating system's own store instead of a copy in the local vault: macOS Keychain
+  (`security find-generic-password`), Linux Secret Service, which covers GNOME Keyring and KWallet
+  (`secret-tool lookup`), and Windows Credential Manager (`CredReadW`). Every platform uses the same
+  address, `keychain:<service>[:<account>]`. It is read-only. A locked or unreachable keystore fails
+  closed with a clear error and never falls back to another backend. `portunus health` reports
+  whether the platform's access tool is available.
+
+### Fixed
+
+- **Chrome profiles created by headless Chrome are discovered (PANT-1427).** Headless Chrome 158
+  on macOS writes no `profile.info_cache` to `Local State`, so `discover_profiles` found nothing
+  and `browser update` refused a fresh test profile. Discovery now falls back to `Default` /
+  `Profile N` directories holding `Preferences` or `Login Data` when the cache is empty.
+- **`ChromeBackend` reports a key-fetch failure as a `BackendError` (PANT-1427).** With the login
+  Keychain locked, `ChromeCryptoError` escaped `access()`, so write-back verify crashed instead
+  of reporting `verify_failed`.
+- **`ChromeBackend` decrypts a Linux `v10` row with the public key even when a keyring is running
+  (PANT-1427).** Linux Chromium writes `v10` only with the `peanuts` key (a keyring key gives
+  `v11`), but `ChromeBackend` asked the desktop keyring first and failed on a `--password-store=basic`
+  or keyring-less profile with "invalid PKCS7 padding", so write-back verify reported
+  `verify_failed` on a Linux desktop session.
+- **Chrome write-back no longer connects to a dead DevTools port (PANT-1427, #300).** A Chrome that
+  had just exited left `DevToolsActivePort` behind, and the next launch accepted it within its 1 s
+  mtime tolerance, failing with `error:cdp`. The driver now accepts only a port file rewritten
+  after its own launch (and still deletes nothing).
+- **Re-dropping a gated reference kept no gate (PANT-1401, GH #257).** A rotation or request fulfil
+  over a gated reference silently removed its approval gate. The gate now survives a re-drop; only
+  `portunus gate <name> --off` removes it.
+- **Gate errors name the reference (PANT-1401, GH #257).** "Not injectable" and "needs approval"
+  errors printed only the vault key; they now read `<name> (<vault key>)`, and a dropped reference's
+  hint is the exact `portunus state <name> enabled` command.
+- **`retag` no longer reports a collision for a description-only change (GH #251).** It only
+  checks collisions when the tag set changes, and names only the other references.
+- **Re-running `portunus prompt` on a gated reference keeps its gate (GH #251).**
+- **The T3 Code card and desktop dialogs show the reference's purpose and group (GH #251).**
+  The card's reason leads with `Purpose: ...` and `Group: ...` when they are set.
+- **`prompt --type totp` / `recovery-code` work through a T3 Code card, and `--kind card` refuses
+  `--type` (GH #251 with PANT-1404).** The T3 handoff carries the secret type into its completing
+  call, which checks and stores the key the same way a desktop dialog does. An invalid key stores
+  nothing and leaves the card's file in place. A card and a secret type reject each other before
+  anything is asked.
+- **The UI defaults to port 7781, not 3000 (GH #251).** `ui open`, `prompt --surface ui` and the
+  UI's npm scripts all read `PORTUNUS_UI_PORT` (default 7781).
+- **The local vault no longer loses its master key when several processes start on a fresh home
+  (PANT-1612).** Each process created its own `master.key` outside the vault lock, so values
+  encrypted under an overwritten key failed with "cannot decrypt". The key is now created under
+  the vault lock with a re-check and an atomic write.
+- **`portunus inject` no longer slows down as the audit log grows (PANT-1612, GH #287).** Every
+  audit append parsed the whole `audit.log` to find the last seq and hash. An inject appends three
+  entries, so inject time grew with the log: 13-15 s per inject on the Pantheon test bed, where
+  callers with a 5 s budget timed out. Appends now read the log backwards from its end and stop at the last
+  hashed entry: 7.3 s -> 0.14 s per inject on a 500k-entry log. The chain format and `verify` are
+  unchanged.
+- **`reg rm` no longer purges a stored value other references still share (PANT-1407, GH #247).**
+  `portunus reg rm <ref>` used to delete the stored value along with the registry entry. When
+  another reference shared the same backend + sm_name, that reference silently lost its value.
+  `reg rm` now removes the registry entry only. `--purge-value` also deletes the stored value, but
+  is refused (nothing removed, non-zero exit) while any other reference resolves to the same
+  backend + sm_name, and lists those references. `reg add` now warns on stderr when a new
+  reference shares an sm_name with an existing one in the same backend.
+
+- **A ref written by `prompt`/`drop` resolves from where it was written (PANT-1218, GH #242).**
+  `prompt`, `drop` and `drop-bulk` (CLI and MCP) store into the local vault but used to leave the
+  ref's `backend` empty, so resolve followed the project's VaultBinding. For a GCP-bound project
+  (e.g. `ffe-cicd`) that meant a secret a human had just typed in failed to resolve in gcloud. These
+  paths now record `backend: local` on the ref; an explicit `--backend` / `backend=` still wins.
+  The recorded backend is in the `prompt`/`drop` responses, in `list`/`search --json`, and in the
+  text `list` output, so you can see where a ref lives without resolving it. Refs created before
+  this fix keep an empty backend; pin them with the new `portunus retag <name> --backend local`
+  (`--backend default` clears a pin).
+- **No bare NOT_FOUND for a value that is in the local vault (PANT-1408, GH #246).** Follow-up to
+  #242 for refs that are still unpinned: an unpinned reference whose remote says NOT_FOUND falls back to its
+  local value, with a warning and an audit entry; other errors name where the value really is.
+  A write whose tags exactly match an existing reference is refused.
+
+### Added
+
+- **Payment cards: `portunus prompt --kind card` (GH #251).** Asks for number, expiry, CVC, name and
+  billing postal code, in one `zenity` form or one field at a time (other dialogs, terminal
+  windows, one T3 Code card per field). Checks Luhn and a non-past expiry before saving, stores one
+  `card` reference, and shows only brand and last four (`visa ••••4242`) in `list`, `status`, the
+  MCP tools and the UI. T3 completion takes `--value-file FIELD=PATH` / MCP `value_files`.
+- **Approval windows (GH #251).** `portunus request-approval` / MCP `portunus_request_approval`
+  lets an agent ask for one use of a gated reference, showing purpose, amount and merchant. The
+  human approves with a TOTP code (`portunus approval enroll`) in a T3 Code card, a desktop dialog
+  or `portunus approve <name> --request <id>`. The approval lets exactly one resolve through,
+  bound to the requester, and the audit records requester, approver and channel. `portunus approve
+  --once` gives a single-use approval without a request.
+- **T3 Code: secret cards as a prompt surface, and a vault reader for T3 Code's secret
+  provider.** `portunus prompt` / `portunus_prompt` have a new `t3` surface, which `auto` picks
+  inside a T3 Code thread (`T3CODE_THREAD_ID` set; `PORTUNUS_PROMPT_SURFACE` overrides the
+  pick). The first call stores nothing and returns a handoff naming T3 Code's `request_secret`
+  card. The second call (`--value-file` / `value_file`) reads the 0600 file the card wrote,
+  stores the value and deletes the file. The file must be an absolute path to a regular file
+  owned by the user with no group/other bits and at most 64 KiB; on any failure nothing is
+  stored and the file is left in place. New `portunus t3` commands let T3 Code read from the
+  vault: `t3 enable`/`disable`, `t3 install-shim`/`uninstall-shim` (an `op` launcher for T3
+  Code's 1Password provider slot, account `portunus`), `t3 status` and `t3 ref`. References are
+  `op://portunus/<name>/value`. The launcher is the only path that writes a value to stdout, so
+  it is off by default, refuses a terminal, refuses any parent that is not the T3 Code server,
+  and goes through the same state, approval and role checks as `resolve`. Each read or refusal
+  is audited as `t3_provider_read`. The parent check is not a security boundary; gate a
+  reference (`portunus gate`) to require approval. The `portunus-prompt` skill covers the card
+  flow. See `docs/t3-code.md`. The reader needs a T3 Code build
+  with its Secrets preview feature on (`T3CODE_FEATURE_SECRETS=1`); release builds up to 0.1.9
+  are built without it, and card-to-vault works on every build.
+
+- **TOTP seeds held by Portunus (PANT-1404, GH #253).** A new `totp` secret type stores an
+  `otpauth://totp` URI. `portunus otp <ref>` and the MCP tool `portunus_otp` return only the current
+  code and its seconds left, never the seed or the URI. Every resolve sink refuses a totp reference.
+  Seeds come in through `portunus prompt --type totp` (MCP `portunus_prompt(secret_type="totp")`)
+  or `portunus drop --qr IMAGE` (via `zbarimg`), so they never pass through chat. `otp` is gated
+  like any resolve (per use: `approve --ttl 1`, per session: `approve --ttl 2h`), and each code
+  writes an `otp … issued` audit line. `recovery_code` references are gated by default and move to
+  the new `used` state after the one resolve that hands them out. `leak-scan` searches for a totp
+  reference's base32 seed. RFC 6238 SHA1/SHA256/SHA512 vectors are tested. `secret_type` is only
+  written to `registry.json` when set; a registry that holds a totp or recovery-code reference
+  can't be read by older Portunus versions.
+
+- **Keyless Claude access through Anthropic Workload Identity Federation (PANT-1406, GH #248).**
+  `portunus identity-token mint --audience A --out FILE [--watch]` mints a Google identity token
+  into a 0600 file and keeps it fresh. The token can come from gcloud impersonation, the
+  metadata server, or WIF plus `generateIdToken`. `portunus anthropic-federation` adds a profile
+  for each Anthropic org (org, rule, service account, workspace, token file), with these
+  subcommands:
+  - `set`/`list`/`show`/`remove` manage profiles.
+  - `env` prints the `ANTHROPIC_*` vars.
+  - `refresh [--watch]` keeps the token file fresh.
+  - `status` reports outranking credentials and an `apiKeyHelper` in Claude settings.
+  - `verify` does one live exchange.
+  - `exec NAME -- cmd` runs a lane federated, with a background refresher.
+
+  `exec` and `env` remove `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and the other
+  credentials that outrank federation, so a federated run can't bill the wrong account. No
+  token is ever printed. See docs/anthropic-wif.md for the Console setup.
+- **`portunus doctor --fix-routing`**: finds stranded references and pins them local, pins them
+  remote (`--prefer remote`) or pushes them into GCP (`--push`, verified). It is a dry run unless
+  `--apply`. `portunus health` reports them as a degraded `routing` check, and `vault status` (run
+  by the installer) shows it. `bindings set` refuses to reroute local-only references unless
+  `--pin-local`, `--push` or `--force`.
+- **Anthropic liveness check (`anthropic`, PANT-1132, GH #197).** An LLM API key (`sk-ant-api…`)
+  is probed with `GET https://api.anthropic.com/v1/models?limit=1`, which bills no tokens; 401 is
+  `dead`. A Claude Code OAuth setup-token (`claude-code-oauth*`, or an `sk-ant-oat` value) is never
+  sent anywhere: the check reads its `expires_at` tag and reads `unknown` within 30 days of it and
+  `dead` after it. Admin API keys and values without an `sk-ant-` prefix are not sent. Neither
+  credential gets a rotation adapter; both stay `manual`. See docs/liveness.md (Anthropic).
+- **Linear liveness probe (`linear`, PANT-1133, GH #196).** `portunus liveness check` now probes
+  a stored Linear key with `POST https://api.linear.app/graphql` and `{ viewer { id } }`. A
+  personal API key (`lin_api_`) is sent raw, an OAuth access token (`lin_oauth_`) as Bearer, and a
+  value with neither prefix is not sent. 401 is `dead`; everything else is `unknown`. Rotation for
+  personal API keys stays `manual` (Linear has no API to issue or revoke them); docs/rotation.md,
+  the rotation matrix and docs/liveness.md (Linear) now say so and link each other.
+- **PostHog liveness probe (`posthog`, PANT-1130, GH #199).** `portunus liveness check` now tells
+  PostHog's two credentials apart by the stored value's prefix. A personal API key (`phx_`) is
+  probed with `GET /api/users/@me/`. A project token (`phc_`) is probed with `POST /flags/?v=2`,
+  because the private API rejects it with 401 and would report it as a false `dead`. An unprefixed
+  value falls back to the reference name or a `liveness_kind` tag, and is otherwise not sent.
+  `phs_` secret keys and `*-posthog-host` / `*-posthog-tracking` config are not probed. The host
+  is the `posthog_host` tag, else US then EU Cloud. A key is `dead` only when every host answers
+  401. The rotation matrix now has a PostHog section. The project token can be reset over the API
+  (`PATCH /api/projects/{id}/reset_token/`, hard cutover). A personal API key can't manage keys,
+  itself included, so it is rolled by hand. The personal-key route the old matrix row cited
+  (`/api/users/@me/personal_api_keys/`) does not exist. See docs/liveness.md (PostHog).
+
+- **Multica PAT liveness probe (`multica`, PANT-1128, GH #201).** `portunus liveness check`
+  now probes a stored Multica personal access token with `GET <api>/api/me`, which returns only
+  the owner's profile. 401 is `dead` and every other failure is `unknown`. The API base comes from
+  the `multica_url` tag (self-hosted), else `https://api.multica.ai`. A value without the `mul_`
+  prefix is not sent. The rotation docs now record that Multica publishes PAT management routes
+  (`/api/tokens` create/list/revoke, `/api/tokens/current/renew`), so Multica moves from
+  `unknown` to a `stub` capability with a manual re-issue runbook. The rotation adapter is a
+  follow-up. See docs/liveness.md and docs/rotation.md, "Multica personal access tokens".
+
+- **Bitwarden vault backend + discovery (PANT-1147, #164).** Portunus can now see into a Bitwarden
+  personal/organization vault through the official `bw` CLI. `portunus bitwarden list [--search Q]`
+  and the new `portunus_bitwarden_search` MCP tool enumerate items as metadata only (id, name,
+  username, URIs, custom-field names); passwords, TOTP seeds and notes are stripped as soon as the
+  JSON is parsed. `--register` / `register=True` writes login items as `state=requested`,
+  `backend=bitwarden` references, so `portunus search` finds them, and they stay non-injectable
+  until a human enables them. A new `bitwarden` backend resolves `bitwarden:<item-id>[:<field>]`
+  (default `password`; also `username`, `totp`, `notes` or a custom field name). Portunus never
+  holds the master password: the human unlocks the vault and exports `BW_SESSION`, which `bw`
+  reads from the environment (never from argv). A locked vault fails closed with a remediation
+  message. `portunus bitwarden status` and `portunus health` report the lock state. Bitwarden
+  Secrets Manager (`bws`) is not covered yet. See docs/backends.md (Bitwarden vault).
+
+- **Stripe liveness probe and key-type check (`stripe`, PANT-1134, #195).** `portunus liveness
+  check` now probes a stored Stripe `sk_`/`rk_` key with `GET /v1/balance` and names the key's
+  type from its prefix (for example `live restricted key`) without exposing anything after it.
+  401 is `dead`. A restricted key without Balance read gets 403 and reads `live`, because Stripe
+  accepted it. `pk_`, `whsec_` and `sk_org_` values are never sent. The provider matrix is
+  corrected: the `POST /v1/restricted_keys` API that early research expected for restricted keys
+  doesn't exist, so restricted keys rotate the same way as standard secret keys (the v2 IAM call
+  or the Dashboard) and no separate restricted-key adapter was built.
+
+- **Stripe API key rotation (`StripeRotationAdapter`, PANT-1409).** `portunus rotation run <ref>`
+  now rolls a Stripe secret, restricted or publishable key without the Dashboard. It uses Stripe's
+  v2 IAM API (`POST /v2/iam/api_keys/{id}/rotate`), which is a **public preview**. The adapter
+  always rotates with a grace window (default 7 days) and generates a throwaway RSA keypair for
+  each run, so Stripe returns the new secret encrypted to it. It decrypts the secret inside the
+  resolver boundary and verifies it (metadata `active`, and a secret key must authenticate
+  `GET /v1/balance`). Only then does it store the value through the boundary-only backend write.
+  On success the reference's `stripe_key_id` is updated, `rotation_requested` is cleared, and a
+  `locked` reference returns to `enabled`. `--retire-old` expires the old key right after the
+  store. Any failure before the store leaves the stored value, the registry and the old Stripe
+  key untouched, and the error carries only Stripe's error type, code and message. Needs the
+  `stripe_key_id` tag; `stripe_admin_ref` authorizes publishable-key rotation. Whether Stripe
+  lets a merchant's own key call the preview API is unconfirmed; a 401/403/404 says so. See
+  docs/rotation.md, "Stripe API keys". Stripe was the last stub adapter.
+
+- **MongoDB Atlas database-user rotation (PANT-1131).** A new `mongodb-atlas` rotation adapter rotates
+  the user inside a stored Atlas connection URI through the Atlas Admin API v2, authenticating with a
+  service account (Bearer) or a legacy API key (Digest). The default `new-user` mode is non-destructive.
+  It creates a sibling user with the same roles and scopes, verifies it with a real connection, then
+  stores the new URI and any companion username/password refs. `--retire-old` deletes the old user.
+  If verification fails, the new user is removed and nothing is stored. `password` mode changes the
+  password in place and requires `--retire-old`. Verification uses the new optional `mongodb` extra
+  (`pymongo`). See docs/rotation.md (MongoDB Atlas connection URIs).
+
+- **Upstash Redis REST token rotation (PANT-1129, #200).** Research settled the open question: the
+  Developer API's `POST /v2/redis/reset-password/{id}` regenerates the database password **and**
+  both REST tokens (standard and read-only), so they are one credential. New
+  `UpstashRotationAdapter` (provider `upstash`) first checks that the stored token is the database's
+  current `rest_token`, refusing before any reset if it isn't, or if credential protection or a
+  read-only API key hides it. It then resets, stores the new token (and, via
+  `upstash_read_only_token_ref`, the read-only one) and verifies it with a REST `PING`. A reset
+  revokes the old tokens at once and restarts the database, so `--retire-old` is required. Upstash
+  REST tokens move from `unknown` to `auto` in the provider matrix. The Developer API key itself
+  stays `unknown`.
+
+- **Non-interactive GCP auth and reauth recovery (PANT-1410).** A new `credential_file` field on
+  vault bindings (`portunus bindings set <project> --credential-file <path>`) points gcloud at a
+  service account key or `external_account` config JSON through
+  `CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE`, scoped to that project. A reauth policy can't expire
+  it. Backend calls, `discover`, `auth status` (new `credential-file` mode) and `health` all use
+  it. When gcloud fails with a reauth-required error, Portunus raises `GcpReauthRequired`, and
+  its message (shown in `portunus health` under `backend:gcp`) lists self-service,
+  non-interactive fixes. A healthy `backend:gcp` probe that runs on a human user credential adds
+  a note that the credential can expire.
+
+- **Account profiles, with one-command swaps (`portunus profile`).** Keep several logins for the
+  same service and switch which is active. A `gcloud` profile is a logged-in account email;
+  `portunus profile use gcloud <name>` runs `gcloud config set account` after checking the
+  account is logged in. A `posthog` profile names a vault reference holding a PostHog personal
+  API key. `portunus mcp-headers posthog` is a Claude Code MCP `headersHelper`: it prints
+  `{"Authorization": "Bearer ..."}` for the active profile, so the PostHog MCP server signs in
+  as whichever account is active after a reconnect. It is a new boundary sink: it writes only
+  when stdout is not a terminal and `CLAUDE_CODE_MCP_SERVER_NAME` is set. It is audited by
+  profile name, and its errors never contain the value. `profiles.json` (0600) holds names,
+  emails and reference names only.
+
+- **Write credential on every state-changing UI route (first-cut-trust t1c).** Every non-GET
+  `/api/*` request now needs `X-Portunus-Write-Token`. The server checks it against the file
+  named by `PORTUNUS_WRITE_TOKEN_FILE`, re-read on every write, with a constant-time compare.
+  A missing or wrong token gets 401 and never reaches the CLI. Before this, any process that
+  could reach the port could retag, drop or inject: for example, a container reaching the
+  host's loopback port through podman. With no token file, every write is refused (503).
+  `PORTUNUS_ALLOW_UNAUTHENTICATED_WRITES=1` keeps the old open behaviour for a single-user
+  machine, with a startup banner. The deep `/api/health` reports a `ui-write-auth` check. The
+  browser UI sends the token for you: it reads it from a `#write-token=` fragment, or asks once
+  per tab. The desktop app mints a fresh token on each launch. The CLI and MCP server are
+  unchanged, since they never write through HTTP. docs/http-routes.md classifies every route;
+  none returns a secret value.
+
+- **Container image on GHCR + official MCP Registry listing.** A new `publish-mcp.yml` workflow
+  runs on every `vX.Y.Z` release tag (or by hand for an existing tag). It builds the repo's
+  `Dockerfile` for linux/amd64 and linux/arm64, pushes `ghcr.io/mdostal/portunus:<version>` and
+  `:latest`, smoke-tests an MCP `initialize` over stdio, then publishes `server.json` to the MCP
+  Registry as `io.github.mdostal/portunus` through GitHub OIDC (no stored token). The
+  `Dockerfile` carries the `io.modelcontextprotocol.server.name` ownership label.
+
+- **Clerk secret-key liveness (PANT-1148, #145).** New `clerk` liveness adapter. It sends the
+  instance secret key to `GET https://api.clerk.com/v1/jwks`, which returns only public signing
+  keys. A 401 (`clerk_key_invalid`) reads `dead` and anything else that isn't 2xx reads `unknown`.
+  Publishable keys and webhook secrets aren't probed, and a `pk_`/`whsec_` value filed under a
+  secret-key name is never sent. docs/liveness.md#clerk covers parity, and why auto-rotation
+  isn't built: instance-key rotation is only in Clerk's private-beta Platform API.
+
+- **Roll a credential everywhere: `portunus rotation roll` (#230).** Rotates a Resend key, then
+  pushes the new value to every target in the reference's `rotation_targets` tag:
+  `convex:<deploy-key-ref>[:<VAR>]` (Deployment Platform API),
+  `vercel:<token-ref>:<project>[:<VAR>]` (env upsert, plus the `vercel_deploy_hook_ref`
+  redeploy), and `gcp:<project>[:<secret>]` (a new Secret Manager version). It reads back every
+  readable target and runs any `rotation_verify` check (`convex-fn:<deploy-key-ref>:<fn>`). Only
+  then does it delete the old key. A failed push or check rolls everything back: the targets,
+  the vault, the key-id tag and the new key. Has `--dry-run`, `--keep-old` and `--skip-target`.
+  See `docs/rotation.md`.
+
+- **Zernio rotation + roll-everywhere (PANT-1146, #174).** `portunus rotate zernio` rotates a Zernio
+  webhook signing secret or API key and pushes the new value to every env-var target in one
+  ordered flow, with `--dry-run`, `--push-only`, `--rollback` and `--retire-old`. Webhook secret:
+  Portunus generates it, stashes the old one as `<sm_name>.previous`, writes the receivers first
+  (redeploying Vercel production and waiting for READY), then switches Zernio
+  (`PUT /v1/webhooks/settings`). A test delivery must then be accepted, and any delivery the
+  receivers rejected mid-switch is redelivered. A rejection counts even on a 2xx: flayr answers
+  a bad signature with 200 `invalid_signature`. API key: create (copying the old key's
+  scope/profiles/permission), verify, store, push, then opt-in delete of the old key. New
+  `envtargets.py` writes Vercel project env vars (update in place or upsert, plus production
+  redeploy) and Convex deployment env vars (Deployment API `update_environment_variables`).
+  Targets come from the `zernio_targets` tag or `--target`. The `zernio` provider is registered
+  for `portunus rotation run`, and the `zernio` liveness probe (`GET /v1/profiles`, 401 = dead)
+  joins the scheduled sweep for API keys. Runbook: docs/zernio-rotation.md. The provider matrix
+  had Zernio as "no rotation API found": the OpenAPI spec has `/v1/api-keys`, so it is now `auto`.
+- **Convex deploy-key liveness and a cross-system parity check (PANT-1151, #142).** A new
+  `convex` liveness probe sends a stored deploy key to `GET <deployment>/api/check_admin_key`,
+  which reads nothing from the deployment. A bad or deleted key gets 403 (`BadDeployKey`) and a
+  malformed one gets 401, both `dead`. The deployment comes from the key itself
+  (`prod:<name>|...`), or from the `convex_url` tag for preview/project keys. New
+  `portunus parity check` (and the `portunus_parity_check` MCP tool) compares one reference
+  across targets listed in its `parity_targets` tag or `--target`: `ref`, `gcp[:<project>]`,
+  `local`, and `convex:<deploy-key-ref>[:<VAR>]`, which reads the env var through the Deployment
+  Platform API with no `npx convex`. Values are digested inside the resolver boundary; the output
+  is target names grouped by agreement. Exits `2` on drift, so it can replace the per-repo
+  `check-env-parity.sh` in a scheduler. See `docs/liveness.md`.
+- **APNs auth-key liveness and mobile credential runbook (PANT-1127, #202).** A new `apns`
+  liveness probe signs an ES256 provider JWT with the stored `.p8` and sends it to APNs over
+  HTTP/2. The push targets a device token that can't exist, as a silent `background` push with
+  `apns-expiration: 0`, so nothing is delivered. `403 InvalidProviderToken` reads `dead`, and a
+  device-token refusal (`400 BadDeviceToken`) reads `live`. Environment or topic mismatches,
+  429 and 5xx read `unknown`. It needs the `apns_team_id` tag and a key ID (the `apns_key_id`
+  tag, or the name suffix as in `apns-authkey-B9FVCQ4GB4`). It also needs the new optional
+  `pantheon-portunus[apns]` extra (`h2`). The new `docs/mobile-credentials-runbook.md` covers
+  the manual re-issue of APNs keys, App Store Connect API keys, Apple code-signing certificates
+  and profiles, and Android keystores. It's linked from the rotation matrix and `rotation.md`.
+  No rotation adapters: none of these has a provider API.
+- **Keyless GCP access for Secret Manager writes (PANT-1171, #231).** WIF bindings can now
+  impersonate a least-privilege service account. After the STS exchange, `GCPWorkloadIdentityAuth`
+  calls the IAM Credentials API `generateAccessToken` (`service_account=`), so writes need no
+  interactive `gcloud` login and no key file. `bindings set` gains
+  `--impersonate-service-account`, and `auth gcp` gains `--service-account` and reports which
+  service account it minted for. `auth status` now probes each `account` binding with a real token
+  mint, so a listed account stuck behind a reauth wall shows `EXPIRED` along with the
+  `gcloud auth login <account> --no-activate` fix. WIF bindings report the readiness of the OIDC
+  token, and `--strict` exits 1 when anything is unusable. The new
+  `portunus gcp add-version <project> <secret> --stdin|--value-file` writes a version through the
+  binding after that preflight, passing the value to gcloud on stdin only. The new
+  `docs/gcp-keyless.md` runbook covers setting this up.
+- **Vercel token liveness (PANT-1149, #144).** `portunus liveness check` now probes `vercel`
+  references with `GET https://api.vercel.com/v5/user/tokens/current`. This is the token's own
+  metadata, read-only and with no project or deployment data. Vercel answers every auth failure
+  with 403, including a request with no token, so only 401 or a 403 carrying
+  `error.invalidToken: true` reads `dead`. Any other 403 reads `unknown`. The Vercel transport
+  reads the response body only to pull out that flag and the token's `expiresAt`, and nothing
+  else from the body leaves it. A live token shows its expiry date. Within 14 days of expiry
+  the detail warns and names `portunus rotation run <name>`, because a Vercel token can only
+  be rotated while it still works. A deploy token stored under `gcp` needs the
+  `liveness_provider=vercel` tag.
+- **Reverse rotation diagnosis (PANT-1121, #208).** Audit entries now carry a wall-clock `ts`
+  (epoch seconds, covered by the hash). Entries written before this have none and still verify.
+  `portunus audit` gains `--since`/`--until` (dates, datetimes, epoch seconds or ages like
+  `14d`), `--project` and `--changes`, so you can query the log by time window without knowing
+  which secret to filter on. The new `portunus diagnose --since <when> [--project P] [--check]`
+  groups the window's credential changes by reference and ranks them: the project's own
+  references, then `related`/same-group ones, then everything else. `--check` re-runs liveness
+  on the nearest candidates and, for dead ones, lists their `injected_as` re-injection targets.
+  The full re-inject-everywhere walk waits on the dependency graph (#207).
+- **Reference blast radius: `portunus impact` (PANT-1122, #207).** `portunus impact <name>` and the
+  `portunus_impact` MCP tool follow `related` transitively in both directions. They render every
+  reference reached, with its project, env, repo, group, `source_files` and `injected_as` targets,
+  plus a summary of the projects, repos, files and injection targets involved. Unresolved `related`
+  names are listed rather than failing. A separate *suggested related* list proposes unlinked
+  references that share a source file, group, group parent or repo, with the reason for each.
+  Suggestions are computed on read, never written to `related`, and never walked or counted.
+  `rotation run` now prints the blast radius to stderr before it runs. When a real rotation reaches
+  other references it asks `continue? [y/N]`. Without a terminal it refuses unless `--yes` is
+  passed. The UI detail drawer gains a blast-radius panel (tree plus summary) above the Rotate
+  buttons, served by `/api/impact`.
+
+- **Event-source API liveness, provider backfill and runbooks (PANT-1126, #203).** Liveness
+  probes for `eventbrite` (private token), `ticketmaster` (consumer key) and `seatgeek`
+  (client id), plus a `meetup` adapter that explains why nothing Meetup stores can be probed.
+  The new `CredentialKindLivenessAdapter` probes only the credential kinds that can be sent on
+  their own (`liveness_kind` tag, or the reference name's suffix). Client secrets and similar
+  read `unknown` with no request, and `liveness check --all` skips them. `HTTPProbe` gains
+  `query_param` for providers that take the key in the URL; the value never reaches a result.
+  `scripts/backfill_event_api_providers.py` sets the real `provider` on
+  `event-api-*-{meetup,eventbrite,ticketmaster,seatgeek}-*` (dry run by default). Ticketmaster
+  and SeatGeek move from `unknown` to `manual` in `provider-rotation-matrix.md`, and
+  `rotation.md` gains manual re-issue runbooks for all four.
+- **GCP service-account key storage formats (PANT-1124, #205).** `GCPServiceAccountKeyRotationAdapter`
+  now reads `tags["gcp_key_format"]`: `json` (default, unchanged), `base64` (stores base64 of the
+  key file and decodes it to find the old key id), or `private_key` (stores only the PEM, for split
+  `*-private-key` / `*-client-email` refs; the old key id comes from `tags["gcp_key_id"]`, which is
+  rewritten after each store). Before this, rotating a `*-base64` ref overwrote it with raw JSON, and
+  `--retire-old` silently disabled nothing. An unknown format, or `private_key` with `--retire-old`
+  but no `gcp_key_id`, is refused before any gcloud call.
+- **Agent-triggered secure prompt (PANT-1119, #210).** `portunus prompt <name> <sm_name>`, the
+  `portunus_prompt` MCP tool and a `portunus-prompt` agent skill let an agent ask the human to
+  type a secret (a sudo password, a master credential) into a desktop password dialog
+  (`osascript`, `kdialog`, `zenity`, GUI `pinentry`) or a new terminal window, and store it
+  directly. The agent only gets metadata back (`{"name", "state", "stored": true}` or
+  `{"cancelled": true}`), never the value, its length or a hash. `--enable`/`--gate` set the
+  reference up for use in the same step; `--surface ui` opens the dashboard's fulfill page instead.
+- **Wall-clock approvals.** `portunus approve <name> --ttl 2h` (also `90s`, `30m`, `1d`) grants a
+  time window instead of audit-clock ticks. A bare number keeps its old meaning.
+- **`drop --keep-whitespace`**, implied by `--kind password`: only the final newline is removed,
+  so a password with leading or trailing spaces is stored exactly.
+
+- **Liveness probes for long-tail single-key SaaS providers (PANT-1125, #204).** New built-in
+  probes for `browserbase`, `firecrawl`, `healthchecks`, `pexels`, `pixabay`, `serpapi`, `shippo`,
+  `tremendous` and `vercel-ai`, so `portunus liveness check --all` now finds dead keys for these
+  providers too. Each probe is one cheap authenticated read, and only an explicit credential
+  rejection reads `dead`. `HTTPProbe(query_param=...)` covers providers that only accept the key
+  in the query string (Pixabay, SerpAPI) and keeps it out of results. Tremendous picks the sandbox
+  or production host from the `TEST_`/`PROD_` key prefix or the `tremendous_env` tag. The default
+  liveness transport now sends a `portunus-liveness` User-Agent, because Pexels and Pixabay reject
+  urllib's default with 403. `docs/liveness.md` explains why Fly.io, stack-scoped Grafana Cloud,
+  Qdrant Cloud and Slack still have no probe.
+
+- **Neon Postgres liveness + role-password rotation (PANT-1120, #209).** New `neon` liveness probe
+  connects with each stored connection string and runs `SELECT 1`. SQLSTATE class 28 (`28P01`
+  password authentication failed) reads `dead`, and network, TLS and endpoint errors read
+  `unknown`. It would have caught the 2026-10-16 incident, where Neon's dev-branch password changed
+  server-side and `shop-mdostal-database-url-dev` sat broken. It uses a new driverless Postgres
+  client, `portunus.pgwire` (TLS with certificate verification, SCRAM-SHA-256 with channel binding,
+  MD5, cleartext), so there's no new dependency. New `NeonRotationAdapter` (provider `neon`) resets
+  the role password through the Neon API, stores the connection string with only its password
+  replaced, waits for Neon's operations to finish and verifies it with a real connect. A reset
+  retires the old password by design, so `--retire-old` is required. Neon is now in
+  `docs/rotation.md` and `docs/provider-rotation-matrix.md`.
+
+- **Google Cloud API key rotation (PANT-1136, #193).** New `GoogleCloudAPIKeyRotationAdapter`,
+  registered as `google-api-key` (separate from `gcp`, which rotates service-account JSON keys).
+  It runs via `portunus rotation run <ref> [--retire-old]`. It finds the old key (from
+  `tags["google_api_key_name"]` or `keys:lookupKey`), creates a new one with the same
+  restrictions, checks it with `keys:lookupKey` and, if `tags["google_api_key_verify_url"]` is
+  set, a live read-only call. Then it stores it and writes the new key name to
+  `tags["google_api_key_name"]`. `--retire-old` deletes the old key, which Google can undelete for
+  30 days. It refuses a stored value that is a service-account JSON key, so an ambiguous reference
+  such as `flayr-vertex-ai-*-key` can't be rotated as the wrong kind. Needs
+  `apikeys.googleapis.com` enabled and `roles/serviceusage.apiKeysAdmin` (or the same
+  permissions) on the calling identity.
+
+- **Vercel access token rotation (PANT-1135, #194).** `VercelRotationAdapter` (provider `vercel`)
+  is no longer a stub: it creates a replacement token (`POST /v3/user/tokens`), verifies it with
+  a read-only `GET /v5/user/tokens/current` that must return the new id, stores it, and with
+  `--retire-old` deletes the old token (`DELETE /v3/user/tokens/{id}`). The old token's id comes
+  from `tags["vercel_token_id"]` or is looked up with the stored token. Optional tags set a team,
+  a project scope and an `expiresAt` TTL. This is proactive rotation only: a token that is already
+  dead can't authenticate the create call, which is the liveness problem (#144). Vercel AI API
+  keys are a different product and stay out of scope. See `docs/rotation.md`.
+- **Grafana Cloud access policy token rotation (PANT-1137, #192).** `GrafanaCloudRotationAdapter`
+  (provider `grafana-cloud`) creates a new token under the same access policy, verifies it with a
+  read-only GET, stores it, and with `--retire-old` deletes the old token. It needs the
+  `grafana_access_policy_id` and `grafana_region` tags; see `docs/rotation.md`. Only org-level
+  access policy tokens are covered: self-hosted admin passwords and stack data-source credentials
+  are not. `docs/provider-rotation-matrix.md` had the wrong endpoints
+  (`/orgs/{slug}/access-policies/{id}/tokens`); it now lists the documented ones
+  (`/api/v1/tokens?region=`).
+- **Credential liveness checks and a parity primitive (PANT-1152, GH #141).** `portunus liveness
+  check <name>|--all` probes a stored credential against its provider's own API and reports
+  `live` / `dead` / `unknown`; `portunus liveness status --failing` lists dead keys oldest first.
+  The value only reaches the outbound request header and the response body is never read.
+  Results are audited and kept in `liveness-status.json` until a live check clears them. MCP:
+  `portunus_liveness_check`, `portunus_liveness_status`. `parity_check()` compares one value
+  across targets (GCP, Convex, ...) without exposing a value. Provider probes come with the
+  Vercel, Autumn, Clerk and Convex sub-issues. See `docs/liveness.md`.
+- **GitHub rotation is now decided per token type (PANT-1141, #188).** `GitHubRotationAdapter`
+  is no longer a stub. It resets OAuth App tokens (`gho_`) issued by an OAuth App you own, using
+  `PATCH /applications/{client_id}/token`. Because GitHub kills the old token immediately, this
+  requires `--retire-old`. Classic and fine-grained PATs, `gh auth login` tokens and App private
+  keys are `manual`, since GitHub has no reissue API for them. App user and installation tokens
+  are `not applicable`. Every refusal explains why and makes no API call.
+- **GitHub liveness check (PANT-1141).** `github` is registered with the shared liveness
+  framework (PANT-1152), so `portunus liveness check` now covers GitHub references using
+  `GET /rate_limit` (it doesn't count against the rate limit): 200 means live, 401 means dead,
+  anything else is unknown. GitHub App private keys aren't bearer tokens, so they report unknown
+  without any API call.
+- **Resend API key rotation (PANT-1140).** New `ResendRotationAdapter`, registered as `resend`,
+  runs via `portunus rotation run <ref> [--retire-old]`. It creates a new key with an admin key,
+  checks it with a read-only `GET /api-keys` (no test email; a `sending_access` key passes on 401
+  `restricted_api_key`), stores it, and writes the new key id to `tags["resend_api_key_id"]`.
+  `--retire-old` deletes the old key, because Resend has no disable. Without it, the old id is
+  listed under the `resend` binding's `superseded_key_ids`. `portunus rotation run` now also
+  prints `key_id=` when the adapter reports one.
+- **YouTrack token rotation (PANT-1138, #191).** `YouTrackRotationAdapter` (`provider=youtrack`)
+  rotates a JetBrains Hub permanent token through the Hub REST API. It creates a new token with the
+  current token's scope, checks that the new token authenticates as the same user, stores it, and
+  deletes the old token only with `--retire-old`. The Hub URL comes from a `hub_url`, `youtrack_url`
+  or `youtrack_url_ref` tag. Nothing is hardcoded. The current token's id lives in `hub_token_id`.
+  The adapter updates it after each rotation, and lists the old id under `superseded_key_ids` until
+  it is retired, the same as Resend. `docs/provider-rotation-matrix.md` had
+  the wrong endpoint (`users/me/tokens`). It now shows the documented `users/{id}/permanenttokens`.
+
+### Fixed
+
+- **`portunus resolve --stdin` piped into another command (#230).** `resolve` prints the temp
+  file's path, not the value, so `... | portunus resolve --stdin | vercel env add` stored the
+  path. When stdout is not a terminal, `resolve` now says so on stderr and points at `--exec`.
+
+- `portunus bindings set` no longer wipes a binding's `impersonate_service_account` when it
+  updates another field, and `bindings show` now displays it.
+
+- **OAuth refresh now sends `Accept: application/json`.** GitHub's token endpoint returns
+  form-urlencoded unless asked for JSON, so refreshing a GitHub App user token failed to parse.
+- **Sentry tokens are `manual`, not `auto` (PANT-1139, #190).** `provider-rotation-matrix.md`
+  listed Sentry user auth tokens as auto-rotatable via `POST /api/0/api-tokens/` with an
+  `org:admin` bearer token. That call is always rejected: Sentry's user, org and
+  internal-integration token endpoints use `SessionNoAuthTokenAuthentication`, which refuses any
+  `Authorization` header, and they have done so since 2023. A new `SentryRotationAdapter`
+  (`_ADAPTERS["sentry"]`) reports `manual`, and `portunus rotation run` on a Sentry reference
+  now prints the human re-issue steps rather than "no adapter registered". The matrix and
+  `docs/rotation.md` are corrected.
+
+- **A file-target inject can now be read by a caller running as another uid (PANT-1142).**
+  `inject`/`ask` take `--mode 0600|0640|0660` and `--group <name|gid>`, and `POST /api/inject`
+  takes `mode`/`group`. Both are applied before the value is written; if Portunus can't apply
+  them, the inject fails and leaves no file. Before, every file was `0600` as Portunus's own uid
+  and a non-root caller got `ok: true` for a file it could neither read nor delete.
+  `POST /api/inject` now also returns `file: {path, uid, gid, mode, readable_by}`, so `ok` can be
+  checked against the file actually written. Default stays `0600`.
+- **`inject --tags scope=...` matches an open `scope` tag when the structured `scope` is empty
+  (PANT-1142).** The same fallback applies to every structured key. `flayr-mdostal-account`
+  carries `scope=account-wide` only in its open tags, so `ask` showed the tag but `inject` with it
+  found no reference.
+- **`GET /api/health` no longer reports healthy while every write is rejected (PANT-1143,
+  #186).** `ui/proxy.ts` 403s mutating requests whose `Host` isn't a loopback name unless
+  `PORTUNUS_UI_HOST` is set, but GET/HEAD skip that guard, so a UI reached container-to-container
+  by service name stayed green with every write failing. The deep health check now runs the same
+  Host check on its own request and adds a `ui-write-host` check; when it fails the result is
+  `down` (HTTP 503) and the detail says to set `PORTUNUS_UI_HOST`. `?shallow=1` is unchanged.
+
+### Changed
+
+- **`portunus approve` refuses to run inside an agent (GH #251)** and, once a factor is enrolled,
+  needs a valid authenticator code. Without a factor it keeps working and warns.
+
+- **`inject --target file` never overwrites and never follows a link.** It creates the file
+  with `O_CREAT|O_EXCL|O_NOFOLLOW`, so an existing file, directory or symlink at the path,
+  dangling or not, fails the inject and nothing is written. Before this, an existing file was
+  truncated and a symlink was followed. Use the new CLI-only `--replace` to refresh a regular
+  file you own. It writes a temp file and renames it into place, and still refuses a symlink.
+  `POST /api/inject` never forwards it.
+
 ## [0.34.0] - 2026-10-14
 
 ### Fixed

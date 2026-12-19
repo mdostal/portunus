@@ -181,9 +181,12 @@ function TreeBranch({
 export default function ProjectExplorer({
   onSelect,
   leakMap = {},
+  knownProjects = [],
 }: {
   onSelect: (ref: PortunusReference) => void;
   leakMap?: Record<string, LeakSummary>;
+  /** Projects already in the registry, offered as one-click picks. */
+  knownProjects?: string[];
 }) {
   const [project, setProject] = useState("");
   const [loading, setLoading] = useState(false);
@@ -316,18 +319,37 @@ export default function ProjectExplorer({
         }}
       >
         <label className="form-field">
-          <span>GCP project</span>
+          <span>Project</span>
           <input
             className="field"
             value={project}
             onChange={(e) => setProject(e.target.value)}
-            placeholder="my-project-12345"
+            placeholder="a project name, or a GCP project id"
           />
         </label>
         <button className="btn solid" type="submit" disabled={loading || !project}>
           {loading ? "Loading…" : "Explore"}
         </button>
       </form>
+
+      {knownProjects.length > 0 && !loading && registered.length === 0 && !diff && (
+        <div className="example-row">
+          <span className="eyebrow">In this vault</span>
+          {knownProjects.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="chip chip-clickable"
+              onClick={() => {
+                setProject(p);
+                load(p);
+              }}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && <p className="inline-status error">✗ {error}</p>}
       {conflictNote && <p className="inline-status">{conflictNote}</p>}
