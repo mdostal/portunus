@@ -6,9 +6,8 @@ The delivery driver and the ChromeBackend read-back are stubbed (the design's
 synthetic `Login Data` file. Driver B itself is covered by
 test_chrome_writeback_cdp.py, including its live digest test.
 
-Not covered, by operator decision: `--also-update-chrome` on rotation runs
-(the story's AC 4). Q4 in design-discussion §6 chose standalone
-`portunus browser update` first, so that sink is not built in this epic.
+`--also-update-chrome` on rotation runs (the story's AC 4, deferred by
+operator Q4) is covered by test_rotation_chrome_sink.py (PANT-2973).
 """
 from __future__ import annotations
 

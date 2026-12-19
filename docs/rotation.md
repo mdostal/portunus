@@ -756,16 +756,30 @@ authenticate the create call):**
 
 `multica auth logout` and web logout don't revoke a PAT on the server. Only step 5 does.
 
-## Chrome saved logins (no rotation sink yet)
+## Chrome saved logins (`--also-update-chrome`)
 
-Rotation does not update Chrome. `--also-update-chrome` on rotation runs is **not built**: the operator decided on 2026-12-08 to ship the standalone command first (#182, decision Q4). After a rotation stores a new value, push it into a Portunus-owned Chrome test profile by hand:
+`rotation run` and `rotation roll` can also push the new value into a saved login in a Portunus-owned Chrome test profile (PANT-2973, the sink deferred by operator decision Q4 on 2026-12-08, #182). It is opt-in:
+
+```bash
+portunus rotation run <ref> --also-update-chrome chrome:Default:https://example.test:alice \
+  --user-data-dir ~/portunus-test-profile --yes
+portunus rotation roll <ref> --also-update-chrome work-login --user-data-dir ~/portunus-test-profile --dry-run
+```
+
+`--also-update-chrome` takes a registered chrome reference or a raw `chrome:<profile>:<origin>:<username>`. It needs `--user-data-dir`, because real Chrome profiles have no write-back driver. `--chrome` picks the Chrome binary. The step runs `portunus browser update <chrome-ref> --from <rotated-ref>` for you, with the same consent, digest check and single `chrome.writeback` audit entry:
+
+- **Before the rotation:** the flags, the profile, the saved login and the driver are checked first. If any of them is wrong, the run stops and nothing is rotated. Without a terminal you have to pass `--yes`, which also counts as the Chrome consent. `--dry-run` writes nothing, so it doesn't need `--yes`. In a terminal without `--yes`, you're asked before Chrome is touched. `roll --dry-run` lists the Chrome step.
+- **After the rotation:** the new value goes into Chrome and is checked by reading it back and comparing SHA-256 digests. Neither value is printed.
+- **A Chrome failure never fails or undoes the rotation.** A delivery error, a failed check, a declined confirm or a crash is reported on stderr as `rotation kept; Chrome not updated: ...`, along with the exact `portunus browser update ...` retry command, shell-quoted and including `--chrome` if you passed it. The exit code is still the rotation's own, so check stderr or the `chrome.writeback` audit entry.
+
+To update Chrome after a rotation that ran without the flag, run the standalone command:
 
 ```bash
 portunus browser update chrome:Default:https://example.test:alice --from <rotated-ref> \
   --user-data-dir ~/portunus-test-profile        # add --dry-run to see the plan first
 ```
 
-This only works on Portunus-owned test profiles. Real Chrome profiles have no write-back driver. The driver, the consent model, verification and what was live-tested are in [backends.md, Write-back](backends.md#write-back-test-profiles-only).
+The driver, the consent model, how the value is checked and what was tested live are in [backends.md, Write-back](backends.md#write-back-test-profiles-only).
 
 ---
 
