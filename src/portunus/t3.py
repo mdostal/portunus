@@ -404,10 +404,13 @@ def inspect_parent(pid: Optional[int] = None) -> Tuple[str, List[str]]:
         return os.path.basename(exe), argv
     except OSError:
         pass
+    # By absolute path where it exists: the launcher can run with a PATH
+    # that has no system directories, and macOS has no /proc to fall back on.
+    ps = "/bin/ps" if os.path.exists("/bin/ps") else "ps"
     try:
-        comm = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)],
+        comm = subprocess.run([ps, "-o", "comm=", "-p", str(pid)],
                               capture_output=True, text=True, timeout=5)
-        args = subprocess.run(["ps", "-o", "args=", "-p", str(pid)],
+        args = subprocess.run([ps, "-o", "args=", "-p", str(pid)],
                               capture_output=True, text=True, timeout=5)
     except (OSError, subprocess.TimeoutExpired):
         return "", []
