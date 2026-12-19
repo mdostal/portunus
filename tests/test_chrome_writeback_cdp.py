@@ -282,6 +282,34 @@ def test_stop_clears_the_lock_its_chrome_left_after_exiting(test_profile):
     assert not os.path.lexists(test_profile / "SingletonLock")
 
 
+def test_chrome_exiting_during_launch_clears_its_own_lock(test_profile, monkeypatch):
+    class Proc(_Reaped):
+        def __init__(self, *a, **kw):
+            super().__init__(31338, returncode=-11)
+            _lock(test_profile, f"{socket.gethostname()}-31338")
+
+        def poll(self):
+            return self.returncode
+
+    monkeypatch.setattr(drv.subprocess, "Popen", Proc)
+    (test_profile / "Login Data").write_bytes(b"x")
+    with pytest.raises(drv.ChromeLaunchError, match="exited with code -11"):
+        drv.LaunchedChrome(["chrome"], str(test_profile), startup_timeout=5)
+    assert not os.path.lexists(test_profile / "SingletonLock")
+    assert (test_profile / "Login Data").read_bytes() == b"x"
+
+
+@pytest.mark.parametrize("make", [
+    lambda d: str(d / "missing-chrome"),                          # does not exist
+    lambda d: (d / "chrome").write_text("") or str(d / "chrome"),  # not executable
+])
+def test_explicit_non_executable_chrome_binary_is_a_launch_error(tmp_path, monkeypatch, make):
+    monkeypatch.delenv(drv.CHROME_BINARY_ENV, raising=False)
+    path = make(tmp_path)
+    with pytest.raises(drv.ChromeLaunchError, match="is not an executable file"):
+        drv.find_chrome_binary(path)
+
+
 def test_stale_lock_from_a_dead_local_pid_says_so(test_profile, monkeypatch):
     monkeypatch.setattr(drv, "_pid_alive", lambda pid: False)
     _lock(test_profile, f"{socket.gethostname()}-4242")

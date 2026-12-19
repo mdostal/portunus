@@ -190,7 +190,6 @@ def find_chrome_binary(explicit: str = "") -> str:
     for c in candidates:
         if c:
             if not os.path.isfile(c) or not os.access(c, os.X_OK):
-                _clear_own_stale_lock(user_data_dir, self.proc)
                 raise ChromeLaunchError(f"chrome write-back: Chrome binary {c!r} is not an executable file")
             return c
     names = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"]
@@ -322,6 +321,7 @@ class LaunchedChrome:
         self.ws_url = ""
         while time.monotonic() < deadline:
             if self.proc.poll() is not None:
+                _clear_own_stale_lock(user_data_dir, self.proc)
                 raise ChromeLaunchError(
                     f"chrome write-back: Chrome exited with code {self.proc.returncode} before exposing "
                     f"DevTools (in a container, Chrome's sandbox may need {CHROME_ARGS_ENV}=--no-sandbox)"
