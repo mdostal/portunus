@@ -141,7 +141,8 @@ def _clear_own_stale_lock(chrome, udd: Path) -> bool:
     (a crash on Browser.close, and even after a clean SIGTERM), which makes the
     next driver-B run refuse with ProfileInUse. The harness owns this throwaway
     profile, so it removes the lock, and only when it names the Chrome process
-    the harness started and that process has exited. The product never does."""
+    the harness started and that process has exited. Driver B applies the same
+    rule to its own Chrome since PANT-2976."""
     lock = udd / "SingletonLock"
     if chrome.proc.poll() is None or not os.path.islink(lock):
         return False
