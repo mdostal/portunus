@@ -2439,7 +2439,7 @@ checked without side effects. Liveness checks for the other three were deliberat
   matches Play without making a release. Checking it the wrong way could itself turn into a
   support ticket.</li>
 </ul>
-<p>These references live in GCP Secret Manager (<code>ffe-cicd</code>). Store a new value as a new secret
+<p>These references live in GCP Secret Manager (<code>example-project</code>). Store a new value as a new secret
 version with <code>portunus gcp add-version</code>, which goes through the project's binding
 (<a href="../gcp-keyless/">gcp-keyless.md</a>), or with plain <code>gcloud</code>.</p>
 <h2 id="shared-procedure">Shared procedure<a class="headerlink" href="#shared-procedure" title="Permanent link">&para;</a></h2>
@@ -2448,14 +2448,14 @@ version with <code>portunus gcp add-version</code>, which goes through the proje
 <li>Write the new value to a file with mode 0600. Don't paste it into a shell argument, an agent
    chat or a PR. Binary files (<code>.p12</code>, <code>.jks</code>) are stored base64-encoded: <code>base64 -w0 in &gt; out</code>.</li>
 <li>Add it as a new Secret Manager version. The old version stays as a rollback:
-   <code>portunus gcp add-version ffe-cicd &lt;sm_name&gt; --value-file &lt;file&gt;</code>, or
-   <code>gcloud secrets versions add &lt;sm_name&gt; --project=ffe-cicd --data-file=&lt;file&gt;</code>. Then run
+   <code>portunus gcp add-version example-project &lt;sm_name&gt; --value-file &lt;file&gt;</code>, or
+   <code>gcloud secrets versions add &lt;sm_name&gt; --project=example-project --data-file=&lt;file&gt;</code>. Then run
    <code>shred -u &lt;file&gt;</code>.</li>
 <li>Point the consumer at it: redeploy the push server, or re-run the CI signing job that reads
    it, and confirm it works (a push arrives, a build signs and uploads). This repo doesn't
    document which services read these secrets. Check the consuming repo's deploy and CI config.</li>
 <li>Only then revoke the old credential with the provider, and disable the previous version:
-   <code>gcloud secrets versions disable &lt;old-version&gt; --secret=&lt;sm_name&gt; --project=ffe-cicd</code>.</li>
+   <code>gcloud secrets versions disable &lt;old-version&gt; --secret=&lt;sm_name&gt; --project=example-project</code>.</li>
 </ol>
 <hr />
 <h2 id="apns-auth-key-p8">APNs auth key (<code>.p8</code>)<a class="headerlink" href="#apns-auth-key-p8" title="Permanent link">&para;</a></h2>

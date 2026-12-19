@@ -3006,7 +3006,7 @@ portunus<span class="w"> </span>agent<span class="w"> </span>init<span class="w"
 <h2 id="typical-agent-workflows">Typical agent workflows<a class="headerlink" href="#typical-agent-workflows" title="Permanent link">&para;</a></h2>
 <p><strong>Find and inject a secret:</strong>
 <div class="highlight"><pre><span></span><code><span class="c1"># 1. Find the right reference name</span>
-<span class="n">refs</span> <span class="o">=</span> <span class="n">portunus_list</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="s2">"dostal.com"</span><span class="p">)</span>          <span class="c1"># or portunus_search("stripe", env="prod")</span>
+<span class="n">refs</span> <span class="o">=</span> <span class="n">portunus_list</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="s2">"example.org"</span><span class="p">)</span>          <span class="c1"># or portunus_search("stripe", env="prod")</span>
 
 <span class="c1"># 2. Resolve to a temp file to hand to a subprocess</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">portunus_resolve_to_tempfile</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"stripe-live"</span><span class="p">)</span>
@@ -3021,12 +3021,12 @@ portunus<span class="w"> </span>agent<span class="w"> </span>init<span class="w"
 </code></pre></div></p>
 <p><strong>Store a new secret handed to you by the user:</strong>
 <div class="highlight"><pre><span></span><code><span class="c1"># Drop it (value flows in once; never echo it back)</span>
-<span class="n">portunus_drop</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"new-key"</span><span class="p">,</span> <span class="n">sm_name</span><span class="o">=</span><span class="s2">"dostal-new-key"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">the_value</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="s2">"dostal.com"</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="s2">"prod"</span><span class="p">)</span>
+<span class="n">portunus_drop</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"new-key"</span><span class="p">,</span> <span class="n">sm_name</span><span class="o">=</span><span class="s2">"demo-new-key"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">the_value</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="s2">"example.org"</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="s2">"prod"</span><span class="p">)</span>
 <span class="c1"># Make it injectable</span>
 <span class="n">portunus_state</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"new-key"</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="s2">"enabled"</span><span class="p">)</span>
 </code></pre></div></p>
 <p><strong>Check what's available before starting a task:</strong>
-<div class="highlight"><pre><span></span><code><span class="n">tree</span> <span class="o">=</span> <span class="n">portunus_tree</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="s2">"ffe-cicd"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><span class="n">tree</span> <span class="o">=</span> <span class="n">portunus_tree</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="s2">"example-project"</span><span class="p">)</span>
 <span class="c1"># Navigate tree["tree"] and tree["refs"] for group hierarchy and related links.</span>
 </code></pre></div></p>
 <h3 id="consumer-metadata">Consumer metadata<a class="headerlink" href="#consumer-metadata" title="Permanent link">&para;</a></h3>

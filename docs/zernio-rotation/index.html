@@ -2511,7 +2511,7 @@ portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="
 portunus<span class="w"> </span>rotate<span class="w"> </span>zernio<span class="w"> </span>--webhook<span class="w"> </span>6a73653a0ce2dee3dc80b152<span class="w"> </span>--dry-run
 </code></pre></div>
 <p>The Vercel token reference needs permission to read and write the project's env and to create deployments. The Convex deploy key must belong to the target deployment.</p>
-<p>Values are written to the <strong>local</strong> vault, as every rotation adapter does. If a reference is routed to GCP Secret Manager (<code>ffe-cicd/social-engine/*</code>), add the new version there by hand afterwards. <code>portunus parity check &lt;name&gt; --target local --target gcp</code> (PANT-1151) shows the drift until you do.</p>
+<p>Values are written to the <strong>local</strong> vault, as every rotation adapter does. If a reference is routed to GCP Secret Manager (<code>example-project/social-engine/*</code>), add the new version there by hand afterwards. <code>portunus parity check &lt;name&gt; --target local --target gcp</code> (PANT-1151) shows the drift until you do.</p>
 
 
 

@@ -2394,11 +2394,11 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <hr />
 <h2 id="2-store-your-first-secret">2. Store your first secret<a class="headerlink" href="#2-store-your-first-secret" title="Permanent link">&para;</a></h2>
 <p>Use <code>--stdin</code> — never an inline flag. Anything passed directly on the command line lands in your shell history and <code>ps</code> output; stdin never does.</p>
-<div class="highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">"sk-ant-api-..."</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>portunus<span class="w"> </span>drop<span class="w"> </span>my-anthropic<span class="w"> </span>dostal-shared-anthropic<span class="w"> </span>--stdin
+<div class="highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">"sk-ant-api-..."</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>portunus<span class="w"> </span>drop<span class="w"> </span>my-anthropic<span class="w"> </span>demo-shared-anthropic<span class="w"> </span>--stdin
 </code></pre></div>
 <ul>
 <li><code>my-anthropic</code> — the local reference name you'll use to look it up later.</li>
-<li><code>dostal-shared-anthropic</code> — the Secret Manager name (can be anything descriptive; matches the key in your vault backend).</li>
+<li><code>demo-shared-anthropic</code> — the Secret Manager name (can be anything descriptive; matches the key in your vault backend).</li>
 </ul>
 <p>The secret is now stored in your local encrypted vault and is in <code>state=dropped</code> — it is <strong>not yet injectable</strong>. That's intentional; see <a href="../concepts/#fail-closed-default">Concepts → Fail-closed default</a>.</p>
 <hr />

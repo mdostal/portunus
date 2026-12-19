@@ -4726,7 +4726,7 @@ The reference is pinned to <code>backend=local</code>. A drop whose org/provider
 </tr>
 <tr>
 <td><code>sm_name</code></td>
-<td>Vault key (e.g. <code>dostal-shared-anthropic</code>)</td>
+<td>Vault key (e.g. <code>demo-shared-anthropic</code>)</td>
 </tr>
 <tr>
 <td><code>--stdin</code></td>
@@ -4791,9 +4791,9 @@ The reference is pinned to <code>backend=local</code>. A drop whose org/provider
 </tbody>
 </table>
 <p><strong>Examples:</strong>
-<div class="highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s2">"sk-ant-..."</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>portunus<span class="w"> </span>drop<span class="w"> </span>anthropic-key<span class="w"> </span>dostal-anthropic<span class="w"> </span>--provider<span class="w"> </span>anthropic<span class="w"> </span>--project<span class="w"> </span>dostal<span class="w"> </span>--stdin
-portunus<span class="w"> </span>drop<span class="w"> </span>stripe-live<span class="w"> </span>dostal-stripe-live<span class="w"> </span>--value-file<span class="w"> </span>/tmp/stripe.txt<span class="w"> </span>--project<span class="w"> </span>dostal.com<span class="w"> </span>--env<span class="w"> </span>prod
-portunus<span class="w"> </span>drop<span class="w"> </span>gh-2fa<span class="w"> </span>dostal-gh-2fa<span class="w"> </span>--qr<span class="w"> </span>~/Downloads/github-2fa.png<span class="w"> </span>--provider<span class="w"> </span>github
+<div class="highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s2">"sk-ant-..."</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>portunus<span class="w"> </span>drop<span class="w"> </span>anthropic-key<span class="w"> </span>demo-anthropic<span class="w"> </span>--provider<span class="w"> </span>anthropic<span class="w"> </span>--project<span class="w"> </span>demo<span class="w"> </span>--stdin
+portunus<span class="w"> </span>drop<span class="w"> </span>stripe-live<span class="w"> </span>demo-stripe-live<span class="w"> </span>--value-file<span class="w"> </span>/tmp/stripe.txt<span class="w"> </span>--project<span class="w"> </span>example.org<span class="w"> </span>--env<span class="w"> </span>prod
+portunus<span class="w"> </span>drop<span class="w"> </span>gh-2fa<span class="w"> </span>demo-gh-2fa<span class="w"> </span>--qr<span class="w"> </span>~/Downloads/github-2fa.png<span class="w"> </span>--provider<span class="w"> </span>github
 </code></pre></div></p>
 <hr />
 <h3 id="prompt"><code>prompt</code><a class="headerlink" href="#prompt" title="Permanent link">&para;</a></h3>
@@ -4848,7 +4848,7 @@ portunus<span class="w"> </span>drop<span class="w"> </span>gh-2fa<span class="w
 </table>
 <p>Plus the metadata flags from <code>drop</code> (<code>--org</code>, <code>--project</code>, <code>--env</code>, <code>--scope</code>, <code>--tags</code>, <code>--purpose</code>, <code>--group</code>, <code>--repo</code>).</p>
 <p>Results: <code>{"name", "state", "stored": true, "gated", "surface"}</code> (exit 0), <code>{"cancelled": true}</code> (exit 2), <code>{"error": ...}</code> (exit 1), or for <code>--surface ui</code> <code>{"name", "state": "requested", "stored": false, "pending": true, "url"}</code> (exit 0). A terminal window passes the value back to <code>prompt</code> over a FIFO in a private 0700 directory, never argv, env or a regular file. MCP form elicitation is not a surface, because most clients route the answer through the model.</p>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>prompt<span class="w"> </span>sudo-pw<span class="w"> </span>dostal-sudo<span class="w"> </span>--provider<span class="w"> </span>linux<span class="w"> </span>--description<span class="w"> </span><span class="s2">"sudo on workstation"</span><span class="w"> </span>--enable<span class="w"> </span>--gate
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>prompt<span class="w"> </span>sudo-pw<span class="w"> </span>demo-sudo<span class="w"> </span>--provider<span class="w"> </span>linux<span class="w"> </span>--description<span class="w"> </span><span class="s2">"sudo on workstation"</span><span class="w"> </span>--enable<span class="w"> </span>--gate
 </code></pre></div>
 <p><strong>The <code>t3</code> surface.</strong> Portunus cannot show a T3 Code secret card itself; only the agent can call T3 Code's <code>request_secret</code> tool. So this surface takes two runs:</p>
 <ol>
@@ -4857,7 +4857,7 @@ portunus<span class="w"> </span>drop<span class="w"> </span>gh-2fa<span class="w
 </ol>
 <p><code>--value-file</code> must be an absolute path to a regular file (not a symlink) owned by the current user, with no group or other permission bits, between 1 byte and 64 KiB. Otherwise the command prints <code>{"error"}</code>, stores nothing and leaves the file alone. One trailing newline is removed from the value. If storing fails the file is kept; if the file cannot be deleted after a successful store the result has <code>"file_removed": false</code> and a <code>warning</code>.</p>
 <p><strong><code>--kind card</code>.</strong> A payment card is asked for as fields (number, expiry, CVC, and optionally the name on the card and the billing postal code) and stored as <strong>one</strong> reference whose value is a small JSON object (<code>{"number", "exp_month", "exp_year", "cvc", "name"?, "postal"?}</code>). Before anything is stored the number must pass the Luhn check and the expiry must be this month or later; the CVC must be 3 digits (4 on American Express). <code>zenity</code> shows one form; <code>kdialog</code>, <code>osascript</code> and <code>pinentry</code> ask one field at a time; a terminal window asks field by field. A field that fails a check is asked again (up to 3 tries). Only the brand and last four digits are kept outside the vault, and that is all <code>list</code>, <code>status</code>, the MCP tools and the UI ever show: <code>visa ••••4242</code>. The stored result adds <code>"kind": "card", "card": "visa ••••4242"</code>. <code>--surface ui</code> cannot take a card.</p>
-<p>With <code>--surface t3</code> the handoff has a <code>cards</code> list instead of one <code>card</code>: one T3 Code card per field (<code>{"field", "required", "tool", "arguments"}</code>), because a T3 Code card holds one value. Finish with one <code>--value-file FIELD=PATH</code> per field the human filled in (<code>portunus prompt visa-work dostal-visa-work --kind card --value-file number=/p1 --value-file expiry=/p2 --value-file cvc=/p3</code>), or a single <code>--value-file card=PATH</code> holding every field as JSON or <code>field: value</code> lines. A card that fails a check is not stored and its files are deleted.</p>
+<p>With <code>--surface t3</code> the handoff has a <code>cards</code> list instead of one <code>card</code>: one T3 Code card per field (<code>{"field", "required", "tool", "arguments"}</code>), because a T3 Code card holds one value. Finish with one <code>--value-file FIELD=PATH</code> per field the human filled in (<code>portunus prompt visa-work demo-visa-work --kind card --value-file number=/p1 --value-file expiry=/p2 --value-file cvc=/p3</code>), or a single <code>--value-file card=PATH</code> holding every field as JSON or <code>field: value</code> lines. A card that fails a check is not stored and its files are deleted.</p>
 <p><code>PORTUNUS_PROMPT_SURFACE=&lt;surface&gt;</code> changes what <code>auto</code> picks (for example <code>kdialog</code> to keep the desktop dialog inside T3 Code). An explicit <code>--surface</code> wins over it. See <a href="../t3-code/">Portunus with T3 Code</a>.</p>
 <hr />
 <h3 id="otp"><code>otp</code><a class="headerlink" href="#otp" title="Permanent link">&para;</a></h3>
@@ -4865,7 +4865,7 @@ portunus<span class="w"> </span>drop<span class="w"> </span>gh-2fa<span class="w
 <div class="highlight"><pre><span></span><code>portunus otp &lt;name&gt; [--json]
 </code></pre></div>
 <p>Text output is <code>123456  (17s left)</code>. <code>--json</code> gives <code>{"code", "seconds_left", "period", "digits"}</code>. A non-totp reference is an error.</p>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>prompt<span class="w"> </span>gh-2fa<span class="w"> </span>dostal-gh-2fa<span class="w"> </span>--type<span class="w"> </span>totp<span class="w"> </span>--provider<span class="w"> </span>github<span class="w"> </span>--enable<span class="w"> </span>--gate
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>prompt<span class="w"> </span>gh-2fa<span class="w"> </span>demo-gh-2fa<span class="w"> </span>--type<span class="w"> </span>totp<span class="w"> </span>--provider<span class="w"> </span>github<span class="w"> </span>--enable<span class="w"> </span>--gate
 portunus<span class="w"> </span>approve<span class="w"> </span>gh-2fa<span class="w"> </span>--ttl<span class="w"> </span><span class="m">1</span><span class="w">      </span><span class="c1"># one code; use --ttl 2h for a session</span>
 portunus<span class="w"> </span>otp<span class="w"> </span>gh-2fa
 </code></pre></div>
@@ -4926,7 +4926,7 @@ portunus requests fill &lt;name&gt; [--surface auto] [--gate] [--timeout N]
 <div class="highlight"><pre><span></span><code>portunus list --project &lt;id&gt; [--provider &lt;p&gt;] [--env &lt;e&gt;] [--json]
 </code></pre></div>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>list<span class="w"> </span>--project<span class="w"> </span>mdostal.com<span class="w"> </span>--env<span class="w"> </span>prod
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>list<span class="w"> </span>--project<span class="w"> </span>example.com<span class="w"> </span>--env<span class="w"> </span>prod
 </code></pre></div></p>
 <hr />
 <h3 id="find"><code>find</code><a class="headerlink" href="#find" title="Permanent link">&para;</a></h3>
@@ -4934,7 +4934,7 @@ portunus requests fill &lt;name&gt; [--surface auto] [--gate] [--timeout N]
 <div class="highlight"><pre><span></span><code>portunus find --tags &lt;k=v,...&gt;
 </code></pre></div>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>find<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>vercel,project<span class="o">=</span>mdostal.com
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>find<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>vercel,project<span class="o">=</span>example.com
 </code></pre></div></p>
 <hr />
 <h3 id="search"><code>search</code><a class="headerlink" href="#search" title="Permanent link">&para;</a></h3>
@@ -4942,7 +4942,7 @@ portunus requests fill &lt;name&gt; [--surface auto] [--gate] [--timeout N]
 <div class="highlight"><pre><span></span><code>portunus search &lt;query&gt; [--project &lt;p&gt;] [--provider &lt;p&gt;] [--env &lt;e&gt;] [--state &lt;s&gt;] [--json]
 </code></pre></div>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>search<span class="w"> </span>stripe<span class="w"> </span>--project<span class="w"> </span>dostal.com<span class="w"> </span>--env<span class="w"> </span>prod
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>search<span class="w"> </span>stripe<span class="w"> </span>--project<span class="w"> </span>example.org<span class="w"> </span>--env<span class="w"> </span>prod
 </code></pre></div></p>
 <hr />
 <h3 id="tree"><code>tree</code><a class="headerlink" href="#tree" title="Permanent link">&para;</a></h3>
@@ -4951,7 +4951,7 @@ portunus requests fill &lt;name&gt; [--surface auto] [--gate] [--timeout N]
 </code></pre></div>
 <p><code>--by group</code> (default) nests by the free-text group path; <code>--by repo</code> nests by the structured repo field.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>tree<span class="w"> </span>--project<span class="w"> </span>ffe-cicd<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>tree<span class="w"> </span>--project<span class="w"> </span>example-project<span class="w"> </span>--json
 </code></pre></div></p>
 <hr />
 <h3 id="impact"><code>impact</code><a class="headerlink" href="#impact" title="Permanent link">&para;</a></h3>
@@ -4989,7 +4989,7 @@ next to <code>ok</code>. <code>ok: true</code> means Portunus wrote the file; ch
 structured field. When that field is empty, it matches the same key in the reference's open
 <code>tags</code> instead.</p>
 <p><strong>Examples:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>inject<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>vercel,project<span class="o">=</span>mdostal.com<span class="w"> </span>--target<span class="w"> </span>env<span class="w"> </span>--var<span class="w"> </span>VERCEL_TOKEN
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>inject<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>vercel,project<span class="o">=</span>example.com<span class="w"> </span>--target<span class="w"> </span>env<span class="w"> </span>--var<span class="w"> </span>VERCEL_TOKEN
 portunus<span class="w"> </span>inject<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>flayr,account<span class="o">=</span>mdostal<span class="w"> </span>--target<span class="w"> </span>file<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--path<span class="w"> </span>/pantheon-secrets/flayr.env<span class="w"> </span>--format<span class="w"> </span>env<span class="w"> </span>--key<span class="w"> </span>FLAYR_API_KEY<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--mode<span class="w"> </span><span class="m">0640</span><span class="w"> </span>--group<span class="w"> </span>pantheon-secrets<span class="w"> </span>--json
@@ -5001,9 +5001,9 @@ portunus<span class="w"> </span>inject<span class="w"> </span>--tags<span class=
 </code></pre></div>
 <p>Omit <code>--target</code> to preview the resolved reference without injecting. For an <strong>add</strong> request, <code>--name</code> and <code>--tags</code> are required. For a <strong>rotate</strong> request, Portunus flags the reference for human action.</p>
 <p><strong>Examples:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>ask<span class="w"> </span><span class="s2">"the vercel token for mdostal.com in prod"</span><span class="w"> </span>--target<span class="w"> </span>env<span class="w"> </span>--var<span class="w"> </span>VERCEL_TOKEN
-portunus<span class="w"> </span>ask<span class="w"> </span><span class="s2">"stripe prod secret for dostal.com"</span><span class="w">   </span><span class="c1"># preview only</span>
-portunus<span class="w"> </span>ask<span class="w"> </span><span class="s2">"add a new stripe key"</span><span class="w"> </span>--name<span class="w"> </span>stripe-live<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>stripe,project<span class="o">=</span>dostal.com,env<span class="o">=</span>prod
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>ask<span class="w"> </span><span class="s2">"the vercel token for example.com in prod"</span><span class="w"> </span>--target<span class="w"> </span>env<span class="w"> </span>--var<span class="w"> </span>VERCEL_TOKEN
+portunus<span class="w"> </span>ask<span class="w"> </span><span class="s2">"stripe prod secret for example.org"</span><span class="w">   </span><span class="c1"># preview only</span>
+portunus<span class="w"> </span>ask<span class="w"> </span><span class="s2">"add a new stripe key"</span><span class="w"> </span>--name<span class="w"> </span>stripe-live<span class="w"> </span>--tags<span class="w"> </span><span class="nv">provider</span><span class="o">=</span>stripe,project<span class="o">=</span>example.org,env<span class="o">=</span>prod
 </code></pre></div></p>
 <hr />
 <h2 id="registry-management">Registry management<a class="headerlink" href="#registry-management" title="Permanent link">&para;</a></h2>
@@ -5022,7 +5022,7 @@ these as <code>resolved_backend</code> and <code>backend_source</code>. Routing 
 binding metadata. The <code>sm_path</code> field is informational.</p>
 <p><code>reg rm</code> removes the registry entry only; the stored value is kept. <code>--purge-value</code> also deletes the stored value (local vault only), and is refused while any other reference shares the same backend + sm_name; those references are listed. <code>reg add</code> warns when a new reference shares an sm_name with an existing one in the same backend.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reg<span class="w"> </span>add<span class="w"> </span>linear-api<span class="w"> </span>dostal-linear<span class="w"> </span>--provider<span class="w"> </span>linear<span class="w"> </span>--project<span class="w"> </span>mdostal.com<span class="w"> </span>--description<span class="w"> </span><span class="s2">"Linear API key"</span><span class="w"> </span>--purpose<span class="w"> </span><span class="s2">"CI issue sync"</span>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reg<span class="w"> </span>add<span class="w"> </span>linear-api<span class="w"> </span>demo-linear<span class="w"> </span>--provider<span class="w"> </span>linear<span class="w"> </span>--project<span class="w"> </span>example.com<span class="w"> </span>--description<span class="w"> </span><span class="s2">"Linear API key"</span><span class="w"> </span>--purpose<span class="w"> </span><span class="s2">"CI issue sync"</span>
 </code></pre></div></p>
 <hr />
 <h3 id="retag"><code>retag</code><a class="headerlink" href="#retag" title="Permanent link">&para;</a></h3>
@@ -5031,7 +5031,7 @@ binding metadata. The <code>sm_path</code> field is informational.</p>
 </code></pre></div>
 <p><code>--backend</code> pins where the reference resolves from; <code>default</code> clears the pin so it follows the project's binding again.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag<span class="w"> </span>linear-api<span class="w"> </span>--group<span class="w"> </span>ffe-cicd/notifications<span class="w"> </span>--source-files<span class="w"> </span>src/ci/notify.ts
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag<span class="w"> </span>linear-api<span class="w"> </span>--group<span class="w"> </span>example-project/notifications<span class="w"> </span>--source-files<span class="w"> </span>src/ci/notify.ts
 </code></pre></div></p>
 <hr />
 <h3 id="retag-bulk"><code>retag-bulk</code><a class="headerlink" href="#retag-bulk" title="Permanent link">&para;</a></h3>
@@ -5039,7 +5039,7 @@ binding metadata. The <code>sm_path</code> field is informational.</p>
 <div class="highlight"><pre><span></span><code>portunus retag-bulk --group-prefix &lt;prefix&gt; [--org &lt;o&gt;] [--repo &lt;r&gt;] [--source-files &lt;f,...&gt;] [--dry-run] [--json]
 </code></pre></div>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag-bulk<span class="w"> </span>--group-prefix<span class="w"> </span>ffe-cicd/<span class="w"> </span>--repo<span class="w"> </span>firefly-events/flayr<span class="w"> </span>--dry-run
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>retag-bulk<span class="w"> </span>--group-prefix<span class="w"> </span>example-project/<span class="w"> </span>--repo<span class="w"> </span>firefly-events/flayr<span class="w"> </span>--dry-run
 </code></pre></div></p>
 <hr />
 <h2 id="vault-management">Vault management<a class="headerlink" href="#vault-management" title="Permanent link">&para;</a></h2>
@@ -5084,7 +5084,7 @@ binding metadata. The <code>sm_path</code> field is informational.</p>
 <div class="highlight"><pre><span></span><code>portunus sync &lt;project&gt; [--json]
 </code></pre></div>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>sync<span class="w"> </span>ffe-cicd
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>sync<span class="w"> </span>example-project
 </code></pre></div></p>
 <hr />
 <h3 id="keepalive"><code>keepalive</code><a class="headerlink" href="#keepalive" title="Permanent link">&para;</a></h3>
@@ -5101,10 +5101,10 @@ portunus keepalive report [--peer FILE]... [--json]
 <p>Per-entry statuses: <code>promoted</code>, <code>requested-available-upstream</code>, <code>upstream-unreadable</code>, <code>missing-upstream</code>, <code>unbound-project</code> (provider <code>gcp</code> but no binding for the project), <code>requested-no-upstream</code> (not routed to GCP; a human supplies it via <code>drop</code>), <code>stale</code>, <code>error</code>, <code>synced</code>, <code>fresh</code>, <code>live</code>. Exits <code>1</code> when anything is unreadable, stale or errored.</p>
 <p><code>--every SECONDS</code> (minimum 60) repeats forever. Run it from a launchd agent or systemd user timer, or just call <code>portunus keepalive run</code> from cron.</p>
 <p><code>report</code> lists every requested or stale entry on this host (from the last <code>run</code>) and any open alerts. Hosts are labelled by <code>PORTUNUS_HOST_NAME</code>, or by the short hostname when that is unset. To compare hosts, export one host's report and pass it to the other:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># on dragon</span>
-portunus<span class="w"> </span>keepalive<span class="w"> </span>report<span class="w"> </span>--json<span class="w"> </span>&gt;<span class="w"> </span>dragon.json
+<div class="highlight"><pre><span></span><code><span class="c1"># on example-host</span>
+portunus<span class="w"> </span>keepalive<span class="w"> </span>report<span class="w"> </span>--json<span class="w"> </span>&gt;<span class="w"> </span>example-host.json
 <span class="c1"># on the Mac</span>
-portunus<span class="w"> </span>keepalive<span class="w"> </span>report<span class="w"> </span>--peer<span class="w"> </span>dragon.json
+portunus<span class="w"> </span>keepalive<span class="w"> </span>report<span class="w"> </span>--peer<span class="w"> </span>example-host.json
 </code></pre></div>
 <p>The comparison lists, in both directions, the references one host has and the other lacks, and those enabled on one host but not the other.</p>
 <hr />
@@ -5131,9 +5131,9 @@ it.</p>
 credential resolves it from a non-remote store and a consumer runs on a host
 with no copy, which is the case that otherwise ends in a manual copy between
 hosts. <code>--strict</code> exits 1 when a warning fires.</p>
-<div class="highlight"><pre><span></span><code># on hive
-portunus inventory export --out hive.json
-# on the Mac, after copying hive.json into ~/.portunus/inventory/
+<div class="highlight"><pre><span></span><code># on host-b
+portunus inventory export --out host-b.json
+# on the Mac, after copying host-b.json into ~/.portunus/inventory/
 portunus inventory merge --self
 </code></pre></div>
 <p>The UI's Inventory tab shows the same merge (<code>GET /api/inventory</code>).</p>
@@ -5157,7 +5157,7 @@ config JSON through <code>CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE</code>. This is
 that never hits a reauth prompt. Only the absolute path is stored, and <code>none</code> clears it. See
 <a href="../gcp-keyless/">Keyless GCP access</a>.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>bindings<span class="w"> </span><span class="nb">set</span><span class="w"> </span>ffe-cicd<span class="w"> </span>--backend<span class="w"> </span>gcp<span class="w"> </span>--sync-mode<span class="w"> </span>cached<span class="w"> </span>--account<span class="w"> </span>me@example.com
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>bindings<span class="w"> </span><span class="nb">set</span><span class="w"> </span>example-project<span class="w"> </span>--backend<span class="w"> </span>gcp<span class="w"> </span>--sync-mode<span class="w"> </span>cached<span class="w"> </span>--account<span class="w"> </span>me@example.com
 portunus<span class="w"> </span>bindings<span class="w"> </span>show
 </code></pre></div></p>
 <hr />
@@ -5297,7 +5297,7 @@ portunus roles show [--scope-type &lt;t&gt;] [--scope-value &lt;v&gt;] [--json]
 portunus roles enforce on|off|status
 </code></pre></div>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>roles<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--scope-type<span class="w"> </span>project<span class="w"> </span>--scope-value<span class="w"> </span>dostal.com<span class="w"> </span>--role<span class="w"> </span>owner<span class="w"> </span>--actions<span class="w"> </span>read,prod-release
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>roles<span class="w"> </span><span class="nb">set</span><span class="w"> </span>--scope-type<span class="w"> </span>project<span class="w"> </span>--scope-value<span class="w"> </span>example.org<span class="w"> </span>--role<span class="w"> </span>owner<span class="w"> </span>--actions<span class="w"> </span>read,prod-release
 portunus<span class="w"> </span>roles<span class="w"> </span>enforce<span class="w"> </span>on
 </code></pre></div></p>
 <hr />
@@ -5470,7 +5470,7 @@ portunus t3 op [--cache=false] inject --account=portunus -i &lt;template-file&gt
 <p>Before anything runs, it prints the blast radius to stderr ("rotating X touches N other references in M projects", see <a href="#impact"><code>impact</code></a>). When a real (<code>auto</code>) rotation reaches other references through <code>related</code>, it prints the full tree and asks <code>continue? [y/N]</code>. If stdin is not a terminal it exits 1 without rotating. Pass <code>--yes</code> to skip the prompt. A reference with no <code>related</code> links in either direction never prompts.</p>
 <p><code>--retire-old</code> retires the superseded credential after storing the new one. GCP keys are disabled, never deleted in the same call. Resend keys are deleted, because Resend has no disable (see <a href="../rotation/#resend-api-keys">rotation.md</a>). Google Cloud API keys are deleted too, but Google can undelete them for 30 days (see <a href="../rotation/#google-cloud-api-keys">rotation.md</a>).</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>ffe-cicd-sa-key<span class="w"> </span>--retire-old
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>example-project-sa-key<span class="w"> </span>--retire-old
 </code></pre></div></p>
 <hr />
 <h3 id="rotation-roll"><code>rotation roll</code><a class="headerlink" href="#rotation-roll" title="Permanent link">&para;</a></h3>
@@ -5523,7 +5523,7 @@ the new key is live everywhere but the old key couldn't be deleted.</p>
 </code></pre></div>
 <p>The reference needs the <code>reset_email</code> and <code>reset_inbox_ref</code> tags. <code>reset_provider</code> defaults to the reference's provider. A read-only preflight always runs first and prints the plan. Without <code>--yes</code> it asks before changing anything, and if stdin is not a terminal it exits 1. <code>--force</code> starts even though an earlier reset of this reference did not finish. It exits 2 when the provider shows a captcha or another human check. Output carries metadata only, never the password or the reset link.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reset<span class="w"> </span>skewbald-io-github-password<span class="w"> </span>--dry-run
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reset<span class="w"> </span>inbox-io-github-password<span class="w"> </span>--dry-run
 </code></pre></div></p>
 <hr />
 <h3 id="rotation-audit"><code>rotation audit</code><a class="headerlink" href="#rotation-audit" title="Permanent link">&para;</a></h3>
@@ -5707,8 +5707,8 @@ seconds, or an age (<code>36h</code>, <code>14d</code>, <code>2w</code>). <code>
 project, repo or group root matches. <code>--changes</code> keeps only events that change a credential
 (<code>rotate*</code>, <code>drop</code>, <code>retag</code>, OAuth/session store and remove, vault imports).</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>audit<span class="w"> </span><span class="m">50</span><span class="w"> </span>--secret<span class="w"> </span>dostal-stripe-live
-portunus<span class="w"> </span>audit<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-10-16<span class="w"> </span>--project<span class="w"> </span>shop.mdostal.com<span class="w"> </span>--changes
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>audit<span class="w"> </span><span class="m">50</span><span class="w"> </span>--secret<span class="w"> </span>demo-stripe-live
+portunus<span class="w"> </span>audit<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-10-16<span class="w"> </span>--project<span class="w"> </span>shop.example.com<span class="w"> </span>--changes
 </code></pre></div></p>
 <hr />
 <h3 id="diagnose"><code>diagnose</code><a class="headerlink" href="#diagnose" title="Permanent link">&para;</a></h3>
@@ -5725,7 +5725,7 @@ file. For a candidate that comes back dead, it prints the <code>injected_as</cod
 fixed value has to be re-injected. Exit <code>2</code> if any re-checked candidate is dead, otherwise <code>0</code>.
 <code>--all-actions</code> includes reads and gates as well as changes.</p>
 <p><strong>Example:</strong>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>diagnose<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--project<span class="w"> </span>shop.mdostal.com<span class="w"> </span>--check
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>diagnose<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--project<span class="w"> </span>shop.example.com<span class="w"> </span>--check
 </code></pre></div></p>
 <hr />
 <h3 id="verify"><code>verify</code><a class="headerlink" href="#verify" title="Permanent link">&para;</a></h3>

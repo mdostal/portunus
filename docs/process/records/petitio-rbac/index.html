@@ -2539,9 +2539,9 @@ gains a matching field, defaulting to blank ("applies to everyone").</p>
 <p><strong>A real key-collision gap caught reading <code>roles.py</code> directly, not surfaced by any of the 12
 research passes:</strong> <code>PolicyRecord.key</code> is <code>f"{scope_type}:{scope_value}:{role}"</code> and <code>set_policy()</code>
 uses it to overwrite-in-place (<code>policies[record.key] = record</code>). Adding <code>principal</code> without
-changing <code>key</code> means setting a <code>dev</code> role for <code>firefly-events</code> scoped to <code>claude-ffe</code> would
+changing <code>key</code> means setting a <code>dev</code> role for <code>firefly-events</code> scoped to <code>claude-work</code> would
 silently overwrite (not add to) a previously-set <code>dev</code> role for <code>firefly-events</code> scoped to
-<code>codex-ffe</code> — exactly the "crossing over" failure this epic exists to prevent, self-inflicted by
+<code>codex-work</code> — exactly the "crossing over" failure this epic exists to prevent, self-inflicted by
 its own storage key. <code>key</code> must become
 <code>f"{scope_type}:{scope_value}:{role}:{principal or '*'}"</code> so distinct principals under the same
 scope+role are distinct stored records. Story 02 must test this explicitly (two principals, same

@@ -3127,7 +3127,7 @@ becomes unreadable. Never put it on a schedule. Follow the
 <a href="../n8n-rotation-runbook/">n8n rotation runbook</a>, which also explains why the basic-auth values
 do nothing on n8n 1.0+.</p>
 <h3 id="event-source-apis-used-by-event-api-meetup-eventbrite-ticketmaster-seatgeek">Event-source APIs used by <code>event-api</code> (Meetup, Eventbrite, Ticketmaster, SeatGeek)<a class="headerlink" href="#event-source-apis-used-by-event-api-meetup-eventbrite-ticketmaster-seatgeek" title="Permanent link">&para;</a></h3>
-<p><code>event-api</code> stores these in GCP Secret Manager (<code>ffe-cicd</code>) as
+<p><code>event-api</code> stores these in GCP Secret Manager (<code>example-project</code>) as
 <code>event-api-{dev,prod}-&lt;provider&gt;-*</code>. None of the four providers has an API
 for issuing or rotating these credentials (research:
 <a href="../provider-rotation-matrix/">provider-rotation-matrix.md</a>), so rotating
@@ -3145,14 +3145,14 @@ python3<span class="w"> </span>scripts/backfill_event_api_providers.py<span clas
 <li>Write the new value to a file with mode 0600. Don't paste it into a shell
    argument or an agent chat.</li>
 <li>Add it as a new Secret Manager version (the old version stays as a rollback):
-   <code>gcloud secrets versions add &lt;sm_name&gt; --project=ffe-cicd --data-file=&lt;file&gt;</code>, then <code>shred -u &lt;file&gt;</code>.</li>
+   <code>gcloud secrets versions add &lt;sm_name&gt; --project=example-project --data-file=&lt;file&gt;</code>, then <code>shred -u &lt;file&gt;</code>.</li>
 <li><code>portunus liveness check &lt;name&gt;</code> where the credential kind has a probe
    (see <a href="../liveness/#registered-providers">liveness.md</a>). It should read <code>live</code>.</li>
 <li>Redeploy or restart <code>event-api</code> so it reads the new version, and check it
    (event ingestion for that source succeeds). This repo doesn't document how
    <code>event-api</code> loads secrets; check its deploy config.</li>
 <li>Revoke the old credential in the provider's UI, then disable the previous
-   Secret Manager version: <code>gcloud secrets versions disable &lt;old-version&gt; --secret=&lt;sm_name&gt; --project=ffe-cicd</code>.</li>
+   Secret Manager version: <code>gcloud secrets versions disable &lt;old-version&gt; --secret=&lt;sm_name&gt; --project=example-project</code>.</li>
 <li>Do <code>dev</code> before <code>prod</code>. Each env has its own references, and usually its own app registration.</li>
 </ol>
 <h4 id="meetup-oauth-client-and-retired-api-key">Meetup (OAuth client and retired API key)<a class="headerlink" href="#meetup-oauth-client-and-retired-api-key" title="Permanent link">&para;</a></h4>
@@ -3161,7 +3161,7 @@ python3<span class="w"> </span>scripts/backfill_event_api_providers.py<span clas
   so this value can't authenticate any Meetup endpoint. Don't re-issue it.
   Confirm <code>event-api</code> no longer reads it (grep its source and deploy config),
   then retire the reference (<code>portunus state &lt;name&gt; revoked</code>) and delete the
-  secret from <code>ffe-cicd</code>. If <code>event-api</code> still reads it, that Meetup
+  secret from <code>example-project</code>. If <code>event-api</code> still reads it, that Meetup
   integration is already broken and needs moving to OAuth.</li>
 <li><strong><code>event-api-*-meetup-client-{id,secret}</code></strong>: in Meetup's OAuth client
   settings (meetup.com/graphql/oauth/list; needs the Meetup Pro account that
@@ -3493,10 +3493,10 @@ check passes.</p>
 <p>Example for <code>flayr-resend-api-key</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># --tags REPLACES every tag, so repeat the ones already set (resend_api_key_id, resend_admin_ref, ...)</span>
 portunus<span class="w"> </span>retag<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--tags<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s1">'resend_api_key_id=&lt;current id&gt;,rotation_targets=convex:flayr-convex-prod-deploy-key:RESEND_API_KEY vercel:ffe-vercel-token:social-engine:RESEND_API_KEY gcp:ffe-cicd:social-engine-prod-resend-api-key,vercel_deploy_hook_ref=social-engine-deploy-hook'</span>
+<span class="w">  </span><span class="s1">'resend_api_key_id=&lt;current id&gt;,rotation_targets=convex:flayr-convex-prod-deploy-key:RESEND_API_KEY vercel:work-vercel-token:social-engine:RESEND_API_KEY gcp:example-project:social-engine-prod-resend-api-key,vercel_deploy_hook_ref=social-engine-deploy-hook'</span>
 portunus<span class="w"> </span>rotation<span class="w"> </span>roll<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--dry-run<span class="w">      </span><span class="c1"># prints the plan, touches nothing</span>
 portunus<span class="w"> </span>rotation<span class="w"> </span>roll<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--yes
-portunus<span class="w"> </span>rotation<span class="w"> </span>roll<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--yes<span class="w"> </span>--skip-target<span class="w"> </span>gcp:ffe-cicd:social-engine-prod-resend-api-key
+portunus<span class="w"> </span>rotation<span class="w"> </span>roll<span class="w"> </span>flayr-resend-api-key<span class="w"> </span>--yes<span class="w"> </span>--skip-target<span class="w"> </span>gcp:example-project:social-engine-prod-resend-api-key
 </code></pre></div>
 <p><code>--skip-target</code> leaves a target out. Use it while a target's credential is unusable, for example
 an expired gcloud login. Otherwise its write fails and the whole roll is rolled back.</p>
@@ -3618,7 +3618,7 @@ it by hand. Detecting dead tokens is liveness's job (<code>liveness.py</code>, G
 <hr />
 <h2 id="neon-postgres-connection-strings">Neon Postgres connection strings<a class="headerlink" href="#neon-postgres-connection-strings" title="Permanent link">&para;</a></h2>
 <p><code>NeonRotationAdapter</code> (provider <code>neon</code>) rotates the password inside a stored Neon connection string
-(e.g. <code>shop-mdostal-database-url-dev</code>) via <code>portunus rotation run &lt;ref-name&gt; --retire-old</code>. API:
+(e.g. <code>shop-example-database-url-dev</code>) via <code>portunus rotation run &lt;ref-name&gt; --retire-old</code>. API:
 <a href="https://api-docs.neon.tech/reference/resetprojectbranchrolepassword">reset role password</a> and
 <a href="https://api-docs.neon.tech/reference/getprojectoperation">get operation</a>. Each Neon branch has its
 own roles and passwords, so a dev and a prod branch are separate references with separate tags.</p>
@@ -3668,7 +3668,7 @@ holding the old string stops working once Neon applies the reset, and the reset 
 connections to the branch. If a step after the reset fails, the error says the new string <strong>is
 stored</strong>: don't re-run blindly, check the branch in the Neon Console first. The reference must live
 in the local backend, which is checked before the reset.</p>
-<p><strong>Liveness.</strong> A password Neon rotated server-side (the 2026-10-16 <code>shop-mdostal-database-url-dev</code>
+<p><strong>Liveness.</strong> A password Neon rotated server-side (the 2026-10-16 <code>shop-example-database-url-dev</code>
 incident) is caught by the <code>neon</code> liveness probe, not by this adapter: <code>portunus liveness check</code>
 connects with the stored string and runs <code>SELECT 1</code>. See <a href="../liveness/">liveness.md</a>.</p>
 <hr />
@@ -3856,7 +3856,7 @@ The current token authenticates its own replacement -- no separate admin credent
 </tr>
 <tr>
 <td><code>youtrack_url_ref</code></td>
-<td>Name of a reference that stores the YouTrack URL (e.g. <code>ffe-orchestration-dev-youtrack-base-url</code>); resolved through the normal resolver.</td>
+<td>Name of a reference that stores the YouTrack URL (e.g. <code>work-orchestration-dev-youtrack-base-url</code>); resolved through the normal resolver.</td>
 </tr>
 <tr>
 <td><code>hub_token_id</code></td>
@@ -3871,7 +3871,7 @@ The current token authenticates its own replacement -- no separate admin credent
 <p>The Hub URL is per install, so the adapter never assumes one.</p>
 <hr />
 <h2 id="multica-personal-access-tokens">Multica personal access tokens<a class="headerlink" href="#multica-personal-access-tokens" title="Permanent link">&para;</a></h2>
-<p><code>dostal-tech-multica-pat-token</code> is a Multica personal access token (PAT, <code>mul_…</code>). Hive's
+<p><code>demo-tech-multica-pat-token</code> is a Multica personal access token (PAT, <code>mul_…</code>). Hive's
 planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-1128):</p>
 <ul>
 <li><strong>Liveness: built.</strong> The <code>multica</code> probe (<code>GET /api/me</code>) reads <code>dead</code> on 401, and once the
@@ -3916,8 +3916,8 @@ planning dispatch authenticates with it. Status (re-checked 2026-11-20, PANT-112
   token (metadata only, no token values). Upgrade it to close that gap.</p>
 <p><strong>The adapter (PANT-1428):</strong> <code>MulticaRotationAdapter</code> (<code>provider=multica</code>, the same
 create → verify (<code>GET /api/me</code>) → store → revoke shape as the Vercel adapter):</p>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>dostal-tech-multica-pat-token<span class="w">            </span><span class="c1"># non-destructive default</span>
-portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>dostal-tech-multica-pat-token<span class="w"> </span>--retire-old<span class="w">  </span><span class="c1"># also DELETE the old PAT</span>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>demo-tech-multica-pat-token<span class="w">            </span><span class="c1"># non-destructive default</span>
+portunus<span class="w"> </span>rotation<span class="w"> </span>run<span class="w"> </span>demo-tech-multica-pat-token<span class="w"> </span>--retire-old<span class="w">  </span><span class="c1"># also DELETE the old PAT</span>
 </code></pre></div>
 <ul>
 <li>The stored token itself authenticates every call (a <code>mul_</code> PAT is a human actor), so no
@@ -3945,8 +3945,8 @@ authenticate the create call):</strong></p>
    needs re-issuing more often, while "never" doesn't expire at all, so treat it like a password.
    The full token is shown once.</li>
 <li>Store it without echoing it: <code>portunus drop</code> (or the <code>portunus-prompt</code> flow so the value never
-   passes through an agent), replacing <code>dostal-tech-multica-pat-token</code>.</li>
-<li>Verify: <code>portunus liveness check dostal-tech-multica-pat-token</code> must read <code>live</code>.</li>
+   passes through an agent), replacing <code>demo-tech-multica-pat-token</code>.</li>
+<li>Verify: <code>portunus liveness check demo-tech-multica-pat-token</code> must read <code>live</code>.</li>
 <li>Back in <strong>Settings → API Token</strong>, revoke the old token. The list shows each token's prefix
    and last-used time, so you can tell them apart. Revocation is immediate everywhere the old
    value was copied.</li>

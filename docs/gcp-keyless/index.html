@@ -2423,7 +2423,7 @@ no service-account key file. Two pieces make that work:</p>
 <p>Either way, <code>portunus auth status --strict</code> tells you before a write whether the credential is
 usable. <code>portunus gcp add-version</code> checks it automatically before every write.</p>
 <h2 id="1-service-account-once-per-project">1. Service account (once per project)<a class="headerlink" href="#1-service-account-once-per-project" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="nv">PROJECT</span><span class="o">=</span>ffe-cicd
+<div class="highlight"><pre><span></span><code><span class="nv">PROJECT</span><span class="o">=</span>example-project
 <span class="nv">ADMIN</span><span class="o">=</span>&lt;an<span class="w"> </span>account<span class="w"> </span>with<span class="w"> </span>IAM<span class="w"> </span>admin<span class="w"> </span>on<span class="w"> </span><span class="nv">$PROJECT</span>&gt;
 <span class="nv">SA</span><span class="o">=</span>portunus-secrets@<span class="nv">$PROJECT</span>.iam.gserviceaccount.com
 
@@ -2471,8 +2471,8 @@ portunus<span class="w"> </span>bindings<span class="w"> </span><span class="nb"
 By default the token's <code>aud</code> must be the provider's full resource name with an <code>https:</code> prefix
 (<code>https://iam.googleapis.com/projects/.../providers/hive</code>), unless you set
 <code>--allowed-audiences</code> on the provider. Check it:</p>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>auth<span class="w"> </span>gcp<span class="w"> </span>--project<span class="w"> </span>ffe-cicd<span class="w">    </span><span class="c1"># gcp:wif ok identity=... service_account=portunus-secrets@... expires_at=...</span>
-portunus<span class="w"> </span>auth<span class="w"> </span>status<span class="w"> </span>--strict<span class="w">           </span><span class="c1"># ffe-cicd: wif -&gt; portunus-secrets@... -- ready (keyless)</span>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>auth<span class="w"> </span>gcp<span class="w"> </span>--project<span class="w"> </span>example-project<span class="w">    </span><span class="c1"># gcp:wif ok identity=... service_account=portunus-secrets@... expires_at=...</span>
+portunus<span class="w"> </span>auth<span class="w"> </span>status<span class="w"> </span>--strict<span class="w">           </span><span class="c1"># example-project: wif -&gt; portunus-secrets@... -- ready (keyless)</span>
 </code></pre></div>
 <p>With a WIF binding, <code>gcloud</code> only ever gets <code>--access-token-file</code>. No gcloud account is used,
 and the active account never matters.</p>
@@ -2532,8 +2532,8 @@ expires, re-authenticate it without activating it:</p>
 </code></pre></div>
 <p><code>portunus auth status</code> prints that exact command next to any binding it reports as <code>EXPIRED</code>.</p>
 <h2 id="writing-a-version">Writing a version<a class="headerlink" href="#writing-a-version" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$NEW_VALUE</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>portunus<span class="w"> </span>gcp<span class="w"> </span>add-version<span class="w"> </span>ffe-cicd<span class="w"> </span>social-engine-prod-resend-api-key<span class="w"> </span>--stdin
-portunus<span class="w"> </span>gcp<span class="w"> </span>add-version<span class="w"> </span>ffe-cicd<span class="w"> </span>social-engine-prod-resend-api-key<span class="w"> </span>--value-file<span class="w"> </span>./new-value.txt
+<div class="highlight"><pre><span></span><code><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$NEW_VALUE</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>portunus<span class="w"> </span>gcp<span class="w"> </span>add-version<span class="w"> </span>example-project<span class="w"> </span>social-engine-prod-resend-api-key<span class="w"> </span>--stdin
+portunus<span class="w"> </span>gcp<span class="w"> </span>add-version<span class="w"> </span>example-project<span class="w"> </span>social-engine-prod-resend-api-key<span class="w"> </span>--value-file<span class="w"> </span>./new-value.txt
 </code></pre></div>
 <p>The value goes to <code>gcloud secrets versions add --data-file=-</code> on stdin. It never appears in argv,
 output, or the audit log. A failed preflight stops the write before anything is sent.</p>

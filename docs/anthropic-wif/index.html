@@ -2383,7 +2383,7 @@ OIDC identity token (a JWT) from a file, exchanges it at
 short-lived Anthropic access token. Nothing long-lived is stored or injected.</p>
 <p>Portunus provides the JWT and keeps it fresh. A Google service account signs it, and
 Portunus writes it to a 0600 file. Portunus also provides the env vars that point the workload at
-that file. Each Anthropic org (for example <code>mathew.dostal</code> and <code>ff.events</code>) gets its own
+that file. Each Anthropic org (for example <code>org-a</code> and <code>ff.events</code>) gets its own
 <strong>profile</strong>, with its own rule and Anthropic service account. A lane picks its org by running
 its agent under <code>portunus anthropic-federation exec &lt;profile&gt; -- ...</code>.</p>
 <div class="highlight"><pre><span></span><code>gcloud / metadata / WIF ──▶ Google ID token (aud=https://api.anthropic.com, ~1h)
@@ -2396,9 +2396,9 @@ claude (ANTHROPIC_FEDERATION_RULE_ID, ANTHROPIC_ORGANIZATION_ID, ...)     │
 <h2 id="1-google-side-once-per-org">1. Google side (once per org)<a class="headerlink" href="#1-google-side-once-per-org" title="Permanent link">&para;</a></h2>
 <p>Create one GCP service account per Anthropic org. Its only job is to be the identity in the JWT,
 so it needs no GCP roles.</p>
-<div class="highlight"><pre><span></span><code>gcloud<span class="w"> </span>iam<span class="w"> </span>service-accounts<span class="w"> </span>create<span class="w"> </span>claude-mathew<span class="w"> </span>--project<span class="o">=</span>&lt;gcp-project&gt;<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--display-name<span class="o">=</span><span class="s2">"Claude via Anthropic WIF (mathew)"</span>
-<span class="nv">SA</span><span class="o">=</span>claude-mathew@&lt;gcp-project&gt;.iam.gserviceaccount.com
+<div class="highlight"><pre><span></span><code>gcloud<span class="w"> </span>iam<span class="w"> </span>service-accounts<span class="w"> </span>create<span class="w"> </span>claude-org-a<span class="w"> </span>--project<span class="o">=</span>&lt;gcp-project&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--display-name<span class="o">=</span><span class="s2">"Claude via Anthropic WIF (org-a)"</span>
+<span class="nv">SA</span><span class="o">=</span>claude-org-a@&lt;gcp-project&gt;.iam.gserviceaccount.com
 gcloud<span class="w"> </span>iam<span class="w"> </span>service-accounts<span class="w"> </span>describe<span class="w"> </span><span class="s2">"</span><span class="nv">$SA</span><span class="s2">"</span><span class="w"> </span>--format<span class="o">=</span><span class="s1">'value(uniqueId)'</span><span class="w">   </span><span class="c1"># numeric `sub`, for the rule</span>
 </code></pre></div>
 <p>Choose where the JWT comes from:</p>
@@ -2413,7 +2413,7 @@ gcloud<span class="w"> </span>iam<span class="w"> </span>service-accounts<span c
 <tbody>
 <tr>
 <td><code>gcloud</code> (default)</td>
-<td>a non-GCP host such as dragon</td>
+<td>a non-GCP host such as example-host</td>
 <td>A local gcloud login with <code>roles/iam.serviceAccountTokenCreator</code> on <code>$SA</code>. A user credential can't mint a token for a custom audience, so Portunus impersonates the service account.</td>
 </tr>
 <tr>
@@ -2428,7 +2428,7 @@ gcloud<span class="w"> </span>iam<span class="w"> </span>service-accounts<span c
 </tr>
 </tbody>
 </table>
-<p>For <code>gcloud</code> on dragon:</p>
+<p>For <code>gcloud</code> on example-host:</p>
 <div class="highlight"><pre><span></span><code>gcloud<span class="w"> </span>iam<span class="w"> </span>service-accounts<span class="w"> </span>add-iam-policy-binding<span class="w"> </span><span class="s2">"</span><span class="nv">$SA</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--member<span class="o">=</span><span class="s2">"user:&lt;you@example.com&gt;"</span><span class="w"> </span>--role<span class="o">=</span>roles/iam.serviceAccountTokenCreator
 <span class="c1"># check it (the token goes to a file, never the screen):</span>
@@ -2456,21 +2456,21 @@ and choose <strong>Connect workload → Google Cloud</strong>. The wizard create
 <p>Note the <strong>organization ID</strong> (a UUID), the rule ID, the service account ID and, if the rule
 covers more than one workspace, the <strong>workspace ID</strong> (<code>wrkspc_…</code>).</p>
 <h2 id="3-portunus-profile">3. Portunus profile<a class="headerlink" href="#3-portunus-profile" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span><span class="nb">set</span><span class="w"> </span>mathew<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span><span class="nb">set</span><span class="w"> </span>org-a<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--organization-id<span class="w"> </span>&lt;org-uuid&gt;<span class="w"> </span>--rule-id<span class="w"> </span>fdrl_…<span class="w"> </span>--service-account-id<span class="w"> </span>svac_…<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--impersonate-service-account<span class="w"> </span><span class="s2">"</span><span class="nv">$SA</span><span class="s2">"</span><span class="w"> </span><span class="o">[</span>--gcloud-account<span class="w"> </span>you@example.com<span class="o">]</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="o">[</span>--workspace-id<span class="w"> </span>wrkspc_…<span class="o">]</span><span class="w"> </span><span class="o">[</span>--note<span class="w"> </span><span class="s2">"mathew.dostal"</span><span class="o">]</span>
+<span class="w">  </span><span class="o">[</span>--workspace-id<span class="w"> </span>wrkspc_…<span class="o">]</span><span class="w"> </span><span class="o">[</span>--note<span class="w"> </span><span class="s2">"org-a"</span><span class="o">]</span>
 portunus<span class="w"> </span>anthropic-federation<span class="w"> </span><span class="nb">set</span><span class="w"> </span>ff-events<span class="w"> </span>--organization-id<span class="w"> </span>…<span class="w"> </span>--rule-id<span class="w"> </span>…<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--service-account-id<span class="w"> </span>…<span class="w"> </span>--impersonate-service-account<span class="w"> </span>claude-ff@….iam.gserviceaccount.com
 
-portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>refresh<span class="w"> </span>mathew<span class="w">     </span><span class="c1"># mint once into the token file</span>
-portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>verify<span class="w"> </span>mathew<span class="w">      </span><span class="c1"># one live exchange; prints expiry/scope only</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>refresh<span class="w"> </span>org-a<span class="w">     </span><span class="c1"># mint once into the token file</span>
+portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>verify<span class="w"> </span>org-a<span class="w">      </span><span class="c1"># one live exchange; prints expiry/scope only</span>
 portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>status<span class="w"> </span>--strict<span class="w">    </span><span class="c1"># conflicts and token freshness</span>
 </code></pre></div>
 <p><code>anthropic-federation.json</code> in the Portunus home holds only IDs and paths. They identify an
 org, rule and account; they don't authenticate anyone.</p>
 <h2 id="4-running-a-lane-federated">4. Running a lane federated<a class="headerlink" href="#4-running-a-lane-federated" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>mathew<span class="w"> </span>--<span class="w"> </span>claude<span class="w"> </span>-p<span class="w"> </span><span class="s2">"…"</span>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>org-a<span class="w"> </span>--<span class="w"> </span>claude<span class="w"> </span>-p<span class="w"> </span><span class="s2">"…"</span>
 </code></pre></div>
 <p><code>exec</code> does four things:</p>
 <ul>
@@ -2486,8 +2486,8 @@ org, rule and account; they don't authenticate anyone.</p>
 <p>A failed refresh keeps the old token on disk and retries every 30 seconds.</p>
 <p>For a long-running service that manages its own env, run the refresher on its own and source
 the env:</p>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>refresh<span class="w"> </span>mathew<span class="w"> </span>--watch<span class="w"> </span><span class="p">&amp;</span><span class="w">      </span><span class="c1"># or a systemd unit</span>
-<span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>env<span class="w"> </span>mathew<span class="k">)</span><span class="s2">"</span><span class="w">           </span><span class="c1"># unset … / export ANTHROPIC_…</span>
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>refresh<span class="w"> </span>org-a<span class="w"> </span>--watch<span class="w"> </span><span class="p">&amp;</span><span class="w">      </span><span class="c1"># or a systemd unit</span>
+<span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>portunus<span class="w"> </span>anthropic-federation<span class="w"> </span>env<span class="w"> </span>org-a<span class="k">)</span><span class="s2">"</span><span class="w">           </span><span class="c1"># unset … / export ANTHROPIC_…</span>
 </code></pre></div>
 <p><code>portunus identity-token mint --audience A --out FILE [--watch]</code> is the generic form, for any
 audience and any consumer.</p>
@@ -2520,7 +2520,7 @@ audience and any consumer.</p>
 <li><strong>Console → Workload identity → authentication history</strong> lists each exchange with its rule
   and service account. Anthropic answers every denied exchange with the same opaque <code>401</code>, so
   the reason for a failure only appears in that history.</li>
-<li>For a run longer than 1 hour, <code>portunus anthropic-federation status mathew</code> shows the token
+<li>For a run longer than 1 hour, <code>portunus anthropic-federation status org-a</code> shows the token
   file's remaining life going back up after each refresh, and the authentication history keeps
   showing successful exchanges past the first hour.</li>
 </ul>

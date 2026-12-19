@@ -2433,7 +2433,7 @@
 
 
 <h1 id="portunus-standalone-core-metadata-lookup-injection-adapters-ui">Portunus Standalone Core — Metadata Lookup, Injection Adapters, UI<a class="headerlink" href="#portunus-standalone-core-metadata-lookup-injection-adapters-ui" title="Permanent link">&para;</a></h1>
-<p>Re-scopes Portunus around its kickoff north_star: a standalone, metadata-indexed secret manager with boundary-only injection adapters and a localhost UI, not primarily a Dostal-harness plugin. Supersedes/folds in portunus-session-vault's storage-model work; L2 Pantheon plugin lifecycle wiring is explicitly deferred to a future epic.</p>
+<p>Re-scopes Portunus around its kickoff north_star: a standalone, metadata-indexed secret manager with boundary-only injection adapters and a localhost UI, not primarily a Pantheon harness plugin. Supersedes/folds in portunus-session-vault's storage-model work; L2 Pantheon plugin lifecycle wiring is explicitly deferred to a future epic.</p>
 <p><strong>Epic:</strong> <code>portunus-standalone-core</code> · <strong>Stories:</strong> 7 · <strong>Full planning folder:</strong> <a href="https://github.com/mdostal/portunus/tree/dev/.pHive/epics/portunus-standalone-core"><code>.pHive/epics/portunus-standalone-core</code></a></p>
 <div class="admonition note">
 <p class="admonition-title">Planning artifact</p>
@@ -2444,14 +2444,14 @@ code are authoritative.</p>
 </div>
 <h2 id="design-discussion">Design discussion<a class="headerlink" href="#design-discussion" title="Permanent link">&para;</a></h2>
 <h3 id="1-what-are-we-doing">1. What Are We Doing?<a class="headerlink" href="#1-what-are-we-doing" title="Permanent link">&para;</a></h3>
-<p>We're turning Portunus from "a Dostal-harness plugin with a registry and a resolver" into
+<p>We're turning Portunus from "a Pantheon harness plugin with a registry and a resolver" into
 what the north star actually asks for: a standalone secret manager you can point at any repo,
 that finds secrets by <em>what they're for</em> instead of exact names, injects them straight into
 the real target (an HTTP call, an env var, a file) without a value ever passing through an
-LLM turn, and gives a human a UI to see/add/move/roll them. The Dostal-harness "Vault" tab is
+LLM turn, and gives a human a UI to see/add/move/roll them. The Pantheon harness "Vault" tab is
 a secondary surface on top of this, not the reason it exists.</p>
 <p>Concretely, "done" for this epic means: I can ask (as an agent, semantically) "get me the
-vercel secret for mdostal.com" and get it injected into the right place with zero plaintext in
+vercel secret for example.com" and get it injected into the right place with zero plaintext in
 my context; a human can open a UI and see every reference, add one, roll one, without ever
 being handed a raw value either (the UI reads references + audit trail, writes go through the
 same gated broker); and the existing safety invariants (boundary-only, audit-chained,
@@ -2505,11 +2505,11 @@ same audit-chain entry (ref, target <em>kind</em>, timestamp — never the value
 already produces.</p>
 <p><strong>Slice 3 — Agent-facing semantic operations.</strong> A thin layer (probably a CLI subcommand plus
 whatever skill/tool surface the harness needs) that lets an agent ask by intent — "inject the
-vercel secret for mdostal.com into this env" or "I need a new secret for X, here's where it
+vercel secret for example.com into this env" or "I need a new secret for X, here's where it
 goes" — without ever putting a value in the request/response. Adding/rotating still goes
 through the same gated, harness-side-only path as <code>drop</code> today; this slice is about giving
 that path a semantic front door instead of requiring a human to run the raw CLI.</p>
-<p><em>(Grill U2)</em> A natural-language request like "the vercel secret for mdostal.com" has to be
+<p><em>(Grill U2)</em> A natural-language request like "the vercel secret for example.com" has to be
 parsed into a concrete tag set before it ever reaches <code>resolve_by_tags()</code>. That parsing step
 must itself fail closed: if it can't confidently map the request to a single tag combination,
 it returns a clarifying question (to the agent or human), never a best guess. "No fuzzy

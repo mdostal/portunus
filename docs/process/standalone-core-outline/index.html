@@ -2786,7 +2786,7 @@ for existing callers.
 <p><strong>Changes</strong></p>
 <ol>
 <li><code>src/portunus/cli.py</code></li>
-<li>New <code>find</code> subcommand: <code>portunus find --tags provider=vercel,project=mdostal.com</code> parses
+<li>New <code>find</code> subcommand: <code>portunus find --tags provider=vercel,project=example.com</code> parses
      <code>--tags</code> into kwargs, calls <code>registry.resolve_by_tags(**kwargs)</code>, prints reference
      metadata (name, tags, state — never a value) or a clear error for <code>NoMatch</code>/<code>AmbiguousMatch</code>.</li>
 </ol>
@@ -2841,7 +2841,7 @@ at the parsing step too.
      partial tag dict using deterministic keyword/pattern matching against known
      provider/project/env vocabulary already present in the registry (not a general NLP
      model — scope this to "recognize known tag values mentioned in the text," which is
-     enough for "the vercel secret for mdostal.com" and fails closed on anything it can't
+     enough for "the vercel secret for example.com" and fails closed on anything it can't
      confidently map).</li>
 <li><code>src/portunus/cli.py</code></li>
 <li>New <code>ask</code> subcommand: <code>portunus ask "&lt;request&gt;"</code> → <code>parse_intent</code> → <code>resolve_by_tags</code> →

@@ -2335,8 +2335,8 @@
 <p><code>portunus reset &lt;name&gt;</code> sets a new password on a web account through the account's own inbox.
 No person and no visible browser are involved (PANT-1402, GH #256).</p>
 <p>Use it when a person created an account for an agent with a throwaway password and meant the agent
-to replace it. Example: the GitHub machine account <code>skewbald-io</code>, whose email is the AgentMail
-inbox <code>skewbald@agentmail.to</code>. The temporary password never has to reach Portunus. After the reset,
+to replace it. Example: the GitHub machine account <code>inbox-io</code>, whose email is the AgentMail
+inbox <code>inbox@example.com</code>. The temporary password never has to reach Portunus. After the reset,
 Portunus holds a password nobody has seen.</p>
 <p>Supported today: <strong>GitHub</strong>, with the reset email read from an <strong>AgentMail</strong> inbox. Recipes are
 small data records in <code>src/portunus/inbox_reset.py</code> (<code>RECIPES</code>), and inbox readers live in
@@ -2369,10 +2369,10 @@ small data records in <code>src/portunus/inbox_reset.py</code> (<code>RECIPES</c
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reg<span class="w"> </span>add<span class="w"> </span>skewbald-io-github-password<span class="w"> </span>skewbald-io-github-password<span class="w"> </span>--provider<span class="w"> </span>github<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--tag<span class="w"> </span><span class="nv">reset_email</span><span class="o">=</span>skewbald@agentmail.to<span class="w"> </span>--tag<span class="w"> </span><span class="nv">reset_inbox_ref</span><span class="o">=</span>skewbald-agentmail-key
-portunus<span class="w"> </span>reset<span class="w"> </span>skewbald-io-github-password<span class="w"> </span>--dry-run
-portunus<span class="w"> </span>reset<span class="w"> </span>skewbald-io-github-password<span class="w"> </span>--yes
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>reg<span class="w"> </span>add<span class="w"> </span>inbox-io-github-password<span class="w"> </span>inbox-io-github-password<span class="w"> </span>--provider<span class="w"> </span>github<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tag<span class="w"> </span><span class="nv">reset_email</span><span class="o">=</span>inbox@example.com<span class="w"> </span>--tag<span class="w"> </span><span class="nv">reset_inbox_ref</span><span class="o">=</span>inbox-agentmail-key
+portunus<span class="w"> </span>reset<span class="w"> </span>inbox-io-github-password<span class="w"> </span>--dry-run
+portunus<span class="w"> </span>reset<span class="w"> </span>inbox-io-github-password<span class="w"> </span>--yes
 </code></pre></div>
 <h2 id="what-it-does-in-order">What it does, in order<a class="headerlink" href="#what-it-does-in-order" title="Permanent link">&para;</a></h2>
 <ol>

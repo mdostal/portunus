@@ -2941,13 +2941,13 @@ Convex <code>AUTUMN_SECRET_KEY</code> env var, ...) and confirms with
 <code>portunus parity check</code>.</p>
 <h2 id="multica">Multica<a class="headerlink" href="#multica" title="Permanent link">&para;</a></h2>
 <p>Multica (PANT-1128, GH #201) is the Hive planning-dispatch integration, so a dead
-<code>dostal-tech-multica-pat-token</code> silently breaks planning dispatch rather than a customer-facing
+<code>demo-tech-multica-pat-token</code> silently breaks planning dispatch rather than a customer-facing
 app. The <code>multica</code> probe (see the row above) makes it show up in
 <code>portunus liveness status --failing</code> instead:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole dict: include any tags the reference already has</span>
-portunus<span class="w"> </span>retag<span class="w"> </span>dostal-tech-multica-pat-token<span class="w"> </span><span class="se">\</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>demo-tech-multica-pat-token<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=multica,multica_url=https://api.multica.ai"</span>
-portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>dostal-tech-multica-pat-token
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>demo-tech-multica-pat-token
 </code></pre></div>
 <p>Leave out <code>multica_url</code> for Multica Cloud. For a self-hosted instance, set it to that instance's
 API address, the same value as the CLI's <code>server_url</code>.</p>
@@ -2971,7 +2971,7 @@ are <code>manual</code> in the <a href="../provider-rotation-matrix/#anthropic-l
   5xx. The Models API doesn't look at billing: a key whose organization has run out of credit still
   reads <code>live</code>.</li>
 <li><strong>Claude Code OAuth setup-token</strong> (<code>sk-ant-oat…</code>, <code>claude-code-oauth</code>,
-  <code>claude-code-oauth-ffevents-hive</code>): minted by <code>claude setup-token</code>, valid about a year, and only
+  <code>claude-code-oauth-demo-work</code>): minted by <code>claude setup-token</code>, valid about a year, and only
   meant for Claude Code. It is not sent to any API. The check reads the reference's <code>expires_at</code> tag
   (<code>YYYY-MM-DD</code> or an ISO-8601 timestamp) instead:</li>
 </ul>
@@ -3037,10 +3037,10 @@ The live 200 path hasn't been confirmed against a real key yet.</p>
 report every healthy project token as <code>dead</code>. The probe reads the value's prefix inside the
 resolver boundary and picks the route from it.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># --tags replaces the whole dict: include any tags the reference already has</span>
-portunus<span class="w"> </span>retag<span class="w"> </span>mdostal-com-posthog-project-key<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=posthog"</span>
-portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>mdostal-com-posthog-project-key
+portunus<span class="w"> </span>retag<span class="w"> </span>example-com-posthog-project-key<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=posthog"</span>
+portunus<span class="w"> </span>liveness<span class="w"> </span>check<span class="w"> </span>example-com-posthog-project-key
 <span class="c1"># self-hosted, or to pin one Cloud region:</span>
-portunus<span class="w"> </span>retag<span class="w"> </span>ffe-posthog-api-key<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=posthog,posthog_host=https://eu.posthog.com"</span>
+portunus<span class="w"> </span>retag<span class="w"> </span>work-posthog-api-key<span class="w"> </span>--tags<span class="w"> </span><span class="s2">"liveness_provider=posthog,posthog_host=https://eu.posthog.com"</span>
 </code></pre></div>
 <p>Checked against PostHog Cloud on 2026-11-20: a bogus <code>phx_</code> key got 401 from <code>/api/users/@me/</code> on
 both regions, a bogus <code>phc_</code> token got 401 from <code>/flags</code>, and a real project token got 200 from its

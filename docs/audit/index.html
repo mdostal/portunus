@@ -2505,7 +2505,7 @@ portunus<span class="w"> </span>audit<span class="w"> </span>--json
 portunus<span class="w"> </span>audit<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-10-16
 
 <span class="c1"># Only credential changes for one project's references in the last two weeks</span>
-portunus<span class="w"> </span>audit<span class="w"> </span>--since<span class="w"> </span>14d<span class="w"> </span>--project<span class="w"> </span>shop.mdostal.com<span class="w"> </span>--changes
+portunus<span class="w"> </span>audit<span class="w"> </span>--since<span class="w"> </span>14d<span class="w"> </span>--project<span class="w"> </span>shop.example.com<span class="w"> </span>--changes
 </code></pre></div>
 <p>Each line shows: sequence number, time (UTC), actor, action, secret name, and result. Entries
 written before timestamps existed have no <code>ts</code>. A windowed query can't place them in time, so
@@ -2514,7 +2514,7 @@ it skips them and prints a note with how many were skipped.</p>
 <h2 id="diagnosing-it-stopped-working-around-then">Diagnosing "it stopped working around then"<a class="headerlink" href="#diagnosing-it-stopped-working-around-then" title="Permanent link">&para;</a></h2>
 <p>When something breaks and you don't know which credential is behind it, start from the time
 and the project, not the secret name:</p>
-<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>diagnose<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--project<span class="w"> </span>shop.mdostal.com
+<div class="highlight"><pre><span></span><code>portunus<span class="w"> </span>diagnose<span class="w"> </span>--since<span class="w"> </span><span class="m">2026</span>-10-10<span class="w"> </span>--project<span class="w"> </span>shop.example.com
 </code></pre></div>
 <p><code>diagnose</code> lists every credential change (rotations, re-stores, removals, imports) in the
 window, grouped by reference and ranked by proximity to the project. The project's own

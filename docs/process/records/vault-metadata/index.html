@@ -2512,7 +2512,7 @@ already-registered / not-yet-registered. <code>--register</code> writes not-yet-
 <code>sm_name</code> set from the discovered name, <code>provider="gcp"</code>, <code>project=&lt;id&gt;</code>, <code>description</code> seeded
 from the GCP secret's own <code>labels</code> if present (e.g. a <code>purpose</code> label), else empty. <em>(Grill U1)</em>
 The local registry key (<code>Reference.name</code>, distinct from <code>sm_name</code>) is derived as
-<code>&lt;project&gt;-&lt;discovered-sm-name&gt;</code> (lowercased, matching the existing <code>dostal-shared-*</code>/<code>demo-*</code>
+<code>&lt;project&gt;-&lt;discovered-sm-name&gt;</code> (lowercased, matching the existing <code>demo-shared-*</code>/<code>demo-*</code>
 naming convention) rather than the bare discovered name — two different GCP projects can
 legally share a secret name, and the project prefix prevents a second discovery run from
 silently colliding with an unrelated reference. If the derived name already exists pointing at
