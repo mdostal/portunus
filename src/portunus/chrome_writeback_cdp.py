@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -189,6 +190,7 @@ def find_chrome_binary(explicit: str = "") -> str:
     for c in candidates:
         if c:
             if not os.path.isfile(c) or not os.access(c, os.X_OK):
+                _clear_own_stale_lock(user_data_dir, self.proc)
                 raise ChromeLaunchError(f"chrome write-back: Chrome binary {c!r} is not an executable file")
             return c
     names = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"]
@@ -230,6 +232,53 @@ def chrome_argv(binary: str, user_data_dir: str, headless: bool = True,
 
 def _profile_locked(user_data_dir: str) -> bool:
     return os.path.lexists(os.path.join(user_data_dir, "SingletonLock"))
+
+
+def _lock_owner(user_data_dir: str) -> Optional[Tuple[str, int]]:
+    """(host, pid) that SingletonLock names, or None. Chrome writes the lock as
+    a symlink to ``<hostname>-<pid>``."""
+    try:
+        target = os.readlink(os.path.join(user_data_dir, "SingletonLock"))
+    except OSError:
+        return None
+    host, sep, pid = target.rpartition("-")
+    if not sep or not host or not pid.isdigit():
+        return None
+    return host, int(pid)
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)  # signal 0: existence check only, sends nothing
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True  # exists, owned by someone else
+    return True
+
+
+def _clear_own_stale_lock(user_data_dir: str, proc: subprocess.Popen) -> bool:
+    """Remove SingletonLock only when it is the one left by ``proc``, a Chrome
+    this driver launched and has already reaped, on this host (#300).
+
+    Headless Chrome 158 on macOS leaves the lock behind on every exit (the
+    crash on ``Browser.close`` and a clean SIGTERM alike), so without this the
+    next run on the profile fails with ProfileInUse. A lock naming any other
+    process or host is left alone. Nothing else in the profile is touched;
+    ``Login Data`` least of all.
+    """
+    if proc.returncode is None:
+        return False
+    if _lock_owner(user_data_dir) != (socket.gethostname(), proc.pid):
+        return False
+    lock = os.path.join(user_data_dir, "SingletonLock")
+    if not os.path.islink(lock):
+        return False
+    try:
+        os.unlink(lock)
+    except OSError:
+        return False
+    return True
 
 
 def _devtools_port_state(user_data_dir: str) -> Optional[Tuple[int, str]]:
@@ -287,6 +336,12 @@ class LaunchedChrome:
         raise ChromeLaunchError(f"chrome write-back: Chrome exposed no DevTools endpoint within {startup_timeout:.0f}s")
 
     def stop(self, conn: Optional[CDPConnection] = None, timeout: float = 15.0) -> None:
+        try:
+            self._shut_down(conn, timeout)
+        finally:
+            _clear_own_stale_lock(self.user_data_dir, self.proc)
+
+    def _shut_down(self, conn: Optional[CDPConnection], timeout: float) -> None:
         if self.proc.poll() is not None:
             return
         if conn is not None:
@@ -385,10 +440,24 @@ def _preflight(user_data_dir) -> str:
     if not os.path.isdir(real):
         raise WritebackError(f"chrome write-back: --user-data-dir {str(user_data_dir)!r} does not exist")
     if _profile_locked(real):
+        lock = os.path.join(str(user_data_dir), "SingletonLock")
+        owner = _lock_owner(real)
+        if owner is None:
+            why = "SingletonLock present, owner unreadable"
+        elif owner[0] != socket.gethostname():
+            why = f"SingletonLock names Chrome PID {owner[1]} on another host, {owner[0]!r}"
+        elif _pid_alive(owner[1]):
+            why = f"SingletonLock names Chrome PID {owner[1]}, which is running"
+        else:
+            raise ProfileInUse(
+                f"chrome write-back: the test profile {str(user_data_dir)!r} has a stale SingletonLock: "
+                f"it names Chrome PID {owner[1]} on this host, which is no longer running. Portunus "
+                f"removes only locks left by a Chrome it launched itself; if you are sure no Chrome "
+                f"uses this profile, remove {lock}"
+            )
         raise ProfileInUse(
-            f"chrome write-back: the test profile {str(user_data_dir)!r} is in use by a running Chrome "
-            f"(SingletonLock present); close that Chrome first. If none is running, Chrome crashed and "
-            f"left the lock behind: remove {os.path.join(str(user_data_dir), 'SingletonLock')}"
+            f"chrome write-back: the test profile {str(user_data_dir)!r} is in use ({why}); close that "
+            f"Chrome first. If none is running, Chrome crashed and left the lock behind: remove {lock}"
         )
     return real
 
