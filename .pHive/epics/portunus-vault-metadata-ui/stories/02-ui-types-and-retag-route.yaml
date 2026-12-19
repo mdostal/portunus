@@ -42,7 +42,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/lib/portunus.ts
       purpose: One of two PortunusReference definitions; also holds tagsToArg(), reused for injected_as

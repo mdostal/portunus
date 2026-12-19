@@ -11,25 +11,25 @@ from portunus.registry import NoMatch, AmbiguousMatch, RegistryLocked
 
 def test_resolve_by_tags_exact_match(home):
     reg = Registry()
-    reg.add("vercel-mdostal", "sm-vercel-mdostal", provider="vercel", project="mdostal.com", env="prod")
+    reg.add("vercel-example", "sm-vercel-example", provider="vercel", project="example.com", env="prod")
     reg.add("vercel-other", "sm-vercel-other", provider="vercel", project="other.com", env="prod")
-    ref = reg.resolve_by_tags(provider="vercel", project="mdostal.com")
-    assert ref.name == "vercel-mdostal"
+    ref = reg.resolve_by_tags(provider="vercel", project="example.com")
+    assert ref.name == "vercel-example"
 
 
 def test_resolve_by_tags_no_match_raises(home):
     reg = Registry()
-    reg.add("vercel-mdostal", "sm-vercel-mdostal", provider="vercel", project="mdostal.com")
+    reg.add("vercel-example", "sm-vercel-example", provider="vercel", project="example.com")
     with pytest.raises(NoMatch):
         reg.resolve_by_tags(provider="aws")
 
 
 def test_resolve_by_tags_ambiguous_raises_with_candidates(home):
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("b", "sm-b", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", env="prod")
+    reg.add("b", "sm-b", provider="vercel", project="example.com", env="staging")
     with pytest.raises(AmbiguousMatch) as exc_info:
-        reg.resolve_by_tags(provider="vercel", project="mdostal.com")
+        reg.resolve_by_tags(provider="vercel", project="example.com")
     assert set(exc_info.value.candidates) == {"a", "b"}
 
 
@@ -38,11 +38,11 @@ def test_resolve_by_tags_near_identical_references_stay_ambiguous(home):
     matches one reference must not silently resolve when a near-identical reference
     exists -- only a fully-specified query should disambiguate."""
     reg = Registry()
-    reg.add("prod-ref", "sm-prod", provider="vercel", project="mdostal.com", env="prod")
-    reg.add("staging-ref", "sm-staging", provider="vercel", project="mdostal.com", env="staging")
+    reg.add("prod-ref", "sm-prod", provider="vercel", project="example.com", env="prod")
+    reg.add("staging-ref", "sm-staging", provider="vercel", project="example.com", env="staging")
     with pytest.raises(AmbiguousMatch):
-        reg.resolve_by_tags(provider="vercel", project="mdostal.com")
-    ref = reg.resolve_by_tags(provider="vercel", project="mdostal.com", env="prod")
+        reg.resolve_by_tags(provider="vercel", project="example.com")
+    ref = reg.resolve_by_tags(provider="vercel", project="example.com", env="prod")
     assert ref.name == "prod-ref"
 
 
@@ -86,7 +86,7 @@ def test_migrate_legacy_tags_is_idempotent(home):
 
 def test_migrate_legacy_tags_skips_already_tagged(home):
     reg = Registry()
-    reg.add("tagged", "sm-tagged", provider="vercel", project="mdostal.com")
+    reg.add("tagged", "sm-tagged", provider="vercel", project="example.com")
     count = reg.migrate_legacy_tags()
     assert count == 0
 
@@ -130,14 +130,14 @@ def test_concurrent_writers_do_not_lose_updates(home):
 
 
 def test_resolve_by_tags_structured_key_falls_back_to_open_tag_when_field_empty(home):
-    # PANT-1142: flayr-mdostal-account carries scope=account-wide in tags{}
+    # PANT-1142: flayr-example-account carries scope=account-wide in tags{}
     # with an empty structured scope; `inject --tags ...,scope=account-wide`
     # found nothing while `ask` showed the tag.
     reg = Registry()
-    reg.add("flayr-mdostal-account", "sm-flayr", provider="flayr", project="flayr",
+    reg.add("flayr-example-account", "sm-flayr", provider="flayr", project="flayr",
             tags={"account": "mdostal", "scope": "account-wide"})
     ref = reg.resolve_by_tags(provider="flayr", account="mdostal", scope="account-wide")
-    assert ref.name == "flayr-mdostal-account"
+    assert ref.name == "flayr-example-account"
 
 
 def test_resolve_by_tags_structured_field_wins_over_open_tag(home):

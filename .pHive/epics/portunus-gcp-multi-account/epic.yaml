@@ -9,7 +9,7 @@ description: >
   missing `portunus bindings set/show` CLI command (no way to configure gcp-bindings.json
   existed before this epic). Gates the user's next milestone (real SM injection + a formal
   Claude-console test session).
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

@@ -44,8 +44,8 @@ def _add(name, sm_name, value, state="enabled", gated=False):
 @pytest.fixture
 def vault(home):
     """An enabled reader over a vault with two enabled references."""
-    _add("sudo-pw", "dostal-sudo", SECRET)
-    _add("api.key_2", "dostal-api", OTHER)
+    _add("sudo-pw", "demo-sudo", SECRET)
+    _add("api.key_2", "demo-api", OTHER)
     t3_mod.set_enabled(True)
     return home
 
@@ -119,7 +119,7 @@ def test_parse_reference_rejects_everything_else(reference):
 
 
 def test_cli_ref(home, capsys):
-    _add("sudo-pw", "dostal-sudo", SECRET)
+    _add("sudo-pw", "demo-sudo", SECRET)
     assert main(["t3", "ref", "sudo-pw"]) == 0
     assert capsys.readouterr().out == REF + "\n"
 
@@ -127,7 +127,7 @@ def test_cli_ref(home, capsys):
     captured = capsys.readouterr()
     assert captured.out == "" and "unknown reference" in captured.err
 
-    Registry().add("team/key", "dostal-team-key")
+    Registry().add("team/key", "demo-team-key")
     assert main(["t3", "ref", "team/key"]) == 1
     captured = capsys.readouterr()
     assert captured.out == "" and "cannot be used from T3 Code" in captured.err
@@ -327,9 +327,9 @@ def test_launcher_run_from_a_non_t3_process_is_refused(vault, bindir):
 def test_read_returns_the_exact_value_without_a_newline(vault):
     rc, out, err = run_op([*READ, REF])
     assert (rc, out, err) == (0, SECRET.encode(), "")
-    assert _t3_audit() == [("dostal-sudo", "ok")]
+    assert _t3_audit() == [("demo-sudo", "ok")]
     resolves = [e["result"] for e in AuditChain().entries()
-                if e["action"] == "resolve" and e["secret"] == "dostal-sudo"]
+                if e["action"] == "resolve" and e["secret"] == "demo-sudo"]
     assert "ok" in resolves  # went through the resolver like any other read
     assert SECRET not in (vault / "audit.log").read_text()
 
@@ -419,9 +419,9 @@ def test_refused_for_an_unknown_reference(vault):
 
 
 def test_refused_for_a_gated_reference_until_approved(vault):
-    _add("root-pw", "dostal-root", SECRET, gated=True)
+    _add("root-pw", "demo-root", SECRET, gated=True)
     result = run_op([*READ, "op://portunus/root-pw/value"])
-    _assert_refused(result, "approval-required", "dostal-root")
+    _assert_refused(result, "approval-required", "demo-root")
     assert "portunus approve root-pw" in result[2]
 
     Broker(Registry()).approve("root-pw", ttl_seconds=600)
@@ -429,9 +429,9 @@ def test_refused_for_a_gated_reference_until_approved(vault):
 
 
 def test_refused_for_a_reference_that_is_not_enabled(vault):
-    _add("parked", "dostal-parked", SECRET, state="dropped")
+    _add("parked", "demo-parked", SECRET, state="dropped")
     _assert_refused(run_op([*READ, "op://portunus/parked/value"]), "not-injectable",
-                    "dostal-parked")
+                    "demo-parked")
 
 
 def test_refused_when_role_policy_denies_the_reader(vault):
@@ -439,19 +439,19 @@ def test_refused_when_role_policy_denies_the_reader(vault):
     runs as whoever the T3 Code server runs as (`tester` in this suite)."""
     from portunus.roles import set_enforcement, set_policy
 
-    Registry().add("org-key", "dostal-org-key", org="acme", state="enabled")
-    LocalEncryptedBackend().store("dostal-org-key", SECRET)
+    Registry().add("org-key", "demo-org-key", org="acme", state="enabled")
+    LocalEncryptedBackend().store("demo-org-key", SECRET)
     set_policy("org", "acme", "dev", ["read"], principal="someone-else")
     assert run_op([*READ, "op://portunus/org-key/value"])[:2] == (0, SECRET.encode())
     set_enforcement(True)
     _assert_refused(run_op([*READ, "op://portunus/org-key/value"]), "not-authorized",
-                    "dostal-org-key")
+                    "demo-org-key")
 
 
 def test_refused_when_the_vault_has_no_value(vault):
-    Registry().add("hollow", "dostal-hollow", state="enabled")
+    Registry().add("hollow", "demo-hollow", state="enabled")
     _assert_refused(run_op([*READ, "op://portunus/hollow/value"]), "backend-error",
-                    "dostal-hollow")
+                    "demo-hollow")
 
 
 @pytest.mark.parametrize("parent,label", [
@@ -528,7 +528,7 @@ def test_inject_round_trips_two_references(vault, tmp_path):
     assert (rc, err) == (0, "")
     values = out.decode().split(SEPARATOR)
     assert values == [SECRET, OTHER, ""]  # exactly how T3 Code splits it
-    assert sorted(_t3_audit()) == [("dostal-api", "ok"), ("dostal-sudo", "ok")]
+    assert sorted(_t3_audit()) == [("demo-api", "ok"), ("demo-sudo", "ok")]
     assert path.exists()  # the template is T3 Code's to clean up
 
 
@@ -537,18 +537,18 @@ def test_inject_repeated_reference_and_long_flag(vault, tmp_path):
     rc, out, _ = run_op(["inject", "--account", "portunus", "--in-file", str(path)])
     assert rc == 0
     assert out.decode().split(SEPARATOR) == [SECRET, SECRET, ""]
-    assert _t3_audit() == [("dostal-sudo", "ok")]
+    assert _t3_audit() == [("demo-sudo", "ok")]
 
 
 @pytest.mark.parametrize("bad,reason,secret", [
     ("op://portunus/nope/value", "unknown-reference", "nope"),
-    ("op://portunus/parked/value", "not-injectable", "dostal-parked"),
-    ("op://portunus/root-pw/value", "approval-required", "dostal-root"),
+    ("op://portunus/parked/value", "not-injectable", "demo-parked"),
+    ("op://portunus/root-pw/value", "approval-required", "demo-root"),
     ("op://Private/sudo-pw/password", "reference", "-"),
 ])
 def test_inject_fails_closed_when_one_reference_is_unreadable(vault, tmp_path, bad, reason, secret):
-    _add("parked", "dostal-parked", SECRET, state="dropped")
-    _add("root-pw", "dostal-root", SECRET, gated=True)
+    _add("parked", "demo-parked", SECRET, state="dropped")
+    _add("root-pw", "demo-root", SECRET, gated=True)
     result = _inject(_template(tmp_path, [REF, bad]))
     _assert_refused(result, reason, secret)
     assert not [entry for entry in _t3_audit() if entry[1] == "ok"]

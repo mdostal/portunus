@@ -38,7 +38,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: _build_tree() -- the existing group/repo hierarchy-rendering logic this story's org/project/env renderer parallels

@@ -1,6 +1,6 @@
 name: portunus-leak-visibility
 title: surface leak-scan findings across the UI -- badges with why-info, and an in-app report view
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd-for-python-live-proof-for-ui
 version_bump: minor
 

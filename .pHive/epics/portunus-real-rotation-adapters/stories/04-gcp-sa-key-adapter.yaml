@@ -68,7 +68,7 @@ steps:
     depends_on: [live-proof]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: "GcloudBackend at :205 -- the injected `runner` seam, per-binding WIF audiences and impersonate-service-account support this adapter reuses"

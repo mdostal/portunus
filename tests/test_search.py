@@ -50,8 +50,8 @@ def test_matches_name(home):
 
 def test_matches_sm_name(home):
     reg = Registry()
-    _add(reg, "mykey", sm_name="DOSTAL_ANTHROPIC_KEY")
-    results = search_references(reg, "dostal_anthropic")
+    _add(reg, "mykey", sm_name="DEMO_ANTHROPIC_KEY")
+    results = search_references(reg, "demo_anthropic")
     assert len(results) == 1
     assert results[0].name == "mykey"
 

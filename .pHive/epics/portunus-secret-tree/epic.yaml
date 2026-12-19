@@ -8,7 +8,7 @@ description: >
   than reading isolated flat descriptions. Design confirmed via AskUserQuestion. Handles the
   real, non-hypothetical case of 382 currently-ungrouped references already in the vault
   (Grill H1).
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

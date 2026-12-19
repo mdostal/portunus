@@ -104,7 +104,7 @@ class Reference:
     """A pointer to a secret. Holds location + policy metadata, never a value."""
 
     name: str            # the reference / placeholder key, e.g. "shared-anthropic"
-    sm_name: str         # Secret Manager secret name, e.g. "dostal-shared-anthropic"
+    sm_name: str         # Secret Manager secret name, e.g. "demo-shared-anthropic"
     scope: str = ""      # "shared" or a client slug
     kind: str = ""       # gemini | anthropic | linear | slack | ...
     state: str = "enabled"
@@ -113,7 +113,7 @@ class Reference:
     org: str = ""        # organizational umbrella above project, e.g. "firefly-events" --
                           # many projects can share one org (portunus-vault-trust-and-access)
     provider: str = ""   # e.g. "vercel", "gcp", "github"
-    project: str = ""    # e.g. a project/site slug such as "mdostal.com"
+    project: str = ""    # e.g. a project/site slug such as "example.com"
     env: str = ""        # e.g. "prod" | "staging" | "dev"
     tags: dict = field(default_factory=dict)  # open, forward-compat key/value tags
     description: str = ""  # what this secret is, e.g. "Stripe billing API key"

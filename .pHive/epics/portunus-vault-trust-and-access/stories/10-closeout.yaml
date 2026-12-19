@@ -42,7 +42,7 @@ steps:
     depends_on: [live-proof]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: .pHive/CONTEXT.md
       purpose: terminology glossary, updated with this epic's new vocabulary

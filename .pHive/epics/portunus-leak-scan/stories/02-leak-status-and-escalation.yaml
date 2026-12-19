@@ -41,7 +41,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/views.py
       purpose: the locked-from-day-one small-JSON-store pattern this story's leak-status store follows exactly

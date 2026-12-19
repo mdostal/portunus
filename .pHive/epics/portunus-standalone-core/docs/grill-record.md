@@ -65,7 +65,7 @@ used consistently with `.pHive/CONTEXT.md`. Clean.
 
 - **U2** — §3 Slice 1 requires `resolve_by_tags()` to "fail-closed on any ambiguity, no fuzzy
   best-guess fallback, ever," while §3 Slice 3 wants agents to ask by loose natural-language
-  intent ("inject the vercel secret for mdostal.com"). The draft doesn't reconcile how a fuzzy
+  intent ("inject the vercel secret for example.com"). The draft doesn't reconcile how a fuzzy
   natural-language request becomes the strict tag set Slice 1 requires.
   - Draft location: §3 Slice 1 ("fail-closed... no fuzzy best-guess fallback, ever") vs.
     §3 Slice 3 ("ask by intent")

@@ -57,7 +57,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/localvault.py
       purpose: "list_oauth_credentials() at :326 -- metadata views only, already skips undecryptable entries; the precedent this story's graceful degradation mirrors"

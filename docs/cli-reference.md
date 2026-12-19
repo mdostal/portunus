@@ -54,7 +54,7 @@ portunus drop <name> <sm_name> [--stdin | --value-file <path>] [flags]
 | Flag | Description |
 |---|---|
 | `name` | Reference name (e.g. `shared-anthropic`) |
-| `sm_name` | Vault key (e.g. `dostal-shared-anthropic`) |
+| `sm_name` | Vault key (e.g. `demo-shared-anthropic`) |
 | `--stdin` | Read value from stdin |
 | `--value-file <path>` | Read value from a local file |
 | `--provider`, `--project`, `--env` | Routing/tagging fields |
@@ -73,9 +73,9 @@ portunus drop <name> <sm_name> [--stdin | --value-file <path>] [flags]
 
 **Examples:**
 ```sh
-echo "sk-ant-..." | portunus drop anthropic-key dostal-anthropic --provider anthropic --project dostal --stdin
-portunus drop stripe-live dostal-stripe-live --value-file /tmp/stripe.txt --project dostal.com --env prod
-portunus drop gh-2fa dostal-gh-2fa --qr ~/Downloads/github-2fa.png --provider github
+echo "sk-ant-..." | portunus drop anthropic-key demo-anthropic --provider anthropic --project demo --stdin
+portunus drop stripe-live demo-stripe-live --value-file /tmp/stripe.txt --project example.org --env prod
+portunus drop gh-2fa demo-gh-2fa --qr ~/Downloads/github-2fa.png --provider github
 ```
 
 ---
@@ -105,7 +105,7 @@ Plus the metadata flags from `drop` (`--org`, `--project`, `--env`, `--scope`, `
 Results: `{"name", "state", "stored": true, "gated", "surface"}` (exit 0), `{"cancelled": true}` (exit 2), `{"error": ...}` (exit 1), or for `--surface ui` `{"name", "state": "requested", "stored": false, "pending": true, "url"}` (exit 0). A terminal window passes the value back to `prompt` over a FIFO in a private 0700 directory, never argv, env or a regular file. MCP form elicitation is not a surface, because most clients route the answer through the model.
 
 ```sh
-portunus prompt sudo-pw dostal-sudo --provider linux --description "sudo on workstation" --enable --gate
+portunus prompt sudo-pw demo-sudo --provider linux --description "sudo on workstation" --enable --gate
 ```
 
 **The `t3` surface.** Portunus cannot show a T3 Code secret card itself; only the agent can call T3 Code's `request_secret` tool. So this surface takes two runs:
@@ -117,7 +117,7 @@ portunus prompt sudo-pw dostal-sudo --provider linux --description "sudo on work
 
 **`--kind card`.** A payment card is asked for as fields (number, expiry, CVC, and optionally the name on the card and the billing postal code) and stored as **one** reference whose value is a small JSON object (`{"number", "exp_month", "exp_year", "cvc", "name"?, "postal"?}`). Before anything is stored the number must pass the Luhn check and the expiry must be this month or later; the CVC must be 3 digits (4 on American Express). `zenity` shows one form; `kdialog`, `osascript` and `pinentry` ask one field at a time; a terminal window asks field by field. A field that fails a check is asked again (up to 3 tries). Only the brand and last four digits are kept outside the vault, and that is all `list`, `status`, the MCP tools and the UI ever show: `visa ••••4242`. The stored result adds `"kind": "card", "card": "visa ••••4242"`. `--surface ui` cannot take a card.
 
-With `--surface t3` the handoff has a `cards` list instead of one `card`: one T3 Code card per field (`{"field", "required", "tool", "arguments"}`), because a T3 Code card holds one value. Finish with one `--value-file FIELD=PATH` per field the human filled in (`portunus prompt visa-work dostal-visa-work --kind card --value-file number=/p1 --value-file expiry=/p2 --value-file cvc=/p3`), or a single `--value-file card=PATH` holding every field as JSON or `field: value` lines. A card that fails a check is not stored and its files are deleted.
+With `--surface t3` the handoff has a `cards` list instead of one `card`: one T3 Code card per field (`{"field", "required", "tool", "arguments"}`), because a T3 Code card holds one value. Finish with one `--value-file FIELD=PATH` per field the human filled in (`portunus prompt visa-work demo-visa-work --kind card --value-file number=/p1 --value-file expiry=/p2 --value-file cvc=/p3`), or a single `--value-file card=PATH` holding every field as JSON or `field: value` lines. A card that fails a check is not stored and its files are deleted.
 
 `PORTUNUS_PROMPT_SURFACE=<surface>` changes what `auto` picks (for example `kdialog` to keep the desktop dialog inside T3 Code). An explicit `--surface` wins over it. See [Portunus with T3 Code](t3-code.md).
 
@@ -134,7 +134,7 @@ portunus otp <name> [--json]
 Text output is `123456  (17s left)`. `--json` gives `{"code", "seconds_left", "period", "digits"}`. A non-totp reference is an error.
 
 ```sh
-portunus prompt gh-2fa dostal-gh-2fa --type totp --provider github --enable --gate
+portunus prompt gh-2fa demo-gh-2fa --type totp --provider github --enable --gate
 portunus approve gh-2fa --ttl 1      # one code; use --ttl 2h for a session
 portunus otp gh-2fa
 ```
@@ -205,7 +205,7 @@ portunus list --project <id> [--provider <p>] [--env <e>] [--json]
 
 **Example:**
 ```sh
-portunus list --project mdostal.com --env prod
+portunus list --project example.com --env prod
 ```
 
 ---
@@ -220,7 +220,7 @@ portunus find --tags <k=v,...>
 
 **Example:**
 ```sh
-portunus find --tags provider=vercel,project=mdostal.com
+portunus find --tags provider=vercel,project=example.com
 ```
 
 ---
@@ -235,7 +235,7 @@ portunus search <query> [--project <p>] [--provider <p>] [--env <e>] [--state <s
 
 **Example:**
 ```sh
-portunus search stripe --project dostal.com --env prod
+portunus search stripe --project example.org --env prod
 ```
 
 ---
@@ -252,7 +252,7 @@ portunus tree [--project <p>] [--by group|repo] [--json]
 
 **Example:**
 ```sh
-portunus tree --project ffe-cicd --json
+portunus tree --project example-project --json
 ```
 
 ---
@@ -310,7 +310,7 @@ structured field. When that field is empty, it matches the same key in the refer
 
 **Examples:**
 ```sh
-portunus inject --tags provider=vercel,project=mdostal.com --target env --var VERCEL_TOKEN
+portunus inject --tags provider=vercel,project=example.com --target env --var VERCEL_TOKEN
 portunus inject --tags provider=flayr,account=mdostal --target file \
   --path /pantheon-secrets/flayr.env --format env --key FLAYR_API_KEY \
   --mode 0640 --group pantheon-secrets --json
@@ -330,9 +330,9 @@ Omit `--target` to preview the resolved reference without injecting. For an **ad
 
 **Examples:**
 ```sh
-portunus ask "the vercel token for mdostal.com in prod" --target env --var VERCEL_TOKEN
-portunus ask "stripe prod secret for dostal.com"   # preview only
-portunus ask "add a new stripe key" --name stripe-live --tags provider=stripe,project=dostal.com,env=prod
+portunus ask "the vercel token for example.com in prod" --target env --var VERCEL_TOKEN
+portunus ask "stripe prod secret for example.org"   # preview only
+portunus ask "add a new stripe key" --name stripe-live --tags provider=stripe,project=example.org,env=prod
 ```
 
 ---
@@ -361,7 +361,7 @@ binding metadata. The `sm_path` field is informational.
 
 **Example:**
 ```sh
-portunus reg add linear-api dostal-linear --provider linear --project mdostal.com --description "Linear API key" --purpose "CI issue sync"
+portunus reg add linear-api demo-linear --provider linear --project example.com --description "Linear API key" --purpose "CI issue sync"
 ```
 
 ---
@@ -378,7 +378,7 @@ portunus retag <name> [--org <o>] [--provider <p>] [--project <p>] [--env <e>] [
 
 **Example:**
 ```sh
-portunus retag linear-api --group ffe-cicd/notifications --source-files src/ci/notify.ts
+portunus retag linear-api --group example-project/notifications --source-files src/ci/notify.ts
 ```
 
 ---
@@ -393,7 +393,7 @@ portunus retag-bulk --group-prefix <prefix> [--org <o>] [--repo <r>] [--source-f
 
 **Example:**
 ```sh
-portunus retag-bulk --group-prefix ffe-cicd/ --repo firefly-events/flayr --dry-run
+portunus retag-bulk --group-prefix example-project/ --repo firefly-events/flayr --dry-run
 ```
 
 ---
@@ -480,7 +480,7 @@ portunus sync <project> [--json]
 
 **Example:**
 ```sh
-portunus sync ffe-cicd
+portunus sync example-project
 ```
 
 ---
@@ -507,10 +507,10 @@ Per-entry statuses: `promoted`, `requested-available-upstream`, `upstream-unread
 `report` lists every requested or stale entry on this host (from the last `run`) and any open alerts. Hosts are labelled by `PORTUNUS_HOST_NAME`, or by the short hostname when that is unset. To compare hosts, export one host's report and pass it to the other:
 
 ```sh
-# on dragon
-portunus keepalive report --json > dragon.json
+# on example-host
+portunus keepalive report --json > example-host.json
 # on the Mac
-portunus keepalive report --peer dragon.json
+portunus keepalive report --peer example-host.json
 ```
 
 The comparison lists, in both directions, the references one host has and the other lacks, and those enabled on one host but not the other.
@@ -548,9 +548,9 @@ with no copy, which is the case that otherwise ends in a manual copy between
 hosts. `--strict` exits 1 when a warning fires.
 
 ```
-# on hive
-portunus inventory export --out hive.json
-# on the Mac, after copying hive.json into ~/.portunus/inventory/
+# on host-b
+portunus inventory export --out host-b.json
+# on the Mac, after copying host-b.json into ~/.portunus/inventory/
 portunus inventory merge --self
 ```
 
@@ -584,7 +584,7 @@ that never hits a reauth prompt. Only the absolute path is stored, and `none` cl
 
 **Example:**
 ```sh
-portunus bindings set ffe-cicd --backend gcp --sync-mode cached --account me@example.com
+portunus bindings set example-project --backend gcp --sync-mode cached --account me@example.com
 portunus bindings show
 ```
 
@@ -726,7 +726,7 @@ portunus roles enforce on|off|status
 
 **Example:**
 ```sh
-portunus roles set --scope-type project --scope-value dostal.com --role owner --actions read,prod-release
+portunus roles set --scope-type project --scope-value example.org --role owner --actions read,prod-release
 portunus roles enforce on
 ```
 
@@ -957,7 +957,7 @@ Before anything runs, it prints the blast radius to stderr ("rotating X touches 
 
 **Example:**
 ```sh
-portunus rotation run ffe-cicd-sa-key --retire-old
+portunus rotation run example-project-sa-key --retire-old
 ```
 
 ---
@@ -1013,7 +1013,7 @@ The reference needs the `reset_email` and `reset_inbox_ref` tags. `reset_provide
 
 **Example:**
 ```sh
-portunus reset skewbald-io-github-password --dry-run
+portunus reset inbox-io-github-password --dry-run
 ```
 
 ---
@@ -1321,8 +1321,8 @@ project, repo or group root matches. `--changes` keeps only events that change a
 
 **Example:**
 ```sh
-portunus audit 50 --secret dostal-stripe-live
-portunus audit --since 2026-10-10 --until 2026-10-16 --project shop.mdostal.com --changes
+portunus audit 50 --secret demo-stripe-live
+portunus audit --since 2026-10-10 --until 2026-10-16 --project shop.example.com --changes
 ```
 
 ---
@@ -1347,7 +1347,7 @@ fixed value has to be re-injected. Exit `2` if any re-checked candidate is dead,
 
 **Example:**
 ```sh
-portunus diagnose --since 2026-10-10 --project shop.mdostal.com --check
+portunus diagnose --since 2026-10-10 --project shop.example.com --check
 ```
 
 ---

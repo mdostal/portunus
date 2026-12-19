@@ -23,7 +23,7 @@ steps:
     description: Wrap the load-session API with Ostiarius authorization checks.
     agent: developer
 context:
-  codebase: /Users/dostal/.minerva/runs/be0f019c-2c37-495f-9e77-5b0388c13842/workspace
+  codebase: /Users/example/.minerva/runs/be0f019c-2c37-495f-9e77-5b0388c13842/workspace
   tech_stack: {}
   key_files:
     - path: src/ostiarius/gate.ts

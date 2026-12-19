@@ -41,7 +41,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: "cmd_session_load -- the exact command this story's live proof shells out to, unchanged from Story 01"

@@ -39,7 +39,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/src-tauri/src/updater.rs
       purpose: the exact gh-CLI, user's-own-credential precedent this story's repo_visibility resolution mirrors in Python

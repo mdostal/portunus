@@ -48,7 +48,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/registry.py
       purpose: resolve_by_tags/matches_tag() logic this story's list_by_project() reuses for matching

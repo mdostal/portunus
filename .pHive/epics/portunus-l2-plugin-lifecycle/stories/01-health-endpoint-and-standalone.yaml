@@ -47,14 +47,14 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/next.config.mjs
       purpose: build config this story extends with output:standalone
     - path: ui/app/api/registry/route.ts
       purpose: existing trivial-route pattern (though health must be even simpler -- no runPortunus() call at all)
     - path: manifest.json
-      purpose: Dostal harness plugin descriptor; gains the capabilities list
+      purpose: Pantheon harness plugin descriptor; gains the capabilities list
 
 files_to_modify:
   - file: ui/next.config.mjs

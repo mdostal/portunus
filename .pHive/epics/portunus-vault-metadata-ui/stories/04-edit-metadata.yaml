@@ -41,7 +41,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/DetailDrawer.tsx
       purpose: The existing Move form/moveDraft/submitMove this story extends

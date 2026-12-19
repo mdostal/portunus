@@ -31,7 +31,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: ui/app/components/AboutPage.tsx
       purpose: the new page

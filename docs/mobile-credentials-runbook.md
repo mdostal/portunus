@@ -23,7 +23,7 @@ checked without side effects. Liveness checks for the other three were deliberat
   matches Play without making a release. Checking it the wrong way could itself turn into a
   support ticket.
 
-These references live in GCP Secret Manager (`ffe-cicd`). Store a new value as a new secret
+These references live in GCP Secret Manager (`example-project`). Store a new value as a new secret
 version with `portunus gcp add-version`, which goes through the project's binding
 ([gcp-keyless.md](gcp-keyless.md)), or with plain `gcloud`.
 
@@ -33,14 +33,14 @@ version with `portunus gcp add-version`, which goes through the project's bindin
 2. Write the new value to a file with mode 0600. Don't paste it into a shell argument, an agent
    chat or a PR. Binary files (`.p12`, `.jks`) are stored base64-encoded: `base64 -w0 in > out`.
 3. Add it as a new Secret Manager version. The old version stays as a rollback:
-   `portunus gcp add-version ffe-cicd <sm_name> --value-file <file>`, or
-   `gcloud secrets versions add <sm_name> --project=ffe-cicd --data-file=<file>`. Then run
+   `portunus gcp add-version example-project <sm_name> --value-file <file>`, or
+   `gcloud secrets versions add <sm_name> --project=example-project --data-file=<file>`. Then run
    `shred -u <file>`.
 4. Point the consumer at it: redeploy the push server, or re-run the CI signing job that reads
    it, and confirm it works (a push arrives, a build signs and uploads). This repo doesn't
    document which services read these secrets. Check the consuming repo's deploy and CI config.
 5. Only then revoke the old credential with the provider, and disable the previous version:
-   `gcloud secrets versions disable <old-version> --secret=<sm_name> --project=ffe-cicd`.
+   `gcloud secrets versions disable <old-version> --secret=<sm_name> --project=example-project`.
 
 ---
 

@@ -72,7 +72,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/broker.py
       purpose: Broker.check_injectable gate every UI write must route through

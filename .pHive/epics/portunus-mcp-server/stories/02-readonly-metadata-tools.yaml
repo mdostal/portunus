@@ -51,7 +51,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/registry.py
       purpose: list_by_project(), resolve_by_tags() this story's tools call directly

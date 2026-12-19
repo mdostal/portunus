@@ -1678,7 +1678,7 @@ class YouTrackRotationAdapter:
       built-in ``/hub`` (``.../youtrack`` -> ``.../hub`` for older
       ``*.myjetbrains.com/youtrack`` Cloud instances)
     - ``tags["youtrack_url_ref"]`` -- name of a reference that STORES the
-      YouTrack URL (e.g. ``ffe-orchestration-dev-youtrack-base-url``),
+      YouTrack URL (e.g. ``work-orchestration-dev-youtrack-base-url``),
       resolved through ``Resolver.resolve_call()``; derived as above.
 
     Other tags:

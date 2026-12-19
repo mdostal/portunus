@@ -46,7 +46,7 @@ steps:
     depends_on: [live-proof]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: docs/architecture.md
       purpose: Architecture doc requiring updates for the new backup.py module and eager-sync-down behavior

@@ -44,7 +44,7 @@ steps:
     depends_on: [live-proof]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: README.md
       purpose: "Per-project/per-reference vault routing + sync-down caching" section, needs an account/wif_audience UI mention

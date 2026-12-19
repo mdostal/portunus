@@ -23,7 +23,7 @@ steps:
     description: Map broker events/RPC calls to the corresponding Session API functions.
     agent: developer
 context:
-  codebase: /Users/dostal/.minerva/runs/be0f019c-2c37-495f-9e77-5b0388c13842/workspace
+  codebase: /Users/example/.minerva/runs/be0f019c-2c37-495f-9e77-5b0388c13842/workspace
   tech_stack: {}
   key_files:
     - path: src/cli/index.ts

@@ -2,15 +2,15 @@
 
 ## 1. What Are We Doing?
 
-We're turning Portunus from "a Dostal-harness plugin with a registry and a resolver" into
+We're turning Portunus from "a Pantheon harness plugin with a registry and a resolver" into
 what the north star actually asks for: a standalone secret manager you can point at any repo,
 that finds secrets by *what they're for* instead of exact names, injects them straight into
 the real target (an HTTP call, an env var, a file) without a value ever passing through an
-LLM turn, and gives a human a UI to see/add/move/roll them. The Dostal-harness "Vault" tab is
+LLM turn, and gives a human a UI to see/add/move/roll them. The Pantheon harness "Vault" tab is
 a secondary surface on top of this, not the reason it exists.
 
 Concretely, "done" for this epic means: I can ask (as an agent, semantically) "get me the
-vercel secret for mdostal.com" and get it injected into the right place with zero plaintext in
+vercel secret for example.com" and get it injected into the right place with zero plaintext in
 my context; a human can open a UI and see every reference, add one, roll one, without ever
 being handed a raw value either (the UI reads references + audit trail, writes go through the
 same gated broker); and the existing safety invariants (boundary-only, audit-chained,
@@ -76,12 +76,12 @@ already produces.
 
 **Slice 3 — Agent-facing semantic operations.** A thin layer (probably a CLI subcommand plus
 whatever skill/tool surface the harness needs) that lets an agent ask by intent — "inject the
-vercel secret for mdostal.com into this env" or "I need a new secret for X, here's where it
+vercel secret for example.com into this env" or "I need a new secret for X, here's where it
 goes" — without ever putting a value in the request/response. Adding/rotating still goes
 through the same gated, harness-side-only path as `drop` today; this slice is about giving
 that path a semantic front door instead of requiring a human to run the raw CLI.
 
-*(Grill U2)* A natural-language request like "the vercel secret for mdostal.com" has to be
+*(Grill U2)* A natural-language request like "the vercel secret for example.com" has to be
 parsed into a concrete tag set before it ever reaches `resolve_by_tags()`. That parsing step
 must itself fail closed: if it can't confidently map the request to a single tag combination,
 it returns a clarifying question (to the agent or human), never a best guess. "No fuzzy

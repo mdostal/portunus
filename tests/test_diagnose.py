@@ -119,14 +119,14 @@ def test_audit_window_is_not_truncated_to_the_default_tail(home, clock, capsys):
 
 def test_audit_changes_and_project_filters(home, clock, capsys):
     reg = Registry()
-    reg.add("shop-db", "sm-shop-db", project="shop.mdostal.com")
+    reg.add("shop-db", "sm-shop-db", project="shop.example.com")
     reg.add("other-db", "sm-other-db", project="elsewhere")
     chain = AuditChain()
     _log(clock, chain, "2026-10-14T00:00:00", "resolve", "sm-shop-db")
     _log(clock, chain, "2026-10-14T01:00:00", "rotate:neon-role-password", "sm-shop-db")
     _log(clock, chain, "2026-10-14T02:00:00", "rotate", "sm-other-db")
 
-    main(["audit", "--json", "--changes", "--project", "shop.mdostal.com", "--since", "2026-10-13"])
+    main(["audit", "--json", "--changes", "--project", "shop.example.com", "--since", "2026-10-13"])
     entries = json.loads(capsys.readouterr().out)
     assert [(e["action"], e["secret"]) for e in entries] == [
         ("rotate:neon-role-password", "sm-shop-db")]
@@ -155,11 +155,11 @@ def test_audit_text_shows_when(home, clock, capsys):
 
 def _graph():
     reg = Registry()
-    reg.add("shop-db", "sm-shop-db", project="shop.mdostal.com", provider="neon",
+    reg.add("shop-db", "sm-shop-db", project="shop.example.com", provider="neon",
             injected_as={"DATABASE_URL": "env:DATABASE_URL"})
-    reg.add("shop-stripe", "sm-shop-stripe", group="shop.mdostal.com/payments")
+    reg.add("shop-stripe", "sm-shop-stripe", group="shop.example.com/payments")
     reg.add("neon-api", "sm-neon-api", project="infra", related=["shop-db"])
-    reg.add("shop-cdn", "sm-shop-cdn", project="cdn", group="shop.mdostal.com/cdn")
+    reg.add("shop-cdn", "sm-shop-cdn", project="cdn", group="shop.example.com/cdn")
     reg.add("blog-key", "sm-blog-key", project="blog")
     return reg
 
@@ -175,7 +175,7 @@ def test_diagnose_ranks_project_then_related_then_elsewhere(home, clock):
     _log(clock, chain, "2026-10-13T00:00:00", "oauth_store", "gone-key", "stored")
 
     report = diagnose.diagnose(chain.entries(), reg, _epoch("2026-10-09T00:00:00"), None,
-                               project="shop.mdostal.com")
+                               project="shop.example.com")
     order = [(c["reference"] or c["audit_name"], c["tier"]) for c in report["candidates"]]
     assert order == [
         ("shop-db", "project"),
@@ -188,7 +188,7 @@ def test_diagnose_ranks_project_then_related_then_elsewhere(home, clock):
 
 def test_group_root_counts_as_the_project(home):
     reg = _graph()
-    tiers = diagnose._tiers(list(reg), "shop.mdostal.com")
+    tiers = diagnose._tiers(list(reg), "shop.example.com")
     assert tiers["shop-stripe"] == "project"
     assert tiers["shop-cdn"] == "project"
     assert tiers["blog-key"] == "elsewhere"
@@ -215,11 +215,11 @@ def test_diagnose_cli_text_report(home, clock, capsys):
     _log(clock, chain, "2026-10-12T08:00:00", "rotate:neon-role-password", "sm-shop-db", "ok:new=r2")
     _log(clock, chain, "2026-10-12T09:00:00", "rotate", "sm-blog-key")
     rc = main(["diagnose", "--since", "2026-10-10", "--until", "2026-10-16",
-               "--project", "shop.mdostal.com"])
+               "--project", "shop.example.com"])
     out = capsys.readouterr().out
     assert rc == 0
     assert out.index("shop-db") < out.index("blog-key")
-    assert "in shop.mdostal.com:" in out
+    assert "in shop.example.com:" in out
     assert "rotate:neon-role-password" in out
     assert "--check" in out
 
@@ -246,7 +246,7 @@ def test_diagnose_check_reverifies_near_candidates_and_points_at_injection_targe
 
     monkeypatch.setattr(liveness, "check_reference", fake_check)
     clock.now = _epoch("2026-10-17T00:00:00")
-    rc = main(["diagnose", "--since", "2026-10-10", "--project", "shop.mdostal.com", "--check"])
+    rc = main(["diagnose", "--since", "2026-10-10", "--project", "shop.example.com", "--check"])
     out = capsys.readouterr().out
     assert rc == 2
     assert checked == ["shop-db"]  # elsewhere-tier candidates are not probed
@@ -260,7 +260,7 @@ def test_diagnose_json_never_contains_a_value(home, clock, capsys):
     reg = _graph()
     chain = AuditChain()
     _log(clock, chain, "2026-10-12T08:00:00", "drop", "sm-shop-db", "stored")
-    main(["diagnose", "--since", "2026-10-10", "--json", "--project", "shop.mdostal.com"])
+    main(["diagnose", "--since", "2026-10-10", "--json", "--project", "shop.example.com"])
     report = json.loads(capsys.readouterr().out)
     assert report["candidates"][0]["reference"] == "shop-db"
     assert set(report["candidates"][0]["events"][0]) == {"seq", "ts", "actor", "action", "result"}

@@ -40,7 +40,7 @@ def test_check_session_access_permissive_when_no_policies_configured(home):
 
 def test_check_session_access_none_requester_never_raises(home):
     broker = Broker(Registry(), AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     # Fail-open at the identity layer, mirrors check_injectable exactly.
     broker.check_session_access("example.test", "user", org="firefly-events", requester=None)
@@ -48,7 +48,7 @@ def test_check_session_access_none_requester_never_raises(home):
 
 def test_check_session_access_would_deny_audited_but_not_blocked_when_enforcement_off(home):
     broker = Broker(Registry(), AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     # enforcement stays off (default)
     broker.check_session_access(
         "example.test", "user", org="firefly-events",
@@ -60,7 +60,7 @@ def test_check_session_access_would_deny_audited_but_not_blocked_when_enforcemen
 
 def test_check_session_access_raises_not_authorized_when_enforcement_on_and_denied(home):
     broker = Broker(Registry(), AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     with pytest.raises(NotAuthorized):
         broker.check_session_access(
@@ -71,18 +71,18 @@ def test_check_session_access_raises_not_authorized_when_enforcement_on_and_deni
 
 def test_check_session_access_allows_matching_principal_when_enforcement_on(home):
     broker = Broker(Registry(), AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     broker.check_session_access(
         "example.test", "user", org="firefly-events",
-        requester=Identity(name="claude-ffe", kind="agent"),
+        requester=Identity(name="claude-work", kind="agent"),
     )  # must not raise
 
 
 @pytest.mark.parametrize("scope_type", ["org", "project", "env", "repo"])
 def test_check_session_access_matches_every_valid_scope_type(home, scope_type):
     broker = Broker(Registry(), AuditChain())
-    set_policy(scope_type, "the-value", "dev", ["read"], principal="claude-ffe")
+    set_policy(scope_type, "the-value", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     kwargs = {scope_type: "the-value"}
     with pytest.raises(NotAuthorized):
@@ -91,18 +91,18 @@ def test_check_session_access_matches_every_valid_scope_type(home, scope_type):
         )
     # A matching principal is still allowed for the same scope type.
     broker.check_session_access(
-        "example.test", "user", requester=Identity(name="claude-ffe", kind="agent"), **kwargs
+        "example.test", "user", requester=Identity(name="claude-work", kind="agent"), **kwargs
     )
 
 
 def test_check_session_access_never_creates_a_registry_entry(home):
     reg = Registry()
     broker = Broker(reg, AuditChain())
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     broker.check_session_access(
         "example.test", "user", org="firefly-events",
-        requester=Identity(name="claude-ffe", kind="agent"),
+        requester=Identity(name="claude-work", kind="agent"),
     )
     assert len(list(reg)) == 0
     assert "session:example.test:user" not in reg
@@ -110,7 +110,7 @@ def test_check_session_access_never_creates_a_registry_entry(home):
 
 # --- CLI: only `session load` is gated --------------------------------------
 
-def _store(home, ttl_seconds=3600, site="example.test", account="dostal@example.test", org=""):
+def _store(home, ttl_seconds=3600, site="example.test", account="user@example.test", org=""):
     value_file = home / "session.json"
     value_file.write_text(_session_json())
     args = ["session", "store", site, account, "--value-file", str(value_file),
@@ -123,7 +123,7 @@ def _store(home, ttl_seconds=3600, site="example.test", account="dostal@example.
 def test_session_load_unchanged_when_no_scope_and_no_policies(home, capsys):
     _store(home)
     capsys.readouterr()
-    rc = main(["session", "load", "example.test", "dostal@example.test"])
+    rc = main(["session", "load", "example.test", "user@example.test"])
     captured = capsys.readouterr()
     assert rc == 0
     path = captured.out.strip()
@@ -135,9 +135,9 @@ def test_session_load_blocked_when_scoped_denied_and_enforcement_on(home, capsys
     monkeypatch.setenv("DOSTAL_AGENT", "codex-other")
     _store(home, org="firefly-events")
     capsys.readouterr()
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
-    rc = main(["session", "load", "example.test", "dostal@example.test"])
+    rc = main(["session", "load", "example.test", "user@example.test"])
     err = capsys.readouterr().err
     assert rc != 0
     assert "not authorized" in err.lower()
@@ -145,12 +145,12 @@ def test_session_load_blocked_when_scoped_denied_and_enforcement_on(home, capsys
 
 
 def test_session_load_allowed_when_scoped_and_matching_principal(home, capsys, monkeypatch):
-    monkeypatch.setenv("DOSTAL_AGENT", "claude-ffe")
+    monkeypatch.setenv("DOSTAL_AGENT", "claude-work")
     _store(home, org="firefly-events")
     capsys.readouterr()
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
-    rc = main(["session", "load", "example.test", "dostal@example.test"])
+    rc = main(["session", "load", "example.test", "user@example.test"])
     captured = capsys.readouterr()
     assert rc == 0
     import os
@@ -159,15 +159,15 @@ def test_session_load_allowed_when_scoped_and_matching_principal(home, capsys, m
 
 @pytest.mark.parametrize("action,args", [
     ("store", None),  # handled specially below
-    ("inspect", ["session", "inspect", "example.test", "dostal@example.test"]),
+    ("inspect", ["session", "inspect", "example.test", "user@example.test"]),
     ("list", ["session", "list"]),
-    ("remove", ["session", "remove", "example.test", "dostal@example.test"]),
+    ("remove", ["session", "remove", "example.test", "user@example.test"]),
 ])
 def test_non_load_session_commands_are_never_gated(home, capsys, monkeypatch, action, args):
     monkeypatch.setenv("DOSTAL_AGENT", "codex-other")
     _store(home, org="firefly-events")
     capsys.readouterr()
-    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-ffe")
+    set_policy("org", "firefly-events", "dev", ["read"], principal="claude-work")
     set_enforcement(True)
     if action == "store":
         rc = _store(home, site="another.test", account="a", org="firefly-events")

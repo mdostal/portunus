@@ -19,7 +19,7 @@ from portunus.rotation import (
     rotation_adapter_for,
 )
 
-REF = "dostal-tech-multica-pat-token"
+REF = "demo-tech-multica-pat-token"
 OLD_TOKEN = "mul_FAKE_OLD_TOKEN"
 NEW_TOKEN = "mul_FAKE_NEW_TOKEN"
 OLD_ID = "old-pat-id-1111"

@@ -44,7 +44,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: README.md
       purpose: Standalone UI section this story extends with a Project Explorer mention

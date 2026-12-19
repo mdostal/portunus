@@ -50,7 +50,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/backend.py
       purpose: "OAuthBackend (line 449) -- exact shape this story mirrors for ChromeBackend (constructor, .access(), duck-typed sm_name-prefix dispatch)"

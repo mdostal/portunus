@@ -211,7 +211,7 @@ When `T3CODE_THREAD_ID` is set in the server's environment (T3 Code sets it for 
 **Find and inject a secret:**
 ```python
 # 1. Find the right reference name
-refs = portunus_list(project="dostal.com")          # or portunus_search("stripe", env="prod")
+refs = portunus_list(project="example.org")          # or portunus_search("stripe", env="prod")
 
 # 2. Resolve to a temp file to hand to a subprocess
 result = portunus_resolve_to_tempfile(name="stripe-live")
@@ -228,14 +228,14 @@ result = portunus_resolve_exec(
 **Store a new secret handed to you by the user:**
 ```python
 # Drop it (value flows in once; never echo it back)
-portunus_drop(name="new-key", sm_name="dostal-new-key", value=the_value, project="dostal.com", env="prod")
+portunus_drop(name="new-key", sm_name="demo-new-key", value=the_value, project="example.org", env="prod")
 # Make it injectable
 portunus_state(name="new-key", state="enabled")
 ```
 
 **Check what's available before starting a task:**
 ```python
-tree = portunus_tree(project="ffe-cicd")
+tree = portunus_tree(project="example-project")
 # Navigate tree["tree"] and tree["refs"] for group hierarchy and related links.
 ```
 

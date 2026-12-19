@@ -5,7 +5,7 @@ description: >
   usable in the standalone UI, the user's primary UAT surface. Fixes a real prerequisite gap
   found during research: the CLI itself couldn't write description/purpose/injected_as yet.
   Explicitly scoped to this repo only -- no pantheon-v2 or other-repo/L2 work.
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

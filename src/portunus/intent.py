@@ -116,7 +116,7 @@ def parse_intent(text: str, registry) -> ParsedIntent:
     if not resolved:
         raise AmbiguousIntent(
             "could not confidently map this request to any known provider/project/env -- "
-            "please specify explicit tags (e.g. provider=vercel,project=mdostal.com)",
+            "please specify explicit tags (e.g. provider=vercel,project=example.com)",
             candidates=[],
         )
     return ParsedIntent(resolved, intent_kind)

@@ -38,9 +38,9 @@ def test_cli_list_empty_project_is_not_an_error(home, capsys):
 
 def test_ask_list_intent_routes_to_list_by_project(home, capsys):
     reg = Registry()
-    reg.add("a", "sm-a", provider="vercel", project="mdostal.com", description="prod key")
+    reg.add("a", "sm-a", provider="vercel", project="example.com", description="prod key")
 
-    rc = main(["ask", "what secrets are available for mdostal.com"])
+    rc = main(["ask", "what secrets are available for example.com"])
     out = capsys.readouterr().out
     assert rc == 0
     assert "sm-a" in out

@@ -36,7 +36,7 @@ steps:
     depends_on: [live-verify]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/crawl.py
       purpose: generate_report() -- the exact, narrow Markdown shape this story's renderer needs to cover, nothing more

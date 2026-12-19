@@ -24,7 +24,7 @@ def test_drop_lands_dropped_and_is_not_injectable(home, capsys):
     value_file = home / "value.txt"
     value_file.write_text(SECRET + "\n")
 
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--value-file", str(value_file)])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--value-file", str(value_file)])
     assert rc == 0
     out = capsys.readouterr().out
     assert SECRET not in out
@@ -42,7 +42,7 @@ def test_drop_lands_dropped_and_is_not_injectable(home, capsys):
 def test_drop_enable_inject_lifecycle(home, capsys):
     value_file = home / "value.txt"
     value_file.write_text(SECRET + "\n")
-    main(["drop", "shared-test", "dostal-shared-test", "--value-file", str(value_file)])
+    main(["drop", "shared-test", "demo-shared-test", "--value-file", str(value_file)])
     capsys.readouterr()
 
     rc = main(["state", "shared-test", "enabled"])
@@ -61,7 +61,7 @@ def test_drop_enable_inject_lifecycle(home, capsys):
 def test_drop_never_writes_plaintext_to_disk_or_audit(home):
     value_file = home / "value.txt"
     value_file.write_text(SECRET + "\n")
-    main(["drop", "shared-test", "dostal-shared-test", "--value-file", str(value_file)])
+    main(["drop", "shared-test", "demo-shared-test", "--value-file", str(value_file)])
 
     for name in ("vault.enc.json", "registry.json", "audit.log"):
         path = home / name
@@ -71,7 +71,7 @@ def test_drop_never_writes_plaintext_to_disk_or_audit(home):
     audit = AuditChain()
     drops = [e for e in audit.entries() if e["action"] == "drop"]
     assert len(drops) == 1
-    assert drops[0]["secret"] == "dostal-shared-test"
+    assert drops[0]["secret"] == "demo-shared-test"
 
 
 def test_drop_neither_stdin_nor_value_file_prompts_interactively(home, monkeypatch, capsys):
@@ -80,7 +80,7 @@ def test_drop_neither_stdin_nor_value_file_prompts_interactively(home, monkeypat
     mode instead (see the dedicated interactive-mode tests below)."""
     calls = iter([SECRET, SECRET])
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: next(calls))
-    rc = main(["drop", "shared-test", "dostal-shared-test"])
+    rc = main(["drop", "shared-test", "demo-shared-test"])
     assert rc == 0
     out = capsys.readouterr().out
     assert SECRET not in out
@@ -93,16 +93,16 @@ def test_drop_accepts_provider_project_env_tags(home, capsys):
     value_file.write_text(SECRET + "\n")
 
     rc = main([
-        "drop", "vercel-mdostal", "sm-vercel-mdostal", "--value-file", str(value_file),
-        "--provider", "vercel", "--project", "mdostal.com", "--env", "prod",
+        "drop", "vercel-example", "sm-vercel-example", "--value-file", str(value_file),
+        "--provider", "vercel", "--project", "example.com", "--env", "prod",
         "--tags", "team=platform",
     ])
     assert rc == 0
 
     from portunus import Registry
-    ref = Registry().require("vercel-mdostal")
+    ref = Registry().require("vercel-example")
     assert ref.provider == "vercel"
-    assert ref.project == "mdostal.com"
+    assert ref.project == "example.com"
     assert ref.env == "prod"
     assert ref.tags == {"team": "platform"}
     assert ref.state == "dropped"
@@ -131,7 +131,7 @@ def test_drop_backend_defaults_to_local_where_it_was_written(home, capsys):
     value_file = home / "value.txt"
     value_file.write_text(SECRET + "\n")
 
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--value-file", str(value_file)])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--value-file", str(value_file)])
     assert rc == 0
 
     from portunus import Registry
@@ -141,7 +141,7 @@ def test_drop_backend_defaults_to_local_where_it_was_written(home, capsys):
 
 def test_drop_stdin_trims_leading_and_trailing_whitespace(home, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO(f"  {SECRET}  \n"))
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--stdin"])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--stdin"])
     assert rc == 0
     capsys.readouterr()
 
@@ -160,7 +160,7 @@ def test_drop_stdin_trims_a_trailing_carriage_return(home, monkeypatch, capsys):
     """A classic artifact of copy-pasting a token from a Windows-authored
     file: readline() includes the \\r before its trailing \\n."""
     monkeypatch.setattr("sys.stdin", io.StringIO(f"{SECRET}\r\n"))
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--stdin"])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--stdin"])
     assert rc == 0
     capsys.readouterr()
 
@@ -178,7 +178,7 @@ def test_drop_value_file_trims_leading_and_trailing_whitespace(home, capsys):
     value_file = home / "value.txt"
     value_file.write_text(f"\n\n  {SECRET}  \n\n")
 
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--value-file", str(value_file)])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--value-file", str(value_file)])
     assert rc == 0
     capsys.readouterr()
 
@@ -194,7 +194,7 @@ def test_drop_value_file_trims_leading_and_trailing_whitespace(home, capsys):
 
 def test_drop_stdin_all_whitespace_is_treated_as_empty(home, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO("   \t  \n"))
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--stdin"])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--stdin"])
     assert rc == 1
     err = capsys.readouterr().err
     assert "empty secret value" in err
@@ -206,7 +206,7 @@ def test_drop_stdin_all_whitespace_is_treated_as_empty(home, monkeypatch, capsys
 def test_drop_stdin_preserves_internal_whitespace(home, monkeypatch, capsys):
     inner = "SECRET WITH SPACE-0xCAFE"
     monkeypatch.setattr("sys.stdin", io.StringIO(f"  {inner}  \n"))
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--stdin"])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--stdin"])
     assert rc == 0
     capsys.readouterr()
 
@@ -225,7 +225,7 @@ def test_drop_stdin_preserves_internal_whitespace(home, monkeypatch, capsys):
 def test_drop_interactive_prompts_twice_and_stores_on_match(home, monkeypatch, capsys):
     calls = iter([f"  {SECRET}  ", f"  {SECRET}  "])
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: next(calls))
-    rc = main(["drop", "shared-test", "dostal-shared-test"])
+    rc = main(["drop", "shared-test", "demo-shared-test"])
     assert rc == 0
     capsys.readouterr()
 
@@ -242,7 +242,7 @@ def test_drop_interactive_prompts_twice_and_stores_on_match(home, monkeypatch, c
 def test_drop_interactive_mismatch_refuses_and_stores_nothing(home, monkeypatch, capsys):
     calls = iter([SECRET, SECRET + "-typo"])
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: next(calls))
-    rc = main(["drop", "shared-test", "dostal-shared-test"])
+    rc = main(["drop", "shared-test", "demo-shared-test"])
     assert rc == 1
     err = capsys.readouterr().err
     assert "did not match" in err
@@ -256,7 +256,7 @@ def test_drop_stdin_never_triggers_getpass(home, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO(f"{SECRET}\n"))
     called = []
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: called.append(1) or SECRET)
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--stdin"])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--stdin"])
     assert rc == 0
     assert called == []
 
@@ -266,7 +266,7 @@ def test_drop_value_file_never_triggers_getpass(home, monkeypatch, capsys):
     value_file.write_text(SECRET + "\n")
     called = []
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: called.append(1) or SECRET)
-    rc = main(["drop", "shared-test", "dostal-shared-test", "--value-file", str(value_file)])
+    rc = main(["drop", "shared-test", "demo-shared-test", "--value-file", str(value_file)])
     assert rc == 0
     assert called == []
 
@@ -274,7 +274,7 @@ def test_drop_value_file_never_triggers_getpass(home, monkeypatch, capsys):
 def test_drop_interactive_empty_after_trim_is_refused(home, monkeypatch, capsys):
     calls = iter(["   ", "   "])
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: next(calls))
-    rc = main(["drop", "shared-test", "dostal-shared-test"])
+    rc = main(["drop", "shared-test", "demo-shared-test"])
     assert rc == 1
     assert "empty secret value" in capsys.readouterr().err
 
@@ -291,7 +291,7 @@ def test_drop_interactive_eof_is_caught_cleanly_not_a_raw_traceback(home, monkey
         raise EOFError()
 
     monkeypatch.setattr("getpass.getpass", _raise)
-    rc = main(["drop", "shared-test", "dostal-shared-test"])
+    rc = main(["drop", "shared-test", "demo-shared-test"])
     assert rc == 1
     err = capsys.readouterr().err
     assert "portunus:" in err  # the normal _err()-formatted message, not a traceback
@@ -306,8 +306,8 @@ def test_drop_kind_password_keeps_surrounding_whitespace(home, monkeypatch, caps
     from portunus.localvault import LocalEncryptedBackend
 
     monkeypatch.setattr("sys.stdin", io.StringIO(f"  {SECRET} \r\n"))
-    assert main(["drop", "pw", "dostal-pw", "--kind", "password", "--stdin"]) == 0
-    assert LocalEncryptedBackend().access("dostal-pw") == f"  {SECRET} "
+    assert main(["drop", "pw", "demo-pw", "--kind", "password", "--stdin"]) == 0
+    assert LocalEncryptedBackend().access("demo-pw") == f"  {SECRET} "
 
 
 def test_drop_keep_whitespace_flag_value_file(home, capsys):
@@ -315,5 +315,5 @@ def test_drop_keep_whitespace_flag_value_file(home, capsys):
 
     value_file = home / "value.txt"
     value_file.write_text(f" {SECRET}\t\n")
-    assert main(["drop", "pw", "dostal-pw", "--keep-whitespace", "--value-file", str(value_file)]) == 0
-    assert LocalEncryptedBackend().access("dostal-pw") == f" {SECRET}\t"
+    assert main(["drop", "pw", "demo-pw", "--keep-whitespace", "--value-file", str(value_file)]) == 0
+    assert LocalEncryptedBackend().access("demo-pw") == f" {SECRET}\t"

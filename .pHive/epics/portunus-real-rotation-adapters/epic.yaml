@@ -1,6 +1,6 @@
 name: portunus-real-rotation-adapters
 title: Real key rotation -- capability model, inventory audit, GCP SA keys, OAuth refresh
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 
@@ -16,7 +16,7 @@ description: |
 
   This epic closes that gap and generalizes it. Three things, in dependency order:
 
-  (A) VERIFY BEFORE BUILDING. Portunus has discovered ~343+ secrets across ffe-cicd,
+  (A) VERIFY BEFORE BUILDING. Portunus has discovered ~343+ secrets across example-project,
   personalsites-487021 and mercatus-liber-commerce, almost all static with zero rotation.
   Story 01 is research-only: for each provider actually represented in the vault, establish
   from that provider's real API docs -- not assumption -- whether programmatic rotation

@@ -587,14 +587,14 @@
         <span class="tick-bl"></span><span class="tick-br"></span>
         <div class="sheet-screen">
           <div class="win-bar"><span class="win-dot"></span><span class="win-dot"></span><span class="win-dot"></span></div>
-          <div class="mock-input"><span class="caret">›</span> the vercel secret for mdostal.com in prod</div>
+          <div class="mock-input"><span class="caret">›</span> the vercel secret for example.com in prod</div>
           <div class="result-card">
             <div class="result-row-head">
-              <span class="ref-name">{{secret:vercel-mdostal}}</span>
+              <span class="ref-name">{{secret:vercel-example}}</span>
               <span class="state-pill state-enabled">enabled</span>
             </div>
             <div class="tags-row">
-              <span class="chip">provider=vercel</span><span class="chip">project=mdostal.com</span><span class="chip">env=prod</span>
+              <span class="chip">provider=vercel</span><span class="chip">project=example.com</span><span class="chip">env=prod</span>
             </div>
             <button class="mock-btn solid">Inject → env var</button>
           </div>
@@ -607,11 +607,11 @@
         <span class="tick-bl"></span><span class="tick-br"></span>
         <div class="sheet-screen">
           <div class="win-bar"><span class="win-dot"></span><span class="win-dot"></span><span class="win-dot"></span></div>
-          <div class="mock-input"><span class="caret">›</span> the vercel secret for mdostal.com</div>
+          <div class="mock-input"><span class="caret">›</span> the vercel secret for example.com</div>
           <div class="result-card amb">
             <span class="ref-name" style="color:var(--warn)">2 matches — which one?</span>
-            <div class="list-row"><span class="ref-name">vercel-mdostal-prod</span><span class="chip">env=prod</span></div>
-            <div class="list-row"><span class="ref-name">vercel-mdostal-staging</span><span class="chip">env=staging</span></div>
+            <div class="list-row"><span class="ref-name">vercel-example-prod</span><span class="chip">env=prod</span></div>
+            <div class="list-row"><span class="ref-name">vercel-example-staging</span><span class="chip">env=staging</span></div>
           </div>
           <span class="sheet-caption" style="margin-top:auto">never guesses — you pick, or add "in prod"</span>
         </div>
@@ -676,8 +676,8 @@
             </div>
             <div class="console-main">
               <div class="console-table-head"><span>reference</span><span>provider</span><span>project</span><span>env</span><span>state</span></div>
-              <div class="console-table-row sel"><span class="ref-name">vercel-mdostal</span><span>vercel</span><span>mdostal.com</span><span>prod</span><span class="state-pill state-enabled">enabled</span></div>
-              <div class="console-table-row"><span class="ref-name">vercel-staging</span><span>vercel</span><span>mdostal.com</span><span>staging</span><span class="state-pill state-enabled">enabled</span></div>
+              <div class="console-table-row sel"><span class="ref-name">vercel-example</span><span>vercel</span><span>example.com</span><span>prod</span><span class="state-pill state-enabled">enabled</span></div>
+              <div class="console-table-row"><span class="ref-name">vercel-staging</span><span>vercel</span><span>example.com</span><span>staging</span><span class="state-pill state-enabled">enabled</span></div>
               <div class="console-table-row"><span class="ref-name">gh-ci-token</span><span>github</span><span>portunus</span><span>prod</span><span class="state-pill state-locked">locked</span></div>
               <div class="console-table-row"><span class="ref-name">shared-anthropic</span><span>anthropic</span><span>—</span><span>—</span><span class="state-pill state-enabled">enabled</span></div>
               <div class="console-table-row"><span class="ref-name">legacy-slack-hook</span><span>slack</span><span>—</span><span>—</span><span class="state-pill state-revoked">revoked</span></div>
@@ -692,10 +692,10 @@
         <div class="sheet-screen">
           <div class="drawer">
             <div class="result-row-head">
-              <span class="ref-name">vercel-mdostal</span>
+              <span class="ref-name">vercel-example</span>
               <span class="state-pill state-enabled">enabled</span>
             </div>
-            <div class="tags-row"><span class="chip">provider=vercel</span><span class="chip">project=mdostal.com</span><span class="chip">env=prod</span></div>
+            <div class="tags-row"><span class="chip">provider=vercel</span><span class="chip">project=example.com</span><span class="chip">env=prod</span></div>
             <span class="eyebrow" style="margin-top:0.2rem">Audit trail</span>
             <div class="audit-line"><span class="t">14:02</span> adapter_resolution ok:env:VERCEL_TOKEN</div>
             <div class="audit-line"><span class="t">09:41</span> resolve ok</div>
@@ -735,8 +735,8 @@
           <div class="gallery-group">
             <div class="gallery-group-head">vercel</div>
             <div class="gallery-cards">
-              <div class="gallery-card"><span class="ref-name">mdostal.com</span><div class="tags-row"><span class="chip">prod</span><span class="state-pill state-enabled">enabled</span></div></div>
-              <div class="gallery-card"><span class="ref-name">mdostal.com</span><div class="tags-row"><span class="chip">staging</span><span class="state-pill state-enabled">enabled</span></div></div>
+              <div class="gallery-card"><span class="ref-name">example.com</span><div class="tags-row"><span class="chip">prod</span><span class="state-pill state-enabled">enabled</span></div></div>
+              <div class="gallery-card"><span class="ref-name">example.com</span><div class="tags-row"><span class="chip">staging</span><span class="state-pill state-enabled">enabled</span></div></div>
             </div>
           </div>
           <div class="gallery-group">
@@ -757,12 +757,12 @@
           <div class="gallery-group">
             <div class="gallery-group-head">vercel</div>
             <div class="gallery-cards">
-              <div class="gallery-card"><span class="ref-name">mdostal.com</span><div class="tags-row"><span class="chip">prod</span><span class="state-pill state-enabled">enabled</span></div></div>
-              <div class="gallery-card"><span class="ref-name">mdostal.com</span><div class="tags-row"><span class="chip">staging</span><span class="state-pill state-enabled">enabled</span></div></div>
+              <div class="gallery-card"><span class="ref-name">example.com</span><div class="tags-row"><span class="chip">prod</span><span class="state-pill state-enabled">enabled</span></div></div>
+              <div class="gallery-card"><span class="ref-name">example.com</span><div class="tags-row"><span class="chip">staging</span><span class="state-pill state-enabled">enabled</span></div></div>
             </div>
           </div>
           <div class="expand-panel">
-            <div class="result-row-head"><span class="ref-name">vercel-mdostal (prod)</span><span class="state-pill state-enabled">enabled</span></div>
+            <div class="result-row-head"><span class="ref-name">vercel-example (prod)</span><span class="state-pill state-enabled">enabled</span></div>
             <div class="audit-line"><span class="t">14:02</span> adapter_resolution ok:env:VERCEL_TOKEN</div>
             <div class="audit-line"><span class="t">09:41</span> resolve ok</div>
             <button class="mock-btn quiet">Rotate…</button>

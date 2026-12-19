@@ -1,6 +1,6 @@
 name: portunus-chrome-credential-broker
 title: Chrome saved-login broker -- read Chrome's own saved logins (macOS + Linux), expose them through Portunus's existing boundary-only resolver, scoped per Chrome profile
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 status: shipped

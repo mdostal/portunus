@@ -1,6 +1,6 @@
 name: portunus-swappable-trio
 title: Honest ARCA stubs + offline-resilient sync + Petitio pass-through stub + docs
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

@@ -44,7 +44,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: .github/workflows/promote.yml
       purpose: Existing release-adjacent workflow -- style/trigger precedent for the new release-desktop.yml

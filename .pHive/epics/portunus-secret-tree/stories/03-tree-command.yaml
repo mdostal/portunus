@@ -49,7 +49,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/registry.py
       purpose: Registry iteration + list_by_project()'s filtering pattern this story's --project flag mirrors

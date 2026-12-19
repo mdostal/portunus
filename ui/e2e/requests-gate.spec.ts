@@ -149,11 +149,11 @@ test.describe("vault UI: search, scope, gate, requests (GH #257)", () => {
   });
 
   test("an agent's approval request is shown and approved as one use", async ({ page }) => {
-    const request = { id: "0a1b2c3d", requester: "skewbald", summary: "skewbald asks to pay $12.00 to Acme", expires_in_seconds: 540 };
+    const request = { id: "0a1b2c3d", requester: "inbox", summary: "inbox asks to pay $12.00 to Acme", expires_in_seconds: 540 };
     const { posts } = await mockApi(page, [{ ...APPROVALS[0], request }, APPROVALS[1]]);
     await page.goto("/?tab=requests");
     const card = page.getByTestId("approval-free-reign-card-1");
-    await expect(card.getByTestId("approval-request")).toContainText("skewbald asks to pay $12.00 to Acme");
+    await expect(card.getByTestId("approval-request")).toContainText("inbox asks to pay $12.00 to Acme");
     await card.getByRole("button", { name: "Approve this request" }).click();
     await expect.poll(() => posts.find((p) => p.url === "approve")?.body).toEqual({
       name: "free-reign-card-1", request: "0a1b2c3d",
@@ -161,9 +161,9 @@ test.describe("vault UI: search, scope, gate, requests (GH #257)", () => {
   });
 
   test("a single-use, requester-bound approval says so", async ({ page }) => {
-    await mockApi(page, [APPROVALS[0], { ...APPROVALS[1], single_use: true, approved_for: "skewbald" }]);
+    await mockApi(page, [APPROVALS[0], { ...APPROVALS[1], single_use: true, approved_for: "inbox" }]);
     await page.goto("/?q=free-reign-card-2");
-    await expect(page.locator(".drawer").getByTestId("gate-controls")).toContainText("one use, only for skewbald");
+    await expect(page.locator(".drawer").getByTestId("gate-controls")).toContainText("one use, only for inbox");
   });
 
   test("the approve route passes the code and request id to the CLI, and rejects bad ones", async ({ request }) => {

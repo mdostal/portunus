@@ -46,7 +46,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: "cmd_drop (cli.py:684) and its argparse definition -- --stdin/--value-file are already mutually-aware flags; this story adds the neither-given branch"

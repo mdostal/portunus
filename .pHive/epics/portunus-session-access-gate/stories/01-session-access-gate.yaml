@@ -49,7 +49,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/broker.py
       purpose: "check_injectable()'s own policy-check block (lines ~119-127) -- the exact pattern this story's check_session_access() mirrors"

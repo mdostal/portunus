@@ -10,7 +10,7 @@ depends_on: ["01-tag-schema-migration-lock", "02-cli-tag-query", "03-env-file-ad
 
 description: |
   Lets an agent (or human) express intent in natural language ("inject the vercel secret for
-  mdostal.com into env") via `portunus ask` or a thin Claude skill wrapper. parse_intent()
+  example.com into env") via `portunus ask` or a thin Claude skill wrapper. parse_intent()
   maps text to a concrete tag set using deterministic matching against known registry
   vocabulary (not a general NLP model) and fails closed with a clarifying question on any
   ambiguity — the same "no fuzzy fallback, ever" contract as resolve_by_tags(), applied one
@@ -45,7 +45,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/registry.py
       purpose: resolve_by_tags() and stored tag vocabulary that parse_intent draws its known-terms list from

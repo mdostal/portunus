@@ -22,17 +22,17 @@ from portunus.cli import main
 # ---------------------------------------------------------------------------
 
 def _populate(reg: Registry) -> None:
-    reg.add("linear-token", "sm-linear-token", project="ffe-cicd",
+    reg.add("linear-token", "sm-linear-token", project="example-project",
             description="Linear personal API key", purpose="issue tracker",
             provider="gcp", env="prod", state="enabled",
             tags={"service": "linear"})
-    reg.add("discord-bot-token", "sm-discord-bot", project="ffe-cicd",
+    reg.add("discord-bot-token", "sm-discord-bot", project="example-project",
             description="Discord bot OAuth token", purpose="notifications",
             provider="gcp", env="prod", state="enabled")
-    reg.add("stripe-secret-key", "sm-stripe", project="mdostal.com",
+    reg.add("stripe-secret-key", "sm-stripe", project="example.com",
             description="Stripe live key", purpose="billing",
             provider="gcp", env="prod", state="enabled")
-    reg.add("old-key", "sm-old-key", project="ffe-cicd",
+    reg.add("old-key", "sm-old-key", project="example-project",
             description="decommissioned legacy key", purpose="",
             provider="gcp", env="prod", state="dropped")
 
@@ -107,14 +107,14 @@ def test_cli_search_json_empty_result(home, capsys):
 def test_cli_search_project_filter(home, capsys):
     reg = Registry()
     _populate(reg)
-    # "stripe" only in mdostal.com; searching in ffe-cicd should return nothing
-    rc = main(["search", "stripe", "--project", "ffe-cicd", "--json"])
+    # "stripe" only in example.com; searching in example-project should return nothing
+    rc = main(["search", "stripe", "--project", "example-project", "--json"])
     out = capsys.readouterr().out
     assert rc == 0
     assert json.loads(out) == []
 
-    # searching in mdostal.com should find it
-    rc2 = main(["search", "stripe", "--project", "mdostal.com", "--json"])
+    # searching in example.com should find it
+    rc2 = main(["search", "stripe", "--project", "example.com", "--json"])
     out2 = capsys.readouterr().out
     assert rc2 == 0
     data = json.loads(out2)
@@ -188,9 +188,9 @@ def test_mcp_portunus_search_project_filter(home):
     from portunus import mcp_server
     reg = Registry()
     _populate(reg)
-    result = mcp_server.portunus_search("stripe", project="ffe-cicd")
+    result = mcp_server.portunus_search("stripe", project="example-project")
     assert result == []
-    result2 = mcp_server.portunus_search("stripe", project="mdostal.com")
+    result2 = mcp_server.portunus_search("stripe", project="example.com")
     assert len(result2) == 1
     assert result2[0]["name"] == "stripe-secret-key"
 
@@ -239,7 +239,7 @@ def test_ui_search_subprocess_project_filter(home):
     reg = Registry()
     _populate(reg)
     proc = _run_subprocess(
-        ["search", "stripe", "--project", "ffe-cicd", "--json"], home
+        ["search", "stripe", "--project", "example-project", "--json"], home
     )
     assert proc.returncode == 0
     assert json.loads(proc.stdout) == []

@@ -22,8 +22,8 @@ def _local_backend(monkeypatch):
 
 @pytest.fixture
 def gated(stack):
-    stack["registry"].add(NAME, "dostal-visa-work", scope="shared", kind="card")
-    stack["backend"].set("dostal-visa-work", SECRET)
+    stack["registry"].add(NAME, "demo-visa-work", scope="shared", kind="card")
+    stack["backend"].set("demo-visa-work", SECRET)
     stack["broker"].gate(NAME, on=True)
     return stack
 
@@ -134,7 +134,7 @@ def test_request_needs_a_purpose(gated, monkeypatch):
 
 
 def test_ungated_reference_needs_no_approval(stack):
-    stack["registry"].add("plain", "dostal-plain", scope="shared", kind="token")
+    stack["registry"].add("plain", "demo-plain", scope="shared", kind="token")
     out = approval_mod.run_request(stack["registry"], stack["broker"], "plain",
                                    purpose="x", surface="cli")
     assert out["needed"] is False

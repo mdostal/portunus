@@ -1,6 +1,6 @@
 name: portunus-vault-transfer
 title: portunus vault access export|import|verify -- share vault access between instances, without ever moving a value
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 

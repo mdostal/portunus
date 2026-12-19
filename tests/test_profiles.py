@@ -36,7 +36,7 @@ def _gcloud(accounts, calls, set_rc=0):
     return run
 
 
-def _posthog(stack, name="mathew", ref="posthog-mathew"):
+def _posthog(stack, name="org-a", ref="posthog-example"):
     stack["registry"].add(ref, f"sm-{ref}", kind="api_key", provider="posthog")
     stack["backend"].set(f"sm-{ref}", SECRET)
     return profiles.add_profile("posthog", name, ref=ref, known_ref=lambda r: r in stack["registry"])
@@ -57,7 +57,7 @@ def test_store_is_0600_and_holds_names_only(stack, home):
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     text = path.read_text()
     assert SECRET not in text
-    assert json.loads(text)["posthog"]["profiles"]["mathew"]["ref"] == "posthog-mathew"
+    assert json.loads(text)["posthog"]["profiles"]["org-a"]["ref"] == "posthog-example"
 
 
 def test_posthog_profile_must_point_at_a_real_reference(home):
@@ -108,7 +108,7 @@ def test_use_gcloud_keeps_the_old_active_profile_when_gcloud_fails(home):
 
 
 def test_use_posthog_only_records_the_active_profile(stack, home):
-    _posthog(stack, "mathew", "posthog-mathew")
+    _posthog(stack, "org-a", "posthog-example")
     _posthog(stack, "me", "posthog-me")
     profiles.use_profile("posthog", "me", runner=lambda *a, **k: pytest.fail("posthog must not run a command"))
     assert profiles.active_profile("posthog").ref == "posthog-me"
@@ -123,14 +123,14 @@ def test_use_an_unknown_profile_names_the_ones_that_exist(home):
 # --- the headersHelper sink -----------------------------------------------
 
 def test_headers_go_to_the_pipe_as_json_for_the_active_profile(stack, home):
-    _posthog(stack, "mathew", "posthog-mathew")
+    _posthog(stack, "org-a", "posthog-example")
     out = Pipe()
     profiles.emit_mcp_headers("posthog", stack["resolver"], out, env=ENV)
     assert json.loads(out.getvalue()) == {"Authorization": f"Bearer {SECRET}"}
 
 
 def test_headers_follow_a_swap(stack, home):
-    _posthog(stack, "mathew", "posthog-mathew")
+    _posthog(stack, "org-a", "posthog-example")
     stack["registry"].add("posthog-me", "sm-posthog-me", kind="api_key")
     stack["backend"].set("sm-posthog-me", "phx_OTHER")
     profiles.add_profile("posthog", "me", ref="posthog-me")
@@ -178,10 +178,10 @@ def test_a_value_that_breaks_the_json_never_appears_in_the_error(stack, home):
 
 
 def test_headers_are_audited_by_name_never_value(stack, home):
-    _posthog(stack, "mathew", "posthog-mathew")
+    _posthog(stack, "org-a", "posthog-example")
     profiles.emit_mcp_headers("posthog", stack["resolver"], Pipe(), env=ENV)
     log = "".join(p.read_text() for p in home.rglob("*") if p.is_file() and p.name != "profiles.json")
-    assert "mcp-headers" in log and "posthog:mathew" in log
+    assert "mcp-headers" in log and "posthog:org-a" in log
     assert SECRET not in log
 
 
@@ -211,20 +211,20 @@ def test_cli_add_use_and_headers_through_a_real_pipe(home, monkeypatch):
     from portunus.cli import main
 
     reg = Registry()
-    reg.add("ph-mathew", "ph-mathew-key", kind="api_key")
+    reg.add("ph-org-a", "ph-org-a-key", kind="api_key")
     reg.add("ph-me", "ph-me-key", kind="api_key")
-    assert main(["profile", "add", "posthog", "mathew", "--ref", "ph-mathew"]) == 0
+    assert main(["profile", "add", "posthog", "org-a", "--ref", "ph-org-a"]) == 0
     assert main(["profile", "add", "posthog", "me", "--ref", "ph-me"]) == 0
     assert main(["profile", "add", "posthog", "ghost", "--ref", "nope"]) == 1
 
-    env = dict(os.environ, PORTUNUS_BACKEND="mock", PORTUNUS_MOCK_PH_MATHEW_KEY="phx_mathew", PORTUNUS_MOCK_PH_ME_KEY="phx_me", CLAUDE_CODE_MCP_SERVER_NAME="posthog")
+    env = dict(os.environ, PORTUNUS_BACKEND="mock", PORTUNUS_MOCK_PH_ORG_A_KEY="phx_org_a", PORTUNUS_MOCK_PH_ME_KEY="phx_me", CLAUDE_CODE_MCP_SERVER_NAME="posthog")
 
     def headers():
         proc = subprocess.run([sys.executable, "-m", "portunus", "mcp-headers", "posthog"], capture_output=True, text=True, env=env)
         assert proc.returncode == 0, proc.stderr
         return json.loads(proc.stdout)["Authorization"]
 
-    assert headers() == "Bearer phx_mathew"
+    assert headers() == "Bearer phx_org_a"
     assert main(["profile", "use", "posthog", "me"]) == 0
     assert headers() == "Bearer phx_me"
 

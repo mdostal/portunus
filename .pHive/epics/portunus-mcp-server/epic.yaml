@@ -8,7 +8,7 @@ description: >
   their context. Also adds a bounded `portunus auth login/status` surface so GCP account
   lifecycle goes through Portunus as the single control surface. Explicitly prioritized by
   the user ("i'd love to start there").
-target_codebase: /Users/mdostal/Documents/work/pantheon/portunus
+target_codebase: /path/to/portunus
 methodology: tdd
 version_bump: minor
 sidecar_retention: transient

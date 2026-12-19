@@ -149,7 +149,7 @@ def test_auth_status_flags_listed_but_reauth_walled_account_as_expired(
 ):
     from portunus.backend import VaultBinding, save_vault_bindings
 
-    save_vault_bindings({"ffe-cicd": VaultBinding("ffe-cicd", account="work@example.com")})
+    save_vault_bindings({"example-project": VaultBinding("example-project", account="work@example.com")})
     _status_runner(monkeypatch, listed=["work@example.com"], mint_ok={"work@example.com": False})
 
     rc = main(["auth", "status"])
@@ -162,20 +162,20 @@ def test_auth_status_flags_listed_but_reauth_walled_account_as_expired(
 def test_auth_status_strict_exits_nonzero_on_expired(home, monkeypatch, capsys, gcloud_on_path):
     from portunus.backend import VaultBinding, save_vault_bindings
 
-    save_vault_bindings({"ffe-cicd": VaultBinding("ffe-cicd", account="work@example.com")})
+    save_vault_bindings({"example-project": VaultBinding("example-project", account="work@example.com")})
     _status_runner(monkeypatch, listed=["work@example.com"], mint_ok={})
 
     rc = main(["auth", "status", "--strict", "--json"])
     out = json.loads(capsys.readouterr().out)
     assert rc == 1
-    assert out["ffe-cicd"]["state"] == "expired"
-    assert out["ffe-cicd"]["authenticated"] is False
+    assert out["example-project"]["state"] == "expired"
+    assert out["example-project"]["authenticated"] is False
 
 
 def test_auth_status_strict_exits_zero_when_everything_usable(home, monkeypatch, capsys, gcloud_on_path):
     from portunus.backend import VaultBinding, save_vault_bindings
 
-    save_vault_bindings({"ffe-cicd": VaultBinding("ffe-cicd", account="work@example.com")})
+    save_vault_bindings({"example-project": VaultBinding("example-project", account="work@example.com")})
     _status_runner(monkeypatch, listed=["work@example.com"], mint_ok={"work@example.com": True})
 
     assert main(["auth", "status", "--strict"]) == 0
@@ -186,9 +186,9 @@ def test_auth_status_probe_passes_impersonation_and_never_prints_token(
 ):
     from portunus.backend import VaultBinding, save_vault_bindings
 
-    save_vault_bindings({"ffe-cicd": VaultBinding(
-        "ffe-cicd", account="personal@example.com",
-        impersonate_service_account="portunus@ffe-cicd.iam.gserviceaccount.com",
+    save_vault_bindings({"example-project": VaultBinding(
+        "example-project", account="personal@example.com",
+        impersonate_service_account="portunus@example-project.iam.gserviceaccount.com",
     )})
     seen = []
     _status_runner(monkeypatch, listed=["personal@example.com"],
@@ -200,7 +200,7 @@ def test_auth_status_probe_passes_impersonation_and_never_prints_token(
         assert rc == 0
         assert "ya29" not in captured.out and "ya29" not in captured.err
     probe = [c for c in seen if c[:3] == ["gcloud", "auth", "print-access-token"]][0]
-    assert "--impersonate-service-account=portunus@ffe-cicd.iam.gserviceaccount.com" in probe
+    assert "--impersonate-service-account=portunus@example-project.iam.gserviceaccount.com" in probe
 
 
 def test_auth_status_wif_binding_reports_keyless_ready_without_gcloud(
@@ -208,10 +208,10 @@ def test_auth_status_wif_binding_reports_keyless_ready_without_gcloud(
 ):
     from portunus.backend import VaultBinding, save_vault_bindings
 
-    save_vault_bindings({"ffe-cicd": VaultBinding(
-        "ffe-cicd", wif_audience="//iam.googleapis.com/projects/1/locations/global/"
+    save_vault_bindings({"example-project": VaultBinding(
+        "example-project", wif_audience="//iam.googleapis.com/projects/1/locations/global/"
         "workloadIdentityPools/p/providers/p",
-        impersonate_service_account="portunus@ffe-cicd.iam.gserviceaccount.com",
+        impersonate_service_account="portunus@example-project.iam.gserviceaccount.com",
     )})
     monkeypatch.setattr("portunus.cli.shutil.which", lambda name: None)
 
@@ -225,22 +225,22 @@ def test_auth_status_wif_binding_reports_keyless_ready_without_gcloud(
     captured = capsys.readouterr()
     out = json.loads(captured.out)
     assert rc == 0
-    assert out["ffe-cicd"]["mode"] == "wif"
-    assert out["ffe-cicd"]["state"] == "ready"
+    assert out["example-project"]["mode"] == "wif"
+    assert out["example-project"]["state"] == "ready"
     assert "OIDC.JWT.SECRET" not in captured.out + captured.err
 
 
 def test_auth_status_wif_binding_flags_missing_and_expired_oidc(home, monkeypatch, capsys):
     from portunus.backend import VaultBinding, save_vault_bindings
 
-    save_vault_bindings({"ffe-cicd": VaultBinding("ffe-cicd", wif_audience="aud")})
+    save_vault_bindings({"example-project": VaultBinding("example-project", wif_audience="aud")})
     monkeypatch.setattr("portunus.cli.shutil.which", lambda name: None)
     monkeypatch.delenv("PORTUNUS_OIDC_TOKEN", raising=False)
     monkeypatch.delenv("PORTUNUS_OIDC_TOKEN_FILE", raising=False)
 
     rc = main(["auth", "status", "--strict", "--json"])
     assert rc == 1
-    assert json.loads(capsys.readouterr().out)["ffe-cicd"]["state"] == "no-oidc-token"
+    assert json.loads(capsys.readouterr().out)["example-project"]["state"] == "no-oidc-token"
 
     monkeypatch.setenv("PORTUNUS_OIDC_TOKEN", "OIDC.JWT.SECRET")
     monkeypatch.setenv("PORTUNUS_OIDC_EXPIRES_AT", "1")
@@ -266,11 +266,11 @@ def test_auth_status_ambient_binding_is_unchecked_not_a_strict_failure(home, mon
 def test_auth_status_warns_in_text_on_unpinned_gcp_binding(home, monkeypatch, capsys):
     from portunus.backend import VaultBinding, save_vault_bindings
 
-    save_vault_bindings({"ffe-cicd": VaultBinding("ffe-cicd")})
+    save_vault_bindings({"example-project": VaultBinding("example-project")})
     monkeypatch.setattr("portunus.cli.shutil.which", lambda name: None)
     rc = main(["auth", "status"])
     out = capsys.readouterr().out
     assert rc == 0
     assert "WARN: unpinned" in out
     assert "single mutable active account" in out
-    assert "portunus bindings set ffe-cicd --account" in out
+    assert "portunus bindings set example-project --account" in out

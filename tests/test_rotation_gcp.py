@@ -98,8 +98,8 @@ def _make_runner(*, verify_ok=True, create_ok=True, disable_ok=True):
 class _FakeRef:
     def __init__(
         self,
-        name="ffe-cicd-sa-key",
-        sm_name="ffe-cicd-sa-key",
+        name="example-project-sa-key",
+        sm_name="example-project-sa-key",
         project="my-project",
         iam_account=SA_EMAIL,
     ):
@@ -130,21 +130,21 @@ def test_rotation_adapter_for_gcp_returns_real_adapter():
 def test_non_destructive_default_stores_new_key(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, calls = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
     result = adapter.rotate(_FakeRef())
 
     # New key is stored
-    stored = json.loads(local.access("ffe-cicd-sa-key"))
+    stored = json.loads(local.access("example-project-sa-key"))
     assert stored["private_key_id"] == _FAKE_NEW_KEY_ID
 
 
 def test_non_destructive_default_does_not_disable_old_key(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, calls = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -159,7 +159,7 @@ def test_non_destructive_default_does_not_disable_old_key(home):
 def test_non_destructive_default_result_retired_old_is_false(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, _ = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -178,7 +178,7 @@ def test_non_destructive_default_result_retired_old_is_false(home):
 def test_verify_failure_stores_nothing(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, _ = _make_runner(verify_ok=False)
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -187,14 +187,14 @@ def test_verify_failure_stores_nothing(home):
         adapter.rotate(_FakeRef())
 
     # Old key content is still the stored value -- nothing was overwritten
-    stored = json.loads(local.access("ffe-cicd-sa-key"))
+    stored = json.loads(local.access("example-project-sa-key"))
     assert stored["private_key_id"] == _FAKE_OLD_KEY_ID, "old key must remain intact on verify failure"
 
 
 def test_verify_failure_disables_nothing(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, calls = _make_runner(verify_ok=False)
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -210,7 +210,7 @@ def test_verify_failure_appends_warn_audit(home):
     from portunus.audit import AuditChain
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
     audit = AuditChain()
 
     runner, _ = _make_runner(verify_ok=False)
@@ -233,7 +233,7 @@ def test_verify_failure_appends_warn_audit(home):
 def test_retire_old_disables_superseded_key(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, calls = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -247,7 +247,7 @@ def test_retire_old_disables_superseded_key(home):
 def test_retire_old_never_deletes_in_same_call(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, calls = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -260,7 +260,7 @@ def test_retire_old_never_deletes_in_same_call(home):
 def test_retire_old_result_reports_retired_old_true(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, _ = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -274,7 +274,7 @@ def test_disable_happens_after_store_not_before(home):
     on the runner), so a store failure cannot leave the old key disabled."""
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, calls = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -293,7 +293,7 @@ def test_disable_happens_after_store_not_before(home):
 def test_rotation_result_contains_no_key_material(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     runner, _ = _make_runner()
     adapter = GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local)
@@ -347,14 +347,14 @@ def test_cli_rotation_run_requires_ref_with_iam_account(home, capsys):
     import portunus.rotation as _rot_mod
 
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", json.dumps(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", json.dumps(FAKE_OLD_KEY))
 
     # Seed the registry
     from portunus.registry import Registry
     reg = Registry()
     reg.add(
-        name="ffe-cicd-sa-key",
-        sm_name="ffe-cicd-sa-key",
+        name="example-project-sa-key",
+        sm_name="example-project-sa-key",
         provider="gcp",
         project="my-project",
         tags={"iam_account": SA_EMAIL},
@@ -373,13 +373,13 @@ def test_cli_rotation_run_requires_ref_with_iam_account(home, capsys):
     _rot_mod.rotation_adapter_for = _patched_adapter_for
     try:
         from portunus.cli import main
-        rc = main(["rotation", "run", "ffe-cicd-sa-key"])
+        rc = main(["rotation", "run", "example-project-sa-key"])
     finally:
         _rot_mod.rotation_adapter_for = original
 
     out = capsys.readouterr().out
     assert rc == 0
-    assert "ffe-cicd-sa-key" in out
+    assert "example-project-sa-key" in out
     assert "stored" in out
     # Key material must not appear in CLI output
     assert "FAKE_NEW" not in out
@@ -422,14 +422,14 @@ def test_base64_format_stores_base64_of_key_file(home):
     runner, _ = _make_runner()
     GCPServiceAccountKeyRotationAdapter(runner=runner, local_backend=local).rotate(ref)
 
-    stored = local.access("ffe-cicd-sa-key")
+    stored = local.access("example-project-sa-key")
     assert json.loads(base64.b64decode(stored)) == FAKE_NEW_KEY
 
 
 def test_base64_format_retire_old_decodes_old_key_id(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", _b64(FAKE_OLD_KEY))
+    local.store("example-project-sa-key", _b64(FAKE_OLD_KEY))
     ref = _FakeRef()
     ref.tags["gcp_key_format"] = "base64"
 
@@ -464,7 +464,7 @@ def test_private_key_format_stores_only_pem_and_records_key_id(home):
 def test_private_key_format_retire_old_uses_gcp_key_id_tag(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", FAKE_OLD_KEY["private_key"])
+    local.store("example-project-sa-key", FAKE_OLD_KEY["private_key"])
     ref = _FakeRef()
     ref.tags.update(gcp_key_format="private_key", gcp_key_id=_FAKE_OLD_KEY_ID)
 
@@ -481,7 +481,7 @@ def test_private_key_format_retire_old_uses_gcp_key_id_tag(home):
 def test_private_key_format_retire_old_without_key_id_refuses_before_gcloud(home):
     from portunus.localvault import LocalEncryptedBackend
     local = LocalEncryptedBackend()
-    local.store("ffe-cicd-sa-key", FAKE_OLD_KEY["private_key"])
+    local.store("example-project-sa-key", FAKE_OLD_KEY["private_key"])
     ref = _FakeRef()
     ref.tags["gcp_key_format"] = "private_key"
 
@@ -491,7 +491,7 @@ def test_private_key_format_retire_old_without_key_id_refuses_before_gcloud(home
             ref, retire_old=True
         )
     assert calls == []
-    assert local.access("ffe-cicd-sa-key") == FAKE_OLD_KEY["private_key"]
+    assert local.access("example-project-sa-key") == FAKE_OLD_KEY["private_key"]
 
 
 def test_unknown_key_format_refuses_before_gcloud(home):

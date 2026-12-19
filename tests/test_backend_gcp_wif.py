@@ -13,7 +13,7 @@ class StaticOIDC:
     def __init__(self, token="OIDC.JWT.TEST"):
         self.token = OIDCToken(
             token=token, issuer="https://issuer.example",
-            subject="agent:dostal-dev", audience="portunus", expires_at=0,
+            subject="agent:demo-dev", audience="portunus", expires_at=0,
         )
 
     def get(self):
@@ -103,7 +103,7 @@ def test_backend_uses_project_scoped_binding_over_default(home, monkeypatch, gcl
     provider.transport = _mocked_transport("GCP.TOKEN.A")
     provider.token_source = StaticOIDC()
 
-    backend.access("dostal-x", project="demo-project-483920")
+    backend.access("demo-x", project="demo-project-483920")
     cmd = observed[0]
     assert "--project=demo-project-483920" in cmd
     assert any(arg.startswith("--access-token-file=") for arg in cmd)
@@ -153,7 +153,7 @@ def test_access_token_file_is_0600_and_deleted_even_on_failure(home, monkeypatch
     from portunus.backend import BackendError
     import pytest
     with pytest.raises(BackendError):
-        backend.access("dostal-x")
+        backend.access("demo-x")
 
     assert observed["mode"] == 0o600
     assert observed["text"] == "GCP.TOKEN.C"
@@ -327,7 +327,7 @@ def test_no_binding_and_no_credential_provider_falls_back_to_ambient_gcloud(home
         return SimpleNamespace(returncode=0, stdout="ok", stderr="")
 
     backend = GcloudBackend(project="legacy-project", runner=runner)
-    backend.access("dostal-x")
+    backend.access("demo-x")
     cmd = observed[0]
     assert "--project=legacy-project" in cmd
     assert not any(arg.startswith("--access-token-file=") for arg in cmd)
@@ -353,17 +353,17 @@ def test_wif_binding_with_service_account_impersonates_in_process_not_via_gcloud
             return {"access_token": "FEDERATED", "expires_in": 3600}
         return {"accessToken": "SA.TOKEN", "expireTime": "2030-01-01T00:00:00Z"}
 
-    bindings = {"ffe-cicd": VaultBinding(
-        "ffe-cicd", wif_audience="aud", account="human@example.com",
-        impersonate_service_account="portunus@ffe-cicd.iam.gserviceaccount.com",
+    bindings = {"example-project": VaultBinding(
+        "example-project", wif_audience="aud", account="human@example.com",
+        impersonate_service_account="portunus@example-project.iam.gserviceaccount.com",
     )}
     backend = GcloudBackend(bindings=bindings, runner=runner, audit=AuditChain())
-    provider = backend._binding_providers["ffe-cicd"]
-    assert provider.service_account == "portunus@ffe-cicd.iam.gserviceaccount.com"
+    provider = backend._binding_providers["example-project"]
+    assert provider.service_account == "portunus@example-project.iam.gserviceaccount.com"
     provider.transport = transport
     provider.token_source = StaticOIDC()
 
-    backend.access("some-secret", project="ffe-cicd")
+    backend.access("some-secret", project="example-project")
     cmd = observed[0]
     assert token_contents == ["SA.TOKEN"]
     assert not any(a.startswith("--account=") for a in cmd)

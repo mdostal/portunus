@@ -44,7 +44,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/discover.py
       purpose: register_discovered() -- the function this story extends; currently structurally cannot touch a backend at all (no import), so the eager-sync call must come from the CLI/MCP caller layer, not discover.py itself, to preserve that read-only guarantee

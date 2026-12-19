@@ -48,9 +48,9 @@ gains a matching field, defaulting to blank ("applies to everyone").
 **A real key-collision gap caught reading `roles.py` directly, not surfaced by any of the 12
 research passes:** `PolicyRecord.key` is `f"{scope_type}:{scope_value}:{role}"` and `set_policy()`
 uses it to overwrite-in-place (`policies[record.key] = record`). Adding `principal` without
-changing `key` means setting a `dev` role for `firefly-events` scoped to `claude-ffe` would
+changing `key` means setting a `dev` role for `firefly-events` scoped to `claude-work` would
 silently overwrite (not add to) a previously-set `dev` role for `firefly-events` scoped to
-`codex-ffe` — exactly the "crossing over" failure this epic exists to prevent, self-inflicted by
+`codex-work` — exactly the "crossing over" failure this epic exists to prevent, self-inflicted by
 its own storage key. `key` must become
 `f"{scope_type}:{scope_value}:{role}:{principal or '*'}"` so distinct principals under the same
 scope+role are distinct stored records. Story 02 must test this explicitly (two principals, same

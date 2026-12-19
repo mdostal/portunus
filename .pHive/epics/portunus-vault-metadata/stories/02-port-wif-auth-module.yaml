@@ -53,7 +53,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/audit.py
       purpose: AuditChain, whose .append() the ported GCPWorkloadIdentityAuth/AWSWebIdentityAuth call for credential-mint entries

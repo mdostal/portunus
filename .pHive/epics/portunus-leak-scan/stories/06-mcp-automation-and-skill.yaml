@@ -59,7 +59,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/mcp_server.py
       purpose: portunus_leak_status -- the read-only precedent this story's new tools sit alongside

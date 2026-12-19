@@ -39,7 +39,7 @@ steps:
     depends_on: [implement]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/leakscan.py
       purpose: scan_paths()/run_scan() -- the existing engine this story feeds a generated dump file through unchanged, plus the three existing store patterns (config/status/watermarks) this story's fourth store (repos) matches exactly

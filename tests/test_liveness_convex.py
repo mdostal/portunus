@@ -161,7 +161,7 @@ def test_policy_backend_fetcher_refuses_gated_reference(stack):
 
 
 def test_policy_backend_fetcher_uses_reference_project(stack):
-    ref = _add(stack, "autumn-secret-key", VALUE, provider="autumn", project="ffe-cicd")
+    ref = _add(stack, "autumn-secret-key", VALUE, provider="autumn", project="example-project")
     seen = []
 
     class Recording(MockBackend):
@@ -171,7 +171,7 @@ def test_policy_backend_fetcher_uses_reference_project(stack):
 
     fetch = liveness.policy_backend_fetcher(stack["broker"], Recording(), ref)
     assert liveness.parity_check(ref.name, {"gcp": fetch, "x": lambda: VALUE}).in_sync
-    assert seen == [("sm-autumn-secret-key", "ffe-cicd")]
+    assert seen == [("sm-autumn-secret-key", "example-project")]
 
 
 @pytest.fixture
@@ -249,8 +249,8 @@ def _fetchers(stack, ref, specs):
 
 def test_parity_fetchers_specs(stack, convex):
     fetchers = _fetchers(stack, convex["ref"],
-                         ["ref", "gcp:ffe-cicd", "convex:social-engine-prod-convex-deploy-key"])
-    assert list(fetchers) == ["ref", "gcp:ffe-cicd", "convex:social-engine-prod-convex-deploy-key"]
+                         ["ref", "gcp:example-project", "convex:social-engine-prod-convex-deploy-key"])
+    assert list(fetchers) == ["ref", "gcp:example-project", "convex:social-engine-prod-convex-deploy-key"]
 
 
 @pytest.mark.parametrize("specs,msg", [

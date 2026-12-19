@@ -87,7 +87,7 @@ def test_prompt_stores_value_and_returns_metadata_only(home, monkeypatch, capsys
     runner = FakeRunner((0, SECRET + "\n"))
     _use_runner(monkeypatch, runner)
 
-    rc = main(["prompt", "sudo-pw", "dostal-sudo", "--provider", "linux",
+    rc = main(["prompt", "sudo-pw", "demo-sudo", "--provider", "linux",
                "--description", "sudo on workstation"])
     captured = capsys.readouterr()
     assert rc == 0
@@ -95,7 +95,7 @@ def test_prompt_stores_value_and_returns_metadata_only(home, monkeypatch, capsys
     assert result == {"name": "sudo-pw", "state": "dropped", "stored": True,
                       "gated": False, "surface": "kdialog", "backend": "local"}
     # Whitespace kept: only the dialog's own newline is removed.
-    assert LocalEncryptedBackend().access("dostal-sudo") == SECRET
+    assert LocalEncryptedBackend().access("demo-sudo") == SECRET
     # The human-facing text names the secret; the argv never carries a value.
     argv = runner.calls[0][0]
     assert argv[:4] == ["kdialog", "--title", "Portunus: enter a secret", "--password"]
@@ -105,7 +105,7 @@ def test_prompt_stores_value_and_returns_metadata_only(home, monkeypatch, capsys
 
 def test_prompt_enable_and_gate(home, monkeypatch, capsys):
     _use_runner(monkeypatch, FakeRunner((0, SECRET + "\n")))
-    rc = main(["prompt", "sudo-pw", "dostal-sudo", "--enable", "--gate"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo", "--enable", "--gate"])
     result = json.loads(capsys.readouterr().out)
     assert rc == 0
     assert result["state"] == "enabled"
@@ -117,9 +117,9 @@ def test_reprompt_keeps_an_existing_gate(home, monkeypatch, capsys):
     """GH #251: re-running `portunus prompt` on a gated reference used to
     clear its gate silently."""
     _use_runner(monkeypatch, FakeRunner((0, SECRET + "\n"), (0, "rotated\n")))
-    assert main(["prompt", "sudo-pw", "dostal-sudo", "--enable", "--gate"]) == 0
+    assert main(["prompt", "sudo-pw", "demo-sudo", "--enable", "--gate"]) == 0
     capsys.readouterr()
-    assert main(["prompt", "sudo-pw", "dostal-sudo", "--enable"]) == 0
+    assert main(["prompt", "sudo-pw", "demo-sudo", "--enable"]) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["gated"] is True
     from portunus import Registry
@@ -127,7 +127,7 @@ def test_reprompt_keeps_an_existing_gate(home, monkeypatch, capsys):
 
 def test_prompt_cancel(home, monkeypatch, capsys):
     _use_runner(monkeypatch, FakeRunner((1, "")))
-    rc = main(["prompt", "sudo-pw", "dostal-sudo"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo"])
     assert rc == 2
     assert json.loads(capsys.readouterr().out) == {"cancelled": True}
     main(["reg", "json"])
@@ -138,14 +138,14 @@ def test_prompt_timeout_reports_cancelled(home, monkeypatch, capsys):
     def runner(argv, **kwargs):
         raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
     _use_runner(monkeypatch, runner)
-    rc = main(["prompt", "sudo-pw", "dostal-sudo", "--timeout", "1"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo", "--timeout", "1"])
     assert rc == 2
     assert json.loads(capsys.readouterr().out) == {"cancelled": True, "reason": "timeout"}
 
 
 def test_prompt_confirm_mismatch_stores_nothing(home, monkeypatch, capsys):
     _use_runner(monkeypatch, FakeRunner((0, SECRET + "\n"), (0, "other\n")))
-    rc = main(["prompt", "sudo-pw", "dostal-sudo", "--confirm"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo", "--confirm"])
     captured = capsys.readouterr()
     assert rc == 1
     assert json.loads(captured.out) == {"error": "values did not match, nothing stored"}
@@ -155,26 +155,26 @@ def test_prompt_confirm_mismatch_stores_nothing(home, monkeypatch, capsys):
 def test_prompt_confirm_match(home, monkeypatch, capsys):
     runner = FakeRunner((0, SECRET + "\n"), (0, SECRET + "\n"))
     _use_runner(monkeypatch, runner)
-    assert main(["prompt", "sudo-pw", "dostal-sudo", "--confirm"]) == 0
+    assert main(["prompt", "sudo-pw", "demo-sudo", "--confirm"]) == 0
     assert len(runner.calls) == 2
 
 
 def test_prompt_empty_value_is_an_error(home, monkeypatch, capsys):
     _use_runner(monkeypatch, FakeRunner((0, "\n")))
-    assert main(["prompt", "sudo-pw", "dostal-sudo"]) == 1
+    assert main(["prompt", "sudo-pw", "demo-sudo"]) == 1
     assert "empty" in json.loads(capsys.readouterr().out)["error"]
 
 
 def test_prompt_without_any_surface_fails_cleanly(home, monkeypatch, capsys):
     monkeypatch.setattr(prompt_mod, "available_surfaces", lambda **kw: [])
-    rc = main(["prompt", "sudo-pw", "dostal-sudo"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo"])
     assert rc == 1
     assert "no human-facing input surface" in json.loads(capsys.readouterr().out)["error"]
 
 
 def test_prompt_refuses_non_local_backend(home, monkeypatch, capsys):
     monkeypatch.setenv("PORTUNUS_BACKEND", "mock")
-    rc = main(["prompt", "sudo-pw", "dostal-sudo"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo"])
     assert rc == 1
     assert "local-encrypted backend" in capsys.readouterr().out
 
@@ -226,19 +226,19 @@ class FakeTerminal:
 def test_terminal_surface_reads_value_over_fifo(home, monkeypatch, capsys):
     term = FakeTerminal({"value": SECRET})
     monkeypatch.setattr(prompt_mod.subprocess, "Popen", term)
-    rc = main(["prompt", "sudo-pw", "dostal-sudo", "--surface", "konsole"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo", "--surface", "konsole"])
     captured = capsys.readouterr()
     assert rc == 0
     assert json.loads(captured.out)["surface"] == "konsole"
     assert term.argv[:3] == ["konsole", "--nofork", "-e"]
     assert SECRET not in " ".join(term.argv)
-    assert LocalEncryptedBackend().access("dostal-sudo") == SECRET
+    assert LocalEncryptedBackend().access("demo-sudo") == SECRET
     _assert_no_leak(home, captured)
 
 
 def test_terminal_window_closed_without_answer_is_cancelled(home, monkeypatch, capsys):
     monkeypatch.setattr(prompt_mod.subprocess, "Popen", FakeTerminal(None))
-    rc = main(["prompt", "sudo-pw", "dostal-sudo", "--surface", "xterm"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo", "--surface", "xterm"])
     assert rc == 2
     assert json.loads(capsys.readouterr().out) == {"cancelled": True}
 
@@ -246,7 +246,7 @@ def test_terminal_window_closed_without_answer_is_cancelled(home, monkeypatch, c
 def test_terminal_cleans_up_fifo_dir(home, monkeypatch, capsys):
     term = FakeTerminal({"value": SECRET})
     monkeypatch.setattr(prompt_mod.subprocess, "Popen", term)
-    main(["prompt", "sudo-pw", "dostal-sudo", "--surface", "xterm"])
+    main(["prompt", "sudo-pw", "demo-sudo", "--surface", "xterm"])
     fifo = term.argv[term.argv.index("_tty-entry") + 1]
     assert not os.path.exists(os.path.dirname(fifo))
 
@@ -273,7 +273,7 @@ def test_tty_entry_mismatch(tmp_path, monkeypatch, capsys):
 def test_ui_surface_creates_request_and_opens_deep_link(home, monkeypatch, capsys):
     opened = []
     monkeypatch.setattr("portunus.cli._open_ui", lambda name: opened.append(name) or {"url": f"u?fulfill={name}"})
-    rc = main(["prompt", "sudo-pw", "dostal-sudo", "--surface", "ui"])
+    rc = main(["prompt", "sudo-pw", "demo-sudo", "--surface", "ui"])
     result = json.loads(capsys.readouterr().out)
     assert rc == 0
     assert opened == ["sudo-pw"]
@@ -287,7 +287,7 @@ def test_mcp_prompt_tool(home, monkeypatch):
     from portunus import mcp_server
 
     _use_runner(monkeypatch, FakeRunner((0, SECRET + "\n")))
-    result = mcp_server.portunus_prompt(name="sudo-pw", sm_name="dostal-sudo", enable=True)
+    result = mcp_server.portunus_prompt(name="sudo-pw", sm_name="demo-sudo", enable=True)
     assert result == {"name": "sudo-pw", "state": "enabled", "stored": True,
                       "gated": False, "surface": "kdialog", "backend": "local"}
     assert SECRET.strip() not in json.dumps(result)

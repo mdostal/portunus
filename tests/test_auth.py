@@ -23,7 +23,7 @@ class StaticOIDC:
         self.token = OIDCToken(
             token=token,
             issuer="https://issuer.example",
-            subject="agent:dostal-dev",
+            subject="agent:demo-dev",
             audience="portunus",
             expires_at=0,
         )
@@ -35,7 +35,7 @@ class StaticOIDC:
 def test_env_oidc_source_redacts_token_from_repr(home, monkeypatch):
     monkeypatch.setenv("PORTUNUS_OIDC_TOKEN", "OIDC.SECRET.VALUE")
     monkeypatch.setenv("PORTUNUS_OIDC_ISSUER", "https://issuer.example")
-    monkeypatch.setenv("PORTUNUS_OIDC_SUBJECT", "agent:dostal-dev")
+    monkeypatch.setenv("PORTUNUS_OIDC_SUBJECT", "agent:demo-dev")
     monkeypatch.setenv("PORTUNUS_OIDC_AUDIENCE", "portunus")
     token = EnvOIDCTokenSource().get()
     assert token.token == "OIDC.SECRET.VALUE"
@@ -80,19 +80,19 @@ def test_gcp_wif_impersonates_service_account_after_sts(home):
         token_source=StaticOIDC(),
         audit=AuditChain(),
         transport=transport,
-        service_account="portunus@ffe-cicd.iam.gserviceaccount.com",
+        service_account="portunus@example-project.iam.gserviceaccount.com",
         lifetime_seconds=900,
     )
     minted = auth.mint()
 
     assert minted.access_token == "SA.ACCESS.TOKEN"
-    assert minted.service_account == "portunus@ffe-cicd.iam.gserviceaccount.com"
+    assert minted.service_account == "portunus@example-project.iam.gserviceaccount.com"
     assert minted.expires_at == 1893456000
     assert len(calls) == 2
     url, body, headers = calls[1]
     assert url == (
         "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/"
-        "portunus@ffe-cicd.iam.gserviceaccount.com:generateAccessToken"
+        "portunus@example-project.iam.gserviceaccount.com:generateAccessToken"
     )
     assert headers["Authorization"] == "Bearer FEDERATED.TOKEN"
     assert headers["Content-Type"] == "application/json"
@@ -102,7 +102,7 @@ def test_gcp_wif_impersonates_service_account_after_sts(home):
     audit_text = (home / "audit.log").read_text()
     for secret in ("OIDC.JWT.TEST", "FEDERATED.TOKEN", "SA.ACCESS.TOKEN"):
         assert secret not in audit_text
-    assert "ok:gcp-wif-impersonate:portunus@ffe-cicd.iam.gserviceaccount.com" in audit_text
+    assert "ok:gcp-wif-impersonate:portunus@example-project.iam.gserviceaccount.com" in audit_text
 
 
 def test_gcp_wif_without_service_account_makes_one_call(home):
@@ -128,12 +128,12 @@ def test_gcp_wif_impersonation_failure_names_sa_never_tokens(home):
 
     auth = GCPWorkloadIdentityAuth(
         audience="aud", token_source=StaticOIDC(), audit=AuditChain(), transport=transport,
-        service_account="portunus@ffe-cicd.iam.gserviceaccount.com",
+        service_account="portunus@example-project.iam.gserviceaccount.com",
     )
     with pytest.raises(AuthError) as excinfo:
         auth.mint()
     msg = str(excinfo.value)
-    assert "portunus@ffe-cicd.iam.gserviceaccount.com" in msg
+    assert "portunus@example-project.iam.gserviceaccount.com" in msg
     assert "FEDERATED.TOKEN" not in msg and "OIDC.JWT.TEST" not in msg
 
 

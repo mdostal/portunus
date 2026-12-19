@@ -30,8 +30,8 @@ def healthy(home, monkeypatch):
     monkeypatch.delenv("PORTUNUS_GCP_PROJECT", raising=False)
     os.chmod(home, 0o700)
     registry = Registry()
-    registry.add("shared-anthropic", "dostal-shared-anthropic")
-    LocalEncryptedBackend().store("dostal-shared-anthropic", SECRET)
+    registry.add("shared-anthropic", "demo-shared-anthropic")
+    LocalEncryptedBackend().store("demo-shared-anthropic", SECRET)
     audit = AuditChain()
     audit.append("drop", "shared-anthropic", "ok")
     audit.append("state", "shared-anthropic", "ok:enabled")
@@ -275,7 +275,7 @@ def test_text_output_lists_every_check(healthy, capsys):
 
 def test_unpinned_gcp_binding_warns(healthy, capsys):
     save_vault_bindings({
-        "ffe-cicd": VaultBinding("ffe-cicd"),
+        "example-project": VaultBinding("example-project"),
         "local-proj": VaultBinding("local-proj", backend="local"),
     })
     rc, result = _run_cli(capsys)
@@ -284,7 +284,7 @@ def test_unpinned_gcp_binding_warns(healthy, capsys):
     check = _check(result, "bindings:gcp-pinning")
     assert check["ok"] is True
     assert check.get("warning") is True
-    assert "ffe-cicd" in check["detail"]
+    assert "example-project" in check["detail"]
     assert "local-proj" not in check["detail"]
     assert "single mutable active account" in check["detail"]
 

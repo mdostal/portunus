@@ -174,7 +174,7 @@ def portunus_search(
 
     Examples:
         portunus_search("linear")          -- all references mentioning "linear"
-        portunus_search("token", project="ffe-cicd")  -- tokens in one project
+        portunus_search("token", project="example-project")  -- tokens in one project
         portunus_search("stripe", env="prod")         -- prod Stripe credentials
         portunus_search("discord", state="enabled")   -- live Discord tokens only
         portunus_search("vercel", provider="vercel", env="prod")  -- combined
@@ -234,7 +234,7 @@ def portunus_impact(name: str, max_depth: Optional[int] = None, suggest: bool = 
 def portunus_ask_preview(request: str) -> dict:
     """Preview what secret a plain-language request would resolve to --
     metadata only, never a value, never injects anything. Only handles
-    fetch requests (e.g. "the vercel secret for mdostal.com in prod"); a
+    fetch requests (e.g. "the vercel secret for example.com in prod"); a
     request that reads as an add/rotate/list request is rejected with a
     clear message rather than silently executing that other behavior.
     Fails closed on anything ambiguous or unrecognized -- never guesses."""

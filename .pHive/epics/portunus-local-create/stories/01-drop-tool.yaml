@@ -58,7 +58,7 @@ steps:
     depends_on: [review]
 
 context:
-  codebase: /Users/mdostal/Documents/work/pantheon/portunus
+  codebase: /path/to/portunus
   key_files:
     - path: src/portunus/cli.py
       purpose: "cmd_drop (lines 556-599) -- the exact logic this tool mirrors: backend gate, registry.add, backend.store, del value, audit.append"

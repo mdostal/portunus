@@ -35,7 +35,7 @@ class FakeRunner:
 ORG = "11111111-2222-3333-4444-555555555555"
 
 
-def _set(name="mathew", **kw):
+def _set(name="org-a", **kw):
     base = dict(organization_id=ORG, federation_rule_id="fdrl_abc", service_account_id="svac_abc",
                 impersonate_service_account="claude@p.iam.gserviceaccount.com")
     base.update(kw)
@@ -47,17 +47,17 @@ def test_upsert_load_roundtrip_0600(home):
     _set("ff-events", organization_id="99999999-2222-3333-4444-555555555555",
          federation_rule_id="fdrl_ff", service_account_id="", workspace_id="wrkspc_ff")
     profiles = af.load()
-    assert sorted(profiles) == ["ff-events", "mathew"]
+    assert sorted(profiles) == ["ff-events", "org-a"]
     assert profiles["ff-events"].workspace_id == "wrkspc_ff"
     path = home / "anthropic-federation.json"
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert json.loads(path.read_text())["profiles"]["mathew"]["federation_rule_id"] == "fdrl_abc"
+    assert json.loads(path.read_text())["profiles"]["org-a"]["federation_rule_id"] == "fdrl_abc"
 
 
 def test_upsert_partial_update_keeps_other_fields(home):
     _set()
-    af.upsert("mathew", workspace_id="wrkspc_new")
-    p = af.get("mathew")
+    af.upsert("org-a", workspace_id="wrkspc_new")
+    p = af.get("org-a")
     assert p.workspace_id == "wrkspc_new" and p.service_account_id == "svac_abc"
 
 
@@ -77,9 +77,9 @@ def test_new_profile_needs_ids(home):
 
 def test_remove_and_unknown(home):
     _set()
-    af.remove("mathew")
+    af.remove("org-a")
     with pytest.raises(af.FederationError):
-        af.get("mathew")
+        af.get("org-a")
 
 
 def test_build_env_strips_outranking_credentials(home):
@@ -98,7 +98,7 @@ def test_build_env_strips_outranking_credentials(home):
     assert env["PATH"] == "/bin"
     assert env["ANTHROPIC_FEDERATION_RULE_ID"] == "fdrl_abc"
     assert env["ANTHROPIC_ORGANIZATION_ID"] == ORG
-    assert env["ANTHROPIC_IDENTITY_TOKEN_FILE"] == str(home / "anthropic-federation" / "mathew.jwt")
+    assert env["ANTHROPIC_IDENTITY_TOKEN_FILE"] == str(home / "anthropic-federation" / "org-a.jwt")
 
 
 def test_conflicts_reports_names_including_empty():
