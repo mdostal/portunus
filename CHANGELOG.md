@@ -156,6 +156,12 @@ the extension driver and the CSV import driver were not built (operator decision
   `v11`), but `ChromeBackend` asked the desktop keyring first and failed on a `--password-store=basic`
   or keyring-less profile with "invalid PKCS7 padding", so write-back verify reported
   `verify_failed` on a Linux desktop session.
+- **Chrome write-back no longer refuses its own next run on macOS (PANT-2976, #300).** Headless
+  Chrome 158 on macOS leaves `SingletonLock` behind on every exit, so the next `portunus browser
+  update` on the profile failed with `ProfileInUse`. Driver B now removes the lock after its Chrome
+  exits, and only when the lock names this host and the exact PID it launched and reaped. Any
+  other lock is left alone, and `ProfileInUse` now says whether it is held by a running Chrome,
+  stale (a dead PID on this host) or from another host. `Login Data` is never touched.
 - **Chrome write-back no longer connects to a dead DevTools port (PANT-1427, #300).** A Chrome that
   had just exited left `DevToolsActivePort` behind, and the next launch accepted it within its 1 s
   mtime tolerance, failing with `error:cdp`. The driver now accepts only a port file rewritten
