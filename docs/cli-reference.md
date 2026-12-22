@@ -703,6 +703,28 @@ When several grants match, the narrowest scope wins (once before task before per
 
 ---
 
+### `access`
+
+Access requests for password-manager items (PANT-2977): an agent asks for an item, a pluggable approver (Votum, or the owner when none is configured) grants, denies or escalates, and a grant covers one item for one requester until it expires. Never prints a value. See [Access requests](access-requests.md).
+
+```
+portunus access request <name> --purpose "<what for>" [--duration 1h] [--action read|rotate]
+portunus access decide <id> grant|deny [--ttl 30m] [--code <code>]
+portunus access rotate <id>
+portunus access list [--open] [--json]
+```
+
+| Command | Description |
+|---|---|
+| `request` | The agent's ask. Prints one JSON object: `status` (`granted`, `denied` or `escalated`), the `request_id` and, when escalated, `ask_human_to_run`. Exit 1 only when the request could not be made (unknown item, bad duration, broken approver config) |
+| `decide` | **Humans only** (agent markers refused). Answers an escalated request; needs a valid authenticator code when a factor is enrolled |
+| `rotate` | The requester uses a granted rotate request once: password-manager write-back, then the provider change, reverted on failure |
+| `list` | Every access request (`--open`: pending and escalated only). `portunus requests list --access` is the same |
+
+Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_rotate`.
+
+---
+
 ### `grant`
 
 Record an access widening to a named member in the audit log only. No IAM change is made; apply the real permission at the provider yourself.
