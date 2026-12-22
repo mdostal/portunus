@@ -50,7 +50,7 @@ import secrets
 import string
 import subprocess
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Protocol
 
@@ -567,14 +567,12 @@ def rotate(broker, request_id: str, env: Optional[Mapping[str, str]] = None,
     try:
         (writeback or _default_writeback)(ref, new_value)
     except Exception as exc:  # noqa: BLE001 -- the message must not carry the value
-        del new_value
         _audit(broker, "access_rotate", req, f"failed:writeback error:{type(exc).__name__}")
         return {"error": f"writing to the password manager failed ({type(exc).__name__}); "
                          "nothing changed at the provider", "request_id": req.id}
     try:
         site(ref, new_value)
     except Exception as exc:  # noqa: BLE001
-        del new_value
         try:
             (revert or _default_revert)(ref)
             reverted = "yes"
@@ -587,6 +585,5 @@ def rotate(broker, request_id: str, env: Optional[Mapping[str, str]] = None,
                 "putting the password manager back ALSO failed: the previous password is "
                 "in the item's password history")
         return {"error": msg, "request_id": req.id, "writeback_reverted": reverted == "yes"}
-    del new_value
     _audit(broker, "access_rotate", req, "rotated writeback:ok")
     return {"rotated": True, "request_id": req.id, "name": req.name}
