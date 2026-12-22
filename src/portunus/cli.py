@@ -1925,7 +1925,9 @@ def cmd_resolve(args) -> int:
             print(
                 "portunus: resolve printed a temp-file PATH, not the value"
                 + (" (the file keeps the template's trailing newline)" if text.endswith("\n") else "")
-                + " -- to hand the value to a command use `portunus resolve --exec cmd ... {{secret:NAME}}`",
+                + " -- to hand the value to a command use `portunus resolve --exec cmd ... {{secret:NAME}}`."
+                + " Delete the file when done; unclaimed ones are removed after "
+                + "PORTUNUS_TEMPFILE_TTL_SECONDS (default 3600)",
                 file=sys.stderr,
             )
         return 0

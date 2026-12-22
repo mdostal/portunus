@@ -1,6 +1,7 @@
 """Shared fixtures — every test gets an isolated PORTUNUS_HOME so nothing
 touches the real state directory or GCP."""
 import shutil
+import tempfile
 
 import pytest
 
@@ -11,6 +12,14 @@ def _isolated_portunus_home(tmp_path_factory, monkeypatch):
     one that forgets to request `home`. Tests that need the path request
     `home`, which overrides this with their own tmp_path."""
     monkeypatch.setenv("PORTUNUS_HOME", str(tmp_path_factory.mktemp("portunus-home")))
+    # resolve_to_tempfile writes into, and sweeps, tempfile.gettempdir(): give
+    # every test its own so the suite never creates or removes a file in the
+    # developer's real temp dir.
+    # TMPDIR too, so `portunus` subprocesses the suite spawns stay isolated.
+    _tmpdir = str(tmp_path_factory.mktemp("tmpdir"))
+    monkeypatch.setattr(tempfile, "tempdir", _tmpdir)
+    monkeypatch.setenv("TMPDIR", _tmpdir)
+    monkeypatch.delenv("PORTUNUS_TEMPFILE_TTL_SECONDS", raising=False)
     monkeypatch.delenv("DOSTAL_SECRETS_HOME", raising=False)
     # The suite may itself be run by an agent inside a T3 Code thread, where
     # `portunus prompt` picks the T3 Code card instead of a desktop dialog.
