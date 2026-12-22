@@ -1266,6 +1266,25 @@ portunus gcp add-version <project> <secret> (--stdin | --value-file <path>) [--k
 
 ---
 
+### `share`
+
+Copy an allow-list of references into Secret Manager in a GCP project the recipient owns, check
+the copy, then remove your own access. See the README's "Hand secrets to someone else's Secret
+Manager" section for the manifest format and the full safety rules (#331).
+
+```
+portunus share plan --manifest <file> [--json] [--strict]
+portunus share push --manifest <file> --gcp-project <id> [--grant-reader MEMBER ...] [--allow-shared-slots] [--yes] [--code CODE]
+portunus share verify --manifest <file> --gcp-project <id> [--json]
+portunus share revoke-self --manifest <file> --gcp-project <id> [--member MEMBER ...] [--apply] [--json]
+```
+
+`plan` never reads a value. `push` is human-only, sends values on stdin only and adds a version
+only when the value changed. `verify` compares by hash. `revoke-self` is a dry run unless
+`--apply`.
+
+---
+
 ### `discover`
 
 Read-only: list what already exists in a live GCP Secret Manager project (names + labels, never values). With `--register`, writes not-yet-registered entries as `state=requested` placeholders.

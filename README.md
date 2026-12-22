@@ -795,6 +795,66 @@ of every command, not something `vault access` introduces). It's an inert Fernet
 applied to any data; `vault.enc.json`, the file that would actually hold an encrypted value,
 is never created by `vault access` alone.
 
+### Hand secrets to someone else's Secret Manager (`share`)
+
+`portunus share` copies an explicit allow-list of references into Google Cloud Secret Manager in
+a project the **recipient** owns: a handover. The recipient then reads and owns the values with
+their own Google login, and Cloud Audit Logs record every access. First cut of
+[#331](https://github.com/mdostal/portunus/issues/331); the `gcp-lend` and encrypted-file sinks
+come later.
+
+The allow-list is a JSON manifest. `secrets` maps reference name to the name the secret gets in
+the target (`null` keeps the reference name). `share_id` becomes the `portunus-share` label on
+every secret written; without it, the file name is used.
+
+```json
+{
+  "share_id": "acme-handover",
+  "secrets": {
+    "acme-dev-database-url-v4": "prod-database-url",
+    "acme-stripe-secret-key": null
+  }
+}
+```
+
+```bash
+portunus share plan --manifest acme.json                 # dry run, names only
+portunus share push --manifest acme.json --gcp-project acme-secrets \
+    --grant-reader user:owner@acme.example               # copy; idempotent
+portunus share verify --manifest acme.json --gcp-project acme-secrets
+portunus share revoke-self --manifest acme.json --gcp-project acme-secrets          # dry run
+portunus share revoke-self --manifest acme.json --gcp-project acme-secrets --apply
+```
+
+- **`plan`** checks every entry and prints a table of names, env, group, backend and whether a
+  value is present. It reads key names only, never a value, and never touches the network.
+  It blocks unknown and non-`enabled` references, TOTP seeds, local references with no value,
+  invalid or duplicate export names, and **shared value slots**. The local vault keys values by
+  bare `sm_name` across every project, so two references with the same `sm_name` share one
+  value, and a selected reference may be carrying another project's value. Exit 0 unless
+  `--strict` and something is blocked.
+- **`push`** refuses if `plan` would block anything (`--allow-shared-slots` once you have
+  checked a shared slot holds the right value). It is human-only: refused under an agent
+  marker, it asks for the approval-factor code when one is enrolled, and it wants the target
+  project id typed back (or `--yes`). Each value is fetched through the normal gated resolve
+  path, handed to `gcloud` on stdin, and never appears in argv, output or the audit log. The
+  target's current value is compared by SHA-256 in memory, so a re-run only adds a version
+  where the value changed. Every written secret gets the labels `portunus-share=<id>` and
+  `managed-by=portunus`. `--grant-reader MEMBER` (repeatable) grants
+  `roles/secretmanager.secretAccessor` on each secret. One `share-push` audit line per entry.
+- **`verify`** compares each local value with the target's latest version by hash and prints
+  `match`, `differs`, `missing` or `error`. It never prints a value or a hash.
+- **`revoke-self`** lists the IAM bindings your identity holds on the share's secrets and on the
+  target project (the binding's impersonated service account and account, else gcloud's active
+  account; or `--member`), and removes them with `--apply`: secret-level first, project-level
+  last. It refuses to remove the project's last owner. Access through a group or an inherited
+  folder/organization policy is not listed. Rotate the shared secrets after a handover.
+
+The target project needs no binding: `push` uses one if `vault-bindings.json` has it, and
+ambient gcloud credentials otherwise. You need write access there (`roles/secretmanager.admin`,
+ideally with an expiring IAM condition the recipient sets). There is no MCP tool and no UI
+route for `share`.
+
 ### Fulfilling a pending request (`portunus ui open`)
 
 `portunus ask "add ..."` (below) creates a value-less, `state=requested` placeholder — an agent
@@ -1378,6 +1438,8 @@ src/portunus/
                  executable identity (path + SHA-256), exact argv, directory, runtime and
                  secret refs; once/task/persistent scopes, atomic single-use, value-free audit
   audit.py       tamper-evident hash-chain access log
+  share.py       `portunus share` manifest + names-only plan (no value machinery imported)
+  share_gcp.py   `portunus share` GCP handover sink: push / verify (by hash) / revoke-self
   resolver.py    OSTIARIUS — boundary-only {{secret:NAME}} resolution  ← the core
   adapters.py    boundary injection adapters (env var, file) -- see Roadmap for HTTP-client
   intent.py      semantic front door — natural language -> tag set + intent_kind

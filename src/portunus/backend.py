@@ -535,6 +535,78 @@ class GcloudBackend:
                 raise
         return self.create_secret(sm_name, value, project=project)
 
+    # --- metadata / IAM helpers (portunus share, #331) -------------------
+    # None of these ever carries a secret value: labels, IAM members and
+    # roles only. They reuse the same per-project identity selection as
+    # access()/add_version().
+
+    def _gcloud(self, args, project: str, what: str, subject: str,
+                project_flag: bool = True) -> str:
+        if shutil.which("gcloud") is None:
+            raise BackendError("gcloud CLI not found on PATH")
+        effective_project = project or self.project
+        provider = self._credential_provider_for(effective_project)
+        binding = self.bindings.get(effective_project)
+        with self._access_token_file(provider) as token_file:
+            flags, env = self._identity(binding, token_file)
+            cmd = ["gcloud", *flags, *args]
+            if project_flag and effective_project:
+                cmd.append(f"--project={effective_project}")
+            try:
+                proc = self._run(cmd, env)
+            except subprocess.TimeoutExpired as exc:
+                raise BackendError(f"gcloud timeout during {what} for {subject}") from exc
+        if proc.returncode != 0:
+            raise self._failure(what, subject, effective_project, proc.stderr)
+        return proc.stdout or ""
+
+    def update_labels(self, sm_name: str, labels: Dict[str, str], project: str = "") -> None:
+        """Merge `labels` into the secret's labels (`--update-labels`)."""
+        if not labels:
+            return
+        pairs = ",".join(f"{k}={v}" for k, v in sorted(labels.items()))
+        self._gcloud(["secrets", "update", sm_name, f"--update-labels={pairs}", "--format=none"],
+                     project, "secrets update", sm_name)
+
+    def add_secret_iam_binding(self, sm_name: str, member: str, role: str,
+                               project: str = "") -> None:
+        self._gcloud(["secrets", "add-iam-policy-binding", sm_name, f"--member={member}",
+                      f"--role={role}", "--format=none"],
+                     project, "secrets add-iam-policy-binding", sm_name)
+
+    def remove_secret_iam_binding(self, sm_name: str, member: str, role: str,
+                                  project: str = "") -> None:
+        # --all: drop the member/role pair whatever its IAM condition.
+        self._gcloud(["secrets", "remove-iam-policy-binding", sm_name, f"--member={member}",
+                      f"--role={role}", "--all", "--format=none"],
+                     project, "secrets remove-iam-policy-binding", sm_name)
+
+    def secret_iam_policy(self, sm_name: str, project: str = "") -> dict:
+        out = self._gcloud(["secrets", "get-iam-policy", sm_name, "--format=json"],
+                           project, "secrets get-iam-policy", sm_name)
+        return json.loads(out or "{}")
+
+    def project_iam_policy(self, project: str = "") -> dict:
+        effective_project = project or self.project
+        out = self._gcloud(["projects", "get-iam-policy", effective_project, "--format=json"],
+                           effective_project, "projects get-iam-policy", effective_project,
+                           project_flag=False)
+        return json.loads(out or "{}")
+
+    def remove_project_iam_binding(self, member: str, role: str, project: str = "") -> None:
+        effective_project = project or self.project
+        self._gcloud(["projects", "remove-iam-policy-binding", effective_project,
+                      f"--member={member}", f"--role={role}", "--all", "--format=none"],
+                     effective_project, "projects remove-iam-policy-binding", effective_project,
+                     project_flag=False)
+
+    def active_account(self, project: str = "") -> str:
+        """The gcloud account this backend acts as for `project` when no
+        binding names one (ambient credentials)."""
+        out = self._gcloud(["config", "get-value", "account"], project,
+                           "config get-value", "account", project_flag=False)
+        return out.strip()
+
     @contextmanager
     def _access_token_file(self, provider: Optional[GCPWorkloadIdentityAuth]):
         if provider is None:

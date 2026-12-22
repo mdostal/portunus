@@ -3025,6 +3025,181 @@ def cmd_gcp_add_version(args) -> int:
     return 0
 
 
+# --- portunus share (#331) ----------------------------------------------------
+
+def _share_plan_from_args(args):
+    """(manifest, plan) or raises share_mod.ShareError. Metadata only."""
+    from . import share as share_mod
+
+    manifest = share_mod.load_manifest(args.manifest)
+    plan = share_mod.build_plan(
+        Registry(), manifest, load_vault_bindings(), routing_mod.local_vault_keys(home_path()),
+    )
+    return manifest, plan
+
+
+def cmd_share_plan(args) -> int:
+    """Dry run: what `share push` would copy, by name. Never reads a value."""
+    from . import share as share_mod
+
+    try:
+        _manifest, plan = _share_plan_from_args(args)
+    except share_mod.ShareError as exc:
+        return _err(str(exc))
+    if args.json:
+        print(json.dumps(plan.to_dict(), indent=2))
+    else:
+        print(share_mod.format_plan(plan))
+    if args.strict and plan.blocking:
+        return 1
+    return 0
+
+
+def _share_target(project: str, audit) -> GcloudBackend:
+    return GcloudBackend(project=project, bindings=load_vault_bindings(), audit=audit)
+
+
+def _print_share_results(results, header: str) -> None:
+    print(header)
+    width = max([len(r.export_name) for r in results] + [9])
+    for r in results:
+        detail = f"  {r.detail}" if r.detail else ""
+        print(f"  {r.export_name.ljust(width)}  {r.status}{detail}")
+
+
+def _share_human_gate(args, audit, project: str, share_id: str) -> Optional[int]:
+    """`share push` is human-initiated only: refused under an agent marker,
+    TOTP when a factor is enrolled, and an explicit confirmation."""
+    from . import approval as approval_mod
+
+    marker = approval_mod.agent_marker()
+    if marker:
+        audit.append("share-push", "-", f"{share_id}:refused:agent marker:{marker}")
+        return _err(f"refused: `share push` looks like it is running inside an agent "
+                    f"({marker} is set). A human must run it.")
+    if approval_mod.factor_enrolled():
+        code = _read_factor_code(args)
+        if not code or not approval_mod.verify_code(code):
+            audit.append("share-push", "-", f"{share_id}:refused:bad-code")
+            return _err("refused: the authenticator code did not match (pass --code or "
+                        "type it when asked)")
+    if args.yes:
+        return None
+    if not sys.stdin.isatty():
+        return _err("refused: confirm interactively, or pass --yes after reviewing "
+                    "`portunus share plan`")
+    answer = input(f"type the target project id ({project}) to copy these values into it: ")
+    if answer.strip() != project:
+        return _err("not confirmed; nothing written")
+    return None
+
+
+def cmd_share_push(args) -> int:
+    """Copy the manifest's references into Secret Manager in the recipient's
+    project. Values go reference -> process memory -> gcloud stdin, never
+    argv/stdout/logs. Re-running only adds a version where the value changed."""
+    from . import share as share_mod
+    from . import share_gcp
+
+    try:
+        manifest, plan = _share_plan_from_args(args)
+    except share_mod.ShareError as exc:
+        return _err(str(exc))
+    blocked = (plan.blocking_ignoring_shared_slots() if args.allow_shared_slots
+               else plan.blocking)
+    if blocked:
+        print(share_mod.format_plan(plan), file=sys.stderr)
+        hint = "" if args.allow_shared_slots or not any(r.shared_slot for r in blocked) else (
+            " (shared value slots: fix the slot, or pass --allow-shared-slots once you have "
+            "confirmed the value is the right one)")
+        return _err(f"refused: {len(blocked)} entr{'y' if len(blocked) == 1 else 'ies'} "
+                    f"blocked; nothing written{hint}")
+    try:
+        readers = [share_gcp.validate_member(m) for m in (args.grant_reader or [])]
+    except ValueError as exc:
+        return _err(str(exc))
+    if shutil.which("gcloud") is None:
+        return _err("gcloud CLI not found on PATH")
+    _registry, audit, _broker, resolver = _build()
+    refused = _share_human_gate(args, audit, args.gcp_project, manifest.share_id)
+    if refused is not None:
+        return refused
+    audit.append("share-push", "-",
+                 f"{manifest.share_id}:begin:{args.gcp_project}:{len(plan.rows)} entries")
+    results = share_gcp.push(
+        plan, resolver._fetch, _share_target(args.gcp_project, audit), args.gcp_project,
+        manifest.labels(), readers=readers, audit=audit,
+    )
+    _print_share_results(results, f"share {manifest.share_id} -> {args.gcp_project}:")
+    errors = [r for r in results if r.status == "error"]
+    print(f"{len(results) - len(errors)} ok, {len(errors)} error(s). Next: "
+          f"`portunus share verify`, then `portunus share revoke-self`. "
+          "Rotate these secrets after the handover.")
+    return 1 if errors else 0
+
+
+def cmd_share_verify(args) -> int:
+    """Compare local and target values by SHA-256 digest; prints statuses only."""
+    from . import share as share_mod
+    from . import share_gcp
+
+    try:
+        manifest, plan = _share_plan_from_args(args)
+    except share_mod.ShareError as exc:
+        return _err(str(exc))
+    if shutil.which("gcloud") is None:
+        return _err("gcloud CLI not found on PATH")
+    _registry, audit, _broker, resolver = _build()
+    results = share_gcp.verify(plan, resolver._fetch, _share_target(args.gcp_project, audit),
+                               args.gcp_project, audit=audit)
+    if args.json:
+        print(json.dumps([r.to_dict() for r in results], indent=2))
+    else:
+        _print_share_results(results, f"share {manifest.share_id} vs {args.gcp_project}:")
+    return 0 if all(r.status == "match" for r in results) else 1
+
+
+def cmd_share_revoke_self(args) -> int:
+    """Remove the operator's own IAM bindings on the share's secrets and the
+    target project. Dry run unless --apply."""
+    from . import share as share_mod
+    from . import share_gcp
+
+    try:
+        manifest = share_mod.load_manifest(args.manifest)
+        members = [share_gcp.validate_member(m) for m in (args.member or [])]
+    except (share_mod.ShareError, ValueError) as exc:
+        return _err(str(exc))
+    if shutil.which("gcloud") is None:
+        return _err("gcloud CLI not found on PATH")
+    audit = AuditChain()
+    target = _share_target(args.gcp_project, audit)
+    try:
+        if not members:
+            members = share_gcp.operator_members(target, args.gcp_project)
+        if not members:
+            return _err("cannot tell which identity is yours; pass --member user:EMAIL")
+        removals = share_gcp.plan_revoke_self(
+            target, args.gcp_project, members, list(share_mod.iter_export_names(manifest)))
+    except (BackendError, AuthError) as exc:
+        return _err(str(exc))
+    if args.apply:
+        share_gcp.apply_revoke_self(target, args.gcp_project, removals, audit=audit)
+    if args.json:
+        print(json.dumps([r.to_dict() for r in removals], indent=2))
+    else:
+        verb = "removing" if args.apply else "would remove (dry run; add --apply)"
+        print(f"{verb} for {', '.join(members)} on {args.gcp_project}:")
+        if not removals:
+            print("  nothing: no binding found")
+        for r in removals:
+            detail = f"  {r.detail}" if r.detail else ""
+            print(f"  {r.scope:7}  {r.resource}  {r.role}  {r.member}  {r.status}{detail}")
+        print("note: access granted through a group or an inherited folder/org policy is "
+              "not listed here; check the project's IAM page.")
+    return 1 if any(r.status in ("error", "refused") for r in removals) else 0
+
+
 def _wif_configured(project: str) -> bool:
     """True iff `project` has a vault-bindings.json entry with a non-empty
     wif_audience. Boolean only -- the audience string itself is never
@@ -5915,6 +6090,49 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mh_p.add_argument("provider", choices=PROFILE_PROVIDERS)
     mh_p.set_defaults(func=cmd_mcp_headers)
+
+    share_p = sub.add_parser(
+        "share", help="hand a chosen set of secrets to someone else's GCP Secret Manager (#331)")
+    share_sub = share_p.add_subparsers(dest="action", required=True)
+    sh_plan = share_sub.add_parser(
+        "plan", help="dry run: check the manifest and list what would be shared (names only)")
+    sh_plan.add_argument("--manifest", required=True,
+                         help="JSON allow-list: {share_id, secrets: {ref: export_name|null}}")
+    sh_plan.add_argument("--json", action="store_true")
+    sh_plan.add_argument("--strict", action="store_true",
+                         help="exit 1 when any entry is blocked")
+    sh_plan.set_defaults(func=cmd_share_plan)
+    sh_push = share_sub.add_parser(
+        "push", help="copy the manifest's secrets into the recipient's GCP project "
+                     "(values via stdin only; idempotent)")
+    sh_push.add_argument("--manifest", required=True)
+    sh_push.add_argument("--gcp-project", required=True, help="the recipient's GCP project id")
+    sh_push.add_argument("--grant-reader", action="append", metavar="MEMBER",
+                         help="also grant roles/secretmanager.secretAccessor on each secret "
+                              "(user:EMAIL, group:EMAIL, ...); repeatable")
+    sh_push.add_argument("--allow-shared-slots", action="store_true",
+                         help="push entries whose value slot is shared with another reference")
+    sh_push.add_argument("--yes", action="store_true",
+                         help="skip the interactive confirmation (a human still has to run it)")
+    sh_push.add_argument("--code", default="", help="approval-factor code, if one is enrolled")
+    sh_push.set_defaults(func=cmd_share_push)
+    sh_verify = share_sub.add_parser(
+        "verify", help="compare local and target values by hash (never prints a value)")
+    sh_verify.add_argument("--manifest", required=True)
+    sh_verify.add_argument("--gcp-project", required=True)
+    sh_verify.add_argument("--json", action="store_true")
+    sh_verify.set_defaults(func=cmd_share_verify)
+    sh_rs = share_sub.add_parser(
+        "revoke-self", help="remove your own IAM bindings on the target after handover "
+                            "(dry run unless --apply)")
+    sh_rs.add_argument("--manifest", required=True)
+    sh_rs.add_argument("--gcp-project", required=True)
+    sh_rs.add_argument("--member", action="append", metavar="MEMBER",
+                       help="identity to remove (default: the binding's / gcloud's active one); "
+                            "repeatable")
+    sh_rs.add_argument("--apply", action="store_true")
+    sh_rs.add_argument("--json", action="store_true")
+    sh_rs.set_defaults(func=cmd_share_revoke_self)
 
     gcp_p = sub.add_parser("gcp", help="write to GCP Secret Manager through a project's binding")
     gcp_sub = gcp_p.add_subparsers(dest="action", required=True)
