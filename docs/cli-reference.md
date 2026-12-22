@@ -1268,20 +1268,55 @@ portunus gcp add-version <project> <secret> (--stdin | --value-file <path>) [--k
 
 ### `share`
 
-Copy an allow-list of references into Secret Manager in a GCP project the recipient owns, check
-the copy, then remove your own access. See the README's "Hand secrets to someone else's Secret
-Manager" section for the manifest format and the full safety rules (#331).
+Hand an allow-list of references to someone else: into Secret Manager in a GCP project the
+recipient owns (`push`/`verify`/`revoke-self`), or into one file (`export`/`open`). See the
+README's "Hand secrets to someone else" section for the manifest format, the comparison of
+destinations ("Choosing a handover destination") and the full safety rules (#331).
 
 ```
 portunus share plan --manifest <file> [--json] [--strict]
 portunus share push --manifest <file> --gcp-project <id> [--grant-reader MEMBER ...] [--allow-shared-slots] [--yes] [--code CODE]
 portunus share verify --manifest <file> --gcp-project <id> [--json]
 portunus share revoke-self --manifest <file> --gcp-project <id> [--member MEMBER ...] [--apply] [--json]
+portunus share export --manifest <file> --format age|bundle|bitwarden-json --out <path>
+                      [--recipient AGE1... ... | --passphrase-prompt] [--plaintext-ok] [--force]
+                      [--allow-shared-slots] [--yes] [--code CODE]
+portunus share open <file> [--identity KEYFILE ...] [--reveal NAME | --to-dotenv PATH [--force]] [--json]
+portunus share keygen --out <path>
 ```
 
 `plan` never reads a value. `push` is human-only, sends values on stdin only and adds a version
 only when the value changed. `verify` compares by hash. `revoke-self` is a dry run unless
 `--apply`.
+
+`export` has the same gates as `push` (plan blocks, agent marker, TOTP, typed confirmation or
+`--yes`, one `share-export` audit line per entry) and is all-or-nothing. Formats:
+
+| `--format` | File | Key | Opens with |
+|---|---|---|---|
+| `age` | binary [age v1](https://c2sp.org/age) | `--recipient age1...` (repeatable) or `--passphrase-prompt` | `share open`, `age -d`, `rage -d` |
+| `bundle` | the same, ASCII-armored (paste-safe) | same | same |
+| `bitwarden-json` | **plaintext** Bitwarden `.json` import | none; needs `--plaintext-ok` | Bitwarden (or 1Password's Bitwarden importer) |
+
+The output is mode `0600`, written atomically, never over an existing file without `--force`;
+for `age`/`bundle` the plaintext is encrypted in memory and never written. The age format is
+implemented in-process on `cryptography` (no `age` binary needed); X25519 recipients only, no
+post-quantum/SSH/plugin recipients.
+
+`open` prints names and metadata only. `--reveal NAME` prints one value after you type the name
+back; `--to-dotenv PATH` writes a `0600` `.env`. Both are refused under an agent marker.
+Without `--identity`, `open` asks for the passphrase.
+
+`keygen` writes a classic X25519 age identity (`0600`, never overwrites) and prints its
+`age1...` public key.
+
+**Example:**
+```sh
+portunus share keygen --out acme-key.txt
+portunus share export --manifest acme.json --format age --out acme.age --recipient age1...
+portunus share open acme.age --identity acme-key.txt
+portunus share open acme.age --identity acme-key.txt --to-dotenv .env
+```
 
 ---
 

@@ -20,6 +20,23 @@ All notable changes to Portunus are documented in this file.
   the last owner). No MCP tool or UI route. `gcp-lend`, the encrypted-file sink and
   `shares.json` records follow.
 
+- **`portunus share export` / `open` / `keygen` -- file handover, no cloud account needed (#331).**
+  `share export --manifest <file> --format age|bundle --out <path>` writes the selected secrets
+  (under their export names, with non-secret metadata: description, purpose, provider, kind, env,
+  where used) into one [age v1](https://c2sp.org/age) file, binary (`age`) or ASCII-armored
+  (`bundle`), encrypted to X25519 recipients (`--recipient age1...`, repeatable) or a passphrase
+  (`--passphrase-prompt`, getpass only). age is implemented in-process on `cryptography`
+  (`portunus/agefile.py`), so there is no new dependency and no `age` binary is needed; files open
+  with stock `age -d`/`rage -d`, and tests decrypt fixed vectors made by real `age` 1.4.0.
+  Plaintext is encrypted in memory and never written. `--format bitwarden-json` writes a
+  plaintext Bitwarden import file only with `--plaintext-ok`, a loud warning and a
+  delete-after-import reminder; 1Password CSV is not offered (its documented import has no fixed
+  columns and requires a website and username per login). Export runs the `plan` checks, is
+  human-only like `push`, writes one `share-export` audit line per entry, is all-or-nothing, and
+  writes `0600` files that it never overwrites without `--force`. `share open <file>` prints names
+  only; `--reveal NAME` shows one value after a typed confirmation; `--to-dotenv <path>` writes a
+  `0600` `.env`; both refused under an agent marker. `share keygen` makes a recipient identity.
+  README gains "Choosing a handover destination".
 - **`--also-update-chrome` on `rotation run` / `rotation roll` (PANT-2973).** This is the rotation
   sink deferred by operator decision Q4. After the rotation stores its new value, Portunus pushes it
   into a saved login in a Portunus-owned Chrome test profile (`--user-data-dir` is required) through
