@@ -709,6 +709,7 @@ Access requests for password-manager items (PANT-2977): an agent asks for an ite
 
 ```
 portunus access request <name> --purpose "<what for>" [--duration 1h] [--action read|rotate]
+portunus access request <name> --request <id> --code-file <private-t3-file>
 portunus access decide <id> grant|deny [--ttl 30m] [--code <code>]
 portunus access rotate <id>
 portunus access list [--open] [--json]
@@ -716,9 +717,9 @@ portunus access list [--open] [--json]
 
 | Command | Description |
 |---|---|
-| `request` | The agent's ask. Prints one JSON object: `status` (`granted`, `denied` or `escalated`), the `request_id` and, when escalated, `ask_human_to_run`. Exit 1 only when the request could not be made (unknown item, bad duration, broken approver config) |
+| `request` | Returns JSON with `status` and `request_id`. Escalations use a desktop dialog, a T3 card or `ask_human_to_run`. For T3, follow `then.cli` with the card file path without reading it. |
 | `decide` | **Humans only** (agent markers refused). Answers an escalated request; needs a valid authenticator code when a factor is enrolled |
-| `rotate` | The requester uses a granted rotate request once: password-manager write-back, then the provider change, reverted on failure |
+| `rotate` | Requires a registered site rotator and a password field. No site rotators ship yet, so the command refuses before writing. |
 | `list` | Every access request (`--open`: pending and escalated only). `portunus requests list --access` is the same |
 
 Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_rotate`.

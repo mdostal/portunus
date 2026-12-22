@@ -175,9 +175,9 @@ When `T3CODE_THREAD_ID` is set in the server's environment (T3 Code sets it for 
 
 | Tool | Key parameters | Description |
 |---|---|---|
-| `portunus_access_request` | `name`, `purpose`, `duration?: str = "1h"`, `action?: "read"\|"rotate"` | Ask for a password-manager item. The approver grants (one item, one requester, with expiry), denies or escalates to the owner (`ask_human_to_run`). Value-free. See [Access requests](access-requests.md). |
+| `portunus_access_request` | `name`, `purpose`, `duration?: str = "1h"`, `action?: "read"\|"rotate"` | Ask for a password-manager item. The approver grants (one item, one requester, with expiry), denies or escalates to the owner. For T3 completion, pass `name`, `request_id` and `code_file` from the handoff in place of the initial request. Otherwise relay `ask_human_to_run` when present. See [Access requests](access-requests.md). |
 | `portunus_access_requests` | `open_only?: bool` | List access requests and their decisions. Metadata only. |
-| `portunus_access_rotate` | `request_id` | Use a granted rotate request once: new value written to the password manager, then changed at the provider. Never returns the value. |
+| `portunus_access_rotate` | `request_id` | Requires a one-use grant and a registered site rotator. No site rotators ship yet. |
 | `portunus_bindings_show` | `project?: str` | Show per-project vault bindings (backend, sync_mode, account, WIF audience). |
 | `portunus_rotation_status` | `provider?: str` | Show per-provider rotation bindings (status, account, capability). |
 | `portunus_rotation_audit` | — | Inventory all references and OAuth credentials by provider; report auto/manual/unknown capability with reference names and superseded key IDs. |
