@@ -3067,20 +3067,24 @@ def _print_share_results(results, header: str) -> None:
         print(f"  {r.export_name.ljust(width)}  {r.status}{detail}")
 
 
-def _share_human_gate(args, audit, project: str, share_id: str) -> Optional[int]:
-    """`share push` is human-initiated only: refused under an agent marker,
-    TOTP when a factor is enrolled, and an explicit confirmation."""
+def _share_human_gate(args, audit, share_id: str, confirm: str,
+                      action: str = "share push",
+                      prompt: str = "") -> Optional[int]:
+    """Value-moving share commands are human-initiated only: refused under an
+    agent marker, TOTP when a factor is enrolled, and an explicit confirmation
+    (type `confirm` back, or --yes)."""
     from . import approval as approval_mod
 
+    audit_action = action.replace(" ", "-")
     marker = approval_mod.agent_marker()
     if marker:
-        audit.append("share-push", "-", f"{share_id}:refused:agent marker:{marker}")
-        return _err(f"refused: `share push` looks like it is running inside an agent "
+        audit.append(audit_action, "-", f"{share_id}:refused:agent marker:{marker}")
+        return _err(f"refused: `{action}` looks like it is running inside an agent "
                     f"({marker} is set). A human must run it.")
     if approval_mod.factor_enrolled():
         code = _read_factor_code(args)
         if not code or not approval_mod.verify_code(code):
-            audit.append("share-push", "-", f"{share_id}:refused:bad-code")
+            audit.append(audit_action, "-", f"{share_id}:refused:bad-code")
             return _err("refused: the authenticator code did not match (pass --code or "
                         "type it when asked)")
     if args.yes:
@@ -3088,8 +3092,8 @@ def _share_human_gate(args, audit, project: str, share_id: str) -> Optional[int]
     if not sys.stdin.isatty():
         return _err("refused: confirm interactively, or pass --yes after reviewing "
                     "`portunus share plan`")
-    answer = input(f"type the target project id ({project}) to copy these values into it: ")
-    if answer.strip() != project:
+    answer = input(prompt or f"type {confirm!r} to continue: ")
+    if answer.strip() != confirm:
         return _err("not confirmed; nothing written")
     return None
 
@@ -3121,7 +3125,9 @@ def cmd_share_push(args) -> int:
     if shutil.which("gcloud") is None:
         return _err("gcloud CLI not found on PATH")
     _registry, audit, _broker, resolver = _build()
-    refused = _share_human_gate(args, audit, args.gcp_project, manifest.share_id)
+    refused = _share_human_gate(
+        args, audit, manifest.share_id, args.gcp_project,
+        prompt=f"type the target project id ({args.gcp_project}) to copy these values into it: ")
     if refused is not None:
         return refused
     audit.append("share-push", "-",
@@ -3157,6 +3163,217 @@ def cmd_share_verify(args) -> int:
     else:
         _print_share_results(results, f"share {manifest.share_id} vs {args.gcp_project}:")
     return 0 if all(r.status == "match" for r in results) else 1
+
+
+_PLAINTEXT_WARNING = """\
+!!! WARNING: {fmt} is a PLAINTEXT file. Every selected secret value will be
+!!! written UNENCRYPTED to {out} (mode 0600). Anyone who can read that file,
+!!! its backups, or a synced copy of it gets every value. Import it straight
+!!! away, then delete it -- and prefer `--format age` when you can."""
+
+
+def _read_new_passphrase() -> Optional[str]:
+    """Twice through getpass -- never argv, never env. None when unusable."""
+    if not sys.stdin.isatty():
+        _err("refused: --passphrase-prompt needs an interactive terminal")
+        return None
+    first = getpass.getpass("passphrase for the share file (12+ characters): ")
+    if len(first) < 12:
+        _err("refused: passphrase is shorter than 12 characters")
+        return None
+    if getpass.getpass("same passphrase again: ") != first:
+        _err("refused: the passphrases did not match")
+        return None
+    return first
+
+
+def cmd_share_export(args) -> int:
+    """Write the manifest's secrets into ONE file: age-encrypted (`age`,
+    armored `bundle`) or, behind --plaintext-ok, a password-manager import
+    file. Values go reference -> process memory -> (encrypt) -> 0600 file."""
+    from . import agefile
+    from . import share as share_mod
+    from . import share_file
+
+    fmt = args.format
+    recipients = list(args.recipient or [])
+    if fmt in share_file.ENCRYPTED_FORMATS:
+        if args.plaintext_ok:
+            return _err("--plaintext-ok only applies to plaintext formats")
+        if bool(recipients) == bool(args.passphrase_prompt):
+            return _err(f"--format {fmt} needs --recipient age1... (repeatable) OR "
+                        "--passphrase-prompt (exactly one)")
+        try:
+            for r in recipients:
+                agefile.parse_recipient(r)
+        except agefile.AgeError as exc:
+            return _err(str(exc))
+    else:
+        if recipients or args.passphrase_prompt:
+            return _err(f"--format {fmt} is a plaintext import file; it takes no "
+                        "--recipient / --passphrase-prompt")
+        if not args.plaintext_ok:
+            return _err(f"refused: --format {fmt} writes every value UNENCRYPTED. Pass "
+                        "--plaintext-ok if that is really what you want, or use --format age")
+    try:
+        manifest, plan = _share_plan_from_args(args)
+        out = share_file.check_out_path(args.out, args.force)
+    except (share_mod.ShareError, share_file.ShareFileError) as exc:
+        return _err(str(exc))
+    blocked = (plan.blocking_ignoring_shared_slots() if args.allow_shared_slots
+               else plan.blocking)
+    if blocked:
+        print(share_mod.format_plan(plan), file=sys.stderr)
+        hint = "" if args.allow_shared_slots or not any(r.shared_slot for r in blocked) else (
+            " (shared value slots: fix the slot, or pass --allow-shared-slots once you have "
+            "confirmed the value is the right one)")
+        return _err(f"refused: {len(blocked)} entr{'y' if len(blocked) == 1 else 'ies'} "
+                    f"blocked; nothing written{hint}")
+    registry, audit, _broker, resolver = _build()
+    refused = _share_human_gate(args, audit, manifest.share_id, "export",
+                                action="share export",
+                                prompt=f"type 'export' to write {len(plan.rows)} secret value(s) "
+                                       f"to {out}: ")
+    if refused is not None:
+        return refused
+    if fmt in share_file.PLAINTEXT_FORMATS:
+        print(_PLAINTEXT_WARNING.format(fmt=fmt, out=out), file=sys.stderr)
+    passphrase = None
+    if args.passphrase_prompt:
+        passphrase = _read_new_passphrase()
+        if passphrase is None:
+            return 1
+
+    def describe(name):
+        ref = registry.get(name)
+        return share_file.describe_reference(ref) if ref is not None else {}
+
+    audit.append("share-export", "-",
+                 f"{manifest.share_id}:begin:{fmt}:{out.name}:{len(plan.rows)} entries")
+    payload, results = share_file.collect(plan, resolver._fetch, describe, audit=audit, fmt=fmt)
+    data = None
+    try:
+        if payload is not None:
+            data = share_file.render(payload, fmt, recipients=recipients, passphrase=passphrase)
+            share_file.write_private(out, data)
+    except (agefile.AgeError, share_file.ShareFileError, OSError) as exc:
+        audit.append("share-export", "-", f"{manifest.share_id}:{fmt}:write-error")
+        return _err(f"nothing written: {exc.__class__.__name__}: "
+                    f"{' '.join(str(exc).split())[:200]}")
+    finally:
+        del payload, data, passphrase
+    _print_share_results(results, f"share {manifest.share_id} -> {out} ({fmt}):")
+    errors = [r for r in results if r.status != "exported"]
+    if errors:
+        print(f"{len(errors)} entr{'y' if len(errors) == 1 else 'ies'} failed; nothing was "
+              "written.")
+        return 1
+    audit.append("share-export", "-", f"{manifest.share_id}:written:{fmt}:{out.name}")
+    print(f"wrote {out} (mode 0600).")
+    if fmt in share_file.ENCRYPTED_FORMATS:
+        how = ("`portunus share open FILE --identity KEYFILE`" if recipients
+               else "`portunus share open FILE` and the passphrase (send it separately)")
+        print(f"recipient opens it with {how}, or `age -d`. Rotate these secrets after the "
+              "handover.")
+    else:
+        print(f"REMINDER: import {out} into the password manager now, then delete it "
+              f"(e.g. `rm -P {out}` on macOS, `shred -u {out}` on Linux) and empty any "
+              "trash/sync copy. Rotate these secrets after the handover.")
+    return 0
+
+
+def cmd_share_keygen(args) -> int:
+    """Make a classic X25519 age identity for a recipient who has no `age`."""
+    from . import agefile
+    from . import share_file
+
+    try:
+        out = share_file.check_out_path(args.out, False)
+    except share_file.ShareFileError as exc:
+        return _err(str(exc))
+    identity, recipient = agefile.generate_identity()
+    created = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    share_file.write_private(out, (f"# created: {created}\n# public key: {recipient}\n"
+                                   f"{identity}\n").encode())
+    del identity
+    print(f"wrote identity to {out} (mode 0600; keep it private).")
+    print(f"public key (send this to whoever exports to you): {recipient}")
+    return 0
+
+
+def cmd_share_open(args) -> int:
+    """Decrypt a share file. Names only by default; --reveal NAME prints one
+    value after a typed confirmation; --to-dotenv writes a 0600 .env."""
+    from . import agefile
+    from . import approval as approval_mod
+    from . import share_file
+
+    if args.reveal and args.to_dotenv:
+        return _err("pass --reveal or --to-dotenv, not both")
+    wants_values = bool(args.reveal or args.to_dotenv)
+    marker = approval_mod.agent_marker()
+    if wants_values and marker:
+        return _err(f"refused: revealing values looks like it is running inside an agent "
+                    f"({marker} is set). A human must run it.")
+    dotenv_path = None
+    if args.to_dotenv:
+        try:
+            dotenv_path = share_file.check_out_path(args.to_dotenv, args.force)
+        except share_file.ShareFileError as exc:
+            return _err(str(exc))
+    identities = []
+    passphrase = None
+    try:
+        for ident_path in args.identity or []:
+            identities += agefile.identities_from_text(Path(ident_path).expanduser().read_text())
+    except OSError as exc:
+        return _err(f"cannot read identity file: {exc.strerror or 'unreadable'}")
+    except agefile.AgeError as exc:
+        return _err(str(exc))
+    if not identities:
+        if not share_file.is_passphrase_file(args.file):
+            return _err("this file is encrypted to age recipients; pass --identity KEYFILE")
+        if not sys.stdin.isatty():
+            return _err("refused: the passphrase is read interactively; run this in a terminal")
+        passphrase = getpass.getpass("share file passphrase: ")
+    payload = None
+    try:
+        payload = share_file.load(args.file, identities=identities, passphrase=passphrase)
+    except share_file.ShareFileError as exc:
+        return _err(str(exc))
+    finally:
+        del passphrase, identities
+    audit = AuditChain()
+    share_id = str(payload.get("share_id", "?"))
+    try:
+        if args.reveal:
+            entry = share_file.find(payload, args.reveal)
+            if not sys.stdin.isatty():
+                return _err("refused: --reveal confirms interactively; run it in a terminal")
+            answer = input(f"type {args.reveal!r} to print its value to this terminal: ")
+            if answer.strip() != args.reveal:
+                audit.append("share-open", args.reveal, f"{share_id}:reveal:not-confirmed")
+                return _err("not confirmed; nothing shown")
+            audit.append("share-open", args.reveal, f"{share_id}:reveal")
+            print(entry["value"])
+            return 0
+        if dotenv_path is not None:
+            share_file.write_private(dotenv_path, share_file.dotenv(payload))
+            audit.append("share-open", "-",
+                         f"{share_id}:dotenv:{dotenv_path.name}:{len(payload['secrets'])}")
+            print(f"wrote {len(payload['secrets'])} variable(s) to {dotenv_path} (mode 0600). "
+                  "Keep it out of git.")
+            return 0
+        audit.append("share-open", "-", f"{share_id}:list")
+        if args.json:
+            print(json.dumps(share_file.names_only(payload), indent=2))
+        else:
+            print(share_file.names_table(payload))
+        return 0
+    except share_file.ShareFileError as exc:
+        return _err(str(exc))
+    finally:
+        del payload
 
 
 def cmd_share_revoke_self(args) -> int:
@@ -6092,7 +6309,8 @@ def build_parser() -> argparse.ArgumentParser:
     mh_p.set_defaults(func=cmd_mcp_headers)
 
     share_p = sub.add_parser(
-        "share", help="hand a chosen set of secrets to someone else's GCP Secret Manager (#331)")
+        "share", help="hand a chosen set of secrets to someone else: GCP Secret Manager, an "
+                 "encrypted file, or a password-manager import (#331)")
     share_sub = share_p.add_subparsers(dest="action", required=True)
     sh_plan = share_sub.add_parser(
         "plan", help="dry run: check the manifest and list what would be shared (names only)")
@@ -6133,6 +6351,47 @@ def build_parser() -> argparse.ArgumentParser:
     sh_rs.add_argument("--apply", action="store_true")
     sh_rs.add_argument("--json", action="store_true")
     sh_rs.set_defaults(func=cmd_share_revoke_self)
+
+    sh_exp = share_sub.add_parser(
+        "export", help="write the manifest's secrets into one file: age-encrypted, or a "
+                       "plaintext password-manager import file behind --plaintext-ok")
+    sh_exp.add_argument("--manifest", required=True)
+    sh_exp.add_argument("--format", required=True,
+                        choices=("age", "bundle", "bitwarden-json"),
+                        help="age: binary age file; bundle: ASCII-armored age file (paste-safe); "
+                             "bitwarden-json: PLAINTEXT Bitwarden import (needs --plaintext-ok)")
+    sh_exp.add_argument("--out", required=True, help="file to write (mode 0600)")
+    sh_exp.add_argument("--recipient", action="append", metavar="AGE1...",
+                        help="age X25519 public key to encrypt to; repeatable")
+    sh_exp.add_argument("--passphrase-prompt", action="store_true",
+                        help="encrypt to a passphrase typed at a prompt (never argv/env)")
+    sh_exp.add_argument("--plaintext-ok", action="store_true",
+                        help="required for plaintext formats: accept an unencrypted file")
+    sh_exp.add_argument("--force", action="store_true", help="replace an existing --out file")
+    sh_exp.add_argument("--allow-shared-slots", action="store_true",
+                        help="export entries whose value slot is shared with another reference")
+    sh_exp.add_argument("--yes", action="store_true",
+                        help="skip the interactive confirmation (a human still has to run it)")
+    sh_exp.add_argument("--code", default="", help="approval-factor code, if one is enrolled")
+    sh_exp.set_defaults(func=cmd_share_export)
+    sh_open = share_sub.add_parser(
+        "open", help="decrypt a share file: names only by default, --reveal NAME or --to-dotenv")
+    sh_open.add_argument("file")
+    sh_open.add_argument("--identity", "-i", action="append", metavar="KEYFILE",
+                         help="age identity file (AGE-SECRET-KEY-1...); repeatable. Without it "
+                              "the passphrase is asked for")
+    sh_open.add_argument("--reveal", metavar="NAME",
+                         help="print ONE value after a typed confirmation")
+    sh_open.add_argument("--to-dotenv", metavar="PATH",
+                         help="write every value to a 0600 .env file (names upper-cased, "
+                              "'-' -> '_')")
+    sh_open.add_argument("--force", action="store_true", help="replace an existing --to-dotenv file")
+    sh_open.add_argument("--json", action="store_true", help="names and metadata as JSON (no values)")
+    sh_open.set_defaults(func=cmd_share_open)
+    sh_kg = share_sub.add_parser(
+        "keygen", help="create an age X25519 identity file for receiving a share")
+    sh_kg.add_argument("--out", required=True, help="identity file to create (mode 0600)")
+    sh_kg.set_defaults(func=cmd_share_keygen)
 
     gcp_p = sub.add_parser("gcp", help="write to GCP Secret Manager through a project's binding")
     gcp_sub = gcp_p.add_subparsers(dest="action", required=True)

@@ -795,13 +795,24 @@ of every command, not something `vault access` introduces). It's an inert Fernet
 applied to any data; `vault.enc.json`, the file that would actually hold an encrypted value,
 is never created by `vault access` alone.
 
-### Hand secrets to someone else's Secret Manager (`share`)
+### Hand secrets to someone else (`share`)
 
-`portunus share` copies an explicit allow-list of references into Google Cloud Secret Manager in
-a project the **recipient** owns: a handover. The recipient then reads and owns the values with
-their own Google login, and Cloud Audit Logs record every access. First cut of
-[#331](https://github.com/mdostal/portunus/issues/331); the `gcp-lend` and encrypted-file sinks
-come later.
+`portunus share` hands an explicit allow-list of references to someone else: a handover
+([#331](https://github.com/mdostal/portunus/issues/331)). Every destination reads the same
+manifest, runs the same `plan` checks, and fetches values through the same gated resolve path.
+
+#### Choosing a handover destination
+
+| Destination | Command | Recipient needs | Good when | Watch out for |
+|---|---|---|---|---|
+| **Encrypted file** (`age` / `bundle`) | `share export --format age\|bundle` | Nothing but the file and a key: `portunus share open`, or stock [`age`](https://age-encryption.org) / `rage` | They have no cloud account, or you don't want to make one for them. Works over email, a ticket or a USB stick. | You must get the key to them safely: their `age1...` public key, or a passphrase sent on a different channel. They are responsible for where the values go next. |
+| **Password-manager import** (`bitwarden-json`) | `share export --format bitwarden-json --plaintext-ok` | A Bitwarden account (1Password can also import Bitwarden JSON) | They already live in a password manager and want the values there. | The file is **plaintext**. It exists only until they import it; delete it right after. Prefer an encrypted file for transport. |
+| **GCP Secret Manager** | `share push --gcp-project <id>` | A Google Cloud project **with billing enabled** | They will read the secrets from Secret Manager later (Workload Identity Federation, Cloud Run, CI). Access is audited by Cloud Audit Logs, and you can verify and revoke your own access. | Needs a GCP project and IAM set up; overkill for "here are the keys". |
+| **Hosting provider's env settings** | none -- set them in Vercel/Netlify/Render/Fly/etc. yourself | An account on that host | The values only ever need to live in one deployment's environment. | No portable copy: if they move hosts, they have to rotate or ask again. Use `share export` alongside it when they want a copy they own. |
+
+Whatever you pick, rotate the shared secrets after the handover once the recipient has taken over.
+
+#### Manifest, plan, and GCP Secret Manager (`push` / `verify` / `revoke-self`)
 
 The allow-list is a JSON manifest. `secrets` maps reference name to the name the secret gets in
 the target (`null` keeps the reference name). `share_id` becomes the `portunus-share` label on
@@ -854,6 +865,70 @@ The target project needs no binding: `push` uses one if `vault-bindings.json` ha
 ambient gcloud credentials otherwise. You need write access there (`roles/secretmanager.admin`,
 ideally with an expiring IAM condition the recipient sets). There is no MCP tool and no UI
 route for `share`.
+
+#### Encrypted file: `share export` / `share open`
+
+```bash
+# Recipient, once: make a key pair (or use `age-keygen -pq=false`).
+portunus share keygen --out ~/acme-share-key.txt      # prints the age1... public key to send
+
+# Operator: one encrypted file, to the recipient's public key...
+portunus share export --manifest acme.json --format age --out acme.age \
+    --recipient age1...                                # repeatable
+# ...or to a passphrase you send separately, in paste-safe ASCII armor.
+portunus share export --manifest acme.json --format bundle --out acme.pshare --passphrase-prompt
+
+# Recipient:
+portunus share open acme.age --identity ~/acme-share-key.txt          # names + metadata only
+portunus share open acme.age -i ~/acme-share-key.txt --reveal prod-database-url
+portunus share open acme.pshare --to-dotenv .env                      # asks for the passphrase
+age -d -i ~/acme-share-key.txt acme.age                               # stock age works too
+```
+
+- **`export`** writes every selected value, under its export name, into one file, along with
+  non-secret metadata: description, purpose, provider, kind, env and where it is used (project,
+  group, repo, source files, injected-as). `--format age` is a binary
+  [age v1](https://c2sp.org/age) file; `--format bundle` is the same file in age's PEM-style
+  ASCII armor, safe to paste into an email or ticket. Encrypt to X25519 recipients
+  (`--recipient age1...`, repeatable) **or** a passphrase (`--passphrase-prompt`, typed twice
+  through getpass, 12+ characters; never argv or env), not both.
+- **How it's encrypted.** Portunus implements age itself on the `cryptography` library it
+  already depends on (`portunus/agefile.py`): no `age` binary and no new dependency. The
+  plaintext payload is built and encrypted in memory; only ciphertext is written. Files open
+  with stock `age -d` / `rage -d`, and the test suite decrypts fixed vectors made by the real
+  `age` binary. Post-quantum (`age1pq...`), SSH and plugin recipients are not supported:
+  age 1.4's `age-keygen` makes post-quantum keys by default, so recipients use
+  `age-keygen -pq=false` or `portunus share keygen`. age 1.4 also prints a warning that a
+  classic X25519 file "could be decrypted by a future quantum computer" -- true, and a reason
+  to rotate after the handover.
+- **Same gates as `push`.** `export` runs the `plan` checks (shared slots need
+  `--allow-shared-slots`), is human-only (agent marker refused, approval-factor code when
+  enrolled, type `export` or pass `--yes`), and writes one `share-export` audit line per entry
+  (names and status only). It is all-or-nothing: if any value can't be fetched (for example an
+  approval-gated reference without an approval), nothing is written. The output file is mode
+  `0600`, written atomically, and an existing file is never replaced without `--force`.
+- **`open`** decrypts in memory. By default it prints a names-only table (`--json` for names and
+  metadata, still no values). `--reveal NAME` prints one value, after you type the name back.
+  `--to-dotenv PATH` writes every value to a `0600` `.env` (names upper-cased, `-` becomes
+  `_`; refuses to overwrite without `--force`). `--reveal` and `--to-dotenv` are refused under
+  an agent marker. Without `--identity` it asks for the passphrase.
+
+#### Password-manager import: `--format bitwarden-json`
+
+```bash
+portunus share export --manifest acme.json --format bitwarden-json --out acme-bw.json --plaintext-ok
+```
+
+This writes a **plaintext** [Bitwarden `.json` import file](https://bitwarden.com/help/condition-bitwarden-import/):
+one Login item per secret, named by its export name, with the value as the password and the
+metadata in the notes. It needs `--plaintext-ok`, prints a loud warning, writes the file `0600`,
+and reminds you to delete it after import. Everything else (gates, audit, all-or-nothing) is the
+same as the encrypted formats.
+
+**1Password CSV is not offered.** 1Password's [CSV import docs](https://support.1password.com/import-1password-com/)
+define no fixed columns (you label them by hand in the import wizard) and require a website and
+a username for every login, which API keys don't have. 1Password users can import the Bitwarden
+JSON file instead, or take the encrypted file.
 
 ### Fulfilling a pending request (`portunus ui open`)
 
