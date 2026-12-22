@@ -6,6 +6,20 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **`portunus share` -- GCP handover, first cut (#331).** `share plan --manifest <file>` checks
+  a JSON allow-list (reference -> exported name) and prints a names-only dry run: unknown,
+  non-enabled, TOTP, missing-value and duplicate/invalid export names are blocked, and so is any
+  reference whose local value slot (`sm_name`) is shared with another reference.
+  `share push --gcp-project <id>` copies each value into Secret Manager in the recipient's
+  project through the gated resolve path, gcloud stdin only, labels it `portunus-share=<id>`,
+  optionally grants `secretAccessor` (`--grant-reader`), and writes one audit line per entry.
+  It is human-only (agent marker refused, TOTP when enrolled, typed confirmation or `--yes`)
+  and idempotent: the target value is compared by SHA-256 in memory, so a re-run only adds a
+  version on change. `share verify` compares by hash; `share revoke-self` removes the
+  operator's own IAM bindings on the secrets and the project (dry run unless `--apply`, never
+  the last owner). No MCP tool or UI route. `gcp-lend`, the encrypted-file sink and
+  `shares.json` records follow.
+
 - **`--also-update-chrome` on `rotation run` / `rotation roll` (PANT-2973).** This is the rotation
   sink deferred by operator decision Q4. After the rotation stores its new value, Portunus pushes it
   into a saved login in a Portunus-owned Chrome test profile (`--user-data-dir` is required) through
