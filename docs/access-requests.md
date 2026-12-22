@@ -24,7 +24,11 @@ agent:    resolves {{secret:bw-github}} until the grant expires
 
 ### The owner's answer
 
-An escalated request reaches the owner through the CLI form of the request-approval path: the agent receives `ask_human_to_run: "portunus access decide <id> grant   (or: deny)"`, and the request appears at the top of `portunus requests list`. The owner answers at their own terminal:
+Escalations use the same surface selection as `request-approval`. With an enrolled authenticator, Portunus offers a T3 Code card inside a T3 thread or opens an available desktop dialog. The prompt shows the requester, action, item, purpose and duration. A valid code grants the displayed scope.
+
+- Cancelling the desktop dialog or exhausting its three code attempts denies the request.
+- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. A wrong code denies the request. Dismissing the card leaves it pending until the owner decides or it expires.
+- If no factor or usable prompt is available, relay `ask_human_to_run`. The owner can also find the request in `portunus requests list` and answer at their terminal.
 
 ```
 portunus access decide <id> grant [--ttl 30m] [--code <authenticator code>]
@@ -97,6 +101,8 @@ portunus access decide <id> grant           # the owner (rotation is always esca
 portunus access rotate <id>                 # the requester, once
 ```
 
+Only the Bitwarden `password` field supports rollback. Portunus refuses custom fields before consuming the grant or writing anything.
+
 `rotate` generates a new value. It writes the value to the password manager first, which keeps the old value in the item's password history. It then changes it at the provider through the provider's site rotator. If the provider step fails, the password manager is reverted to the previous password and the result says `writeback_reverted`. The value is never returned, logged or audited. A rotate grant can be used once (`used`) and only by its requester.
 
 A provider with no site rotator is refused before anything changes, so the stored copy is never changed on its own. Site rotators are registered in `portunus.access.SITE_ROTATORS` (`provider -> callable(ref, new_value)`).
@@ -111,10 +117,9 @@ portunus requests list --access [--open] [--json]
 portunus access list [--open] [--json]
 ```
 
-MCP: `portunus_access_request(name, purpose, duration="1h", action="read")`, `portunus_access_requests(open_only=False)`, `portunus_access_rotate(request_id)`.
+MCP: `portunus_access_request(name, purpose, duration="1h", action="read", request_id="", code_file="")`, `portunus_access_requests(open_only=False)`, `portunus_access_rotate(request_id)`.
 
 ## Limitations
 
 - The approval gate stores one live approval per reference. A grant to a second requester for the same item replaces the first requester's grant.
 - `SITE_ROTATORS` starts empty. Wiring the existing rotation adapters (`portunus rotation`) into it is follow-up work, so rotation is refused for every provider until then.
-- Escalation reaches the owner through the CLI instruction and `requests list` only. The desktop dialog and T3 card surfaces of `request-approval` are not wired for access requests yet.
