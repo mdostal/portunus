@@ -942,6 +942,48 @@ def portunus_request_approval(
 
 
 @mcp.tool()
+def portunus_access_request(name: str, purpose: str, duration: str = "1h",
+                            action: str = "read") -> dict:
+    """Ask for access to a gated (password-manager) item you have not been
+    granted. Records who you are, the item, `purpose` and `duration` (30m,
+    2h, up to 1d) -- never a value -- and sends it to the configured approver
+    (Votum, or the owner when none is set). The answer is `status`:
+    granted (resolve the item normally until `expires_at`), denied, or
+    escalated (tell the human to run `ask_human_to_run`; nothing resolves
+    until they do). `action="rotate"` asks to rotate the item instead; a
+    granted rotation is used with portunus_access_rotate. Every step is in
+    the audit chain."""
+    from . import access as access_mod
+
+    _registry, _audit, broker, _resolver = _build()
+    return access_mod.submit(broker, name, purpose, duration=duration, action=action)
+
+
+@mcp.tool()
+def portunus_access_requests(open_only: bool = False) -> dict:
+    """List access requests: requester, item, purpose, action, status
+    (pending / granted / denied / escalated / expired / used), who decided
+    and why, and when a grant expires. Metadata only."""
+    from . import access as access_mod
+
+    reqs = access_mod.list_requests(include_closed=not open_only)
+    return {"requests": [r.to_dict() for r in reqs]}
+
+
+@mcp.tool()
+def portunus_access_rotate(request_id: str) -> dict:
+    """Use a granted rotate request once: Portunus generates a new password,
+    writes it to the password manager (the old one stays in its password
+    history) and changes it at the provider; if the provider step fails the
+    password manager is put back. Only works for providers Portunus can
+    rotate. Never returns the new value."""
+    from . import access as access_mod
+
+    _registry, _audit, broker, _resolver = _build()
+    return access_mod.rotate(broker, request_id)
+
+
+@mcp.tool()
 def portunus_otp(name: str = "", tags: Optional[dict] = None) -> dict:
     """Current 2FA code for a totp reference -- use it to answer a TOTP
     prompt (GitHub sign-in, sudo mode, ...). Returns {"code",
