@@ -60,6 +60,7 @@ nav:
   - Keyless Claude Access (Anthropic WIF): anthropic-wif.md
   - Security:
     - Access Control (Petitio): access-control.md
+    - Access Requests (password manager): access-requests.md
     - Audit Log: audit.md
     - HTTP Routes & Write Credential: http-routes.md
   - Rotation: rotation.md

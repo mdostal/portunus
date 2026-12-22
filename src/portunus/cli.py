@@ -97,6 +97,7 @@ from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
 from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
 from .requests import format_age, request_states
+from . import access as access_mod
 from .resolver import NotTotp, Resolver, UnknownReference
 from .vault_transfer import build_bundle, import_bundle, verify_access, write_bundle
 
@@ -2361,11 +2362,17 @@ def cmd_requests(args) -> int:
     the refs agents have asked a human to add but nobody has fulfilled yet.
     Metadata only, never a value."""
     registry, audit, _broker, _resolver = _build()
+    if args.access:
+        return cmd_access_list(args)
     states = request_states([r for r in registry if r.state == "requested"],
                             audit.entries())
     if args.json:
         print(json.dumps(states))
         return 0
+    open_access = access_mod.list_requests(include_closed=False)
+    if open_access:
+        print("access requests (PANT-2977; all of them: portunus requests list --access):")
+        _print_access_requests(open_access)
     if not states:
         print("no requested references")
         return 0
@@ -2377,6 +2384,94 @@ def cmd_requests(args) -> int:
         print(f"  {{{{secret:{s['name']}}}}}  ->  {s['sm_name']}  "
               f"(asked {s['ask_count']}x{age}{who})")
         print(f"    fill:  portunus requests fill {s['name']}")
+    return 0
+
+
+def _access_line(r) -> str:
+    until = ""
+    if r.status in ("granted", "escalated") and r.expires_at:
+        until = f", until {time.strftime('%Y-%m-%d %H:%M', time.localtime(r.expires_at))}"
+    why = f" -- {r.reason}" if r.reason else ""
+    return (f"  {r.id}  {r.status:<9} {r.action:<6} {r.name}  by {r.requester}"
+            f"  for {r.purpose!r}{until}{why}")
+
+
+def _print_access_requests(reqs) -> None:
+    if not reqs:
+        print("no access requests")
+        return
+    for r in reqs:
+        print(_access_line(r))
+        if r.status == "escalated":
+            print(f"    decide:  {access_mod.owner_instruction(r)}")
+
+
+def cmd_access_request(args) -> int:
+    """An agent asks for a gated item it has not been granted (PANT-2977).
+    Prints the request and its decision; never a value."""
+    _, _, broker, _ = _build()
+    if args.request_id or args.code_file:
+        result = access_mod.complete_card(broker, args.name, args.request_id, args.code_file)
+    else:
+        result = access_mod.submit(broker, args.name, args.purpose, duration=args.duration,
+                                   action=args.action)
+    print(json.dumps(result, indent=2))
+    return 1 if "error" in result else 0
+
+
+def cmd_access_decide(args) -> int:
+    """The owner answers an escalated request. Refused inside an agent; needs
+    the authenticator code once a factor is enrolled (same as `approve`)."""
+    from . import approval as approval_mod
+
+    _, _, broker, _ = _build()
+    try:
+        req = access_mod.load(args.request_id)
+    except access_mod.AccessError as exc:
+        return _err(str(exc))
+    refused = _refuse_agent_approval(broker, req.name, "access_decide",
+                                     ask="portunus access request")
+    if refused is not None:
+        return refused
+    print(f"request {req.id}: {req.summary()}", file=sys.stderr)
+    factor = ""
+    if approval_mod.factor_enrolled():
+        code = _read_factor_code(args)
+        if not code or not approval_mod.verify_code(code):
+            broker.audit.append("access_decision", req.sm_name or req.name,
+                                f"refused:bad-code request:{req.id} channel:cli")
+            return _err("refused: the authenticator code did not match (pass --code or "
+                        "type it when asked)")
+        factor = "totp"
+    ttl = None
+    if args.ttl:
+        try:
+            ttl = access_mod.parse_duration(args.ttl)
+        except access_mod.AccessError as exc:
+            return _err(str(exc))
+    try:
+        req = access_mod.owner_decide(broker, req.id, args.outcome, ttl=ttl, factor=factor)
+    except access_mod.AccessError as exc:
+        return _err(str(exc))
+    print(_access_line(req))
+    return 0
+
+
+def cmd_access_rotate(args) -> int:
+    """Use a granted rotate request: password-manager write-back, then the
+    provider change. Never prints the new value."""
+    _, _, broker, _ = _build()
+    result = access_mod.rotate(broker, args.request_id)
+    print(json.dumps(result, indent=2))
+    return 1 if "error" in result else 0
+
+
+def cmd_access_list(args) -> int:
+    reqs = access_mod.list_requests(include_closed=not args.open)
+    if args.json:
+        print(json.dumps([r.to_dict() for r in reqs]))
+        return 0
+    _print_access_requests(reqs)
     return 0
 
 
@@ -5729,7 +5824,36 @@ def build_parser() -> argparse.ArgumentParser:
     rqsub = rq.add_subparsers(dest="requests_action", required=True)
     rq_list = rqsub.add_parser("list", help="list state=requested references with ask count and age")
     rq_list.add_argument("--json", action="store_true", help="print JSON")
+    rq_list.add_argument("--access", action="store_true",
+                         help="list access requests for gated items (who asked, decision)")
+    rq_list.add_argument("--open", action="store_true",
+                         help="with --access: only waiting or granted requests")
     rq_list.set_defaults(func=cmd_requests)
+
+    ac = sub.add_parser("access", help="ask for, decide and use access to gated items "
+                                       "(external approver, escalation to the owner)")
+    acsub = ac.add_subparsers(dest="access_action", required=True)
+    ac_req = acsub.add_parser("request", help="ask for access to a gated item (agents)")
+    ac_req.add_argument("name")
+    ac_req.add_argument("--request", dest="request_id", default="", help="T3 request ID")
+    ac_req.add_argument("--code-file", default="", help="private file from the T3 card")
+    ac_req.add_argument("--purpose", default="", help="what the access is for")
+    ac_req.add_argument("--duration", default="1h", help="how long: 30m, 2h, 1d (max 1d)")
+    ac_req.add_argument("--action", choices=access_mod.ACTIONS, default="read")
+    ac_req.set_defaults(func=cmd_access_request)
+    ac_dec = acsub.add_parser("decide", help="answer an escalated request (the owner)")
+    ac_dec.add_argument("request_id")
+    ac_dec.add_argument("outcome", choices=("grant", "deny"))
+    ac_dec.add_argument("--ttl", default="", help="shorter grant than asked: 30m, 2h")
+    ac_dec.add_argument("--code", default=None, help="authenticator code (else asked for)")
+    ac_dec.set_defaults(func=cmd_access_decide)
+    ac_rot = acsub.add_parser("rotate", help="use a granted rotate request")
+    ac_rot.add_argument("request_id")
+    ac_rot.set_defaults(func=cmd_access_rotate)
+    ac_ls = acsub.add_parser("list", help="list access requests and their outcomes")
+    ac_ls.add_argument("--json", action="store_true")
+    ac_ls.add_argument("--open", action="store_true", help="only waiting or granted")
+    ac_ls.set_defaults(func=cmd_access_list)
     rq_fill = rqsub.add_parser("fill", help="fulfill a requested reference via `portunus prompt`")
     rq_fill.add_argument("name")
     rq_fill.add_argument("--surface", default="auto",

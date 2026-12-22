@@ -879,7 +879,8 @@ class BitwardenBackend:
     the official `bw` CLI (see bitwarden.py). `sm_name` encodes
     `"bitwarden:<item-id>[:<field>]"` -- field defaults to `password`;
     `username`, `totp` (current code), `notes`, or any custom field name also
-    work. Read-only: Portunus never writes to the Bitwarden vault.
+    work. Read-only: the one write is rotation write-back, which goes through
+    a granted access request (access.py, bitwarden.set_field).
 
     Needs an unlocked vault (`BW_SESSION` exported by the human); fails
     closed with a remediation message otherwise. No in-memory cache, same

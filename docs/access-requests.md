@@ -1,0 +1,125 @@
+# Access requests (password-manager items)
+
+An agent that needs a password-manager item it has not been granted asks for it. An approver decides. Every step is written to the audit chain. No secret value appears in a request, a decision, an audit line, an error or an MCP response.
+
+Access requests sit on top of the approval gate: a gated reference resolves only while an approval is live. A grant from an access request is exactly such an approval, bound to one item and one requester and given an expiry. With no grant, nothing resolves.
+
+## The flow
+
+```
+agent:    portunus access request bw-github --purpose "renew deploy key" --duration 30m
+approver: granted (scope + expiry) | denied | escalated
+owner:    portunus access decide <id> grant|deny      # only for escalated requests
+agent:    resolves {{secret:bw-github}} until the grant expires
+```
+
+| Step | What happens |
+|---|---|
+| request | Records the requester (from the agent marker, e.g. `DOSTAL_AGENT`), the item, the purpose, the duration (default `1h`, max `24h`) and the action (`read` or `rotate`). Audit: `access_request`. A `read` of an ungated item returns `{"needed": false}`: no request is needed |
+| decide | The configured approver sees the request and the item's **metadata** (name, provider, kind, project, env, tags, description, whether this is the requester's first request), never its value |
+| granted | A `read` grant is a time-boxed approval of that one item for that one requester (`scope: read:<item>:<requester>`). It lasts the approver's TTL or the requested duration, whichever is shorter. Another requester, or another item, is still refused. Audit: `access_decision` |
+| denied | Nothing resolves. Audit: `access_decision` |
+| escalated | The request waits for the owner, whose answer is recorded (`decided_by`, `escalated: true`). An unanswered escalation expires after 24 hours. Audit: `access_escalate`, then `access_decision` |
+| expiry | Once the grant expires the item fails closed again, and the request is listed as `expired` |
+
+### The owner's answer
+
+Escalations use the same surface selection as `request-approval`. With an enrolled authenticator, Portunus offers a T3 Code card inside a T3 thread or opens an available desktop dialog. The prompt shows the requester, action, item, purpose and duration. A valid code grants the displayed scope.
+
+- Cancelling the desktop dialog or exhausting its three code attempts denies the request.
+- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. A wrong code denies the request. Dismissing the card leaves it pending until the owner decides or it expires.
+- If no factor or usable prompt is available, relay `ask_human_to_run`. The owner can also find the request in `portunus requests list` and answer at their terminal.
+
+```
+portunus access decide <id> grant [--ttl 30m] [--code <authenticator code>]
+portunus access decide <id> deny
+```
+
+`decide` is refused inside an agent (same rule as `portunus approve`). When an authenticator factor is enrolled it needs a valid code. A wrong code is audited and refused.
+
+## The approver
+
+The approver is a plugin: any object with `name` and `decide(request, context) -> Decision`. Configure it in `$PORTUNUS_HOME/approver.json`:
+
+```json
+{"type": "owner"}
+{"type": "votum", "command": ["votum", "decide", "--json"], "timeout": 10}
+{"type": "command", "name": "my-approver", "command": ["/usr/local/bin/my-approver"]}
+{"type": "python", "factory": "my_pkg.approvers:make"}
+```
+
+- **No file:** every request escalates to the owner.
+- **A file that is unreadable or names an unknown type:** the request is refused with an error. It never falls back silently.
+- **`python`:** `factory` is called with the config dict and returns the approver.
+
+### The Votum adapter (command contract)
+
+Votum has no released API yet. Its planned surface is a CLI, so the adapter runs a command. This contract is Portunus's side and is **provisional** until Votum ships.
+
+The command receives the request on **stdin**:
+
+```json
+{
+  "kind": "portunus.access_request",
+  "version": 1,
+  "request": {"id": "…", "name": "bw-github", "requester": "auriga-build", "purpose": "…",
+              "action": "read", "duration_seconds": 1800, "created_at": 1766400000, "…": "…"},
+  "context": {"first_time_requester": false,
+              "item": {"name": "bw-github", "provider": "github", "kind": "password", "tags": {}}}
+}
+```
+
+It prints a verdict on **stdout** and exits 0:
+
+```json
+{"verdict": "approved", "ttl_seconds": 900, "rationale": "low-risk read"}
+```
+
+| Verdict | Outcome |
+|---|---|
+| `approved`, `granted`, `allow` | granted |
+| `rejected`, `denied`, `deny` | denied |
+| `tied`, `no-quorum`, `pending`, `escalated`, `escalate` | escalated to the owner |
+
+**Unreachable means fail closed.** A missing binary, a timeout, a non-zero exit, output that is not JSON, or an unknown verdict is treated as "approver unreachable". The request is audited as `approver-unreachable`, escalated to the owner, and grants nothing.
+
+## The floor
+
+Some requests always go to the owner, whatever the approver says. An approver can deny them, but never grant them on its own:
+
+- a **rotation** (`--action rotate`);
+- a **financial** item (kind `card`, `bank`, `financial` or `payment`; or tag `category`/`type` in `financial`, `payment`, `bank`, `billing`; or `financial: true`);
+- the **first request** a requester ever makes.
+
+## Rotation
+
+Rotation uses the same request and decision path:
+
+```
+portunus access request bw-github --purpose "password in a breach list" --action rotate
+portunus access decide <id> grant           # the owner (rotation is always escalated)
+portunus access rotate <id>                 # the requester, once
+```
+
+Only the Bitwarden `password` field supports rollback. Portunus refuses custom fields before consuming the grant or writing anything.
+
+`rotate` generates a new value. It writes the value to the password manager first, which keeps the old value in the item's password history. It then changes it at the provider through the provider's site rotator. If the provider step fails, the password manager is reverted to the previous password and the result says `writeback_reverted`. The value is never returned, logged or audited. A rotate grant can be used once (`used`) and only by its requester.
+
+A provider with no site rotator is refused before anything changes, so the stored copy is never changed on its own. Site rotators are registered in `portunus.access.SITE_ROTATORS` (`provider -> callable(ref, new_value)`).
+
+Bitwarden write-back (`bitwarden.set_field`) uses `bw edit item <id>` with the encoded item on stdin, never on argv. It needs an unlocked session (`BW_SESSION`), which stays with the human.
+
+## Listing
+
+```
+portunus requests list                 # open access requests first, then requested references
+portunus requests list --access [--open] [--json]
+portunus access list [--open] [--json]
+```
+
+MCP: `portunus_access_request(name, purpose, duration="1h", action="read", request_id="", code_file="")`, `portunus_access_requests(open_only=False)`, `portunus_access_rotate(request_id)`.
+
+## Limitations
+
+- The approval gate stores one live approval per reference. A grant to a second requester for the same item replaces the first requester's grant.
+- `SITE_ROTATORS` starts empty. Wiring the existing rotation adapters (`portunus rotation`) into it is follow-up work, so rotation is refused for every provider until then.

@@ -6,6 +6,17 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Access requests for password-manager items (PANT-2977, GH #291).** `portunus access request`
+  (and the MCP tool `portunus_access_request`) records requester, item, purpose and duration,
+  never a value. A pluggable approver decides: Votum through a command contract (request JSON on
+  stdin, verdict on stdout), or the owner when nothing is configured in `approver.json`. Grants
+  cover one item for one requester and expire; denied, expired and unanswered requests fail
+  closed, and so does an unreachable approver (escalated, nothing granted). Rotations, financial
+  items and a requester's first request always go to the owner through a dialog,
+  T3 card or `portunus access decide`. Rotation supports Bitwarden password history
+  for rollback and refuses custom fields. No provider rotators ship yet, so
+  `portunus access rotate` refuses before making changes. Listed by `portunus requests list --access` and `portunus_access_requests`; every step
+  is audited.
 - **`--also-update-chrome` on `rotation run` / `rotation roll` (PANT-2973).** This is the rotation
   sink deferred by operator decision Q4. After the rotation stores its new value, Portunus pushes it
   into a saved login in a Portunus-owned Chrome test profile (`--user-data-dir` is required) through
