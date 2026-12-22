@@ -942,20 +942,23 @@ def portunus_request_approval(
 
 
 @mcp.tool()
-def portunus_access_request(name: str, purpose: str, duration: str = "1h",
-                            action: str = "read") -> dict:
+def portunus_access_request(name: str, purpose: str = "", duration: str = "1h",
+                            action: str = "read", request_id: str = "",
+                            code_file: str = "") -> dict:
     """Ask for access to a gated (password-manager) item you have not been
     granted. Records who you are, the item, `purpose` and `duration` (30m,
     2h, up to 1d) -- never a value -- and sends it to the configured approver
     (Votum, or the owner when none is set). The answer is `status`:
     granted (resolve the item normally until `expires_at`), denied, or
-    escalated (tell the human to run `ask_human_to_run`; nothing resolves
-    until they do). `action="rotate"` asks to rotate the item instead; a
+    escalated (call `card` and follow `then` with the returned code_file path
+    without reading it, or relay `ask_human_to_run` if no card is available). `action="rotate"` asks to rotate the item instead; a
     granted rotation is used with portunus_access_rotate. Every step is in
     the audit chain."""
     from . import access as access_mod
 
     _registry, _audit, broker, _resolver = _build()
+    if request_id or code_file:
+        return access_mod.complete_card(broker, name, request_id, code_file)
     return access_mod.submit(broker, name, purpose, duration=duration, action=action)
 
 

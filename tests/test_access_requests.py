@@ -447,3 +447,87 @@ def test_bitwarden_set_custom_field():
     assert bw.item["fields"][0]["value"] == "b"
     with pytest.raises(bitwarden.BitwardenError):
         bitwarden.set_field("i1", "missing", "b", runner=bw)
+
+
+@pytest.mark.parametrize("answer", ["grant", "cancel", "invalid", "unavailable"])
+def test_owner_dialog(item, monkeypatch, answer):
+    from portunus import approval, prompt
+
+    monkeypatch.setattr(approval, "factor_enrolled", lambda: True)
+    monkeypatch.setattr(approval, "verify_code", lambda code: code == "123456")
+    monkeypatch.setattr(prompt, "available_surfaces", lambda env: ["zenity"])
+    monkeypatch.delenv(prompt.SURFACE_ENV, raising=False)
+    monkeypatch.delenv(prompt.T3_THREAD_ENV, raising=False)
+    calls = []
+
+    def dialog(surface, text, *args):
+        assert surface == "zenity" and NAME in text and AGENT in text
+        assert "deploy" in text and "ONCE" not in text
+        calls.append(text)
+        if answer == "cancel":
+            raise prompt.PromptCancelled()
+        if answer == "unavailable":
+            raise prompt.PromptError(SECRET)
+        return "123456" if answer == "grant" else "999999"
+
+    monkeypatch.setattr(prompt, "_ask_dialog", dialog)
+    out = access_mod.submit(item["broker"], NAME, "deploy")
+    req = access_mod.load(out["request_id"])
+    assert req.escalated and out["status"] == req.status
+    assert len(calls) == (approval.MAX_BAD_CODES if answer == "invalid" else 1)
+    if answer == "grant":
+        assert req.status == "granted" and _resolve(item) == SECRET
+    else:
+        _denied(item)
+        if answer == "unavailable":
+            assert req.status == "escalated" and out["ask_human_to_run"]
+        else:
+            assert req.status == "denied"
+    audit = item["audit"].path.read_text()
+    assert "access_escalate" in audit
+    if answer != "unavailable":
+        assert "access_decision" in audit and req.decided_by
+    assert "123456" not in audit + json.dumps(out)
+    _no_leak(item, out)
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_owner_card(item, monkeypatch, tmp_path, valid):
+    from portunus import approval, mcp_server, prompt
+
+    monkeypatch.setenv(prompt.T3_THREAD_ENV, "test")
+    monkeypatch.delenv(prompt.SURFACE_ENV, raising=False)
+    monkeypatch.setattr(approval, "factor_enrolled", lambda: True)
+    monkeypatch.setattr(approval, "verify_code", lambda code: valid and code == "123456")
+    out = mcp_server.portunus_access_request(NAME, "deploy")
+    assert out["card"]["tool"] == prompt.T3_CARD_TOOL and out["pending"]
+    _denied(item)
+    path = tmp_path / "code"
+    path.write_text("123456")
+    path.chmod(0o600)
+    args = dict(out["then"]["arguments"], code_file=str(path))
+    monkeypatch.setenv("DOSTAL_AGENT", "other")
+    assert "error" in mcp_server.portunus_access_request(**args)
+    assert path.exists()
+    monkeypatch.setenv("DOSTAL_AGENT", AGENT)
+    result = mcp_server.portunus_access_request(**args)
+    assert result["status"] == ("granted" if valid else "denied")
+    assert result["request_id"] == out["request_id"]
+    if valid:
+        assert not path.exists() and _resolve(item) == SECRET
+    else:
+        _denied(item)
+    assert "123456" not in json.dumps(result) + item["audit"].path.read_text()
+    _no_leak(item, out, result)
+
+
+def test_custom_field_refused_before_rotation(item):
+    item["registry"].add("custom", "bitwarden:1111aaaa-2222:api:key", provider="github")
+    broker = item["broker"]
+    rid = access_mod.submit(broker, "custom", "weak", action="rotate")["request_id"]
+    access_mod.owner_decide(broker, rid, "grant")
+    result = access_mod.rotate(broker, rid, rotators={"github": lambda *_: pytest.fail("site")},
+                               writeback=lambda *_: pytest.fail("write"))
+    assert "only the Bitwarden password field" in result["error"]
+    assert access_mod.load(rid).status == "granted"
+    assert "refused:no-password-history" in item["audit"].path.read_text()

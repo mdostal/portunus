@@ -2410,8 +2410,11 @@ def cmd_access_request(args) -> int:
     """An agent asks for a gated item it has not been granted (PANT-2977).
     Prints the request and its decision; never a value."""
     _, _, broker, _ = _build()
-    result = access_mod.submit(broker, args.name, args.purpose, duration=args.duration,
-                               action=args.action)
+    if args.request_id or args.code_file:
+        result = access_mod.complete_card(broker, args.name, args.request_id, args.code_file)
+    else:
+        result = access_mod.submit(broker, args.name, args.purpose, duration=args.duration,
+                                   action=args.action)
     print(json.dumps(result, indent=2))
     return 1 if "error" in result else 0
 
@@ -5832,7 +5835,9 @@ def build_parser() -> argparse.ArgumentParser:
     acsub = ac.add_subparsers(dest="access_action", required=True)
     ac_req = acsub.add_parser("request", help="ask for access to a gated item (agents)")
     ac_req.add_argument("name")
-    ac_req.add_argument("--purpose", required=True, help="what the access is for")
+    ac_req.add_argument("--request", dest="request_id", default="", help="T3 request ID")
+    ac_req.add_argument("--code-file", default="", help="private file from the T3 card")
+    ac_req.add_argument("--purpose", default="", help="what the access is for")
     ac_req.add_argument("--duration", default="1h", help="how long: 30m, 2h, 1d (max 1d)")
     ac_req.add_argument("--action", choices=access_mod.ACTIONS, default="read")
     ac_req.set_defaults(func=cmd_access_request)

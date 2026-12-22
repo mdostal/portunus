@@ -373,6 +373,22 @@ def _t3_handoff(req: ApprovalRequest, cli: bool) -> dict:
 
 def _ask_by_dialog(broker, req: ApprovalRequest, surface: str, *, runner=None, which=None,
                    timeout: int = 300) -> dict:
+    channel = f"dialog:{surface}"
+    result = dialog_decision(req.summary(), surface, runner=runner, which=which, timeout=timeout)
+    if result == "grant":
+        return _grant(broker, req, os.environ.get("USER", "unknown"), channel, "totp")
+    if result == "cancelled":
+        _deny(broker, req, os.environ.get("USER", "unknown"), channel, "cancelled")
+        return {"approved": False, "denied": True, "request_id": req.id,
+                "channel": channel}
+    _deny(broker, req, "", channel, "bad-code")
+    return {"error": "the code did not match three times; the request is denied",
+            "request_id": req.id, "approved": False}
+
+
+def dialog_decision(summary: str, surface: str, *, permission="allow this ONCE",
+                    runner=None, which=None, timeout: int = 300) -> str:
+    """Collect an owner decision without issuing a grant or returning the code."""
     import shutil
     import subprocess
 
@@ -380,23 +396,18 @@ def _ask_by_dialog(broker, req: ApprovalRequest, surface: str, *, runner=None, w
 
     runner = runner or subprocess.run
     which = which or shutil.which
-    channel = f"dialog:{surface}"
-    text = (f"{req.summary()}.\n\nTo allow this ONCE, type the 6-digit code from your "
+    text = (f"{summary}.\n\nTo {permission}, type the 6-digit code from your "
             "authenticator app. Cancel to refuse.")
     for _ in range(MAX_BAD_CODES):
         try:
             code = _ask_dialog(surface, text, "Portunus approval", runner, timeout, which)
         except PromptCancelled:
-            _deny(broker, req, os.environ.get("USER", "unknown"), channel, "cancelled")
-            return {"approved": False, "denied": True, "request_id": req.id,
-                    "channel": channel}
+            return "cancelled"
         if verify_code(code):
-            return _grant(broker, req, os.environ.get("USER", "unknown"), channel, "totp")
-        text = (f"{req.summary()}.\n\nThat code did not match. Type the current 6-digit "
+            return "grant"
+        text = (f"{summary}.\n\nThat code did not match. Type the current 6-digit "
                 "code from your authenticator app, or Cancel to refuse.")
-    _deny(broker, req, "", channel, "bad-code")
-    return {"error": "the code did not match three times; the request is denied",
-            "request_id": req.id, "approved": False}
+    return "bad-code"
 
 
 def complete_with_code_file(broker, req: ApprovalRequest, code_file: str) -> dict:

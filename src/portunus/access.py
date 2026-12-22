@@ -7,7 +7,7 @@ every step lands in the audit chain.
               -> a request recording requester, item, purpose and duration
                  (never a value), sent to the configured approver
     approver: granted (scope + expiry) | denied | escalated
-    owner:    an escalated request waits for the human, who answers with
+    owner:    the human answers by dialog, T3 card or
               `portunus access decide <id> grant|deny` at their own terminal
               (refused inside an agent; needs the authenticator code once
               one is enrolled, the same factor `portunus approve` uses)
@@ -54,6 +54,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Protocol
 
+from . import approval, prompt
 from .approval import agent_marker, requester_name
 from .paths import home
 
@@ -450,15 +451,80 @@ def submit(broker, name: str, purpose: str, duration=DEFAULT_DURATION, action: s
     else:
         _apply_escalate(broker, req, approver.name, decision.reason, now)
 
+    if req.status == "escalated":
+        return _prompt_owner(broker, req, env)
+    return _result(req)
+
+
+def _result(req: AccessRequest) -> dict:
     out = _view(req)
     out["summary"] = req.summary()
-    if req.status == "escalated":
-        out["ask_human_to_run"] = owner_instruction(req)
-        out["note"] = ("The owner decides this one. Nothing resolves until they do; tell "
-                       "them to run the command above.")
-    elif req.status == "granted" and req.action == "rotate":
+    if req.status == "granted" and req.action == "rotate":
         out["then"] = f"portunus access rotate {req.id}"
     return out
+
+
+def _answer(broker, req, granted, channel):
+    # Reload after waiting for the owner to catch expiry or a concurrent decision.
+    try:
+        return _result(owner_decide(broker, req.id, "grant" if granted else "deny",
+                                    factor=f"totp:{channel}"))
+    except AccessError as exc:
+        return {"error": str(exc), "request_id": req.id}
+
+
+def _prompt_owner(broker, req, env):
+    fallback = dict(_result(req), surface="cli", ask_human_to_run=owner_instruction(req))
+    if not approval.factor_enrolled():
+        return fallback
+    try:
+        surface = prompt.choose_surface("auto", env)
+        if surface == "auto":
+            surface = next((s for s in prompt.available_surfaces(env=env)
+                            if s in prompt.DIALOG_SURFACES), "cli")
+        if surface == prompt.T3_SURFACE:
+            path = "<file path returned by the card>"
+            return dict(_result(req), pending=True, surface=surface, card={
+                "tool": prompt.T3_CARD_TOOL, "arguments": {
+                    "label": prompt._one_line(req.summary(), prompt.T3_LABEL_MAX),
+                    "reason": f"{req.summary()}. Enter your 6-digit authenticator code to "
+                              "grant this request. Dismiss to leave it pending.",
+                    "delivery": "file"}},
+                then={"tool": "portunus_access_request",
+                      "arguments": {"name": req.name, "request_id": req.id, "code_file": path},
+                      "cli": ["portunus", "access", "request", req.name, "--request", req.id,
+                              "--code-file", path]},
+                note="Pass the returned file path to the follow-up command without reading it.",
+                ask_human_to_run=owner_instruction(req))
+        if surface in prompt.DIALOG_SURFACES:
+            decision = approval.dialog_decision(req.summary(), surface,
+                                                permission="grant this request")
+            return _answer(broker, req, decision == "grant", f"dialog:{surface}")
+    except (prompt.PromptError, approval.FactorError):
+        fallback["warning"] = "Owner prompt unavailable. Use the terminal."
+    return fallback
+
+
+def complete_card(broker, name: str, request_id: str, code_file: str) -> dict:
+    """Finish only the calling requester's outstanding escalation."""
+    try:
+        req = load(request_id)
+    except AccessError as exc:
+        return {"error": str(exc)}
+    if (req.status != "escalated" or req.name != name or req.requester != requester_name()
+            or not approval.factor_enrolled()):
+        return {"error": "no matching escalation with an enrolled factor"}
+    try:
+        code = prompt.read_value_file(code_file).strip()
+        valid = approval.verify_code(code)
+    except (prompt.PromptError, approval.FactorError):
+        return {"error": "could not verify the owner code", "request_id": req.id}
+    if valid:
+        try:
+            os.unlink(code_file)
+        except OSError:
+            pass
+    return _answer(broker, req, valid, "t3")
 
 
 def owner_decide(broker, request_id: str, outcome: str, owner: str = "",
@@ -470,8 +536,11 @@ def owner_decide(broker, request_id: str, outcome: str, owner: str = "",
     req = load(request_id, now)
     if req.status not in ("escalated", "pending"):
         raise AccessError(f"request {req.id} is {req.status}, not waiting for a decision")
-    if broker.registry.get(req.name) is None:
+    ref = broker.registry.get(req.name)
+    if ref is None:
         raise AccessError(f"request {req.id} names {req.name}, which is no longer registered")
+    if ref.sm_name != req.sm_name:
+        raise AccessError("the registered item changed; request access again")
     owner = owner or os.environ.get("USER", "unknown")
     via = "owner" + (f":{factor}" if factor else "")
     req.escalated = True
@@ -553,6 +622,19 @@ def rotate(broker, request_id: str, env: Optional[Mapping[str, str]] = None,
     ref = broker.registry.get(req.name)
     if ref is None:
         return {"error": f"unknown reference: {req.name}"}
+    from . import bitwarden
+
+    if ref.sm_name != req.sm_name:
+        return {"error": "the registered item changed; request access again"}
+    if ref.sm_name.startswith(bitwarden.SM_PREFIX):
+        try:
+            _, field = _bitwarden_item(ref)
+        except bitwarden.BitwardenError:
+            return {"error": "invalid Bitwarden item"}
+        if field != "password":
+            _audit(broker, "access_rotate", req, "refused:no-password-history")
+            return {"error": "only the Bitwarden password field supports rollback",
+                    "request_id": req.id}
     rotators = SITE_ROTATORS if rotators is None else rotators
     site = rotators.get(ref.provider or "")
     if site is None:
