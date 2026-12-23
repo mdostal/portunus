@@ -1,8 +1,35 @@
 """Shared fixtures — every test gets an isolated PORTUNUS_HOME so nothing
 touches the real state directory or GCP."""
+import atexit
+import os
 import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
+
+import window_guard
+
+# Before any test module is imported: this suite never opens a real window.
+_stub_dir = Path(tempfile.mkdtemp(prefix="portunus-no-windows-"))
+atexit.register(shutil.rmtree, _stub_dir, ignore_errors=True)
+window_guard.install(_stub_dir)
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "real_window: opens a real window; skipped unless "
+                   f"{window_guard.OPT_IN_ENV}=1")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_windows(request, monkeypatch):
+    """Off unless the test is marked real_window AND the variable is set."""
+    if request.node.get_closest_marker("real_window") is None:
+        return
+    if os.environ.get(window_guard.OPT_IN_ENV) != "1":
+        pytest.skip(f"opens a real window; set {window_guard.OPT_IN_ENV}=1 to run it")
+    monkeypatch.setattr(window_guard, "allowed", True)
 
 
 @pytest.fixture(autouse=True)
