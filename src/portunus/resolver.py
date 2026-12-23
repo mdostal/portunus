@@ -30,6 +30,7 @@ from typing import Callable, List, Optional, Sequence
 from . import totp as totp_mod
 from .backend import SecretBackend
 from .broker import Broker, Identity, NotInjectable
+from .request_view import command
 
 # {{secret:NAME}} where NAME is anything but a closing brace.
 PLACEHOLDER_RE = re.compile(r"\{\{secret:([^}]+)\}\}")
@@ -91,7 +92,7 @@ class Resolver:
             self.broker.audit.append("resolve", pre.sm_name, "denied-totp-seed")
             raise TotpNotResolvable(
                 f"{pre.sm_name} is a TOTP seed -- it never resolves into a template; "
-                f"use `portunus otp {name}` (MCP: portunus_otp) for the current code"
+                f"use `{command('otp', name)}` (MCP: portunus_otp) for the current code"
             )
         ref = self.broker.check_injectable(
             name, requester=Identity.from_env(),

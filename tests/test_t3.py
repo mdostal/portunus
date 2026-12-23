@@ -422,7 +422,7 @@ def test_refused_for_a_gated_reference_until_approved(vault):
     _add("root-pw", "demo-root", SECRET, gated=True)
     result = run_op([*READ, "op://portunus/root-pw/value"])
     _assert_refused(result, "approval-required", "demo-root")
-    assert "portunus approve root-pw" in result[2]
+    assert " approve root-pw" in result[2]
 
     Broker(Registry()).approve("root-pw", ttl_seconds=600)
     assert run_op([*READ, "op://portunus/root-pw/value"])[:2] == (0, SECRET.encode())

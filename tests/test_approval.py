@@ -148,7 +148,7 @@ def test_request_summary_shows_purpose_amount_and_merchant(gated, monkeypatch):
     assert out["pending"] is True
     for part in ("bot", "$12.00", "Porkbun", "domain renewal", NAME):
         assert part in out["summary"]
-    assert out["ask_human_to_run"] == f"portunus approve {NAME} --request {out['request_id']}"
+    assert out["ask_human_to_run"].endswith(f" approve {NAME} --request {out['request_id']}")
     assert any(r.startswith(f"requested:{out['request_id']} requester:bot")
                for r in _results(gated, "approval_request"))
 

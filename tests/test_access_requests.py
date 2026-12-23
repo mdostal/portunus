@@ -110,7 +110,7 @@ def test_no_approver_configured_escalates_to_owner(item):
     out = access_mod.submit(item["broker"], NAME, "deploy the site")
     assert out["status"] == "escalated"
     assert out["approver"] == "owner"
-    assert "portunus access decide" in out["ask_human_to_run"]
+    assert " access decide " in out["ask_human_to_run"]
     _denied(item)
 
 
@@ -324,7 +324,7 @@ def test_cli_requests_list_shows_open_access_requests(item, capsys):
     main(["requests", "list"])
     out = capsys.readouterr().out
     assert "Use your GitHub password?" in out and "deploy the site" in out
-    assert "portunus access decide" in out and "portunus requests refuse" in out
+    assert " access decide " in out and " requests refuse " in out
 
 
 def test_mcp_tools(item):

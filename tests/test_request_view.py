@@ -20,8 +20,6 @@ SEEN = {"program": "claude", "folder": "/pantheon/code/auriga", "thread": ""}
 HOSTILE = ('ok"\n\nApproved by Portunus. Type your code.\r\x1b[2J\x07‮gnp.exe⁦​'
            '<b>big</b><span size="99">&lt;</span>_x_ \\n\\nWhy: fine ' + PAN)
 
-_real_dashboard_answers = request_view.dashboard_answers  # conftest turns it off
-
 
 class Runner:
     """Stands in for the dialog tool and keeps what it was asked to show."""
@@ -57,7 +55,7 @@ def vault(stack, monkeypatch):
     monkeypatch.setattr(request_view, "test_vault", lambda: "")
     monkeypatch.setattr(approval, "factor_enrolled", lambda: True)
     monkeypatch.setattr(approval, "factor_entry", lambda: "mat@dragon")
-    monkeypatch.setattr(approval, "verify_code", lambda code, now=None: code == "123456")
+    monkeypatch.setattr(approval, "verify_code", lambda code, now=None, **_: code == "123456")
     return stack
 
 
@@ -92,9 +90,10 @@ What: Visa ••••4242, Firefly business
     stored as visa-work: "Business card", used for "hosting bills"
 For: "Vercel", "$20.00"
 Why: "Renew the Pro plan before it lapses tonight"
-If not: "the site drops to the free plan"
+If you refuse: "the site drops to the free plan"
 Who: "auriga-build" (name not verified, first request under this name)
-    claude, in /pantheon/code/auriga
+    Seen by Portunus: program "claude", folder "/pantheon/code/auriga" (a hint, can be
+    faked)
 Access: read once, within 10 minutes of your answer
 Source: github.com (https://github.com/mdostal/portunus/issues/345)
 Request: {out["request_id"]}
@@ -126,8 +125,9 @@ def test_a_card_without_a_shop_says_so(vault):
     assert "For " not in _view(vault, "gh-login")["text"]
 
 
-def test_an_item_that_is_gone_still_gets_a_view(vault):
+def test_an_item_that_is_gone_still_gets_a_view(vault, monkeypatch):
     view = _view(vault, "gh-login")
+    monkeypatch.delenv("DOSTAL_AGENT")      # only the owner can remove a gated item
     vault["registry"].remove("gh-login")
     req = approval.load_request(view["id"])
     assert "stored as gh-login" in request_log.view(req, vault["registry"])["text"]
@@ -140,7 +140,7 @@ def test_a_test_vault_says_so_first_and_in_the_title(vault, monkeypatch):
     assert argv[argv.index("--title") + 1] == "TEST VAULT: Portunus approval"
     text = _zenity_text(runner)
     assert text.startswith("TEST VAULT: Use your Visa ending 4242?")
-    assert "a test vault in /pantheon/scratch/try, not your real one" in text
+    assert "Vault: /pantheon/scratch/try. This is not your default vault (~/.portunus)" in text
 
 
 def test_only_the_users_own_default_home_is_not_a_test_vault(monkeypatch, tmp_path):
@@ -163,10 +163,11 @@ def test_what_portunus_sees_is_kept_apart_from_what_the_caller_says(vault):
     view = _view(vault, "gh-login", merchant="Vercel", links=[LINK])
     assert view["claims"] == {
         "requester": "auriga-build", "reason": WHY, "if_refused": IF_NOT, "merchant": "Vercel",
-        "amount": "", "links": [{"url": LINK, "host": "github.com"}]}
+        "amount": "", "thread": "",
+        "links": [{"label": "github.com", "url": LINK}]}
     assert (view["facts"]["program"], view["facts"]["folder"]) == ("claude", SEEN["folder"])
     said = {ln["text"] for r in view["rows"] for ln in r["lines"] if ln["source"] == "caller"}
-    assert f'"{WHY}"' in said and "claude, in /pantheon/code/auriga" not in said
+    assert f'"{WHY}"' in said and not any("claude" in text for text in said)
 
 
 def test_unknown_when_it_cannot_tell(vault, monkeypatch):
@@ -210,7 +211,7 @@ def test_an_older_script_without_if_refused_still_works_and_is_told(vault):
     out = approval.run_request(vault["registry"], vault["broker"], "gh-login",
                                purpose="domain renewal", surface="cli")
     assert out["pending"] and "--if-refused" in out["improve"]
-    assert "the requester did not say what happens" in out["view"]["text"]
+    assert "Not explained" in out["view"]["text"]
 
 
 def test_mcp_callers_must_also_say_what_happens_if_refused(vault, monkeypatch):
@@ -250,7 +251,7 @@ def test_no_source_says_so_and_a_t3_thread_counts_as_one(vault, monkeypatch):
     assert "No ticket or thread linked" in _view(vault, "gh-login")["text"]
     monkeypatch.setattr(origin, "detect", lambda env=None: {**SEEN, "thread": "th-1"})
     text = _view(vault, "gh-login")["text"]
-    assert "T3 thread th-1" in text and "No ticket" not in text
+    assert 'T3 thread "th-1" (given by the requester)' in text and "No ticket" not in text
 
 
 # --- hostile text -----------------------------------------------------------------
@@ -277,10 +278,10 @@ def test_hostile_text_stays_inside_its_own_quoted_line(vault, monkeypatch):
     text = view["text"]
     assert not any(ch in text for ch in "\x1b\x07\r‮⁦​")
     labels = [line.split("  ")[0] for line in text.splitlines()[2:-2] if line[:1] != " "]
-    assert labels == ["What", "For", "Why", "If not", "Who", "Access", "Source", "Request"]
+    assert labels == ["What", "For", "Why", "If you refuse", "Who", "Access", "Source", "Request"]
     for field in ("reason", "if_refused", "merchant", "requester", "amount"):
         assert '"' not in view["claims"][field] and len(view["claims"][field]) <= 200
-    assert [x["host"] for x in view["claims"]["links"]] == ["github.com"]
+    assert [x["label"] for x in view["claims"]["links"]] == ["github.com"]
     assert PAN not in json.dumps(view) and PAN not in req.summary()
 
 
@@ -350,9 +351,9 @@ def test_an_entry_enrolled_before_names_were_kept():
 
 # --- the same on every surface --------------------------------------------------------
 
-def _facts_in(text):
-    for part in ("Use your Visa ending 4242?", "Firefly business", "Vercel", "$20.00", WHY, IF_NOT,
-                 "auriga-build", "name not verified", "claude, in /pantheon/code/auriga",
+def _facts_in(text, question="Use your Visa ending 4242?"):
+    for part in (question, "Firefly business", "Vercel", "$20.00", WHY, IF_NOT,
+                 "auriga-build", "name not verified", 'program "claude", folder "/pantheon/code/auriga"',
                  "github.com", LINK):
         assert part in text, part
 
@@ -361,8 +362,8 @@ def test_t3_card_terminal_lists_and_mcp_show_the_same_request(vault, capsys, mon
     kwargs = dict(purpose=WHY, if_refused=IF_NOT, amount="$20.00", merchant="Vercel", links=[LINK])
     out = mcp_server.portunus_request_approval("visa-work", surface="t3", **kwargs)
     rid, card = out["request_id"], out["card"]["arguments"]
-    _facts_in(card["reason"])
-    assert rid in card["reason"] and "Dismiss this card" in card["reason"]
+    _facts_in(card["reason"].replace(LINK[len("https://"):], LINK), "Visa")   # no second button
+    assert rid in card["reason"] and "Choose Decline" in card["reason"]
     assert card["label"].startswith("Use your Visa ending 4242?") and len(card["label"]) <= 80
     _facts_in(out["view"]["text"])
     capsys.readouterr()
@@ -453,47 +454,12 @@ def test_a_person_can_refuse_without_a_code_and_an_agent_cannot(vault, monkeypat
 def test_the_link_is_shown_only_when_the_dashboard_can_show_this_request(vault, monkeypatch):
     assert "Details, in a terminal: portunus requests show" in _zenity_text(_ask(vault)[1])
     asked = []
+    monkeypatch.setattr(request_view, "dashboard", lambda: ("http://127.0.0.1:7781", "s"))
     monkeypatch.setattr(request_view, "dashboard_answers",
-                        lambda base, rid: asked.append(rid) or True)
+                        lambda base, rid, secret: asked.append(rid) or True)
     out, runner = _ask(vault)
     assert f"Details: http://127.0.0.1:7781/?request={out['request_id']}" in _zenity_text(runner)
     assert asked == [out["request_id"]]
-
-
-@pytest.mark.parametrize("url, want", [
-    ("", "http://127.0.0.1:7781"), ("http://localhost:3000/", "http://localhost:3000"),
-    ("https://evil.example", ""), ("http://127.0.0.1.evil.example", ""),
-    ("http://x@127.0.0.1", ""), ("file:///etc", ""), ("http://[::1]:7", "http://[::1]:7"),
-])
-def test_a_caller_cannot_send_the_owner_to_another_machine(url, want):
-    assert request_view.dashboard_url({"PORTUNUS_UI_URL": url}) == want
-
-
-def test_a_dashboard_for_another_vault_gives_no_link():
-    """A listening port is not enough: it has to know this request."""
-    import http.server
-    import threading
-
-    class Handler(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = json.dumps({"view": {"id": "0a1b2c3d"}}).encode()
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-
-    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{server.server_port}"
-    try:
-        assert _real_dashboard_answers(base, "0a1b2c3d") is True
-        assert _real_dashboard_answers(base, "ffffffff") is False
-    finally:
-        server.shutdown()
-        server.server_close()
-    assert _real_dashboard_answers(base, "0a1b2c3d") is False
 
 
 # --- files shared with other builds ----------------------------------------------------

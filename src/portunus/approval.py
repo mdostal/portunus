@@ -47,7 +47,7 @@ from . import origin, request_view
 from .atomicio import atomic_write
 from .filelock import LockTimeout, flock_path
 from .paths import home
-from .plaintext import clean
+from .plaintext import clean, word
 
 # --- who is asking ----------------------------------------------------------
 
@@ -75,13 +75,13 @@ def agent_marker(env: Optional[Mapping[str, str]] = None) -> str:
 
 
 def requester_name(env: Optional[Mapping[str, str]] = None) -> str:
-    """Who is asking, as recorded on a request and checked on resolve."""
+    """Who is asking, as recorded on a request and checked on resolve. Plain
+    text: it ends up in terminals, windows and the audit log."""
     env = os.environ if env is None else env
-    for name in ("DOSTAL_AGENT", "PORTUNUS_AGENT", "MULTICA_AGENT_NAME"):
-        if env.get(name):
-            return env[name]
-    user = env.get("USER", "unknown")
-    return f"agent:{user}" if agent_marker(env) else user
+    names = [clean(env.get(name), 100)
+             for name in ("DOSTAL_AGENT", "PORTUNUS_AGENT", "MULTICA_AGENT_NAME")]
+    user = clean(env.get("USER"), 100) or "unknown"
+    return next(filter(None, names), f"agent:{user}" if agent_marker(env) else user)
 
 
 # --- TOTP factor ------------------------------------------------------------
@@ -167,7 +167,8 @@ def _load_state() -> dict:
         raise _damaged("its state file cannot be read") from None
     if (not isinstance(state, dict) or state.get("enrolled") is not True
             or not _is_count(state.get("last_step"))
-            or not all(_is_count(state.get(k, 0)) for pair in _COUNTS.values() for k in pair)):
+            or not all(_is_count(state.get(k, 0)) for pair in _COUNTS.values() for k in pair)
+            or not all(_is_count(state.get(k, 0)) for k in _DAY)):
         raise _damaged("its state file is not valid")
     return state
 
@@ -248,11 +249,13 @@ def remove_factor() -> None:
 # agent that hands over wrong codes only slows its own path. A good code clears
 # only the count of the path it came in on.
 #
-# Worst case, someone guessing on both paths without a break: 102 guesses per
-# path on the first day, then 96 a day (one per 15 minutes). A guess hits one of
-# the 3 live codes out of 1,000,000, so that is about 1 in 1,600 for a day and
-# 19% for a year. Every wrong code is in the audit log. A good code gives its
-# own path about 7 extra quick guesses.
+# The agent's path also stops after FILE_DAILY wrong codes a day, whatever came
+# in between. A guess hits one of the 3 live codes out of 1,000,000, so guessing
+# there without a break works out at about 1 in 16,700 for a day and 2.2% for a
+# year. The owner's path has no daily stop, or an agent could lock the owner
+# out: 102 guesses on the first day, then 96 a day (one per 15 minutes). Both
+# paths together: about 1 in 2,700 for a day and 12% for a year. Every wrong code
+# is in the audit log. A good code gives its own path about 7 extra quick guesses.
 #
 # Known limit: an agent that hides its markers can run `portunus approve` as if
 # it were the owner, or put a fake dialog program on its PATH. Its wrong codes
@@ -263,11 +266,18 @@ _COUNTS = {OWNER: ("failures", "failed_at"), CODE_FILE: ("file_failures", "file_
 FREE_TRIES = 3
 FIRST_WAIT = 30
 MAX_WAIT = 15 * 60
+FILE_DAILY = 20
+DAY = 24 * 60 * 60
+_DAY = ("file_day_from", "file_day_failures")
 
 
 def _wait(state: dict, now: float, source: str = OWNER) -> int:
     """Seconds until the next try is allowed. A clock that was set back
     counts as no wait, or it could last for days."""
+    if source == CODE_FILE:
+        start, today = _file_day(state, now)
+        if today >= FILE_DAILY:
+            return start + DAY - int(now)
     count, last = _COUNTS[source]
     failures = state.get(count, 0)
     if failures < FREE_TRIES:
@@ -275,6 +285,12 @@ def _wait(state: dict, now: float, source: str = OWNER) -> int:
     wait = min(MAX_WAIT, FIRST_WAIT * 2 ** min(failures - FREE_TRIES, 10))
     waited = int(now) - state.get(last, 0)
     return max(0, wait - waited) if waited >= 0 else 0
+
+
+def _file_day(state: dict, now: float) -> tuple:
+    """(start, wrong codes) of the running day on the agent's path."""
+    start, failures = (state.get(k, 0) for k in _DAY)
+    return (start, failures) if 0 <= int(now) - start < DAY else (int(now), 0)
 
 
 def _read_secret() -> str:
@@ -311,6 +327,9 @@ def verify_code(code: str, now: Optional[float] = None, source: str = OWNER) -> 
         step = _matching_step(_read_secret(), code, now, after=state["last_step"])
         if step is None:
             state.update({count: state.get(count, 0) + 1, last: int(now)})
+            if source == CODE_FILE:
+                start, today = _file_day(state, now)
+                state.update(zip(_DAY, (start, today + 1)))
         else:
             state.update({count: 0, "last_step": step})
         _save_state(state)
@@ -325,7 +344,47 @@ TEXT_MAX = 200
 
 
 class RequestError(RuntimeError):
-    pass
+    """Something about a request stops this step. `status` is its state when
+    that is the reason, `reason` a word for the audit log."""
+
+    def __init__(self, message: str, status: str = "", reason: str = ""):
+        super().__init__(message)
+        self.status, self.reason = status, reason
+
+
+def already(req) -> RequestError:
+    """The answer to a second answer. Works for either kind of request."""
+    if req.status == "expired":
+        return RequestError(f"request {req.id} has expired; nothing changed", req.status)
+    word_ = {"granted": "approved", "denied": "refused"}.get(req.status, req.status)
+    who = clean(getattr(req, "decided_by", "") or req.approver, 60)
+    return RequestError(f"request {req.id} was already {word_}{f' by {who}' if who else ''}; "
+                        "this answer changed nothing", req.status)
+
+
+@contextmanager
+def deciding():
+    """The one lock for every answer to a request of either kind. Inside it a
+    request is read again, judged and saved, so what somebody saw minutes ago
+    never decides (GH #345)."""
+    try:
+        with flock_path(home() / "requests.lock"):
+            yield
+    except LockTimeout:
+        raise RequestError("another answer is being saved; try again", reason="busy") from None
+
+
+def check_item(broker, req, shown: str = "") -> None:
+    """Only what the owner was shown may be approved: the item must be the same
+    as when the request was made and, with `shown`, as on the owner's screen."""
+    broker.registry.reload()
+    ref = broker.registry.get(req.name)
+    now = request_view.item_hash(ref) if ref else ""
+    if (ref is None or (req.sm_name and ref.sm_name != req.sm_name)
+            or (req.item_hash and req.item_hash != now) or (shown and shown != now)):
+        raise RequestError(f"{clean(req.name, 80)} changed after this was shown; nothing was "
+                           "approved. Refuse this request and let the agent ask again.",
+                           req.status, "item-changed")
 
 
 @dataclass
@@ -344,7 +403,8 @@ class ApprovalRequest:
     channel: str = ""
     decided_at: int = 0
     # Newer details live in here too, because an older build fails on a request
-    # file with a field it does not know: if_refused, links, origin (GH #345).
+    # file with a field it does not know: if_refused, links, origin, sm_name and
+    # item_hash (what the item looked like when the request was made, GH #345).
     extra: Dict[str, object] = field(default_factory=dict)
 
     @property
@@ -361,18 +421,27 @@ class ApprovalRequest:
         origin = self.extra.get("origin")
         return origin if isinstance(origin, dict) else {}
 
+    @property
+    def sm_name(self) -> str:
+        return str(self.extra.get("sm_name") or "")
+
+    @property
+    def item_hash(self) -> str:
+        return str(self.extra.get("item_hash") or "")
+
     def summary(self) -> str:
         """One line for a log or a list. What a person decides on is the
         shared view (request_view.py)."""
         amount, merchant = clean(self.amount, 40), clean(self.merchant, 80)
+        name = clean(self.name, 80)
         what = f"pay {amount} to {merchant}" if amount and merchant else (
             f"pay {amount}" if amount else (
-                f"pay {merchant}" if merchant else f"use {self.name}"))
+                f"pay {merchant}" if merchant else f"use {name}"))
         line = f"{clean(self.requester, 60)} asks to {what}"
         if self.purpose:
             line += f" for {clean(self.purpose)}"
-        if what != f"use {self.name}":
-            line += f" (with {self.name})"
+        if what != f"use {name}":
+            line += f" (with {name})"
         return line
 
     def to_dict(self) -> dict:
@@ -397,11 +466,7 @@ def _clean(text: str, label: str) -> str:
 
 
 def _write(req: ApprovalRequest) -> None:
-    path = _requests_dir() / f"{req.id}.json"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(req.to_dict()))
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
+    atomic_write(_requests_dir() / f"{req.id}.json", json.dumps(req.to_dict()))
 
 
 def explain_problem(purpose: str, if_refused: str, env=None, strict: bool = False) -> str:
@@ -427,7 +492,9 @@ IF_REFUSED_HINT = ("Add --if-refused with what happens when the owner says no. T
 def create_request(name: str, purpose: str, amount: str = "", merchant: str = "",
                    env: Optional[Mapping[str, str]] = None,
                    now: Optional[float] = None, if_refused: str = "", links=(),
-                   strict: bool = False) -> ApprovalRequest:
+                   strict: bool = False, ref=None) -> ApprovalRequest:
+    """`ref` is the item as it is now; without it the request is not tied to
+    what the item looks like."""
     now = int(time.time() if now is None else now)
     purpose = _clean(purpose, "purpose")
     if not purpose:
@@ -445,7 +512,9 @@ def create_request(name: str, purpose: str, amount: str = "", merchant: str = ""
         marker=agent_marker(env), purpose=purpose, amount=_clean(amount, "amount"),
         merchant=_clean(merchant, "merchant"), created_at=now, expires_at=now + REQUEST_TTL,
         extra={**({"if_refused": if_refused} if if_refused else {}),
-               **({"links": links} if links else {}), "origin": origin.detect(env)},
+               **({"links": links} if links else {}), "origin": origin.detect(env),
+               **({"sm_name": ref.sm_name, "item_hash": request_view.item_hash(ref)}
+                  if ref else {})},
     )
     _write(req)
     return req
@@ -466,20 +535,51 @@ def load_request(request_id: str, now: Optional[float] = None) -> ApprovalReques
     if not isinstance(req.extra, dict):
         req.extra = {}
     now = time.time() if now is None else now
+    # Not saved: a reader must never overwrite an answer that is just being given.
     if req.status == "pending" and now > req.expires_at:
         req.status = "expired"
-        _write(req)
     return req
 
 
-def decide(req: ApprovalRequest, status: str, approver: str, channel: str,
+def answer(broker, request_id: str, status: str, approver: str, channel: str, *,
+           factor: str = "", why: str = "refused", shown: str = "",
            now: Optional[float] = None) -> ApprovalRequest:
-    req.status = status
-    req.approver = approver
-    req.channel = channel
+    """The one place where a request is approved or denied, on every surface.
+    The caller has checked the factor. Raises RequestError, and changes nothing,
+    when the request was already answered, has expired or its item changed."""
+    with deciding():
+        req = load_request(request_id, now)
+        if req.status != "pending":
+            raise already(req)
+        if status == "approved":
+            try:
+                check_item(broker, req, shown)
+            except RequestError as exc:
+                _audit(broker, req, f"refused:{exc.reason}", channel)
+                raise
+        _save_answer(broker, req, status, approver, channel, why, now)
+        if status == "approved":
+            broker.approve(req.name, ttl_seconds=WINDOW_SECONDS, approver=approver, once=True,
+                           requester=req.requester, channel=channel, request_id=req.id,
+                           factor=factor)
+        return req
+
+
+def _save_answer(broker, req, status, approver, channel, why, now=None) -> None:
+    """Inside `deciding()` only. An approval is saved before it is granted, so a
+    crash in between leaves nothing granted."""
+    req.status, req.approver, req.channel = status, approver, channel
     req.decided_at = int(time.time() if now is None else now)
     _write(req)
-    return req
+    if status == "denied":
+        _audit(broker, req, f"denied:{why}", channel)
+
+
+def _audit(broker, req: ApprovalRequest, result: str, channel: str) -> None:
+    ref = broker.registry.get(req.name)
+    broker.audit.append("approve", ref.sm_name if ref else req.name,
+                        f"{result} requester:{word(req.requester)} channel:{channel} "
+                        f"request:{req.id}")
 
 
 def pending_requests(now: Optional[float] = None) -> List[ApprovalRequest]:
@@ -503,41 +603,41 @@ MAX_BAD_CODES = 3
 _CODE_FILE_PLACEHOLDER = "<file path returned by the card>"
 
 
-def _grant(broker, req: ApprovalRequest, approver: str, channel: str, factor: str) -> dict:
-    broker.approve(req.name, ttl_seconds=WINDOW_SECONDS, approver=approver, once=True,
-                   requester=req.requester, channel=channel, request_id=req.id,
-                   factor=factor)
-    decide(req, "approved", approver, channel)
+def _not_done(req: ApprovalRequest, exc: RequestError) -> dict:
+    return {"error": str(exc), "request_id": req.id, "approved": exc.status == "approved"}
+
+
+def _owner() -> str:
+    return clean(os.environ.get("USER"), 60) or "unknown"
+
+
+def _grant(broker, req: ApprovalRequest, channel: str, shown: str = "") -> dict:
+    try:
+        answer(broker, req.id, "approved", _owner(), channel, factor="totp", shown=shown)
+    except RequestError as exc:
+        return _not_done(req, exc)
     return {"approved": True, "request_id": req.id, "name": req.name,
             "channel": channel, "uses": 1, "window_seconds": WINDOW_SECONDS,
             "note": f"one resolve of {req.name} by {req.requester} within "
                     f"{WINDOW_SECONDS // 60} minutes"}
 
 
-def _deny(broker, req: ApprovalRequest, approver: str, channel: str, why: str) -> None:
-    ref = broker.registry.get(req.name)
-    broker.audit.append("approve", ref.sm_name if ref else req.name,
-                        f"denied:{why} requester:{req.requester} channel:{channel} "
-                        f"request:{req.id}")
-    decide(req, "denied", approver, channel)
-
-
-def refuse(broker, req: ApprovalRequest, approver: str, channel: str) -> None:
-    _deny(broker, req, approver, channel, "refused")
-
-
 def _bad_code(broker, req: ApprovalRequest, channel: str) -> dict:
-    tries = int(req.extra.get("bad_codes", "0")) + 1
-    req.extra["bad_codes"] = str(tries)
-    if tries >= MAX_BAD_CODES:
-        _deny(broker, req, "", channel, "bad-code")
-        return {"error": "the code did not match three times; the request is denied",
-                "request_id": req.id, "approved": False}
-    _write(req)
-    ref = broker.registry.get(req.name)
-    broker.audit.append("approve", ref.sm_name if ref else req.name,
-                        f"refused:bad-code requester:{req.requester} channel:{channel} "
-                        f"request:{req.id}")
+    try:
+        with deciding():
+            req = load_request(req.id)
+            if req.status != "pending":
+                raise already(req)
+            tries = int(req.extra.get("bad_codes", "0")) + 1
+            req.extra["bad_codes"] = str(tries)
+            if tries >= MAX_BAD_CODES:
+                _save_answer(broker, req, "denied", "", channel, "bad-code")
+                return {"error": "the code did not match three times; the request is denied",
+                        "request_id": req.id, "approved": False}
+            _write(req)
+    except RequestError as exc:
+        return _not_done(req, exc)
+    _audit(broker, req, "refused:bad-code", channel)
     return {"error": "the code did not match; nothing approved", "request_id": req.id,
             "approved": False, "tries_left": MAX_BAD_CODES - tries}
 
@@ -545,26 +645,25 @@ def _bad_code(broker, req: ApprovalRequest, channel: str) -> dict:
 def _cannot_check(broker, req: ApprovalRequest, channel: str, exc: FactorError) -> dict:
     """The code was not judged (damaged factor, or too many wrong codes), so
     the request stays pending."""
-    ref = broker.registry.get(req.name)
-    broker.audit.append("approve", ref.sm_name if ref else req.name,
-                        f"refused:{exc.reason} requester:{req.requester} channel:{channel} "
-                        f"request:{req.id}")
+    _audit(broker, req, f"refused:{exc.reason}", channel)
     return {"error": str(exc), "request_id": req.id, "approved": False}
 
 
 def human_instruction(req: ApprovalRequest) -> str:
-    return f"portunus approve {req.name} --request {req.id}"
+    # The request knows its item. A name that a shell or this command line could
+    # read as something else is left out.
+    plain = clean(req.name, 200) == req.name and not req.name.startswith("-")
+    return request_view.command("approve", *([req.name] if plain else []), "--request", req.id)
 
 
 def t3_card(view: dict) -> dict:
-    """The arguments of T3 Code's secret card. It has no Refuse button."""
+    """The arguments of T3 Code's secret card. Its buttons are Save and Decline."""
     from .prompt import T3_CARD_TOOL, T3_LABEL_MAX
 
+    label = request_view.label(view, T3_LABEL_MAX)
+    closing = [request_view.entry_line(factor_entry()), request_view.refuse_line("Choose Decline")]
     return {"tool": T3_CARD_TOOL, "arguments": {
-        "label": request_view.label(view, T3_LABEL_MAX),
-        "reason": "\n".join((request_view.render(view, aligned=False), "",
-                             request_view.entry_line(factor_entry()),
-                             request_view.refuse_line("Dismiss this card"))),
+        "label": label, "reason": request_view.paragraph(view, label, closing),
         "delivery": "file"}}
 
 
@@ -584,7 +683,7 @@ def _t3_handoff(req: ApprovalRequest, view: dict, cli: bool) -> dict:
         "then": then,
         "note": "Call the card tool, then call portunus_request_approval again with "
                 "code_file set to the path it returned. Do not read that file. If the "
-                "human dismisses the card, the request stays pending and expires.",
+                "human declines the card, make no second call: the request expires.",
     }
 
 
@@ -597,12 +696,15 @@ def _ask_by_dialog(broker, req: ApprovalRequest, view: dict, surface: str, *, ru
     except FactorError as exc:
         return _cannot_check(broker, req, channel, exc)
     if result == "grant":
-        return _grant(broker, req, os.environ.get("USER", "unknown"), channel, "totp")
-    if result == "cancelled":
-        _deny(broker, req, os.environ.get("USER", "unknown"), channel, "cancelled")
+        return _grant(broker, req, channel, view["item_hash"])
+    cancelled = result == "cancelled"
+    try:
+        answer(broker, req.id, "denied", _owner() if cancelled else "", channel, why=result)
+    except RequestError as exc:
+        return _not_done(req, exc)
+    if cancelled:
         return {"approved": False, "denied": True, "request_id": req.id,
                 "channel": channel}
-    _deny(broker, req, "", channel, "bad-code")
     return {"error": "the code did not match three times; the request is denied",
             "request_id": req.id, "approved": False}
 
@@ -656,7 +758,7 @@ def complete_with_code_file(broker, req: ApprovalRequest, code_file: str) -> dic
     except FactorError as exc:
         return _cannot_check(broker, req, "t3", exc)
     if valid:
-        return _grant(broker, req, os.environ.get("USER", "unknown"), "t3", "totp")
+        return _grant(broker, req, "t3")
     return _bad_code(broker, req, "t3")
 
 
@@ -680,8 +782,7 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         if req.name != name:
             return {"error": f"request {request_id} is for {req.name}, not {name}"}
         if req.status != "pending":
-            return {"error": f"request {request_id} is {req.status}", "request_id": req.id,
-                    "approved": req.status == "approved"}
+            return _not_done(req, already(req))
         if not code_file:
             return {"error": "code_file is required to complete a request "
                              "(the path the T3 Code card returned)"}
@@ -693,14 +794,14 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
                 "note": f"{name} is not gated; no approval is needed"}
     try:
         req = create_request(name, purpose, amount, merchant, env=env, if_refused=if_refused,
-                             links=links, strict=strict)
+                             links=links, strict=strict, ref=ref)
     except RequestError as exc:
         return {"error": str(exc)}
     broker.audit.append("approval_request", ref.sm_name,
-                        f"requested:{req.id} requester:{req.requester}")
+                        f"requested:{req.id} requester:{word(req.requester)}")
     from . import request_log
 
-    view = request_log.view(req, registry, request_view.details_url(req.id, env))
+    view = request_log.view(req, registry, request_view.details_url(req.id))
     pending = {"approved": False, "pending": True, "request_id": req.id, "name": name,
                "summary": req.summary(), "view": view, "expires_in_seconds": REQUEST_TTL,
                "ask_human_to_run": human_instruction(req)}

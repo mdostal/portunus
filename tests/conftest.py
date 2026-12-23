@@ -57,7 +57,7 @@ def _no_dashboard(monkeypatch):
     """A dashboard may be running on this machine. Tests never ask it."""
     from portunus import request_view
 
-    monkeypatch.setattr(request_view, "dashboard_answers", lambda base, request_id: False)
+    monkeypatch.setattr(request_view, "dashboard_answers", lambda base, request_id, secret: False)
 
 
 @pytest.fixture

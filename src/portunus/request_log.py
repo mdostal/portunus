@@ -49,11 +49,11 @@ def view(req, registry, details_url: str = "", others: Optional[list] = None) ->
 
 
 def waiting(req) -> bool:
-    return req.status in ("pending", "escalated")
+    return req.status in request_view.WAITING
 
 
 def approve_command(req) -> str:
-    return (f"portunus access decide {req.id} grant" if _is_access(req)
+    return (request_view.command("access", "decide", req.id, "grant") if _is_access(req)
             else approval.human_instruction(req))
 
 
@@ -79,7 +79,7 @@ def details(req, registry, audit) -> dict:
         "approver": getattr(req, "decided_by", "") or req.approver,
         "decided_at": req.decided_at, "factor_enrolled": enrolled, "factor_error": problem,
         "authenticator_entry": approval.factor_entry(), "approve_command": approve_command(req),
-        "refuse_command": f"portunus requests refuse {req.id}",
+        "refuse_command": request_view.command("requests", "refuse", req.id),
         "earlier": [{"id": r.id, "name": request_view.clean(r.name, 80), "status": r.status,
                      "reason": request_view.clean(r.purpose), "created_at": r.created_at}
                     for r in earlier[:10]],
@@ -89,10 +89,11 @@ def details(req, registry, audit) -> dict:
 
 def refuse(broker, req, channel: str = "cli") -> None:
     """Say no. Needs no code: refusing shares nothing."""
-    if not waiting(req):
-        raise UnknownRequest(f"request {req.id} is {req.status}, not waiting for an answer")
-    owner = os.environ.get("USER") or "unknown"
-    if _is_access(req):
-        access.owner_decide(broker, req.id, "deny", owner=owner, factor=channel)
-    else:
-        approval.refuse(broker, req, owner, channel)
+    owner = request_view.clean(os.environ.get("USER"), 60) or "unknown"
+    try:
+        if _is_access(req):
+            access.owner_decide(broker, req.id, "deny", owner=owner, factor=channel)
+        else:
+            approval.answer(broker, req.id, "denied", owner, channel)
+    except (access.AccessError, approval.RequestError) as exc:
+        raise UnknownRequest(str(exc)) from None

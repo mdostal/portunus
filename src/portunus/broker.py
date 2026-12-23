@@ -20,11 +20,14 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Optional
+from urllib.parse import quote as url_quote, unquote
 
 from . import roles
 from .audit import AuditChain
 from .paths import home
+from .plaintext import word
 from .registry import Registry, Reference
+from .request_view import command
 
 
 def _label(name: str, sm_name: str) -> str:
@@ -129,11 +132,11 @@ class Broker:
             self.audit.append("resolve", ref.sm_name, f"denied-{state}")
             vault_key = ref.sm_name or "<vault-key>"
             hints = {
-                "dropped": f"re-enable it: portunus state {name} enabled",
+                "dropped": f"re-enable it: {command('state', name, 'enabled')}",
                 "requested": (
                     "a human must fulfill it with "
-                    f"`portunus drop {name} {vault_key} --stdin`, then run "
-                    f"`portunus state {name} enabled`"
+                    f"`{command('drop', name, vault_key, '--stdin')}`, then run "
+                    f"`{command('state', name, 'enabled')}`"
                 ),
                 "used": "a one-time recovery code that was already handed out",
             }
@@ -164,7 +167,7 @@ class Broker:
                 self.audit.append("resolve", ref.sm_name, "pending-approval")
                 raise ApprovalRequired(
                     f"{_label(name, ref.sm_name)} needs approval — a human must run: "
-                    f"portunus approve {name}"
+                    f"{command('approve', name)}"
                 )
         if requester is not None:
             decision = roles.evaluate(roles.load_policies(), requester, ref)
@@ -245,22 +248,23 @@ class Broker:
             expiry = f"exp_at={int(time.time()) + int(ttl_seconds)}"
         else:
             expiry = f"exp={self._clock_now() + ttl}"
-        fields = [f"approved_by={approver}", expiry]
+        # Quoted, so that a name with a space in it cannot add a field.
+        fields = [f"approved_by={url_quote(approver, safe='@:')}", expiry]
         if once:
             fields.append("uses=1")
         if requester:
-            fields.append(f"for={requester}")
+            fields.append(f"for={url_quote(requester, safe='@:')}")
         if request_id:
             fields.append(f"req={request_id}")
         tmp = self.approvals_dir / f".{name}.{secrets.token_hex(4)}.tmp"
         tmp.write_text(" ".join(fields) + "\n")
         os.chmod(tmp, 0o600)
         os.replace(tmp, token)
-        result = f"approved:{approver}"
+        result = f"approved:{word(approver)}"
         for key, val in (("requester", requester), ("channel", channel),
                          ("request", request_id), ("factor", factor)):
             if val:
-                result += f" {key}:{val}"
+                result += f" {key}:{word(val)}"
         if once:
             result += " uses:1"
         self.audit.append("approve", ref.sm_name, result)
@@ -338,7 +342,7 @@ class Broker:
         out: dict = {}
         for part in text.split():
             key, _, raw = part.partition("=")
-            out[key] = raw
+            out[key] = unquote(raw)
         return out
 
     def _has_valid_approval(self, name: str, consume: bool = True) -> bool:
@@ -367,7 +371,7 @@ class Broker:
         if bound and bound != requester_name():
             ref = self.registry.get(name)
             self.audit.append("resolve", ref.sm_name if ref else name,
-                              f"approval-not-for:{requester_name()}")
+                              f"approval-not-for:{word(requester_name())}")
             return False
         if uses is None:
             return True

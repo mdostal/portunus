@@ -17,16 +17,16 @@ def test_finds_the_agent_above_the_shell_and_its_folder():
         8: Process(7, "claude", "/opt/claude.exe", ("claude", "--key", "SECRET"), "/code/auriga"),
         7: Process(1, "t3code", "/usr/bin/t3code", (), "/"),
     }, {"T3CODE_THREAD_ID": "thread-1"})
-    assert got == {"program": "claude", "folder": "/code/auriga", "thread": "thread-1"}
+    assert got == {"program": "claude", "agent": "", "folder": "/code/auriga", "thread": "thread-1"}
 
 
-def test_an_agent_wins_over_a_nearer_helper():
+def test_a_helper_and_the_agent_above_it_are_both_named():
     got = _detect({9: Process(8, "helper", "/usr/bin/helper", (), "/x"),
                    8: Process(1, "2.1.3", "/share/claude/versions/2.1.3", (), "/repo")})
     assert got["program"] == "helper"
     got = _detect({9: Process(8, "helper", "/usr/bin/helper", (), "/x"),
                    8: Process(1, "claude", "/share/claude/versions/2.1.3", (), "/repo")})
-    assert (got["program"], got["folder"]) == ("claude", "/repo")
+    assert (got["program"], got["agent"], got["folder"]) == ("helper", "claude", "/repo")
 
 
 def test_an_interpreter_is_named_by_its_script_and_never_by_its_arguments(tmp_path):
@@ -53,7 +53,7 @@ def test_unknown_is_empty_and_nothing_raises(monkeypatch):
     assert origin.detect({}, pid=5, read=lambda pid: None)["folder"] == os.getcwd()
     monkeypatch.setattr(os, "getcwd", lambda: (_ for _ in ()).throw(FileNotFoundError()))
     assert origin.detect({}, pid=5, read=lambda pid: None) == \
-        {"program": "", "folder": "", "thread": ""}
+        {"program": "", "agent": "", "folder": "", "thread": ""}
 
 
 @pytest.mark.parametrize("thread", ["a b", "x\nApproved", "<b>x</b>"])

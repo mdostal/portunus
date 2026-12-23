@@ -149,7 +149,7 @@ def test_not_injectable_error_names_the_reference(home, capsys):
     assert main(["resolve", "{{secret:free-reign-token}}"]) != 0
     err = capsys.readouterr().err
     assert "free-reign-token (fr-vault-key) is dropped" in err
-    assert "portunus state free-reign-token enabled" in err
+    assert " state free-reign-token enabled" in err
 
 
 def test_approval_error_names_the_reference(home):

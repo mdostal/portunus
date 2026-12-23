@@ -50,8 +50,8 @@ def test_the_one_request_to_the_ui_is_a_plain_read():
 
 def test_the_ui_url_is_only_ever_opened_in_a_browser():
     # PORTUNUS_UI_URL is read by `portunus ui open` / `prompt --surface ui`
-    # (both through _open_ui), which hand the URL to a browser, and by
-    # request_view.dashboard_url, which only accepts a loopback address.
+    # (both through _open_ui), which hand the URL to a browser, and by nothing
+    # else: an approval prompt takes the address from the vault's own file.
     reads = re.compile(r"environ(\.get\(|\[)\s*[\"']PORTUNUS_UI_URL")
     hits = [(p, m.start()) for p in SRC.rglob("*.py") for m in reads.finditer(p.read_text())]
     assert [p.name for p, _ in hits] == ["cli.py"]

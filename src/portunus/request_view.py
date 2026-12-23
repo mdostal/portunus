@@ -15,18 +15,22 @@ Nothing here reads a secret value.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import ipaddress
 import json
 import os
 import re
+import secrets
 import shlex
 import socket
+import stat
 import textwrap
 import unicodedata
 import urllib.request
 from pathlib import Path
-from typing import List, Mapping, Optional
-from urllib.parse import parse_qsl, quote as url_quote, urlsplit
+from typing import List
+from urllib.parse import quote as url_quote, unquote, urlsplit, urlunsplit
 
 from .paths import home_path
 from .plaintext import clean, quote
@@ -34,6 +38,7 @@ from .plaintext import clean, quote
 TEST_VAULT = "TEST VAULT"
 REASON_EXAMPLE = "Renew the deploy key so the release can go out"
 IF_REFUSED_EXAMPLE = "the release waits until tomorrow"
+WAITING = ("pending", "escalated")
 
 # --- the reason ---------------------------------------------------------------
 
@@ -73,8 +78,10 @@ def reason_help(problem: str) -> str:
 LINK_MAX = 400
 LINKS_MAX = 5
 _URL_CHARS = re.compile(r"[A-Za-z0-9\-._~:/?#\[\]!$&'()*+,;=%]+")
-_SECRET_PARAM = re.compile(r"token|secret|passw|passcode|api_?key|auth|signature|credential|session",
-                           re.IGNORECASE)
+# A parameter that may carry a secret: these anywhere in its name, or one of these words.
+_SECRET_PART = re.compile(r"token|secret|passw|passcode|api_?key|access_?key|signature|credential")
+_SECRET_WORDS = frozenset(("key", "sig", "code", "auth", "oauth", "pass", "pwd", "otp", "jwt",
+                           "session", "sessionid", "sid", "bearer"))
 
 
 class LinkError(ValueError):
@@ -91,24 +98,41 @@ def _is_local(host: str) -> bool:
     return address.is_loopback or address.is_private
 
 
+def _may_hold_a_secret(part: str) -> bool:
+    """`part` is a query or a fragment."""
+    for name in re.findall(r"([^&;?=]+)=", part):
+        name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", unquote(name)).lower()
+        if _SECRET_PART.search(name) or _SECRET_WORDS & set(re.split(r"[^a-z0-9]+", name)):
+            return True
+    return False
+
+
 def check_link(url: str) -> str:
-    """The link if a person may safely be shown it, else LinkError."""
+    """The link if a person may safely be shown it, else LinkError. The host
+    comes back in lower case and without the usual port, as a browser writes it."""
     url = (url or "").strip()
     if not url or len(url) > LINK_MAX or not _URL_CHARS.fullmatch(url):
         raise LinkError(f"a link must be a plain web address of at most {LINK_MAX} characters")
     try:
         parts = urlsplit(url)
-        host, _port = parts.hostname or "", parts.port
+        host = parts.hostname or ""
+        parts.port      # raises when it is not a number a port can have
     except ValueError:
         raise LinkError("a link must be a valid web address") from None
-    if not host or "@" in url.split("/", 3)[2]:
-        raise LinkError("a link needs a host and may not hold a user name or password")
+    if not host or "@" in parts.netloc or "%" in parts.netloc:
+        raise LinkError("a link needs a plain host and may not hold a user name or password")
     if parts.scheme != "https" and not (parts.scheme == "http" and _is_local(host)):
         raise LinkError("a link must start with https:// (http:// only for a local address)")
-    names = [k for part in (parts.query, parts.fragment) for k, _ in parse_qsl(part, True)]
-    if any(_SECRET_PARAM.search(k) for k in names):
-        raise LinkError("a link may not carry a token, password or key")
-    return url
+    if _may_hold_a_secret(parts.query) or _may_hold_a_secret(parts.fragment):
+        raise LinkError("a link may not carry a token, password, key or code")
+    return urlunsplit((parts.scheme, _host_and_port(parts), parts.path, parts.query,
+                       parts.fragment))
+
+
+def _host_and_port(parts) -> str:
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    usual = {"https": 443, "http": 80}[parts.scheme]
+    return host if parts.port in (None, usual) else f"{host}:{parts.port}"
 
 
 def check_links(urls) -> List[str]:
@@ -120,19 +144,19 @@ def check_links(urls) -> List[str]:
 
 
 def link_host(url: str) -> str:
-    """The real host, which is what a link is labelled with."""
-    parts = urlsplit(url)
-    return parts.netloc.lower() if _is_local(parts.hostname or "") else (parts.hostname or "")
+    """The real host, and its port when that is unusual: the label of a link."""
+    return _host_and_port(urlsplit(url))
 
 
-def _links(raw) -> List[dict]:
+def labelled_links(raw) -> List[dict]:
+    """[{"label", "url"}], the shape Votum reads too."""
     out = []
     for url in raw if isinstance(raw, (list, tuple)) else []:
         try:
             url = check_link(str(url))
         except LinkError:  # a request file somebody edited
             continue
-        out.append({"url": url, "host": link_host(url)})
+        out.append({"label": link_host(url), "url": url})
     return out[:LINKS_MAX]
 
 
@@ -162,6 +186,13 @@ def test_vault() -> str:
 test_vault.__test__ = False  # not a pytest test
 
 
+def command(*args) -> str:
+    """A command for a person to copy: quoted, and with the vault it is about
+    when that is not the default one."""
+    where = ("--home", str(home_path())) if test_vault() else ()
+    return shlex.join(["portunus", *where, *(str(a) for a in args)])
+
+
 # --- the item -----------------------------------------------------------------
 
 _BRANDS = {"visa": "Visa", "mastercard": "Mastercard", "amex": "American Express",
@@ -187,6 +218,12 @@ def _card(ref) -> tuple:
             last4 if re.fullmatch(r"[0-9]{4}", last4) else "")
 
 
+def account_of(ref) -> str:
+    """Whose it is: the account, or a tag that already says so."""
+    tags = ref.tags if isinstance(ref.tags, dict) else {}
+    return ref.account or next((tags[t] for t in _ACCOUNT_TAGS if tags.get(t)), "")
+
+
 def _item(ref) -> dict:
     """What the registry records about the item, cleaned for display."""
     kind = clean(ref.secret_type or ref.kind, 40)
@@ -195,12 +232,10 @@ def _item(ref) -> dict:
     what = _KINDS.get(key, kind.replace("_", " "))
     if not what or what.lower() == provider.lower():
         what = "secret"
-    tags = ref.tags if isinstance(ref.tags, dict) else {}
-    account = ref.account or next((tags[t] for t in _ACCOUNT_TAGS if tags.get(t)), "")
     item = {
         "reference": clean(ref.name, 80), "kind": what, "service": _PROVIDERS.get(
             provider.lower(), provider[:1].upper() + provider[1:]),
-        "account": clean(account, 100), "org": clean(ref.org, 60),
+        "account": clean(account_of(ref), 100), "org": clean(ref.org, 60),
         "project": clean(ref.project, 60), "environment": clean(ref.env, 30),
         "sites": [clean(o, 80) for o in (ref.allowed_origins or [])[:2]],
         "description": clean(ref.description, 160), "used_for": clean(ref.purpose, 160),
@@ -209,6 +244,13 @@ def _item(ref) -> dict:
     if item["is_card"]:
         item["brand"], item["last4"] = _card(ref)
     return item
+
+
+def item_hash(ref) -> str:
+    """Stands for what a prompt shows about the item and which secret it is, so
+    an answer can be tied to what the owner saw."""
+    text = json.dumps([str(ref.name), str(ref.sm_name), _item(ref)], sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _name_item(item: dict) -> str:
@@ -235,8 +277,7 @@ def _question(item: dict, action: str) -> str:
 def _what(item: dict) -> str:
     account = item["account"] or "account not recorded"
     if item["is_card"]:
-        name = (f"{item['brand']} ••••{item['last4']}" if item["last4"]
-                else "Payment card, brand and last four not recorded")
+        name = f"{item['brand']} ••••{item['last4']}" if item["last4"] else "Payment card"
         return f"{name}, {account}"
     name = f"{item['service']} {item['kind']}".strip()
     parts = [name[:1].upper() + name[1:], f"account {account}" if item["account"] else account]
@@ -278,12 +319,14 @@ def _access(action: str, seconds: int, once: bool) -> str:
 
 
 def _saw(origin: dict) -> str:
-    program, folder = origin.get("program"), origin.get("folder")
-    if program and folder:
-        return f"{program}, in {folder}"
-    if program:
-        return f"{program}, folder unknown"
-    return f"program unknown, in {folder}" if folder else "program and folder unknown"
+    program, agent, folder = origin["program"], origin["agent"], origin["folder"]
+    if not (program or folder):
+        return "Seen by Portunus: program and folder unknown"
+    who = f"program {quote(program)}" if program else "program unknown"
+    if agent:
+        who += f" started by {quote(agent)}"
+    where = f"folder {quote(folder)}" if folder else "folder unknown"
+    return f"Seen by Portunus: {who}, {where} (a hint, can be faked)"
 
 
 def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool = False,
@@ -294,12 +337,13 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
     vault = test_vault()
     item = _item(ref)
     raw_origin = req.origin if isinstance(req.origin, dict) else {}
-    origin = {k: clean(raw_origin.get(k), 160) for k in ("program", "folder", "thread")}
-    links = _links(req.links)
+    origin = {k: clean(raw_origin.get(k), 160) for k in ("program", "agent", "folder")}
+    thread = clean(raw_origin.get("thread"), 80)
+    links = labelled_links(req.links)
     claims = {
         "requester": clean(req.requester, 60) or "unknown", "reason": clean(req.purpose),
         "if_refused": clean(req.if_refused), "merchant": clean(req.merchant, 80),
-        "amount": clean(req.amount, 40), "links": links,
+        "amount": clean(req.amount, 40), "links": links, "thread": thread,
     }
     weak = reason_problem(req.purpose)
     facts = {
@@ -308,11 +352,19 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
         "created_at": req.created_at, "expires_at": req.expires_at,
     }
     question = _question(item, action)
+    shown = item_hash(ref)
+    changed = bool(req.item_hash) and req.item_hash != shown and req.status in WAITING
 
     def line(text, source="portunus", url=""):
         return {"text": text, "source": source, **({"url": url} if url else {})}
 
-    rows = [("What", [line(_what(item)), line(_recorded(item))])]
+    what = [line(_what(item))]
+    if item["is_card"] and not item["last4"]:
+        what.append(line("Portunus does not know which card this is. Refuse if unsure."))
+    what.append(line(_recorded(item)))
+    if changed:
+        what.append(line("This item changed after this request was made, so it cannot be approved."))
+    rows = [("What", what)]
     if claims["merchant"] or claims["amount"]:
         rows.append(("For", [line(", ".join(
             f'"{v}"' for v in (claims["merchant"], claims["amount"]) if v), "caller")]))
@@ -322,18 +374,18 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
     if weak:
         why.append(line("This does not say what the task is."))
     rows.append(("Why", why))
-    rows.append(("If not", [line(f'"{claims["if_refused"]}"', "caller") if claims["if_refused"]
-                            else line("the requester did not say what happens")]))
+    rows.append(("If you refuse", [line(f'"{claims["if_refused"]}"', "caller")
+                                   if claims["if_refused"] else line("Not explained")]))
     unverified = "name not verified" + (", first request under this name" if first_request else "")
     rows.append(("Who", [line(f'"{claims["requester"]}" ({unverified})', "caller"),
-                         line(_saw(origin))]))
+                         line(_saw(origin), "hint")]))
     rows.append(("Access", [line(facts["access"])]))
-    source = [line(f"{x['host']} ({x['url']})", "caller", x["url"]) for x in links]
-    if origin["thread"]:
-        source.append(line(f"T3 thread {origin['thread']}"))
+    source = [line(f"{x['label']} ({x['url']})", "caller", x["url"]) for x in links]
+    if thread:
+        source.append(line(f'T3 thread "{thread}" (given by the requester)', "caller"))
     rows.append(("Source", source or [line("No ticket or thread linked")]))
     if vault:
-        rows.append(("Vault", [line(f"a test vault in {vault}, not your real one")]))
+        rows.append(("Vault", [line(f"{vault}. This is not your default vault (~/.portunus)")]))
     rows.append(("Request", [line(req.id)]))
     view = {
         "id": req.id, "kind": kind, "status": req.status, "name": req.name,
@@ -341,16 +393,12 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
         "question": f"{TEST_VAULT}: {question}" if vault else question,
         "facts": facts, "claims": claims,
         "rows": [{"label": label, "lines": lines} for label, lines in rows],
+        "item_hash": shown,
         "details_url": details_url,
-        "details_command": _show_command(req.id, vault),
+        "details_command": command("requests", "show", req.id),
     }
     view["text"] = render(view)
     return view
-
-
-def _show_command(request_id: str, vault: str) -> str:
-    where = f" --home {shlex.quote(str(home_path()))}" if vault else ""
-    return f"portunus{where} requests show {request_id}"
 
 
 def details_line(view: dict) -> str:
@@ -387,34 +435,72 @@ def refuse_line(refuse: str = "Choose Refuse") -> str:
 
 
 def label(view: dict, limit: int) -> str:
-    """One line for places that show nothing else, such as a card's heading."""
-    claims = view["claims"]
-    extra = " to ".join(v for v in (claims["amount"], claims["merchant"]) if v)
-    return clean(view["question"] + (f" ({extra})" if extra else ""), limit)
+    """One line for places that show nothing else, such as a card's heading.
+    The caller's words are shortened inside their quotes, or left out."""
+    question = without_links(view["question"])
+    claims = [v for v in (view["claims"]["amount"], view["claims"]["merchant"]) if v]
+    for room in (80, 40, 20) if claims else ():
+        text = f"{question} ({' to '.join(quote(without_links(v), room) for v in claims)})"
+        if len(text) <= limit:
+            return text
+    return question if len(question) <= limit else question[: limit - 1].rstrip() + "…"
+
+
+def without_links(text: str) -> str:
+    """The text with nothing in it that a program would turn into a link."""
+    while True:
+        plain = re.sub(r"https?://", "", text, flags=re.IGNORECASE)
+        if plain == text:
+            return text
+        text = plain
+
+
+def paragraph(view: dict, heading: str, closing: List[str]) -> str:
+    """The same content as one paragraph, for T3 Code: its card drops line
+    breaks and turns the only link in the text into a large button. So the
+    only link here is ever the dashboard's, never one from the caller."""
+    parts = [] if view["question"] in heading else [view["question"]]
+    for row in view["rows"]:
+        said = [(item.get("url") or item["text"]).rstrip(".") for item in row["lines"]]
+        parts.append(f"{row['label']}: {'; '.join(said)}.")
+    parts.append(f"To check it, run \"{clean(view['details_command'], 300)}\" in a terminal.")
+    text = without_links(" ".join(parts))
+    if view["details_url"]:
+        text += f" Or open {view['details_url']} on this machine."
+    return " ".join([text, *closing])
 
 
 # --- the dashboard link -------------------------------------------------------
 
-DEFAULT_UI_PORT = 7781
+# Written by the dashboard when it starts (ui/lib/dashboard-proof.ts): its
+# address and a secret of this vault. Nothing here comes from the caller's
+# environment, which could name another page (GH #345).
+DASHBOARD_FILE = "dashboard.json"
 _PROBE_SECONDS = 4.0
 
 
-def dashboard_url(env: Optional[Mapping[str, str]] = None) -> str:
-    """Where this machine's dashboard would be, or "". The variables come from
-    the caller, so only a loopback address counts: a window that asks for an
-    authenticator code must never send the owner to another machine."""
-    env = os.environ if env is None else env
-    port = (env.get("PORTUNUS_UI_PORT") or "").strip() or str(DEFAULT_UI_PORT)
-    base = (env.get("PORTUNUS_UI_URL") or "").strip() or f"http://127.0.0.1:{port}"
+def dashboard() -> tuple:
+    """(address, secret) of this vault's dashboard, or ("", ""). Only a private
+    file of this user counts, and only a loopback address: a window that asks
+    for an authenticator code must never send the owner to another machine."""
     try:
+        fd = os.open(home_path() / DASHBOARD_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, encoding="utf-8") as fh:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_mode & 0o077):
+                return "", ""
+            data = json.loads(fh.read(4096))
+        base, secret = data["url"], data["secret"]
         parts = urlsplit(base)
         host = parts.hostname or ""
         loopback = host == "localhost" or ipaddress.ip_address(host).is_loopback
-        if not loopback or parts.scheme not in ("http", "https") or "@" in parts.netloc:
-            return ""
-        return f"{parts.scheme}://{parts.netloc}" if parts.port != 0 else ""
-    except ValueError:
-        return ""
+        if (loopback and parts.port and base == f"http://{parts.netloc}" and "@" not in base
+                and re.fullmatch(r"[0-9a-f]{64}", secret)):
+            return base, secret
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return "", ""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -422,20 +508,26 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def dashboard_answers(base: str, request_id: str) -> bool:
-    """True when the dashboard is up, reads this vault and can show this very
-    request. A listening port alone would still give a dead link."""
+def dashboard_answers(base: str, request_id: str, secret: str) -> bool:
+    """True when the page at `base` proves that it knows this vault's secret and
+    can show this very request. The secret itself is never sent."""
     try:
         parts = urlsplit(base)
-        socket.create_connection((parts.hostname, parts.port or 80), timeout=1).close()
+        socket.create_connection((parts.hostname, parts.port), timeout=1).close()
+        nonce = secrets.token_hex(16)
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
-        with opener.open(f"{base}/api/request?id={url_quote(request_id)}",
+        with opener.open(f"{base}/api/request?id={url_quote(request_id)}&nonce={nonce}",
                          timeout=_PROBE_SECONDS) as answer:
-            return json.loads(answer.read(256 * 1024))["view"]["id"] == request_id
+            data = json.loads(answer.read(256 * 1024))
+        want = hmac.new(secret.encode(), f"{base}|{nonce}|{request_id}".encode(), hashlib.sha256)
+        return (hmac.compare_digest(str(data["proof"]), want.hexdigest())
+                and data["view"]["id"] == request_id)
     except Exception:  # noqa: BLE001 -- no link is a normal answer
         return False
 
 
-def details_url(request_id: str, env: Optional[Mapping[str, str]] = None) -> str:
-    base = dashboard_url(env)
-    return f"{base}/?request={request_id}" if base and dashboard_answers(base, request_id) else ""
+def details_url(request_id: str) -> str:
+    base, secret = dashboard()
+    if base and dashboard_answers(base, request_id, secret):
+        return f"{base}/?request={request_id}"
+    return ""

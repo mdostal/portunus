@@ -1,9 +1,10 @@
 """What Portunus can see for itself about who is asking (GH #345).
 
 The requester's name comes from the caller. This module looks instead at the
-processes above Portunus and reports the program that asked, the folder it
-runs in and its T3 Code thread. Best effort: anything it cannot read is "", and
-it never raises. Command lines may hold secrets, so only the program's name is
+processes above Portunus and reports the program that called it, the known agent
+above that program, and the folder. All of it is a hint: a program can start
+others under any name and in any folder. The T3 Code thread is only what the
+caller's environment says. Anything it cannot read is "", and it never raises. Command lines may hold secrets, so only the program's name is
 ever kept, never its arguments.
 """
 from __future__ import annotations
@@ -108,9 +109,11 @@ def _tidy_folder(path: str) -> str:
 
 def detect(env: Optional[Mapping[str, str]] = None, pid: Optional[int] = None,
            read: Callable[[int], Optional[Process]] = read_process) -> dict:
-    """{"program", "folder", "thread"}; each is "" when it is not known."""
+    """{"program", "agent", "folder", "thread"}; each is "" when it is not known.
+    `program` called Portunus. `agent` is the known agent above it, when that is
+    another program; the folder is then the agent's."""
     env = os.environ if env is None else env
-    out = {"program": "", "folder": "", "thread": ""}
+    out = {"program": "", "agent": "", "folder": "", "thread": ""}
     try:
         thread = clean(env.get(THREAD_ENV) or "", 80)
         out["thread"] = thread if re.fullmatch(r"[\w.:-]+", thread, re.ASCII) else ""
@@ -121,12 +124,15 @@ def detect(env: Optional[Mapping[str, str]] = None, pid: Optional[int] = None,
             if process is None:
                 break
             name = program_name(process)
-            if name.lower() not in _SHELLS | _WRAPPERS and not name.lower().startswith("python"):
+            if name.lower() not in _SHELLS | _WRAPPERS:
                 chain.append((name, process))
             pid = process.parent
-        found = next((c for c in chain if c[0].lower() in AGENTS), chain[0] if chain else None)
-        if found:
-            out["program"], out["folder"] = clean(found[0], 60), _tidy_folder(found[1].cwd)
+        if chain:
+            out["program"] = clean(chain[0][0], 60)
+            agent = next((c for c in chain if c[0].lower() in AGENTS), None)
+            if agent and agent is not chain[0]:
+                out["agent"] = clean(agent[0], 60)
+            out["folder"] = _tidy_folder((agent or chain[0])[1].cwd)
         if not out["folder"]:
             out["folder"] = _tidy_folder(os.getcwd())
     except Exception:  # noqa: BLE001 -- describing a request must never stop it

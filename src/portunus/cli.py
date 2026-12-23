@@ -96,9 +96,10 @@ from .localvault import (LocalEncryptedBackend, MasterKeyError, SessionExpired,
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .plaintext import clean
+from .plaintext import clean, word
 from .plaintext import quote as quote_text
-from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry, check_account
+from .registry import (CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, IdentityLocked, NoMatch,
+                       Registry, check_account)
 from .requests import format_age, request_states
 from . import access as access_mod
 from . import request_log, request_view
@@ -356,7 +357,7 @@ def _hint_consumer_reuse(registry, ref) -> None:
     for other in sorted(registry, key=lambda other: other.name):
         if other.name != ref.name and (other.provider, other.kind, other.project) == signature:
             _err(f"Is this the same credential as {other.name}? "
-                 f"If so, use `portunus consumers add {other.name} <consumer>` "
+                 f"If so, use `{request_view.command('consumers', 'add', other.name)} <consumer>` "
                  "to record reuse.")
             break
 
@@ -554,7 +555,7 @@ def _cmd_ask_add(args, registry, broker) -> int:
     broker.audit.append("semantic_op", ref.sm_name or args.name, "requested:add")
     print(
         f"requested {{{{secret:{ref.name}}}}} (state=requested) -- "
-        f"a human can fulfill it via `portunus drop {ref.name} <sm_name> --stdin`"
+        f"a human can fulfill it via `{request_view.command('drop', ref.name)} <sm_name> --stdin`"
     )
     return 0
 
@@ -596,7 +597,7 @@ def _ask_rotate_next_step(ref) -> str:
     adapter = rotation_adapter_for(provider) if provider else None
     if adapter is not None and getattr(adapter, "capability", lambda: "stub")() == "auto":
         return (
-            f"rotate it automatically with `portunus rotation run {ref.name}` "
+            f"rotate it automatically with `{request_view.command('rotation', 'run', ref.name)}` "
             f"(add --retire-old if the old value leaked)"
         )
     return "a human can rotate it via the UI or `portunus drop` a new value"
@@ -1605,20 +1606,20 @@ def cmd_drop(args) -> int:
         print(
             f"dropped totp {ref.name} -> {ref.sm_name} ({who or 'no label'}, "
             f"{typed_meta['digits']} digits/{typed_meta['period']}s/{typed_meta['algorithm']}; "
-            f"state=dropped; run `portunus state {ref.name} enabled`, then `portunus otp {ref.name}`)"
+            f"state=dropped; run `{request_view.command('state', ref.name, 'enabled')}`, then `{request_view.command('otp', ref.name)}`)"
         )
         return 0
     if secret_type == totp_mod.SECRET_TYPE_RECOVERY_CODE:
         broker.gate(ref.name, on=True)
         print(
             f"dropped recovery code {ref.name} -> {ref.sm_name} (gated, one-time: it moves to "
-            f"state=used after it resolves once; run `portunus state {ref.name} enabled`)"
+            f"state=used after it resolves once; run `{request_view.command('state', ref.name, 'enabled')}`)"
         )
         return 0
     print(
         f"dropped {{{{secret:{ref.name}}}}} -> {ref.sm_name} "
         f"(backend={ref.backend or 'default'}, state=dropped; "
-        f"run `portunus state {ref.name} enabled` to allow injection)"
+        f"run `{request_view.command('state', ref.name, 'enabled')}` to allow injection)"
     )
     return 0
 
@@ -1863,6 +1864,9 @@ def cmd_drop_bulk(args) -> int:
             created.append(ref.name)
         except AmbiguousMatch as exc:
             failed.append({"name": entry_name, "error": _collision_message(entry_name, exc)})
+        except IdentityLocked as exc:
+            _audit_locked(exc)
+            failed.append({"name": entry_name, "error": str(exc)})
         except (ValueError, KeyError) as exc:
             failed.append({"name": entry_name, "error": str(exc)})
 
@@ -1916,6 +1920,9 @@ def cmd_retag_bulk(args) -> int:
             updated.append(name)
         except AmbiguousMatch as exc:
             failed.append({"name": name, "error": f"would collide with: {', '.join(exc.candidates)}"})
+        except IdentityLocked as exc:
+            _audit_locked(exc)
+            failed.append({"name": name, "error": str(exc)})
         except KeyError as exc:
             failed.append({"name": name, "error": str(exc)})
 
@@ -1990,7 +1997,7 @@ def _refuse_agent_approval(broker, name: str, what: str,
         return None
     ref = broker.registry.get(name) if name else None
     broker.audit.append(what, ref.sm_name if ref else (name or "-"),
-                        f"refused:agent requester:{approval_mod.requester_name()} "
+                        f"refused:agent requester:{word(approval_mod.requester_name())} "
                         f"marker:{marker}")
     return _err(f"refused: {what} looks like it is running inside an agent ({marker} is "
                 "set). An agent cannot approve its own access. Ask for it with "
@@ -2021,37 +2028,46 @@ def _check_factor(args, prompt_text: str = "authenticator code: ") -> str:
     return "totp"
 
 
-def _print_request(registry, req) -> None:
-    """What the owner is about to answer, in the same words as the window."""
+def _print_request(registry, req) -> str:
+    """What the owner is about to answer, in the same words as the window.
+    Returns what stands for the item as shown, to give back with the answer."""
     from . import approval as approval_mod
     from . import request_view
 
-    lines = [request_log.view(req, registry)["text"]]
+    view = request_log.view(req, registry)
+    lines = [view["text"]]
     if approval_mod.factor_entry():
         lines += ["", request_view.entry_line(approval_mod.factor_entry())]
     print("\n".join(lines) + "\n", file=sys.stderr)
+    return view["item_hash"]
 
 
 def cmd_approve(args) -> int:
     from . import approval as approval_mod
 
     _, _, broker, _ = _build()
-    refused = _refuse_agent_approval(broker, args.name, "approve")
-    if refused is not None:
-        return refused
-    if broker.registry.get(args.name) is None:
-        return _err(f"unknown reference: {args.name}")
     req = None
     if args.request:
         try:
             req = approval_mod.load_request(args.request)
         except approval_mod.RequestError as exc:
             return _err(str(exc))
+        args.name = args.name or req.name       # the id says which item it is
+    if not args.name:
+        _err("name a reference, or a request with --request")
+        raise SystemExit(2)     # a usage error, like argparse's own
+    refused = _refuse_agent_approval(broker, args.name, "approve")
+    if refused is not None:
+        return refused
+    if broker.registry.get(args.name) is None:
+        return _err(f"unknown reference: {args.name}")
+    shown = ""
+    if req is not None:
         if req.name != args.name:
             return _err(f"request {req.id} is for {req.name}, not {args.name}")
         if req.status != "pending":
-            return _err(f"request {req.id} is {req.status}")
-        _print_request(broker.registry, req)
+            return _err(str(approval_mod.already(req)))
+        shown = args.shown or _print_request(broker.registry, req)
     try:
         factor = _check_factor(args)
     except approval_mod.FactorError as exc:
@@ -2065,11 +2081,12 @@ def cmd_approve(args) -> int:
               file=sys.stderr)
     approver = os.environ.get("USER") or "unknown"
     if req is not None:
-        broker.approve(args.name, ttl_seconds=approval_mod.WINDOW_SECONDS,
-                       approver=approver, once=True, requester=req.requester,
-                       channel="cli", request_id=req.id, factor=factor)
-        approval_mod.decide(req, "approved", approver, "cli")
-        print(f"approved request {req.id}: one resolve of {args.name} by {req.requester} "
+        try:
+            approval_mod.answer(broker, req.id, "approved", approver, "cli", factor=factor,
+                                shown=shown)
+        except approval_mod.RequestError as exc:
+            return _err(str(exc))
+        print(f"approved request {req.id}: one resolve of {clean(args.name)} by {clean(req.requester)} "
               f"within {approval_mod.WINDOW_SECONDS // 60} minutes")
         return 0
     try:
@@ -2145,14 +2162,14 @@ def cmd_approvals(args) -> int:
             if r["single_use"]:
                 box += ", one use"
             if r["approved_for"]:
-                box += f", only for {r['approved_for']}"
+                box += f", only for {clean(r['approved_for'])}"
         elif r["pending"]:
             box = "PENDING approval"
             if r["request"]:
                 box += f" (request {r['request']['id']}: {r['request']['view']['question']})"
         else:
             box = "gated" if r["gated"] else "not gated"
-        print(f"{r['name']:<32} {r['state']:<10} {box}")
+        print(f"{clean(r['name'], 200):<32} {r['state']:<10} {box}")
     return 0
 
 
@@ -2170,6 +2187,7 @@ def cmd_approval(args) -> int:
         out = {"factor_enrolled": enrolled, **({"factor_error": problem} if problem else {}),
                "pending": [{"request_id": r.id, "name": r.name, "requester": r.requester,
                             "summary": r.summary(), "view": request_log.view(r, registry),
+                            "command": approval_mod.human_instruction(r),
                             "expires_in_seconds": max(0, int(r.expires_at - time.time()))}
                            for r in pending]}
         if args.json:
@@ -2183,7 +2201,7 @@ def cmd_approval(args) -> int:
         for r in out["pending"]:
             print(f"  {r['request_id']}  {r['view']['question']}  \"{r['view']['claims']['reason']}\""
                   f"  (expires in {r['expires_in_seconds'] // 60}m) -> "
-                  f"portunus approve {r['name']} --request {r['request_id']}")
+                  f"{r['command']}")
         return 1 if problem else 0
     refused = _refuse_agent_approval(broker, "", f"approval-{args.action}")
     if refused is not None:
@@ -2451,10 +2469,10 @@ def cmd_requests(args) -> int:
         age = ""
         if s["first_ts"] is not None:
             age = f", {format_age(s['first_ts'])} old"
-        who = f", last by {s['last_actor']}" if s["last_actor"] else ""
+        who = f", last by {clean(s['last_actor'], 60)}" if s["last_actor"] else ""
         print(f"  {{{{secret:{s['name']}}}}}  ->  {s['sm_name']}  "
               f"(asked {s['ask_count']}x{age}{who})")
-        print(f"    fill:  portunus requests fill {s['name']}")
+        print(f"    fill:  {request_view.command('requests', 'fill', s['name'])}")
     return 0
 
 
@@ -2476,7 +2494,7 @@ def cmd_requests_show(args) -> int:
         print(json.dumps(out, indent=2))
         return 0
     print(out["view"]["text"].rsplit("\n\n", 1)[0])
-    state = req.status + (f" by {out['approver']}" if out["approver"] and not out["waiting"] else "")
+    state = req.status + (f" by {clean(out['approver'], 60)}" if out["approver"] and not out["waiting"] else "")
     print(f"\nStatus: {state}")
     if out["waiting"]:
         print(f"Approve: {out['approve_command']}\nRefuse:  {out['refuse_command']}")
@@ -2487,7 +2505,7 @@ def cmd_requests_show(args) -> int:
     if out["audit"]:
         print("\nAudit entries:")
         for e in out["audit"]:
-            print(f"  #{e['seq']} {e['action']}: {e['result']}")
+            print(f"  #{e['seq']} {clean(e['action'], 40)}: {clean(e['result'], 400)}")
     return 0
 
 
@@ -2521,7 +2539,7 @@ def _print_waiting(req, registry, others) -> None:
     text = request_log.view(req, registry, others=others)["text"].rsplit("\n\n", 1)[0]
     print("\n".join(f"  {line}".rstrip() for line in text.splitlines()))
     print(f"    approve:  {request_log.approve_command(req)}")
-    print(f"    refuse:   portunus requests refuse {req.id}\n")
+    print(f"    refuse:   {request_view.command('requests', 'refuse', req.id)}\n")
 
 
 def _print_access_requests(reqs, registry) -> None:
@@ -2566,7 +2584,7 @@ def cmd_access_decide(args) -> int:
                                      ask="portunus access request")
     if refused is not None:
         return refused
-    _print_request(broker.registry, req)
+    shown = args.shown or _print_request(broker.registry, req)
     try:
         factor = _check_factor(args)
     except approval_mod.FactorError as exc:
@@ -2580,7 +2598,8 @@ def cmd_access_decide(args) -> int:
         except access_mod.AccessError as exc:
             return _err(str(exc))
     try:
-        req = access_mod.owner_decide(broker, req.id, args.outcome, ttl=ttl, factor=factor)
+        req = access_mod.owner_decide(broker, req.id, args.outcome, ttl=ttl, factor=factor,
+                                      shown=shown)
     except access_mod.AccessError as exc:
         return _err(str(exc))
     print(_access_line(req))
@@ -2794,9 +2813,9 @@ def cmd_audit(args) -> int:
     print(f"{'seq':<4} {'when (UTC)':<17} {'actor':<14} {'action':<10} {'secret':<28} result")
     for e in entries:
         print(f"{str(e.get('seq', '?')):<4} {diagnose_mod.format_ts(e.get('ts')):<17} "
-              f"{str(e.get('actor', ''))[:14]:<14} "
-              f"{str(e.get('action', '')):<10} {str(e.get('secret', ''))[:28]:<28} "
-              f"{e.get('result', '')}")
+              f"{clean(e.get('actor'), 1000)[:14]:<14} "
+              f"{clean(e.get('action')):<10} {clean(e.get('secret'), 1000)[:28]:<28} "
+              f"{clean(e.get('result'), 1000)}")
     _untimed_note(untimed)
     return 0
 
@@ -2851,12 +2870,14 @@ def cmd_diagnose(args) -> int:
             print({"project": f"\n  in {args.project}:",
                    "related": "\n  related (linked or same group):",
                    "elsewhere": "\n  elsewhere:"}[tier])
-        label = cand["reference"] or f"{cand['audit_name']} (no matching reference)"
+        label = clean(cand["reference"]
+                      or f"{cand['audit_name']} (no matching reference)", 200)
         noun = "event(s)" if args.all_actions else "change(s)"
         print(f"    {label}  provider={cand['provider'] or '-'}  {len(cand['events'])} {noun}")
         for ev in cand["events"]:
             print(f"      #{ev['seq']} {diagnose_mod.format_ts(ev['ts'])}  "
-                  f"{ev['action']}  {ev['result']}  by {ev['actor']}")
+                  f"{clean(ev['action'], 60)}  {clean(ev['result'], 400)}  "
+                  f"by {clean(ev['actor'], 60)}")
         result = checks.get(cand["reference"] or "")
         if result is not None:
             print(f"      liveness now: {result.status.upper()}  {result.detail}")
@@ -3238,7 +3259,7 @@ def cmd_auth_status(args) -> int:
         if unpinned:
             entry["warning"] = (
                 "unpinned GCP binding -- depends on gcloud's single mutable active account; "
-                f"pin with `portunus bindings set {project} --account <acct>` "
+                f"pin with `portunus bindings set {shlex.quote(project)} --account <acct>` "
                 "(or --wif-audience / --credential-file)"
             )
         report[project] = entry
@@ -3270,11 +3291,11 @@ def cmd_auth_status(args) -> int:
             if info["mode"] == "credential-file":
                 if info["state"] == "missing":
                     print(f"  fix: credential file not found -- re-point it with "
-                          f"`portunus bindings set {project} --credential-file <path>`")
+                          f"`portunus bindings set {shlex.quote(project)} --credential-file <path>`")
                 else:
                     print("  fix: the credential file was rejected (revoked/disabled key, or a "
                           "missing impersonation grant) -- issue a new key and re-point it with "
-                          f"`portunus bindings set {project} --credential-file <path>`")
+                          f"`portunus bindings set {shlex.quote(project)} --credential-file <path>`")
             elif info["state"] == "expired":
                 print(
                     f"  fix: gcloud auth login {info['account']} --no-activate"
@@ -3308,7 +3329,7 @@ def cmd_gcp_add_version(args) -> int:
                 hint = f" -- {gcp_reauth_remediation(args.project, binding)}"
             elif mode == "credential-file":
                 hint = (" -- check the file, or re-point it with "
-                        f"`portunus bindings set {args.project} --credential-file <path>`")
+                        f"`portunus bindings set {shlex.quote(args.project)} --credential-file <path>`")
             return _err(f"credential preflight failed for {args.project}: {mode}/{state}{hint}")
     if args.stdin:
         value = _clean_value(sys.stdin.read(), args.keep_whitespace)
@@ -3629,7 +3650,7 @@ def cmd_rotation_run(args) -> int:
         if not sys.stdin.isatty():
             _err(
                 f"rotating {ref.name!r} touches other references -- review "
-                f"`portunus impact {ref.name}` and re-run with --yes"
+                f"`portunus impact {shlex.quote(ref.name)}` and re-run with --yes"
             )
             return 1
         answer = input("continue? [y/N] ").strip().lower()
@@ -5347,7 +5368,7 @@ def cmd_fed_status(args) -> int:
             print(f"Claude settings outrank federation: {c}")
         for t in tokens:
             if not t["present"]:
-                print(f"{t['profile']}: no token file yet ({t['token_file']}); run `portunus anthropic-federation refresh {t['profile']}`")
+                print(f"{t['profile']}: no token file yet ({t['token_file']}); run `portunus anthropic-federation refresh {shlex.quote(t['profile'])}`")
             elif "error" in t:
                 print(f"{t['profile']}: token file unreadable: {t['error']}")
             else:
@@ -5931,7 +5952,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.set_defaults(func=cmd_gate)
 
     ap = sub.add_parser("approve", help="grant a time-boxed approval for a gated reference")
-    ap.add_argument("name")
+    ap.add_argument("name", nargs="?", default="",
+                    help="the reference (not needed with --request)")
     ap.add_argument(
         "--ttl", default="3",
         help="a tick count (default 3: audit-clock ticks, roughly accesses) or a wall-clock "
@@ -5942,6 +5964,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--request", metavar="ID",
                     help="approve an agent's pending request: one resolve, by that "
                          "requester, within 10 minutes")
+    ap.add_argument("--shown", default="", metavar="HASH", help=argparse.SUPPRESS)
     ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     ap.set_defaults(func=cmd_approve)
 
@@ -6083,6 +6106,7 @@ def build_parser() -> argparse.ArgumentParser:
     ac_dec.add_argument("request_id")
     ac_dec.add_argument("outcome", choices=("grant", "deny"))
     ac_dec.add_argument("--ttl", default="", help="shorter grant than asked: 30m, 2h")
+    ac_dec.add_argument("--shown", default="", metavar="HASH", help=argparse.SUPPRESS)
     ac_dec.add_argument("--code", default=None, help="authenticator code (else asked for)")
     ac_dec.set_defaults(func=cmd_access_decide)
     ac_rot = acsub.add_parser("rotate", help="use a granted rotate request")
@@ -6919,9 +6943,19 @@ def _passkey_usage_error(argv: List[str]) -> Optional[dict]:
     return {"error": "bad_usage", "message": message}
 
 
+def _audit_locked(exc: IdentityLocked) -> None:
+    from .approval import requester_name
+
+    AuditChain().append("identity_change", exc.sm_name or exc.name,
+                        f"refused:agent requester:{word(requester_name())}")
+
+
 def _run_command(args) -> int:
     try:
         return args.func(args)
+    except IdentityLocked as exc:   # an agent, and a gated reference
+        _audit_locked(exc)
+        return _err(str(exc))
     except MasterKeyError as exc:   # most commands open the local vault first
         return _err(str(exc))
 
