@@ -136,7 +136,7 @@ def test_request_needs_a_purpose(gated, monkeypatch):
 def test_ungated_reference_needs_no_approval(stack):
     stack["registry"].add("plain", "demo-plain", scope="shared", kind="token")
     out = approval_mod.run_request(stack["registry"], stack["broker"], "plain",
-                                   purpose="x", surface="cli")
+                                   purpose="domain renewal", surface="cli")
     assert out["needed"] is False
 
 
@@ -157,7 +157,7 @@ def test_human_cli_approval_allows_exactly_one_resolve_and_is_audited(
         gated, factor, monkeypatch, capsys):
     _as_agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", amount="$12", merchant="Porkbun",
+                                   purpose="domain renewal", amount="$12", merchant="Porkbun",
                                    surface="cli")
     rid = out["request_id"]
     with pytest.raises(ApprovalRequired):
@@ -184,7 +184,7 @@ def test_human_cli_approval_allows_exactly_one_resolve_and_is_audited(
 def test_a_decided_request_cannot_be_approved_twice(gated, factor, monkeypatch):
     _as_agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")["request_id"]
+                                   purpose="domain renewal", surface="cli")["request_id"]
     _as_human(monkeypatch)
     assert main(["approve", NAME, "--request", rid, "--code", factor.code()]) == 0
     assert main(["approve", NAME, "--request", rid, "--code", factor.code()]) == 1
@@ -193,7 +193,7 @@ def test_a_decided_request_cannot_be_approved_twice(gated, factor, monkeypatch):
 def test_human_approval_refused_with_a_wrong_or_replayed_code(gated, factor, monkeypatch):
     _as_agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")["request_id"]
+                                   purpose="domain renewal", surface="cli")["request_id"]
     _as_human(monkeypatch)
     code = factor.code()
     assert approval_mod.verify_code(code)  # someone already used this code
@@ -206,7 +206,7 @@ def test_human_approval_refused_with_a_wrong_or_replayed_code(gated, factor, mon
 def test_approval_is_bound_to_the_requester(gated, factor, monkeypatch):
     _as_agent(monkeypatch, "bot")
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")["request_id"]
+                                   purpose="domain renewal", surface="cli")["request_id"]
     _as_human(monkeypatch)
     assert main(["approve", NAME, "--request", rid, "--code", factor.code()]) == 0
 
@@ -250,7 +250,7 @@ def test_approve_with_a_factor_and_no_code_is_refused(gated, factor, monkeypatch
 
 def test_an_expired_request_cannot_be_approved(gated, factor, monkeypatch):
     _as_agent(monkeypatch)
-    req = approval_mod.create_request(NAME, "renewal", now=time.time() - 2 * approval_mod.REQUEST_TTL)
+    req = approval_mod.create_request(NAME, "domain renewal", now=time.time() - 2 * approval_mod.REQUEST_TTL)
     _as_human(monkeypatch)
     assert main(["approve", NAME, "--request", req.id, "--code", factor.code()]) == 1
     assert approval_mod.load_request(req.id).status == "expired"
@@ -262,7 +262,7 @@ def test_t3_request_is_a_card_then_a_code_file(gated, factor, monkeypatch, tmp_p
     _as_agent(monkeypatch)
     monkeypatch.setenv("T3CODE_THREAD_ID", "thread-1")
     first = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                     purpose="renewal", amount="$12", merchant="Porkbun")
+                                     purpose="domain renewal", amount="$12", merchant="Porkbun")
     assert first["surface"] == "t3" and first["pending"] is True
     card = first["card"]
     assert card["tool"] == "mcp__t3-code__request_secret"
@@ -288,7 +288,7 @@ def test_t3_wrong_code_approves_nothing_and_three_strikes_deny(gated, factor, mo
                                                               tmp_path):
     _as_agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="t3")["request_id"]
+                                   purpose="domain renewal", surface="t3")["request_id"]
     for left in (2, 1, None):
         f = tmp_path / "code"
         f.write_text(factor.wrong())
@@ -304,7 +304,7 @@ def test_t3_wrong_code_approves_nothing_and_three_strikes_deny(gated, factor, mo
 def test_t3_without_a_factor_falls_back_to_the_terminal(gated, monkeypatch):
     _as_agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="t3")
+                                   purpose="domain renewal", surface="t3")
     assert out["surface"] == "cli" and "approval enroll" in out["warning"]
     assert "card" not in out
 
@@ -326,7 +326,7 @@ def test_dialog_approval(gated, factor, monkeypatch):
     _as_agent(monkeypatch)
     runner = FakeRunner((0, factor.code() + "\n"))
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", amount="$12", merchant="Porkbun",
+                                   purpose="domain renewal", amount="$12", merchant="Porkbun",
                                    surface="zenity", runner=runner, which=lambda b: "/bin/" + b)
     assert out["approved"] is True and out["channel"] == "dialog:zenity"
     assert any("Porkbun" in arg for arg in runner.calls[0])
@@ -338,7 +338,7 @@ def test_dialog_approval(gated, factor, monkeypatch):
 def test_dialog_cancel_denies(gated, factor, monkeypatch):
     _as_agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="zenity",
+                                   purpose="domain renewal", surface="zenity",
                                    runner=FakeRunner((1, "")), which=lambda b: "/bin/" + b)
     assert out["denied"] is True
     assert approval_mod.load_request(out["request_id"]).status == "denied"
@@ -350,7 +350,7 @@ def test_dialog_cancel_denies(gated, factor, monkeypatch):
 
 def test_cli_request_approval_and_status(gated, monkeypatch, capsys):
     _as_agent(monkeypatch)
-    assert main(["request-approval", NAME, "--purpose", "renewal", "--surface", "cli"]) == 0
+    assert main(["request-approval", NAME, "--purpose", "domain renewal", "--surface", "cli"]) == 0
     import json
     out = json.loads(capsys.readouterr().out)
     assert out["pending"] is True
@@ -364,6 +364,7 @@ def test_mcp_request_approval_tool(gated, monkeypatch):
     from portunus import mcp_server
 
     _as_agent(monkeypatch)
-    out = mcp_server.portunus_request_approval(NAME, purpose="renewal", surface="cli")
+    out = mcp_server.portunus_request_approval(NAME, purpose="domain renewal", surface="cli",
+                                               if_refused="the domain lapses")
     assert out["pending"] is True and "ask_human_to_run" in out
     assert SECRET not in repr(out)

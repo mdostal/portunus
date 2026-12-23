@@ -134,7 +134,7 @@ def test_access_decide_refuses_when_the_factor_is_damaged(gated, factor, home, m
                                                           capsys, damage):
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
     monkeypatch.setattr(prompt, "available_surfaces", lambda **_: [])
-    rid = access.submit(gated["broker"], NAME, "renewal")["request_id"]
+    rid = access.submit(gated["broker"], NAME, "domain renewal")["request_id"]
     monkeypatch.delenv("DOSTAL_AGENT")
     damage(home)
     monkeypatch.setattr("getpass.getpass", lambda *_: factor.at(time.time()))
@@ -148,10 +148,10 @@ def test_asking_while_the_factor_is_damaged_never_crashes(gated, factor, home, m
                                                           damage, tmp_path):
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
     damage(home)
-    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="x",
+    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="domain renewal",
                                surface="t3")
     assert out["approved"] is False and "damaged" in out["error"]
-    out = access.submit(gated["broker"], NAME, "renewal")
+    out = access.submit(gated["broker"], NAME, "domain renewal")
     assert out["status"] == "escalated" and "damaged" in out["warning"]
     code = tmp_path / "code"
     code.write_text(factor.at(time.time()))
@@ -260,7 +260,7 @@ def test_all_paths_share_one_counter_and_no_code_is_stored(gated, factor, home, 
     assert json.loads(capsys.readouterr().out)["error"] == "too_many_codes"
     # The agent's own channel waits too, and its request stays open.
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
-    rid = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="x",
+    rid = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="domain renewal",
                                surface="t3")["request_id"]
     code = tmp_path / "code"
     code.write_text(good)
@@ -278,7 +278,7 @@ def test_all_paths_share_one_counter_and_no_code_is_stored(gated, factor, home, 
 def test_a_dialog_that_hits_the_wait_is_an_answer_not_a_crash(gated, factor, monkeypatch):
     _fail(factor, time.time(), approval.FREE_TRIES)
     monkeypatch.setattr(prompt, "_ask_dialog", lambda *a, **k: factor.at(time.time()))
-    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="x",
+    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="domain renewal",
                                surface="zenity", which=lambda b: "/bin/" + b)
     assert out["approved"] is False and "too many wrong" in out["error"]
     assert approval.load_request(out["request_id"]).status == "pending"

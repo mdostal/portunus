@@ -95,9 +95,12 @@ from .localvault import LocalEncryptedBackend, SessionExpired, written_backend_k
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
+from .plaintext import clean
+from .plaintext import quote as quote_text
 from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry, check_account
 from .requests import format_age, request_states
 from . import access as access_mod
+from . import request_log, request_view
 from .resolver import NotTotp, Resolver, UnknownReference
 from .vault_transfer import build_bundle, import_bundle, verify_access, write_bundle
 
@@ -2017,6 +2020,17 @@ def _check_factor(args, prompt_text: str = "authenticator code: ") -> str:
     return "totp"
 
 
+def _print_request(registry, req) -> None:
+    """What the owner is about to answer, in the same words as the window."""
+    from . import approval as approval_mod
+    from . import request_view
+
+    lines = [request_log.view(req, registry)["text"]]
+    if approval_mod.factor_entry():
+        lines += ["", request_view.entry_line(approval_mod.factor_entry())]
+    print("\n".join(lines) + "\n", file=sys.stderr)
+
+
 def cmd_approve(args) -> int:
     from . import approval as approval_mod
 
@@ -2036,7 +2050,7 @@ def cmd_approve(args) -> int:
             return _err(f"request {req.id} is for {req.name}, not {args.name}")
         if req.status != "pending":
             return _err(f"request {req.id} is {req.status}")
-        print(f"request {req.id}: {req.summary()}", file=sys.stderr)
+        _print_request(broker.registry, req)
     try:
         factor = _check_factor(args)
     except approval_mod.FactorError as exc:
@@ -2108,6 +2122,7 @@ def cmd_approvals(args) -> int:
         if req is not None and r["gated"]:
             r["request"] = {
                 "id": req.id, "requester": req.requester, "summary": req.summary(),
+                "view": request_log.view(req, registry),
                 "expires_in_seconds": max(0, int(req.expires_at - time.time())),
             }
             r["pending"] = r["pending"] or not r["approved"]
@@ -2133,7 +2148,7 @@ def cmd_approvals(args) -> int:
         elif r["pending"]:
             box = "PENDING approval"
             if r["request"]:
-                box += f" (request {r['request']['id']}: {r['request']['summary']})"
+                box += f" (request {r['request']['id']}: {r['request']['view']['question']})"
         else:
             box = "gated" if r["gated"] else "not gated"
         print(f"{r['name']:<32} {r['state']:<10} {box}")
@@ -2143,7 +2158,7 @@ def cmd_approvals(args) -> int:
 def cmd_approval(args) -> int:
     from . import approval as approval_mod
 
-    _, _, broker, _ = _build()
+    registry, _, broker, _ = _build()
     if args.action == "status":
         pending = approval_mod.pending_requests()
         problem = ""
@@ -2153,7 +2168,7 @@ def cmd_approval(args) -> int:
             enrolled, problem = None, str(exc)
         out = {"factor_enrolled": enrolled, **({"factor_error": problem} if problem else {}),
                "pending": [{"request_id": r.id, "name": r.name, "requester": r.requester,
-                            "summary": r.summary(),
+                            "summary": r.summary(), "view": request_log.view(r, registry),
                             "expires_in_seconds": max(0, int(r.expires_at - time.time()))}
                            for r in pending]}
         if args.json:
@@ -2165,8 +2180,8 @@ def cmd_approval(args) -> int:
         if not pending:
             print("no pending requests")
         for r in out["pending"]:
-            print(f"  {r['request_id']}  {r['summary']}  "
-                  f"(expires in {r['expires_in_seconds'] // 60}m) -> "
+            print(f"  {r['request_id']}  {r['view']['question']}  \"{r['view']['claims']['reason']}\""
+                  f"  (expires in {r['expires_in_seconds'] // 60}m) -> "
                   f"portunus approve {r['name']} --request {r['request_id']}")
         return 1 if problem else 0
     refused = _refuse_agent_approval(broker, "", f"approval-{args.action}")
@@ -2192,19 +2207,31 @@ def cmd_approval(args) -> int:
     # enroll
     secret = approval_mod.new_secret()
     account = f"{os.environ.get('USER', 'user')}@{socket.gethostname()}"
+    if request_view.test_vault():
+        account += " (test vault)"  # so its entry cannot be mistaken for the real one
     print("Add this to an authenticator app on a device your agents cannot reach "
           "(your phone, not this machine):")
     print(f"  secret: {secret}")
     print(f"  uri:    {approval_mod.provisioning_uri(secret, account)}")
     confirm = getpass.getpass("type the 6-digit code it shows now: ").strip()
     try:
-        approval_mod.enroll(secret, confirm)
+        approval_mod.enroll(secret, confirm, account=account)
     except approval_mod.FactorError as exc:
         return _err(str(exc))
     broker.audit.append("approval-enroll", "-", "enrolled:totp")
     print("approval factor enrolled. Approvals from T3 Code, a dialog or "
           "`portunus approve` now need a code from that app.")
     return 0
+
+
+def _add_context_args(parser) -> None:
+    """What the owner needs to judge a request (GH #345)."""
+    parser.add_argument("--if-refused", default="",
+                        help="what happens when the owner says no, e.g. 'the release waits "
+                             "until tomorrow' (shown to the owner)")
+    parser.add_argument("--link", action="append", metavar="URL",
+                        help="where this comes from: a ticket or pull request. https, or http for "
+                             "a local address. Repeatable")
 
 
 def cmd_request_approval(args) -> int:
@@ -2214,7 +2241,8 @@ def cmd_request_approval(args) -> int:
     out = approval_mod.run_request(
         registry, broker, args.name, purpose=args.purpose or "", amount=args.amount or "",
         merchant=args.merchant or "", surface=args.surface, request_id=args.request or "",
-        code_file=args.code_file or "", cli=True,
+        code_file=args.code_file or "", cli=True, if_refused=args.if_refused or "",
+        links=args.link or [],
     )
     print(json.dumps(out, indent=2))
     if out.get("error"):
@@ -2406,7 +2434,15 @@ def cmd_requests(args) -> int:
     open_access = access_mod.list_requests(include_closed=False)
     if open_access:
         print("access requests (PANT-2977; all of them: portunus requests list --access):")
-        _print_access_requests(open_access)
+        _print_access_requests(open_access, registry)
+    from . import approval as approval_mod
+
+    asked = approval_mod.pending_requests()
+    if asked:
+        print("waiting for a one-use approval:")
+        others = request_log.known()
+        for req in asked:
+            _print_waiting(req, registry, others)
     if not states:
         print("no requested references")
         return 0
@@ -2421,23 +2457,83 @@ def cmd_requests(args) -> int:
     return 0
 
 
+def _find_request(request_id: str):
+    try:
+        return request_log.load(request_id)
+    except request_log.UnknownRequest:
+        return None
+
+
+def cmd_requests_show(args) -> int:
+    """One request, either kind, by the id every prompt shows. Read-only."""
+    registry, audit, _broker, _ = _build()
+    req = _find_request(args.request_id)
+    if req is None:
+        return _err("no request with that id in this vault")
+    out = request_log.details(req, registry, audit)
+    if args.json:
+        print(json.dumps(out, indent=2))
+        return 0
+    print(out["view"]["text"].rsplit("\n\n", 1)[0])
+    state = req.status + (f" by {out['approver']}" if out["approver"] and not out["waiting"] else "")
+    print(f"\nStatus: {state}")
+    if out["waiting"]:
+        print(f"Approve: {out['approve_command']}\nRefuse:  {out['refuse_command']}")
+    if out["earlier"]:
+        print(f"\nEarlier requests under this name ({out['earlier_count']}):")
+        for r in out["earlier"]:
+            print(f"  {r['id']:<12}  {r['status']:<9} {r['name']}  \"{r['reason']}\"")
+    if out["audit"]:
+        print("\nAudit entries:")
+        for e in out["audit"]:
+            print(f"  #{e['seq']} {e['action']}: {e['result']}")
+    return 0
+
+
+def cmd_requests_refuse(args) -> int:
+    _, _, broker, _ = _build()
+    req = _find_request(args.request_id)
+    if req is None:
+        return _err("no request with that id in this vault")
+    refused = _refuse_agent_approval(broker, req.name, "refuse_request",
+                                     ask="portunus access request")
+    if refused is not None:
+        return refused
+    try:
+        request_log.refuse(broker, req)
+    except (request_log.UnknownRequest, access_mod.AccessError) as exc:
+        return _err(str(exc))
+    print(f"refused request {req.id}. Nothing was shared.")
+    return 0
+
+
 def _access_line(r) -> str:
     until = ""
     if r.status in ("granted", "escalated") and r.expires_at:
         until = f", until {time.strftime('%Y-%m-%d %H:%M', time.localtime(r.expires_at))}"
     why = f" -- {r.reason}" if r.reason else ""
-    return (f"  {r.id}  {r.status:<9} {r.action:<6} {r.name}  by {r.requester}"
-            f"  for {r.purpose!r}{until}{why}")
+    return (f"  {r.id}  {r.status:<9} {r.action:<6} {r.name}  by {clean(r.requester, 60)}"
+            f"  for {quote_text(r.purpose)}{until}{clean(why)}")
 
 
-def _print_access_requests(reqs) -> None:
+def _print_waiting(req, registry, others) -> None:
+    text = request_log.view(req, registry, others=others)["text"].rsplit("\n\n", 1)[0]
+    print("\n".join(f"  {line}".rstrip() for line in text.splitlines()))
+    print(f"    approve:  {request_log.approve_command(req)}")
+    print(f"    refuse:   portunus requests refuse {req.id}\n")
+
+
+def _print_access_requests(reqs, registry) -> None:
+    """A waiting request in full, the same as its window. Others on one line."""
     if not reqs:
         print("no access requests")
         return
+    others = request_log.known()
     for r in reqs:
-        print(_access_line(r))
-        if r.status == "escalated":
-            print(f"    decide:  {access_mod.owner_instruction(r)}")
+        if request_log.waiting(r):
+            _print_waiting(r, registry, others)
+        else:
+            print(_access_line(r))
 
 
 def cmd_access_request(args) -> int:
@@ -2448,7 +2544,9 @@ def cmd_access_request(args) -> int:
         result = access_mod.complete_card(broker, args.name, args.request_id, args.code_file)
     else:
         result = access_mod.submit(broker, args.name, args.purpose, duration=args.duration,
-                                   action=args.action)
+                                   action=args.action, amount=args.amount,
+                                   merchant=args.merchant, if_refused=args.if_refused,
+                                   links=args.link or [])
     print(json.dumps(result, indent=2))
     return 1 if "error" in result else 0
 
@@ -2467,7 +2565,7 @@ def cmd_access_decide(args) -> int:
                                      ask="portunus access request")
     if refused is not None:
         return refused
-    print(f"request {req.id}: {req.summary()}", file=sys.stderr)
+    _print_request(broker.registry, req)
     try:
         factor = _check_factor(args)
     except approval_mod.FactorError as exc:
@@ -2499,10 +2597,13 @@ def cmd_access_rotate(args) -> int:
 
 def cmd_access_list(args) -> int:
     reqs = access_mod.list_requests(include_closed=not args.open)
+    registry = Registry()
     if args.json:
-        print(json.dumps([r.to_dict() for r in reqs]))
+        others = request_log.known()
+        print(json.dumps([{**r.to_dict(), "view": request_log.view(r, registry, others=others)}
+                          for r in reqs]))
         return 0
-    _print_access_requests(reqs)
+    _print_access_requests(reqs, registry)
     return 0
 
 
@@ -5872,6 +5973,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="auto, t3, cli, or a dialog (osascript, kdialog, zenity, pinentry)")
     rqa.add_argument("--request", metavar="ID", help="complete a pending t3 request")
     rqa.add_argument("--code-file", help="the file the T3 Code card returned")
+    _add_context_args(rqa)
     rqa.set_defaults(func=cmd_request_approval)
 
     cs = sub.add_parser(
@@ -5953,6 +6055,15 @@ def build_parser() -> argparse.ArgumentParser:
                          help="with --access: only waiting or granted requests")
     rq_list.set_defaults(func=cmd_requests)
 
+    rq_show = rqsub.add_parser("show", help="one approval or access request in full: what, why, "
+                                             "who, links, earlier requests, audit entries")
+    rq_show.add_argument("request_id")
+    rq_show.add_argument("--json", action="store_true", help="print JSON")
+    rq_show.set_defaults(func=cmd_requests_show)
+    rq_ref = rqsub.add_parser("refuse", help="say no to a waiting request (a person; no code needed)")
+    rq_ref.add_argument("request_id")
+    rq_ref.set_defaults(func=cmd_requests_refuse)
+
     ac = sub.add_parser("access", help="ask for, decide and use access to gated items "
                                        "(external approver, escalation to the owner)")
     acsub = ac.add_subparsers(dest="access_action", required=True)
@@ -5961,6 +6072,9 @@ def build_parser() -> argparse.ArgumentParser:
     ac_req.add_argument("--request", dest="request_id", default="", help="T3 request ID")
     ac_req.add_argument("--code-file", default="", help="private file from the T3 card")
     ac_req.add_argument("--purpose", default="", help="what the access is for")
+    ac_req.add_argument("--amount", default="", help="amount, e.g. '$12.00' (shown to the owner)")
+    ac_req.add_argument("--merchant", default="", help="who is paid (shown to the owner)")
+    _add_context_args(ac_req)
     ac_req.add_argument("--duration", default="1h", help="how long: 30m, 2h, 1d (max 1d)")
     ac_req.add_argument("--action", choices=access_mod.ACTIONS, default="read")
     ac_req.set_defaults(func=cmd_access_request)

@@ -213,7 +213,7 @@ def test_agent_request_shows_as_pending_with_its_summary(home, monkeypatch, caps
     assert main(["gate", "card-1"]) == 0
     registry, _, broker, _ = _build()
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
-    out = approval_mod.run_request(registry, broker, "card-1", purpose="renewal",
+    out = approval_mod.run_request(registry, broker, "card-1", purpose="domain renewal",
                                    amount="$12", merchant="Porkbun", surface="cli")
     monkeypatch.delenv("DOSTAL_AGENT")
     capsys.readouterr()

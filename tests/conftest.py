@@ -52,6 +52,14 @@ def _isolated_portunus_home(tmp_path_factory, monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _no_dashboard(monkeypatch):
+    """A dashboard may be running on this machine. Tests never ask it."""
+    from portunus import request_view
+
+    monkeypatch.setattr(request_view, "dashboard_answers", lambda base, request_id: False)
+
+
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("PORTUNUS_HOME", str(tmp_path))

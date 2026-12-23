@@ -38,14 +38,16 @@ import secrets
 import struct
 import time
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional
 from urllib.parse import quote
 
+from . import origin, request_view
 from .atomicio import atomic_write
 from .filelock import LockTimeout, flock_path
 from .paths import home
+from .plaintext import clean
 
 # --- who is asking ----------------------------------------------------------
 
@@ -207,16 +209,27 @@ def _matching_step(secret_b32: str, code: str, now: float, after: int) -> Option
     return None
 
 
-def enroll(secret_b32: str, code: str, now: Optional[float] = None) -> None:
+def factor_entry() -> str:
+    """The account part of the authenticator entry, so a prompt can name the
+    exact entry to read. "" when it was enrolled before this was recorded."""
+    try:
+        return str(_load_state().get("account") or "")
+    except FactorError:
+        return ""
+
+
+def enroll(secret_b32: str, code: str, now: Optional[float] = None, account: str = "") -> None:
     """Save `secret_b32` as the approval factor once the human has proved
-    their app has it by typing a current code."""
+    their app has it by typing a current code. `account` is the name its entry
+    has in the app."""
     now = time.time() if now is None else now
     step = _matching_step(secret_b32, code, now, after=-1)
     if step is None:
         raise FactorError("that code does not match -- check the app's clock and try again")
     with _factor_locked():
         _factor_vault().store(_FACTOR_KEY, secret_b32)
-        _save_state({"enrolled": True, "enrolled_at": int(now), "last_step": step})
+        _save_state({"enrolled": True, "enrolled_at": int(now), "last_step": step,
+                     **({"account": account} if account else {})})
 
 
 def remove_factor() -> None:
@@ -287,7 +300,7 @@ def verify_code(code: str, now: Optional[float] = None) -> bool:
 
 REQUEST_TTL = 15 * 60       # a pending request expires after this
 WINDOW_SECONDS = 10 * 60    # an approved request must be used within this
-TEXT_MAX = 120
+TEXT_MAX = 200
 
 
 class RequestError(RuntimeError):
@@ -309,16 +322,34 @@ class ApprovalRequest:
     approver: str = ""
     channel: str = ""
     decided_at: int = 0
-    extra: Dict[str, str] = field(default_factory=dict)
+    # Newer details live in here too, because an older build fails on a request
+    # file with a field it does not know: if_refused, links, origin (GH #345).
+    extra: Dict[str, object] = field(default_factory=dict)
+
+    @property
+    def if_refused(self) -> str:
+        return str(self.extra.get("if_refused") or "")
+
+    @property
+    def links(self) -> list:
+        links = self.extra.get("links")
+        return links if isinstance(links, list) else []
+
+    @property
+    def origin(self) -> dict:
+        origin = self.extra.get("origin")
+        return origin if isinstance(origin, dict) else {}
 
     def summary(self) -> str:
-        """One line for the human: who wants what, for what."""
-        what = f"pay {self.amount} to {self.merchant}" if self.amount and self.merchant else (
-            f"pay {self.amount}" if self.amount else (
-                f"pay {self.merchant}" if self.merchant else f"use {self.name}"))
-        line = f"{self.requester} asks to {what}"
+        """One line for a log or a list. What a person decides on is the
+        shared view (request_view.py)."""
+        amount, merchant = clean(self.amount, 40), clean(self.merchant, 80)
+        what = f"pay {amount} to {merchant}" if amount and merchant else (
+            f"pay {amount}" if amount else (
+                f"pay {merchant}" if merchant else f"use {self.name}"))
+        line = f"{clean(self.requester, 60)} asks to {what}"
         if self.purpose:
-            line += f" for {self.purpose}"
+            line += f" for {clean(self.purpose)}"
         if what != f"use {self.name}":
             line += f" (with {self.name})"
         return line
@@ -338,7 +369,7 @@ def _requests_dir() -> Path:
 
 
 def _clean(text: str, label: str) -> str:
-    flat = " ".join((text or "").split())
+    flat = clean(text, 10_000)
     if len(flat) > TEXT_MAX:
         raise RequestError(f"{label} is longer than {TEXT_MAX} characters")
     return flat
@@ -352,17 +383,48 @@ def _write(req: ApprovalRequest) -> None:
     os.replace(tmp, path)
 
 
+def explain_problem(purpose: str, if_refused: str, env=None, strict: bool = False) -> str:
+    """What an agent still has to explain, or "". A person at their own
+    terminal is not stopped: the prompt then says the reason is unclear.
+    `strict` is for MCP callers. They can read the answer and try again, while
+    a script that never knew --if-refused keeps working and is only told."""
+    if not (strict or agent_marker(env)):
+        return ""
+    problem = request_view.reason_problem(purpose)
+    if problem:
+        return request_view.reason_help(problem)
+    if strict and not if_refused:
+        return ("say in if_refused what happens when the owner says no, for example "
+                f'"{request_view.IF_REFUSED_EXAMPLE}"')
+    return ""
+
+
+IF_REFUSED_HINT = ("Add --if-refused with what happens when the owner says no. The prompt now says "
+                   "you did not tell them.")
+
+
 def create_request(name: str, purpose: str, amount: str = "", merchant: str = "",
                    env: Optional[Mapping[str, str]] = None,
-                   now: Optional[float] = None) -> ApprovalRequest:
+                   now: Optional[float] = None, if_refused: str = "", links=(),
+                   strict: bool = False) -> ApprovalRequest:
     now = int(time.time() if now is None else now)
     purpose = _clean(purpose, "purpose")
     if not purpose:
         raise RequestError("say what the approval is for (--purpose)")
+    if_refused = _clean(if_refused, "if-refused")
+    problem = explain_problem(purpose, if_refused, env, strict)
+    if problem:
+        raise RequestError(problem)
+    try:
+        links = request_view.check_links(links)
+    except request_view.LinkError as exc:
+        raise RequestError(str(exc)) from None
     req = ApprovalRequest(
         id=secrets.token_hex(4), name=name, requester=requester_name(env),
         marker=agent_marker(env), purpose=purpose, amount=_clean(amount, "amount"),
         merchant=_clean(merchant, "merchant"), created_at=now, expires_at=now + REQUEST_TTL,
+        extra={**({"if_refused": if_refused} if if_refused else {}),
+               **({"links": links} if links else {}), "origin": origin.detect(env)},
     )
     _write(req)
     return req
@@ -375,7 +437,13 @@ def load_request(request_id: str, now: Optional[float] = None) -> ApprovalReques
         raw = json.loads((_requests_dir() / f"{request_id}.json").read_text())
     except (OSError, ValueError):
         raise RequestError(f"no approval request {request_id!r}")
-    req = ApprovalRequest(**raw)
+    known = {f.name for f in fields(ApprovalRequest)}
+    try:
+        req = ApprovalRequest(**{k: v for k, v in raw.items() if k in known})
+    except (AttributeError, TypeError):
+        raise RequestError(f"no approval request {request_id!r}") from None
+    if not isinstance(req.extra, dict):
+        req.extra = {}
     now = time.time() if now is None else now
     if req.status == "pending" and now > req.expires_at:
         req.status = "expired"
@@ -394,14 +462,17 @@ def decide(req: ApprovalRequest, status: str, approver: str, channel: str,
 
 
 def pending_requests(now: Optional[float] = None) -> List[ApprovalRequest]:
+    return [r for r in all_requests(now) if r.status == "pending"]
+
+
+def all_requests(now: Optional[float] = None) -> List[ApprovalRequest]:
     out = []
     for path in sorted(_requests_dir().glob("*.json")):
         try:
             req = load_request(path.stem, now)
         except RequestError:
             continue
-        if req.status == "pending":
-            out.append(req)
+        out.append(req)
     return out
 
 
@@ -428,6 +499,10 @@ def _deny(broker, req: ApprovalRequest, approver: str, channel: str, why: str) -
                         f"denied:{why} requester:{req.requester} channel:{channel} "
                         f"request:{req.id}")
     decide(req, "denied", approver, channel)
+
+
+def refuse(broker, req: ApprovalRequest, approver: str, channel: str) -> None:
+    _deny(broker, req, approver, channel, "refused")
 
 
 def _bad_code(broker, req: ApprovalRequest, channel: str) -> dict:
@@ -460,8 +535,20 @@ def human_instruction(req: ApprovalRequest) -> str:
     return f"portunus approve {req.name} --request {req.id}"
 
 
-def _t3_handoff(req: ApprovalRequest, cli: bool) -> dict:
-    from .prompt import T3_CARD_TOOL, T3_LABEL_MAX, T3_SURFACE, _one_line
+def t3_card(view: dict) -> dict:
+    """The arguments of T3 Code's secret card. It has no Refuse button."""
+    from .prompt import T3_CARD_TOOL, T3_LABEL_MAX
+
+    return {"tool": T3_CARD_TOOL, "arguments": {
+        "label": request_view.label(view, T3_LABEL_MAX),
+        "reason": "\n".join((request_view.render(view, aligned=False), "",
+                             request_view.entry_line(factor_entry()),
+                             request_view.refuse_line("Dismiss this card"))),
+        "delivery": "file"}}
+
+
+def _t3_handoff(req: ApprovalRequest, view: dict, cli: bool) -> dict:
+    from .prompt import T3_SURFACE
 
     then: dict = {"tool": "portunus_request_approval",
                   "arguments": {"name": req.name, "request_id": req.id,
@@ -471,12 +558,8 @@ def _t3_handoff(req: ApprovalRequest, cli: bool) -> dict:
                        "--code-file", _CODE_FILE_PLACEHOLDER]
     return {
         "approved": False, "pending": True, "surface": T3_SURFACE, "request_id": req.id,
-        "name": req.name, "summary": req.summary(),
-        "card": {"tool": T3_CARD_TOOL, "arguments": {
-            "label": _one_line(req.summary(), T3_LABEL_MAX),
-            "reason": "To allow this ONCE, type the 6-digit code from your authenticator "
-                      "app. Dismiss the card to refuse.",
-            "delivery": "file"}},
+        "name": req.name, "summary": req.summary(), "view": view,
+        "card": t3_card(view),
         "then": then,
         "note": "Call the card tool, then call portunus_request_approval again with "
                 "code_file set to the path it returned. Do not read that file. If the "
@@ -484,11 +567,11 @@ def _t3_handoff(req: ApprovalRequest, cli: bool) -> dict:
     }
 
 
-def _ask_by_dialog(broker, req: ApprovalRequest, surface: str, *, runner=None, which=None,
+def _ask_by_dialog(broker, req: ApprovalRequest, view: dict, surface: str, *, runner=None, which=None,
                    timeout: int = 300) -> dict:
     channel = f"dialog:{surface}"
     try:
-        result = dialog_decision(req.summary(), surface, runner=runner, which=which,
+        result = dialog_decision(view, surface, runner=runner, which=which,
                                  timeout=timeout)
     except FactorError as exc:
         return _cannot_check(broker, req, channel, exc)
@@ -503,8 +586,18 @@ def _ask_by_dialog(broker, req: ApprovalRequest, surface: str, *, runner=None, w
             "request_id": req.id, "approved": False}
 
 
-def dialog_decision(summary: str, surface: str, *, permission="allow this ONCE",
-                    runner=None, which=None, timeout: int = 300) -> str:
+def dialog_text(view: dict, surface: str, retry: bool = False) -> str:
+    """What the desktop window says. kdialog cannot rename the buttons of its
+    password window, so there the text says which button refuses."""
+    refuse = "Choose Cancel" if surface == "kdialog" else "Choose Refuse"
+    return "\n".join((request_view.render(view, aligned=False, width=88), "",
+                      ("That code did not match. " if retry else "")
+                      + request_view.entry_line(factor_entry()),
+                      request_view.refuse_line(refuse)))
+
+
+def dialog_decision(view: dict, surface: str, *, runner=None, which=None,
+                    timeout: int = 300) -> str:
     """Collect an owner decision without issuing a grant or returning the code."""
     import shutil
     import subprocess
@@ -513,17 +606,15 @@ def dialog_decision(summary: str, surface: str, *, permission="allow this ONCE",
 
     runner = runner or subprocess.run
     which = which or shutil.which
-    text = (f"{summary}.\n\nTo {permission}, type the 6-digit code from your "
-            "authenticator app. Cancel to refuse.")
-    for _ in range(MAX_BAD_CODES):
+    for attempt in range(MAX_BAD_CODES):
         try:
-            code = _ask_dialog(surface, text, "Portunus approval", runner, timeout, which)
+            code = _ask_dialog(surface, dialog_text(view, surface, retry=attempt > 0),
+                               view["title"], runner, timeout, which,
+                               ok="Approve", cancel="Refuse")
         except PromptCancelled:
             return "cancelled"
         if verify_code(code):
             return "grant"
-        text = (f"{summary}.\n\nThat code did not match. Type the current 6-digit "
-                "code from your authenticator app, or Cancel to refuse.")
     return "bad-code"
 
 
@@ -550,7 +641,8 @@ def complete_with_code_file(broker, req: ApprovalRequest, code_file: str) -> dic
 
 def run_request(registry, broker, name: str, purpose: str = "", amount: str = "",
                 merchant: str = "", surface: str = "auto", request_id: str = "",
-                code_file: str = "", cli: bool = False, env=None, **dialog_kwargs) -> dict:
+                code_file: str = "", cli: bool = False, env=None, if_refused: str = "",
+                links=(), strict: bool = False, **dialog_kwargs) -> dict:
     """Ask the human to allow ONE use of a gated reference. Never returns a
     value. See the module docstring for the flow."""
     from .prompt import (DIALOG_SURFACES, T3_SURFACE, PromptError, available_surfaces,
@@ -579,14 +671,20 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         return {"approved": True, "needed": False, "name": name,
                 "note": f"{name} is not gated; no approval is needed"}
     try:
-        req = create_request(name, purpose, amount, merchant, env=env)
+        req = create_request(name, purpose, amount, merchant, env=env, if_refused=if_refused,
+                             links=links, strict=strict)
     except RequestError as exc:
         return {"error": str(exc)}
     broker.audit.append("approval_request", ref.sm_name,
                         f"requested:{req.id} requester:{req.requester}")
+    from . import request_log
+
+    view = request_log.view(req, registry, request_view.details_url(req.id, env))
     pending = {"approved": False, "pending": True, "request_id": req.id, "name": name,
-               "summary": req.summary(), "expires_in_seconds": REQUEST_TTL,
+               "summary": req.summary(), "view": view, "expires_in_seconds": REQUEST_TTL,
                "ask_human_to_run": human_instruction(req)}
+    if not req.if_refused:
+        pending["improve"] = IF_REFUSED_HINT
     try:
         surface = choose_surface(surface, env)
     except PromptError as exc:
@@ -603,7 +701,7 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         pending["surface"] = "cli"
         return pending
     if surface == T3_SURFACE:
-        return _t3_handoff(req, cli)
+        return _t3_handoff(req, view, cli)
     if surface == "auto":
         options = [s for s in available_surfaces(env=env) if s in DIALOG_SURFACES]
         if not options:
@@ -614,4 +712,4 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         pending["surface"] = "cli"
         pending["warning"] = f"{surface} cannot take an approval; ask the human instead"
         return pending
-    return _ask_by_dialog(broker, req, surface, **dialog_kwargs)
+    return _ask_by_dialog(broker, req, view, surface, **dialog_kwargs)

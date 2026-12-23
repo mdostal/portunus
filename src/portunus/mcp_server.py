@@ -915,13 +915,22 @@ def portunus_request_approval(
     surface: str = "auto",
     request_id: str = "",
     code_file: str = "",
+    if_refused: str = "",
+    links: Optional[list] = None,
 ) -> dict:
     """Ask the HUMAN to allow ONE use of an approval-gated reference.
 
     You cannot approve yourself: `portunus approve` refuses inside an agent.
-    Instead, call this with what the value is for (`purpose`, and for a
-    payment the `amount` and `merchant`). The human sees that text and
-    approves with a code from their authenticator app, which you cannot
+    Instead, call this with:
+      - `purpose`: the task, in a short sentence a stranger understands, such
+        as "Renew the Pro plan before it lapses tonight". One word or "test"
+        is refused.
+      - `if_refused`: what happens when the human says no. Required.
+      - `links`: where this comes from, such as the ticket or pull request
+        (https, or a local address). Without one the human is told so.
+      - `amount` and `merchant` for a payment.
+    The human sees that text next to what Portunus itself knows (the card or
+    account, your program and folder) and approves with a code from their authenticator app, which you cannot
     reach. An approval lets exactly one resolve through, by you, within ten
     minutes, and the audit log records requester, approver and channel.
 
@@ -938,15 +947,21 @@ def portunus_request_approval(
     return approval_mod.run_request(
         registry, broker, name, purpose=purpose, amount=amount, merchant=merchant,
         surface=surface, request_id=request_id, code_file=code_file,
+        if_refused=if_refused, links=links or [], strict=True,
     )
 
 
 @mcp.tool()
 def portunus_access_request(name: str, purpose: str = "", duration: str = "1h",
                             action: str = "read", request_id: str = "",
-                            code_file: str = "") -> dict:
+                            code_file: str = "", if_refused: str = "",
+                            links: Optional[list] = None, amount: str = "",
+                            merchant: str = "") -> dict:
     """Ask for access to a gated (password-manager) item you have not been
-    granted. Records who you are, the item, `purpose` and `duration` (30m,
+    granted. Say the task in `purpose` ("Renew the deploy key so the release
+    can go out"; one word or "test" is refused), what happens when the owner
+    says no in `if_refused` (required), and where it comes from in `links`
+    (ticket or pull request). For a payment add `amount` and `merchant`. Records who you are, the item, `purpose` and `duration` (30m,
     2h, up to 1d) -- never a value -- and sends it to the configured approver
     (Votum, or the owner when none is set). The answer is `status`:
     granted (resolve the item normally until `expires_at`), denied, or
@@ -959,7 +974,9 @@ def portunus_access_request(name: str, purpose: str = "", duration: str = "1h",
     _registry, _audit, broker, _resolver = _build()
     if request_id or code_file:
         return access_mod.complete_card(broker, name, request_id, code_file)
-    return access_mod.submit(broker, name, purpose, duration=duration, action=action)
+    return access_mod.submit(broker, name, purpose, duration=duration, action=action,
+                             if_refused=if_refused, links=links or [], amount=amount,
+                             merchant=merchant, strict=True)
 
 
 @mcp.tool()
@@ -969,8 +986,13 @@ def portunus_access_requests(open_only: bool = False) -> dict:
     and why, and when a grant expires. Metadata only."""
     from . import access as access_mod
 
+    from . import request_log
+
+    registry, *_ = _build()
     reqs = access_mod.list_requests(include_closed=not open_only)
-    return {"requests": [r.to_dict() for r in reqs]}
+    others = request_log.known()
+    return {"requests": [{**r.to_dict(), "view": request_log.view(r, registry, others=others)}
+                         for r in reqs]}
 
 
 @mcp.tool()
