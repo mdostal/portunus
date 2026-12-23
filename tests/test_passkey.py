@@ -750,11 +750,15 @@ def test_untrusted_text_never_reaches_the_audit_log(pk):
                                     "Jose\u0301", "\u212bsa", "al\u200bice", "al\u00adice",
                                     "a\u2028b", "a\u2029b", "a\u00a0b", "\u3164", "a\u3164",
                                     "\u115f", "a\u1160", "a\uffa0", "a\u2800", "a\u034f",
-                                    "a\ufe0f", "a\U000e0100"])
+                                    "a\ufe0f", "a\U000e0100", "a\U0001d159b", "Ann  Lee"])
 def test_bad_person_names_are_refused(pk, person):
     with pytest.raises(passkey.PasskeyError) as exc:
         passkey.mint_code(AuditChain(), person)
     assert exc.value.reason == "bad_person"
+
+
+def test_a_name_with_single_spaces_is_fine(pk):
+    assert passkey.mint_code(AuditChain(), "Ann Mary Lee")["person"] == "Ann Mary Lee"
 
 
 def test_challenge_refuses_a_bad_payload_hash(pk):

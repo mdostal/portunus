@@ -13,7 +13,7 @@ All notable changes to Portunus are documented in this file.
   Enrolment needs a one-time code that only a person can mint (refused inside an agent; needs the
   authenticator code once one is enrolled). Only public keys are stored and every step is audited.
   A passkey is not enrolled if it cannot be audited, and `remove` also cancels that person's
-  enrolment codes. Names must be NFC with no invisible characters. Needs the new `passkey`
+  enrolment codes. Names must be NFC with no invisible characters or doubled spaces. Needs the new `passkey`
   extra (`fido2`). See `docs/passkeys.md`.
 - **Access requests for password-manager items (PANT-2977, GH #291).** `portunus access request`
   (and the MCP tool `portunus_access_request`) records requester, item, purpose and duration,
@@ -56,9 +56,14 @@ All notable changes to Portunus are documented in this file.
   `approval-factor.json`, or a missing one while the encrypted secret is still there, used to read
   as "no factor enrolled", so approvals went ahead without a code. Every command that needs a code
   now refuses and says how the owner recovers. After three wrong authenticator codes the next try
-  waits 30 seconds, then longer each time, up to 15 minutes. All paths share one count and a good
-  code clears it. Two processes can no longer both use one code. `portunus passkey` prints its JSON
-  object on these errors too.
+  waits 30 seconds, then longer each time, up to 15 minutes. Codes in a file
+  an agent hands over are counted apart from the codes the owner types, so wrong ones cannot make
+  the owner wait. A good code clears its own count. Two processes can no longer both use one code. `portunus passkey` prints its JSON
+  object on these errors too, and after wrong arguments.
+- **Refused access codes are audited (vdg-5).** A refused code from an access card or dialog is
+  logged as `refused:<reason>`, and the card's code file is always deleted once read.
+- **A damaged `master.key` is named (vdg-5).** Commands used to crash with a `ValueError`, or blame
+  the authenticator. They now say which file is damaged and how to recover.
 
 ## [0.35.0] - 2026-12-08
 

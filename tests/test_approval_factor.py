@@ -217,7 +217,7 @@ def test_wrong_codes_get_slower_and_the_wait_is_capped(factor):
         now += step
     assert waits == [30, 60, 120, 240, 480, 900, 900, 900, 900, 900]
     assert approval.MAX_WAIT == 900
-    assert approval.verify_code(factor.at(now), now=now) is True    # never locked out for good
+    assert approval.verify_code(factor.at(now), now=now) is True    # the cap holds
     assert approval._load_state()["failures"] == 0
     _fail(factor, now, approval.FREE_TRIES)
 
@@ -243,7 +243,7 @@ def test_text_that_cannot_be_a_code_is_not_a_guess(factor):
     assert approval.verify_code(factor.at(time.time())) is True
 
 
-def test_all_paths_share_one_counter_and_no_code_is_stored(gated, factor, home, monkeypatch,
+def test_all_owner_commands_share_one_count_and_no_code_is_stored(gated, factor, home, monkeypatch,
                                                            capsys, tmp_path):
     pytest.importorskip("fido2")
     (home / "passkey-config.json").write_text(json.dumps(
@@ -258,8 +258,10 @@ def test_all_paths_share_one_counter_and_no_code_is_stored(gated, factor, home, 
     assert "too many wrong" in capsys.readouterr().err
     assert main(["passkey", "enroll-code", "--person", "alice", "--code", good]) == 1
     assert json.loads(capsys.readouterr().out)["error"] == "too_many_codes"
-    # The agent's own channel waits too, and its request stays open.
+    # The agent's channel waits after its own wrong codes, and its request stays open.
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
+    for _ in range(approval.FREE_TRIES):
+        assert approval.verify_code(wrong, source=approval.CODE_FILE) is False
     rid = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="x",
                                surface="t3")["request_id"]
     code = tmp_path / "code"
@@ -282,6 +284,147 @@ def test_a_dialog_that_hits_the_wait_is_an_answer_not_a_crash(gated, factor, mon
                                surface="zenity", which=lambda b: "/bin/" + b)
     assert out["approved"] is False and "too many wrong" in out["error"]
     assert approval.load_request(out["request_id"]).status == "pending"
+
+
+# --- a code file from an agent has its own count ---------------------------------
+
+def _code_file(tmp_path, code):
+    path = tmp_path / "code"
+    path.write_text(code)
+    path.chmod(0o600)
+    return path
+
+
+def _ask_t3(gated):
+    return approval.run_request(gated["registry"], gated["broker"], NAME,
+                                purpose="domain renewal", surface="t3")["request_id"]
+
+
+def _finish(gated, rid, path):
+    return approval.run_request(gated["registry"], gated["broker"], NAME, request_id=rid,
+                                code_file=str(path))
+
+
+def test_wrong_code_files_never_make_the_owner_wait(gated, factor, monkeypatch, tmp_path):
+    clock = [time.time()]
+    monkeypatch.setattr(approval.time, "time", lambda: clock[0])
+    monkeypatch.setenv("DOSTAL_AGENT", "bot")
+    for _ in range(12):      # one wrong code each time the agent's wait is over
+        out = _finish(gated, _ask_t3(gated), _code_file(tmp_path, factor.wrong(clock[0])))
+        assert "did not match" in out["error"]
+        clock[0] += approval._wait(approval._load_state(), clock[0], approval.CODE_FILE)
+    out = _finish(gated, _ask_t3(gated), _code_file(tmp_path, factor.wrong(clock[0])))
+    assert out["approved"] is False
+    # The agent's path now waits, even with the right code ...
+    good = factor.at(clock[0])
+    out = _finish(gated, _ask_t3(gated), _code_file(tmp_path, good))
+    assert "too many wrong" in out["error"] and "own terminal" in out["error"]
+    # ... and the owner's does not.
+    monkeypatch.delenv("DOSTAL_AGENT")
+    assert main(["approve", NAME, "--code", good]) == 0
+    # The owner's good code gives the agent no fresh tries.
+    assert approval._wait(approval._load_state(), clock[0], approval.CODE_FILE) > 0
+
+
+def test_wrong_access_cards_never_make_the_owner_wait(gated, factor, monkeypatch, tmp_path):
+    monkeypatch.setenv("DOSTAL_AGENT", "bot")
+    monkeypatch.setattr(prompt, "available_surfaces", lambda **_: [])
+    for _ in range(approval.FREE_TRIES):
+        rid = access.submit(gated["broker"], NAME, "domain renewal")["request_id"]
+        path = _code_file(tmp_path, factor.wrong())
+        assert access.complete_card(gated["broker"], NAME, rid, str(path))["status"] == "denied"
+        assert not path.exists()
+    assert sum("refused:bad-code" in e["result"] and "channel:t3" in e["result"]
+               for e in gated["audit"].entries()) == approval.FREE_TRIES
+    state = approval._load_state()
+    assert state.get("failures", 0) == 0 and state["file_failures"] == approval.FREE_TRIES
+    # Refused without being checked: audited, the file is gone, the request still waits.
+    rid = access.submit(gated["broker"], NAME, "domain renewal")["request_id"]
+    path = _code_file(tmp_path, factor.at(time.time()))
+    out = access.complete_card(gated["broker"], NAME, rid, str(path))
+    assert "too many wrong" in out["error"] and not path.exists()
+    assert access.load(rid).status == "escalated"
+    assert any("refused:too-many-codes" in e["result"] and rid in e["result"]
+               for e in gated["audit"].entries())
+    assert approval.verify_code(factor.at(time.time())) is True
+
+
+def test_wrong_owner_codes_do_not_slow_the_card(factor):
+    now = time.time()
+    _fail(factor, now, approval.FREE_TRIES)
+    with pytest.raises(approval.FactorError):
+        approval.verify_code(factor.at(now), now=now)
+    assert approval.verify_code(factor.at(now), now=now, source=approval.CODE_FILE) is True
+    # One code still works once, whichever way it came in.
+    later = now + 60
+    code = factor.at(later)
+    assert approval.verify_code(code, now=later, source=approval.CODE_FILE) is True
+    assert approval.verify_code(code, now=later) is False
+
+
+def test_the_guessing_odds_in_the_comment_are_right(factor):
+    """Count the guesses one path allows in a day, then both."""
+    start = now = time.time()
+    tries = 0
+    while now < start + 86_400:
+        assert approval.verify_code(factor.wrong(now), now=now) is False
+        tries += 1
+        now += approval._wait(approval._load_state(), now)
+    assert tries == 102
+    live = 2 * approval.TOTP_WINDOW + 1
+    assert 1 / 1700 < 1 - (1 - live / 10 ** approval.TOTP_DIGITS) ** (2 * tries) < 1 / 1600
+
+
+@pytest.mark.parametrize("answer, reason, status", [
+    ("wrong", "bad-code", "denied"), ("waiting", "too-many-codes", "escalated")])
+def test_a_refused_access_dialog_code_is_audited(gated, factor, monkeypatch, answer, reason,
+                                                 status):
+    monkeypatch.setenv("DOSTAL_AGENT", "bot")
+    monkeypatch.setattr(prompt, "choose_surface", lambda *_: "zenity")
+    if answer == "waiting":
+        _fail(factor, time.time(), approval.FREE_TRIES)
+    monkeypatch.setattr(prompt, "_ask_dialog", lambda *a, **k: factor.wrong())
+    out = access.submit(gated["broker"], NAME, "domain renewal")
+    assert access.load(out["request_id"]).status == status
+    assert any(f"refused:{reason} channel:dialog:zenity" in e["result"]
+               for e in gated["audit"].entries())
+
+
+# --- a damaged master.key is not a damaged factor --------------------------------
+
+def test_a_corrupt_master_key_is_named_with_the_right_advice(gated, factor, home, monkeypatch,
+                                                             capsys):
+    key = (home / "master.key").read_bytes()
+    (home / "master.key").write_bytes(key[:20])
+    good = factor.at(time.time())
+    with pytest.raises(approval.FactorError) as exc:
+        approval.verify_code(good)
+    assert exc.value.reason == "master-key-damaged"
+    for text in ("master.key", "backup"):
+        assert text in str(exc.value)
+    assert "the approval factor is damaged" not in str(exc.value)
+    for argv in (["approve", NAME, "--code", good], ["approval", "remove", "--code", good]):
+        assert main(argv) == 1
+        assert "master.key" in capsys.readouterr().err
+    # Following the old advice ended in a ValueError.
+    (home / STATE).unlink()
+    (home / VAULT).unlink()
+    monkeypatch.setattr("getpass.getpass", lambda *_: "000000")
+    assert main(["approval", "enroll"]) == 1
+    assert "master.key" in capsys.readouterr().err
+    with pytest.raises(approval.FactorError) as exc:
+        approval.enroll(factor.secret, good)
+    assert exc.value.reason == "master-key-damaged"
+    assert not (home / STATE).exists()
+
+
+def test_restoring_the_master_key_brings_the_factor_back(factor, home):
+    key = (home / "master.key").read_bytes()
+    (home / "master.key").write_bytes(b"not a key")
+    with pytest.raises(approval.FactorError):
+        approval.verify_code(factor.at(time.time()))
+    (home / "master.key").write_bytes(key)
+    assert approval.verify_code(factor.at(time.time())) is True
 
 
 # --- one code, once -------------------------------------------------------------
@@ -341,6 +484,27 @@ def test_passkey_commands_print_json_when_the_factor_is_damaged(factor, home, ca
     out = json.loads(capsys.readouterr().out)
     assert out["error"] == "factor_damaged" and STATE in out["message"]
     assert not (home / "passkeys.json").exists()
+
+
+@pytest.mark.parametrize("argv, key", [
+    ([], "error"), (["nope"], "error"), (["enroll-code"], "error"),
+    (["list", "--bogus-123456"], "error"), (["remove", "--person", "a"], "error"),
+    (["verify", "--bogus-123456"], "reason")])
+@pytest.mark.parametrize("lead", [[], ["--home", "HOME"], ["--home=HOME"]])
+def test_passkey_usage_errors_print_json(home, capsys, lead, argv, key):
+    lead = [a.replace("HOME", str(home)) for a in lead]
+    assert main([*lead, "passkey", *argv]) == 1
+    cap = capsys.readouterr()
+    out = json.loads(cap.out)
+    assert out[key] == "bad_usage" and out.get("verified", False) is False
+    assert "123456" not in cap.out and "usage:" in cap.err
+
+
+def test_passkey_help_and_other_commands_keep_their_exit_codes(home, capsys):
+    for argv, code in ((["passkey", "--help"], 0), (["approve"], 2)):
+        with pytest.raises(SystemExit) as exc:
+            main(argv)
+        assert exc.value.code == code
 
 
 def test_passkey_commands_print_json_on_any_error(home, monkeypatch, capsys):

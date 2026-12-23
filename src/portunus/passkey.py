@@ -123,17 +123,18 @@ def _is_text(value: Any) -> bool:
 
 
 # Characters isprintable() accepts although they show nothing: Hangul fillers,
-# the braille blank, the grapheme joiner, Khmer inherent vowels and variation
-# selectors.
+# the braille blank, the grapheme joiner, Khmer inherent vowels, variation
+# selectors and the musical null notehead.
 _INVISIBLE = re.compile("[\u115f\u1160\u3164\uffa0\u2800\u034f\u17b4\u17b5\u180b-\u180f"
-                        "\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+                        "\ufe00-\ufe0f\U000e0100-\U000e01ef\U0001d159]")
 
 
 def _is_person(value: Any) -> bool:
     """A name is compared exactly, so two names that look the same because of
-    hidden characters or a different encoding must not both exist."""
+    hidden characters, a different encoding or doubled spaces (a web page shows
+    them as one) must not both exist."""
     return (_is_text(value) and unicodedata.is_normalized("NFC", value)
-            and not _INVISIBLE.search(value))
+            and not _INVISIBLE.search(value) and "  " not in value)
 
 
 def _is_id(value: Any) -> bool:
@@ -157,7 +158,8 @@ def _unb64(text: Any) -> bytes:
 def _need_person(person: Any) -> str:
     if not _is_person(person):
         raise PasskeyError("bad_person", f"person must be 1 to {TEXT_MAX} visible characters in "
-                                         "Unicode NFC form, with no space at either end")
+                                         "Unicode NFC form, with no space at either end "
+                                         "and never two spaces together")
     return person
 
 
