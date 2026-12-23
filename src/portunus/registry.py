@@ -9,15 +9,17 @@ the resolver.
 from __future__ import annotations
 
 import json
+import sys
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
-from dataclasses import dataclass, asdict, field
+from dataclasses import MISSING, asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional
 
 from .atomicio import atomic_write
 from .filelock import LockTimeout, flock_path
 from .paths import home
+from .plaintext import clean
 from .totp import SECRET_TYPES as _SECRET_TYPES
 
 # Lifecycle states, mirroring bin/secrets. "enabled"/"locked" are injectable;
@@ -28,7 +30,8 @@ VALID_STATES = ("enabled", "locked", "dropped", "revoked", "requested", "used")
 
 # Tag keys resolved against Reference's own fields; anything else is looked
 # up in the open `tags` dict. Keep in sync with Reference's structured fields.
-_STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", "repo")
+_STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", "repo",
+                          "account")
 
 # Fields an agent may ever suggest via Registry.suggest_metadata() --
 # deliberately excludes every routing field (org/provider/project/env/repo/
@@ -79,20 +82,55 @@ def _consumer_key(entry: dict) -> tuple:
     return entry["name"], entry.get("host", "")
 
 
+# The fields every build that shares a registry file already writes and reads.
+# This list never grows (GH #342).
+_ALWAYS_WRITTEN = frozenset((
+    "name", "sm_name", "scope", "kind", "state", "approval", "sm_path", "org", "provider",
+    "project", "env", "tags", "description", "purpose", "injected_as", "group", "related",
+    "backend", "repo", "source_files", "suggested",
+))
+ACCOUNT_TAG = "account"
+ACCOUNT_MAX = 100
+
+
+def _is_default(ref: "Reference", f) -> bool:
+    default = f.default_factory() if f.default_factory is not MISSING else f.default
+    return getattr(ref, f.name) == default
+
+
 def _stored_dict(ref: "Reference") -> dict:
-    """The on-disk form of a Reference. `secret_type` (PANT-1404) is only
-    written when set: an older Portunus loads entries with Reference(**v)
-    and would fail on an unknown key, so a registry with no typed secrets
-    stays readable by it."""
-    data = ref.to_dict()
-    if not data.get("secret_type"):
-        data.pop("secret_type", None)
-    # Same rule for allowed_origins (PANT-1400): only written when set.
-    if not data.get("allowed_origins"):
-        data.pop("allowed_origins", None)
-    if not data["consumers"]:
-        data.pop("consumers")
+    """The on-disk form of a Reference. One rule for every field added after
+    _ALWAYS_WRITTEN: it is written only when set, because a build up to 0.35.0
+    loads entries with Reference(**entry) and fails on a key it does not know.
+
+    `account` goes further and is never a key of its own. It is stored as the
+    `account` tag, which those builds load, show and write back unchanged, so
+    setting it cannot break them."""
+    data = asdict(ref)
+    for f in fields(ref):
+        if f.name not in _ALWAYS_WRITTEN and _is_default(ref, f):
+            del data[f.name]
+    account = data.pop("account", "")
+    if account:
+        data["tags"][ACCOUNT_TAG] = account
     return data
+
+
+def reference_from_dict(entry: dict) -> tuple:
+    """(Reference, the fields this build does not know) from an on-disk entry."""
+    known = {f.name for f in fields(Reference)}
+    return (Reference(**{k: v for k, v in entry.items() if k in known}),
+            {k: v for k, v in entry.items() if k not in known})
+
+
+def check_account(account: str) -> str:
+    """`account` names who a secret belongs to: an email, a user or a
+    business. The error never repeats the text."""
+    account = str(account or "").strip()
+    if account and clean(account, ACCOUNT_MAX) != account:
+        raise ValueError(f"account must be a plain label of at most {ACCOUNT_MAX} characters, "
+                         "such as an email or a business name, never a card number or a secret")
+    return account
 
 
 class RegistryLocked(RuntimeError):
@@ -142,6 +180,14 @@ class Reference:
 
     consumers: list = field(default_factory=list)
 
+    account: str = ""      # whose it is: an email, a username or a business name. A label,
+                            # never a secret. On disk this is the `account` tag, see _stored_dict.
+
+    def __post_init__(self):
+        if not self.account and isinstance(self.tags.get(ACCOUNT_TAG), str):
+            self.tags = dict(self.tags)
+            self.account = self.tags.pop(ACCOUNT_TAG)
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -170,21 +216,35 @@ class Registry:
         self.lock_path = self.path.with_suffix(".lock")
         self.lock_timeout = lock_timeout
         self._data: Dict[str, Reference] = {}
+        self._unknown: Dict[str, dict] = {}  # fields written by a newer build, kept as they are
+        self._warned = False
         self._load()
 
     # --- persistence -----------------------------------------------------
     def _load(self) -> None:
         if not self.path.exists():
-            self._data = {}
+            self._data, self._unknown = {}, {}
             return
         try:
             raw = json.loads(self.path.read_text() or "{}")
         except (json.JSONDecodeError, OSError):
             raw = {}
-        self._data = {k: Reference(**v) for k, v in raw.items()}
+        self._data, self._unknown = {}, {}
+        for name, entry in raw.items():
+            self._data[name], extra = reference_from_dict(entry)
+            if extra:
+                self._unknown[name] = extra
+        if self._unknown and not self._warned:
+            self._warned = True
+            names = sorted({clean(k, 60) for extra in self._unknown.values() for k in extra})
+            print("portunus: warning: the registry was written by a newer Portunus. This build "
+                  f"does not use these fields and keeps them unchanged: {', '.join(names)}",
+                  file=sys.stderr)
 
     def _flush(self) -> None:
-        atomic_write(self.path, json.dumps({k: _stored_dict(v) for k, v in self._data.items()}, indent=2))
+        atomic_write(self.path, json.dumps(
+            {k: {**self._unknown.get(k, {}), **_stored_dict(v)} for k, v in self._data.items()},
+            indent=2))
 
     @contextmanager
     def _locked(self):
@@ -234,6 +294,7 @@ class Registry:
         source_files: Optional[list] = None,
         reject_collisions: bool = False,
         secret_type: str = "",
+        account: Optional[str] = None,
     ) -> Reference:
         """Register (or overwrite) a reference. Value is never accepted here.
 
@@ -247,7 +308,8 @@ class Registry:
         approval=None (the default) keeps an existing reference's gate when
         this call overwrites it (GH #257): re-dropping or fulfilling a gated
         reference must never quietly ungate it. Only `gate --off` (or an
-        explicit approval="") clears a gate."""
+        explicit approval="") clears a gate. account=None keeps an existing
+        account the same way."""
         if state not in VALID_STATES:
             raise ValueError(f"invalid state: {state!r} (want one of {VALID_STATES})")
         if secret_type not in _SECRET_TYPES:
@@ -257,22 +319,28 @@ class Registry:
             existing = self._data.get(name)
             if approval is None:
                 approval = existing.approval if existing is not None else ""
+            tags = dict(tags or {})
+            tag_account = tags.pop(ACCOUNT_TAG, None)
+            if account is None:
+                account = tag_account if tag_account is not None else (
+                    existing.account if existing is not None else "")
+            account = check_account(account)
             if reject_collisions:
                 clash = self.identical_tags(
                     name, org=org, provider=provider, project=project, env=env,
-                    repo=repo, tags=tags or {},
+                    repo=repo, tags=tags, account=account,
                 )
                 if clash:
                     raise AmbiguousMatch(sorted(clash + [name]))
             ref = Reference(
                 name=name, sm_name=sm_name, scope=scope, kind=kind,
                 state=state, approval=approval, sm_path=sm_path, org=org,
-                provider=provider, project=project, env=env, tags=dict(tags or {}),
+                provider=provider, project=project, env=env, tags=tags,
                 description=description, purpose=purpose,
                 injected_as=dict(injected_as or {}),
                 group=group, related=list(related or []), backend=backend,
                 repo=repo, source_files=list(source_files or []),
-                secret_type=secret_type,
+                secret_type=secret_type, account=account,
                 consumers=existing.consumers if existing else [],
             )
             self._data[name] = ref
@@ -280,10 +348,11 @@ class Registry:
 
     @staticmethod
     def _full_tag_set(org: str, provider: str, project: str, env: str, repo: str,
-                      tags: dict) -> Dict[str, str]:
+                      tags: dict, account: str = "") -> Dict[str, str]:
         full: Dict[str, str] = {}
         for field_name, val in (("org", org), ("provider", provider), ("project", project),
-                                ("env", env), ("repo", repo)):
+                                ("env", env), ("repo", repo),
+                                (ACCOUNT_TAG, account)):
             if val:
                 full[field_name] = val
         full.update(tags or {})
@@ -291,22 +360,24 @@ class Registry:
 
     def identical_tags(self, name: str, *, org: str = "", provider: str = "",
                        project: str = "", env: str = "", repo: str = "",
-                       tags: Optional[dict] = None) -> List[str]:
+                       tags: Optional[dict] = None, account: str = "") -> List[str]:
         """Names of OTHER references whose full tag set equals this one's.
         An empty tag set never collides (untagged references are common)."""
-        mine = self._full_tag_set(org, provider, project, env, repo, tags or {})
+        mine = self._full_tag_set(org, provider, project, env, repo, tags or {}, account)
         if not mine:
             return []
         return sorted(
             other.name for other in self._data.values()
             if other.name != name and self._full_tag_set(
                 other.org, other.provider, other.project, other.env, other.repo, other.tags,
+                other.account,
             ) == mine
         )
 
     def remove(self, name: str) -> bool:
         with self._locked():
             existed = self._data.pop(name, None) is not None
+            self._unknown.pop(name, None)
         return existed
 
     def set_state(self, name: str, state: str) -> Reference:
@@ -407,6 +478,7 @@ class Registry:
         backend: Optional[str] = None,
         repo: Optional[str] = None,
         source_files: Optional[list] = None,
+        account: Optional[str] = None,
     ) -> Reference:
         """Update a reference's org/provider/project/env/repo/tags/description/
         purpose/injected_as/group/related/backend/source_files in place.
@@ -428,7 +500,11 @@ class Registry:
             new_project = project if project is not None else ref.project
             new_env = env if env is not None else ref.env
             new_repo = repo if repo is not None else ref.repo
-            new_tags_dict = tags if tags is not None else ref.tags
+            new_tags_dict = dict(tags if tags is not None else ref.tags)
+            tag_account = new_tags_dict.pop(ACCOUNT_TAG, None)
+            if account is None:
+                account = tag_account if tag_account is not None else ref.account
+            new_account = check_account(account)
             new_description = description if description is not None else ref.description
             new_purpose = purpose if purpose is not None else ref.purpose
             new_injected_as = injected_as if injected_as is not None else ref.injected_as
@@ -440,7 +516,7 @@ class Registry:
             full_tags: Dict[str, str] = {}
             for field_name, val in (
                 ("org", new_org), ("provider", new_provider), ("project", new_project),
-                ("env", new_env), ("repo", new_repo),
+                ("env", new_env), ("repo", new_repo), (ACCOUNT_TAG, new_account),
             ):
                 if val:
                     full_tags[field_name] = val
@@ -451,7 +527,7 @@ class Registry:
             # (say, only --description) is never refused for an overlap that
             # already existed (GH #251).
             old_tags = self._full_tag_set(ref.org, ref.provider, ref.project, ref.env,
-                                          ref.repo, ref.tags)
+                                          ref.repo, ref.tags, ref.account)
             colliding = [] if full_tags == old_tags else [
                 other.name for other in self._data.values()
                 if other.name != name and full_tags
@@ -475,6 +551,7 @@ class Registry:
             ref.related = list(new_related)
             ref.backend = new_backend
             ref.source_files = list(new_source_files)
+            ref.account = new_account
         return ref
 
     def suggest_metadata(self, name: str, by: str, fields: Dict[str, object]) -> Reference:

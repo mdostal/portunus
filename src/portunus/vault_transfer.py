@@ -130,6 +130,7 @@ def _write_reference(registry: Registry, entry: dict, state: str, backend: str) 
         backend=backend,
         repo=entry.get("repo", ""),
         source_files=entry.get("source_files", []),
+        account=entry.get("account") or None,
     )
 
 

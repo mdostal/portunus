@@ -131,6 +131,7 @@ function referenceToDraft(ref: PortunusReference): Partial<AddSecretDraft> {
     project: ref.project,
     env: ref.env,
     tags: dictToKvString(ref.tags),
+    account: ref.account || "",
     description: ref.description,
     purpose: ref.purpose,
     injected_as: dictToKvString(ref.injected_as),

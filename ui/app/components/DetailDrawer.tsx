@@ -115,6 +115,7 @@ export default function DetailDrawer({
     provider: reference.provider,
     project: reference.project,
     env: reference.env,
+    account: reference.account || "",
     description: reference.description,
     purpose: reference.purpose,
     injected_as: dictToKvString(reference.injected_as),
@@ -467,10 +468,15 @@ export default function DetailDrawer({
         </div>
       )}
 
-      {(reference.description || reference.purpose || Object.keys(reference.injected_as || {}).length > 0
+      {(reference.account || reference.description || reference.purpose || Object.keys(reference.injected_as || {}).length > 0
         || reference.group || reference.repo || (reference.related || []).length > 0
         || (reference.source_files || []).length > 0) && (
         <div className="metadata-block">
+          {reference.account && (
+            <p className="metadata-line">
+              <span className="k">account</span> {reference.account}
+            </p>
+          )}
           {reference.description && (
             <p className="metadata-line">
               <span className="k">description</span> {reference.description}
@@ -637,6 +643,14 @@ export default function DetailDrawer({
               />
             </label>
           </div>
+          <label className="form-field">
+            <span>account (whose it is: an email or a business name)</span>
+            <input
+              className="field"
+              value={moveDraft.account}
+              onChange={(e) => setMoveDraft((d) => ({ ...d, account: e.target.value }))}
+            />
+          </label>
           <div className="form-row">
             <label className="form-field">
               <span>description</span>

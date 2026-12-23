@@ -34,6 +34,8 @@ export interface PortunusReference {
   project: string;
   env: string;
   tags: Record<string, string>;
+  /** Whose it is: an email, a username or a business. A label, never a secret. */
+  account?: string;
   description: string;
   purpose: string;
   injected_as: Record<string, string>;
@@ -151,6 +153,7 @@ export interface AddSecretDraft {
   project: string;
   env: string;
   tags: string;
+  account: string;
   description: string;
   purpose: string;
   injected_as: string;

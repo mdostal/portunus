@@ -95,7 +95,7 @@ from .localvault import LocalEncryptedBackend, SessionExpired, written_backend_k
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry, check_account
 from .requests import format_age, request_states
 from . import access as access_mod
 from .resolver import NotTotp, Resolver, UnknownReference
@@ -255,10 +255,13 @@ def cmd_reg(args) -> int:
                                provider=args.provider,
                                description=args.description or "", purpose=args.purpose or "",
                                injected_as=injected_as, group=args.group or "", related=related,
-                               repo=args.repo or "", reject_collisions=True)
+                               repo=args.repo or "", reject_collisions=True,
+                               account=args.account)
         except AmbiguousMatch as exc:
             _err(_collision_message(args.name, exc))
             return EXIT_AMBIGUOUS
+        except ValueError as exc:
+            return _err(str(exc))
         print(f"registered {{{{secret:{ref.name}}}}} -> {ref.sm_name}")
         sharing = _refs_sharing_value(registry, resolver, ref)
         if sharing:
@@ -635,6 +638,8 @@ def _print_reference_list(refs) -> None:
         print(f"    backend:     {routing_mod.resolve_backend(ref, bindings).display()}")
         if ref.card:
             print(f"    card:        {card_mod.display(ref.card)}")
+        if ref.account:
+            print(f"    account:     {ref.account}")
         if ref.description:
             print(f"    description: {ref.description}")
         if ref.purpose:
@@ -809,9 +814,13 @@ def cmd_retag(args) -> int:
         # "default" clears the pin so the ref follows its project's
         # VaultBinding again -- metadata only, it never moves a value.
         kwargs["backend"] = "" if args.backend == "default" else args.backend
+    if args.account is not None:
+        kwargs["account"] = args.account
 
     try:
         ref = registry.retag(args.name, **kwargs)
+    except ValueError as exc:
+        return _err(str(exc))
     except AmbiguousMatch as exc:
         _err(f"retagging {args.name!r} would collide with: {', '.join(exc.candidates)}")
         return EXIT_AMBIGUOUS
@@ -822,7 +831,7 @@ def cmd_retag(args) -> int:
     broker.audit.append("retag", ref.sm_name, "ok")
     print(f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
           f"(org={ref.org}, provider={ref.provider}, project={ref.project}, env={ref.env}, "
-          f"tags={ref.tags}, backend={ref.backend or '(binding)'})")
+          f"account={ref.account}, tags={ref.tags}, backend={ref.backend or '(binding)'})")
     return 0
 
 
@@ -1575,10 +1584,13 @@ def cmd_drop(args) -> int:
             # reference says so -- never "" left to follow a remote binding.
             backend=written_backend_kind(backend, args.backend or ""), repo=args.repo,
             source_files=source_files, reject_collisions=True, secret_type=secret_type,
+            account=args.account,
         )
     except AmbiguousMatch as exc:
         _err(_collision_message(args.name, exc))
         return EXIT_AMBIGUOUS
+    except ValueError as exc:
+        return _err(f"{exc}; nothing dropped")
     backend.store(ref.sm_name, value)
     _warn_unpushed(ref)
     _hint_consumer_reuse(registry, ref)
@@ -1672,6 +1684,8 @@ def cmd_prompt(args) -> int:
     registry, _, broker, resolver = _build()
     try:
         tags = _parse_tags(args.tags) if args.tags else {}
+        if args.account:
+            tags["account"] = check_account(args.account)
     except ValueError as exc:
         return _err(str(exc))
     req = prompt_mod.PromptRequest(
@@ -1836,7 +1850,7 @@ def cmd_drop_bulk(args) -> int:
                 injected_as=entry.get("injected_as"), group=entry.get("group", ""),
                 related=entry.get("related"),
                 backend=written_backend_kind(backend, entry.get("backend", "")),
-                reject_collisions=True,
+                reject_collisions=True, account=entry.get("account"),
             )
             backend.store(ref.sm_name, value)
             del value
@@ -5290,6 +5304,9 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--org", default="", help="organizational umbrella above project, e.g. firefly-events")
     a.add_argument("--project", default="")
     a.add_argument("--description", default="", help="what this secret is")
+    a.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret")
     a.add_argument("--purpose", default="", help="what this secret is for")
     a.add_argument("--injected-as", default="",
                     help="comma-separated env=target pairs, e.g. prod=env:STRIPE_KEY")
@@ -5404,6 +5421,9 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--env", default="")
     rt.add_argument("--tags", default="", help="comma-separated k=v pairs, replaces the open tags dict")
     rt.add_argument("--description", default="", help="what this secret is")
+    rt.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret. An empty value clears it")
     rt.add_argument("--purpose", default="", help="what this secret is for")
     rt.add_argument("--injected-as", default="",
                      help="comma-separated env=target pairs, replaces the injected_as dict")
@@ -5628,6 +5648,9 @@ def build_parser() -> argparse.ArgumentParser:
     dr.add_argument("--env", default="")
     dr.add_argument("--tags", default="", help="comma-separated k=v pairs, e.g. team=platform")
     dr.add_argument("--description", default="", help="what this secret is")
+    dr.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret")
     dr.add_argument("--purpose", default="", help="what this secret is for")
     dr.add_argument("--injected-as", default="",
                      help="comma-separated env=target pairs, e.g. prod=env:STRIPE_KEY")
@@ -5685,6 +5708,9 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--env", default="")
     pr.add_argument("--tags", default="", help="comma-separated k=v pairs")
     pr.add_argument("--description", default="", help="shown to the human in the prompt")
+    pr.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret")
     pr.add_argument("--purpose", default="")
     pr.add_argument("--group", default="")
     pr.add_argument("--repo", default="")
