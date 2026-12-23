@@ -475,9 +475,9 @@ def _answer(broker, req, granted, channel):
 
 def _prompt_owner(broker, req, env):
     fallback = dict(_result(req), surface="cli", ask_human_to_run=owner_instruction(req))
-    if not approval.factor_enrolled():
-        return fallback
     try:
+        if not approval.factor_enrolled():
+            return fallback
         surface = prompt.choose_surface("auto", env)
         if surface == "auto":
             surface = next((s for s in prompt.available_surfaces(env=env)
@@ -500,7 +500,9 @@ def _prompt_owner(broker, req, env):
             decision = approval.dialog_decision(req.summary(), surface,
                                                 permission="grant this request")
             return _answer(broker, req, decision == "grant", f"dialog:{surface}")
-    except (prompt.PromptError, approval.FactorError):
+    except approval.FactorError as exc:
+        fallback["warning"] = str(exc)
+    except prompt.PromptError:
         fallback["warning"] = "Owner prompt unavailable. Use the terminal."
     return fallback
 
@@ -511,13 +513,15 @@ def complete_card(broker, name: str, request_id: str, code_file: str) -> dict:
         req = load(request_id)
     except AccessError as exc:
         return {"error": str(exc)}
-    if (req.status != "escalated" or req.name != name or req.requester != requester_name()
-            or not approval.factor_enrolled()):
-        return {"error": "no matching escalation with an enrolled factor"}
     try:
+        if (req.status != "escalated" or req.name != name or req.requester != requester_name()
+                or not approval.factor_enrolled()):
+            return {"error": "no matching escalation with an enrolled factor"}
         code = prompt.read_value_file(code_file).strip()
         valid = approval.verify_code(code)
-    except (prompt.PromptError, approval.FactorError):
+    except approval.FactorError as exc:
+        return {"error": str(exc), "request_id": req.id}
+    except prompt.PromptError:
         return {"error": "could not verify the owner code", "request_id": req.id}
     if valid:
         try:

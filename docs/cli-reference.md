@@ -631,7 +631,9 @@ portunus approval status [--json]
 portunus approval remove [--code <code>]
 ```
 
-`enroll` prints a new TOTP secret and `otpauth://` URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each.
+`enroll` prints a new TOTP secret and `otpauth://` URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each. If the factor is damaged it says so and exits 1.
+
+**If the factor is damaged, or you lost your phone:** no command can reset it without a code, because an agent could then run that command too. At your own terminal, find out what changed the files, delete `approval-factor.json` and `approval-factor.enc.json` from `$PORTUNUS_HOME`, then run `portunus approval enroll`.
 
 ---
 

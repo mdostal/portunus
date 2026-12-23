@@ -1988,6 +1988,21 @@ def _read_factor_code(args, prompt_text: str = "authenticator code: ") -> str:
     return getpass.getpass(prompt_text).strip()
 
 
+def _check_factor(args, prompt_text: str = "authenticator code: ") -> str:
+    """"totp" after a good code, or "" when no factor is enrolled. Every
+    command that needs the code goes through here. Raises FactorError when
+    the code is wrong or cannot be checked; damaged files never read as "no
+    factor"."""
+    from . import approval as approval_mod
+
+    if not approval_mod.factor_enrolled():
+        return ""
+    if not approval_mod.verify_code(_read_factor_code(args, prompt_text)):
+        raise approval_mod.FactorError("the authenticator code did not match (pass --code or "
+                                       "type it when asked)", "bad-code")
+    return "totp"
+
+
 def cmd_approve(args) -> int:
     from . import approval as approval_mod
 
@@ -2008,18 +2023,14 @@ def cmd_approve(args) -> int:
         if req.status != "pending":
             return _err(f"request {req.id} is {req.status}")
         print(f"request {req.id}: {req.summary()}", file=sys.stderr)
-    factor = ""
-    if approval_mod.factor_enrolled():
-        code = _read_factor_code(args)
-        if not code or not approval_mod.verify_code(code):
-            ref = broker.registry.get(args.name)
-            broker.audit.append("approve", ref.sm_name,
-                                "refused:bad-code channel:cli"
-                                + (f" request:{req.id}" if req else ""))
-            return _err("refused: the authenticator code did not match (pass --code or "
-                        "type it when asked)")
-        factor = "totp"
-    else:
+    try:
+        factor = _check_factor(args)
+    except approval_mod.FactorError as exc:
+        ref = broker.registry.get(args.name)
+        broker.audit.append("approve", ref.sm_name, f"refused:{exc.reason} channel:cli"
+                            + (f" request:{req.id}" if req else ""))
+        return _err(f"refused: {exc}")
+    if not factor:
         print("warning: no approval factor is enrolled, so anything that can run "
               "`portunus` as you can approve. Run `portunus approval enroll` once.",
               file=sys.stderr)
@@ -2068,7 +2079,11 @@ def cmd_approvals(args) -> int:
     # and the factor decides whether approving needs an authenticator code.
     from . import approval as approval_mod
 
-    factor = approval_mod.factor_enrolled()
+    try:
+        factor = approval_mod.factor_enrolled()
+    except approval_mod.FactorError as exc:
+        factor = True   # a code is needed, and none can be checked
+        print(f"warning: {exc}", file=sys.stderr)
     asked = {}
     for req in approval_mod.pending_requests():
         asked[req.name] = req  # sorted by id; one open request per row is enough
@@ -2117,44 +2132,50 @@ def cmd_approval(args) -> int:
     _, _, broker, _ = _build()
     if args.action == "status":
         pending = approval_mod.pending_requests()
-        out = {"factor_enrolled": approval_mod.factor_enrolled(),
+        problem = ""
+        try:
+            enrolled = approval_mod.factor_enrolled()
+        except approval_mod.FactorError as exc:
+            enrolled, problem = None, str(exc)
+        out = {"factor_enrolled": enrolled, **({"factor_error": problem} if problem else {}),
                "pending": [{"request_id": r.id, "name": r.name, "requester": r.requester,
                             "summary": r.summary(),
                             "expires_in_seconds": max(0, int(r.expires_at - time.time()))}
                            for r in pending]}
         if args.json:
             print(json.dumps(out, indent=2))
-            return 0
-        print(f"approval factor: {'enrolled' if out['factor_enrolled'] else 'not enrolled'}")
+            return 1 if problem else 0
+        print("approval factor: "
+              + (f"DAMAGED -- {problem}" if problem else "enrolled" if enrolled
+                 else "not enrolled"))
         if not pending:
             print("no pending requests")
         for r in out["pending"]:
             print(f"  {r['request_id']}  {r['summary']}  "
                   f"(expires in {r['expires_in_seconds'] // 60}m) -> "
                   f"portunus approve {r['name']} --request {r['request_id']}")
-        return 0
+        return 1 if problem else 0
     refused = _refuse_agent_approval(broker, "", f"approval-{args.action}")
     if refused is not None:
         return refused
     if not sys.stdin.isatty() and not getattr(args, "code", None):
         return _err(f"`portunus approval {args.action}` needs a terminal")
+    try:
+        if args.action == "enroll" and approval_mod.factor_enrolled() and not args.replace:
+            return _err("an approval factor is already enrolled (use --replace)")
+        factor = _check_factor(args, "current authenticator code: ")
+        if args.action == "remove":
+            if not factor:
+                return _err("no approval factor is enrolled")
+            approval_mod.remove_factor()
+    except approval_mod.FactorError as exc:
+        broker.audit.append(f"approval-{args.action}", "-", f"refused:{exc.reason}")
+        return _err(f"refused: {exc}")
     if args.action == "remove":
-        if not approval_mod.factor_enrolled():
-            return _err("no approval factor is enrolled")
-        code = _read_factor_code(args, "current authenticator code: ")
-        if not approval_mod.verify_code(code):
-            return _err("refused: the authenticator code did not match")
-        approval_mod.remove_factor()
         broker.audit.append("approval-remove", "-", "removed:totp")
         print("approval factor removed")
         return 0
     # enroll
-    if approval_mod.factor_enrolled():
-        if not args.replace:
-            return _err("an approval factor is already enrolled (use --replace)")
-        code = _read_factor_code(args, "current authenticator code: ")
-        if not approval_mod.verify_code(code):
-            return _err("refused: the current authenticator code did not match")
     secret = approval_mod.new_secret()
     account = f"{os.environ.get('USER', 'user')}@{socket.gethostname()}"
     print("Add this to an authenticator app on a device your agents cannot reach "
@@ -2231,13 +2252,12 @@ def cmd_consent(args) -> int:
         if refused is not None:
             return refused
         factor = ""
-        if action == "approve" and approval_mod.factor_enrolled():
-            code = _read_factor_code(args)
-            if not code or not approval_mod.verify_code(code):
-                audit.append("consent_approve", "-", "refused:bad-code channel:cli")
-                return _err("refused: the authenticator code did not match (pass --code "
-                            "or type it when asked)")
-            factor = "totp"
+        if action == "approve":
+            try:
+                factor = _check_factor(args)
+            except approval_mod.FactorError as exc:
+                audit.append("consent_approve", "-", f"refused:{exc.reason} channel:cli")
+                return _err(f"refused: {exc}")
         approver = os.environ.get("USER") or "unknown"
         try:
             grant = cc.decide(args.grant_id, "active" if action == "approve" else "denied",
@@ -2434,15 +2454,12 @@ def cmd_access_decide(args) -> int:
     if refused is not None:
         return refused
     print(f"request {req.id}: {req.summary()}", file=sys.stderr)
-    factor = ""
-    if approval_mod.factor_enrolled():
-        code = _read_factor_code(args)
-        if not code or not approval_mod.verify_code(code):
-            broker.audit.append("access_decision", req.sm_name or req.name,
-                                f"refused:bad-code request:{req.id} channel:cli")
-            return _err("refused: the authenticator code did not match (pass --code or "
-                        "type it when asked)")
-        factor = "totp"
+    try:
+        factor = _check_factor(args)
+    except approval_mod.FactorError as exc:
+        broker.audit.append("access_decision", req.sm_name or req.name,
+                            f"refused:{exc.reason} request:{req.id} channel:cli")
+        return _err(f"refused: {exc}")
     ttl = None
     if args.ttl:
         try:
@@ -2490,12 +2507,12 @@ def _passkey_human(args, audit, action: str) -> str:
     if marker:
         refuse("refused_agent", f"this looks like it is running inside an agent ({marker} is "
                "set). Only a person can do this, at their own terminal.", f" marker:{marker}")
-    if approval_mod.factor_enrolled():
-        code = _read_factor_code(args)
-        if not code or not approval_mod.verify_code(code):
-            refuse("bad_authenticator_code", "the authenticator code did not match (pass --code "
-                   "or type it when asked)")
-        return "totp"
+    try:
+        if _check_factor(args):
+            return "totp"
+    except approval_mod.FactorError as exc:
+        refuse("bad_authenticator_code" if exc.reason == "bad-code"
+               else exc.reason.replace("-", "_"), str(exc))
     if not sys.stdin.isatty():
         refuse("needs_terminal", "a person must run this at their own terminal")
     print("warning: no approval factor is enrolled, so anything that can run `portunus` as you "
@@ -2515,6 +2532,8 @@ def cmd_passkey(args) -> int:
         reason, message = exc.reason, str(exc)
     except OSError:     # the state home or the audit log cannot be used
         reason, message = "home_unusable", "the Portunus home cannot be read or written"
+    except Exception:   # callers parse stdout, so never a traceback instead of JSON
+        reason, message = "internal_error", "unexpected error; nothing was accepted"
     if action == "verify":
         print(json.dumps({"verified": False, "reason": reason, "message": message}))
     else:

@@ -48,6 +48,16 @@ All notable changes to Portunus are documented in this file.
   a proof. Previews, grant records and the audit chain never hold a resolved value (AST-level
   structural test included). CLI-only: no MCP tool or UI surface yet.
 
+### Fixed
+
+- **The approval factor fails closed, and guessing codes is slow (vdg-5).** A damaged or unreadable
+  `approval-factor.json`, or a missing one while the encrypted secret is still there, used to read
+  as "no factor enrolled", so approvals went ahead without a code. Every command that needs a code
+  now refuses and says how the owner recovers. After three wrong authenticator codes the next try
+  waits 30 seconds, then longer each time, up to 15 minutes. All paths share one count and a good
+  code clears it. Two processes can no longer both use one code. `portunus passkey` prints its JSON
+  object on these errors too.
+
 ## [0.35.0] - 2026-12-08
 
 Closes the Chrome credential write-back epic (#182). Only the CDP test-profile driver exists;
