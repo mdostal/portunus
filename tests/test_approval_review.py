@@ -611,7 +611,8 @@ def test_card_numbers_are_masked_whatever_separates_them(sep):
     assert clean("pay " + sep.join(["4242"] * 4) + " now") == f"pay {CARD_REMOVED} now"
 
 
-@pytest.mark.parametrize("mark", list("\"“”„‟«»″‶ʺ˝״ˮ〃❝❞🙶🙷🙸＂") + ["''", "‘‘", "′′"])
+@pytest.mark.parametrize("mark", list("\"“”„‟«»″‶ʺ˝״ˮ〃❝❞🙶🙷🙸＂\u1cd3\u1426")
+                         + [c * 2 for c in "'‘′❛❜׳ˊˋʻʼʽ՚‹›\ua78c\u07f4\u07f5"] + ["❛’", "ʻʼ"])
 def test_nothing_looks_like_the_closing_quote(mark):
     assert clean(f"a{mark}b") == "a'b"
 

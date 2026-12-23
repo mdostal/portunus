@@ -20,8 +20,9 @@ _INVISIBLE = {"Cc", "Cf", "Cs", "Co", "Cn"}
 _BLANK = dict.fromkeys(map(ord, "ᅟᅠㅤﾠ⠀͏"), " ")
 # Everything that could pass for the double quote around the text. Some of these fall apart
 # into other characters under NFKC, so they are replaced before it as well as after.
-_QUOTES = dict.fromkeys(map(ord, "\"“”„‟«»〝〞〟＂″‴⁗‶‷ʺ˝˵˶״ˮ〃❝❞❠⹂🙶🙷🙸"), "'")
-_PAIRED = re.compile(r"['‘’‚‛′‵´`ʹʼˈ]{2,}")   # two single ones side by side
+_QUOTES = dict.fromkeys(map(ord, "\"“”„‟«»〝〞〟＂″‴⁗‶‷ʺ˝˵˶״ˮ〃❝❞❠⹂🙶🙷🙸\u1cd3\u1426"), "'")
+# Two single ones side by side.
+_PAIRED = re.compile("['‘’‚‛′‵´`ʹʼˈ❛❜❟׳ˊˋʻʽʾʿ՚՛՝‹›❮❯\ua78b\ua78c\u07f4\u07f5\u16cc]{2,}")
 
 
 def _luhn(digits: str) -> bool:
