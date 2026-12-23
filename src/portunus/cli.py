@@ -99,9 +99,10 @@ from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
 from .plaintext import clean, word
 from .plaintext import quote as quote_text
 from .registry import (CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, IdentityLocked, NoMatch,
-                       Registry, check_account)
+                       Reference, Registry, check_account)
 from .requests import format_age, request_states
 from . import access as access_mod
+from . import places
 from . import request_log, request_view
 from .resolver import NotTotp, Resolver, UnknownReference
 from .vault_transfer import build_bundle, import_bundle, verify_access, write_bundle
@@ -210,7 +211,7 @@ def _build(project: str = ""):
         backend = MockBackend(values)
         return registry, audit, broker, Resolver(registry, backend, broker)
 
-    vault_bindings = load_vault_bindings()
+    vault_bindings = broker.bindings = load_vault_bindings()
     if backend_kind == "gcp":
         backend = GcloudBackend(
             project=project or os.environ.get("PORTUNUS_GCP_PROJECT", ""),
@@ -293,6 +294,7 @@ def cmd_reg(args) -> int:
                 f"(stored value {ref.sm_name!r} kept; pass --purge-value to delete it)"
             )
             return 0
+        registry.check_agent_value(ref, "or delete its stored value")
         sharing = _refs_sharing_value(registry, resolver, ref)
         if sharing:
             return _err(
@@ -921,6 +923,9 @@ def cmd_oauth_remove(args) -> int:
     if backend is None:
         return _err("oauth commands require the local-encrypted backend "
                      "(unset PORTUNUS_BACKEND or set it to unset/local)")
+    _registry.check_agent_value(
+        Reference(name="", sm_name=f"{args.provider}:{args.account}", backend="oauth"),
+        "or delete its stored value")
     existed = backend.remove_oauth_credential(args.provider, args.account)
     if not existed:
         return _err(f"no such oauth credential: {args.provider} / {args.account}")
@@ -1234,6 +1239,7 @@ def cmd_infisical_map(args) -> int:
         mappings = infisical.load_mappings()
     except infisical.InfisicalError as exc:
         return _err(str(exc))
+    Registry().check_agent_project(args.project, ("", "infisical"))
     if args.remove:
         if mappings.pop(args.project, None) is None:
             return _err(f"no Infisical mapping for {args.project!r}")
@@ -3000,9 +3006,14 @@ def cmd_doctor(args) -> int:
                 elif action == "pin-remote":
                     registry.retag(m.name, backend=m.routes_to)
                 elif action == "push":
+                    registry.check_agent_value(registry.require(m.name), "or move its stored value")
                     _push_local_value(local, gcp, m.sm_name, m.project)
                 outcome = "applied"
                 audit.append("routing-fix", m.sm_name, f"ok:{action}")
+            except IdentityLocked as exc:
+                _audit_locked(exc)
+                outcome, why = "failed", str(exc)
+                failed += 1
             except (BackendError, AuthError, KeyError, ValueError) as exc:
                 outcome, why = "failed", str(exc)[:200]
                 audit.append("routing-fix", m.sm_name, f"error:{action}")
@@ -3461,12 +3472,20 @@ def cmd_discover(args) -> int:
     return 0
 
 
+def _bindings_to_save(registry) -> dict:
+    """The bindings a command changes and saves. Not the one that
+    PORTUNUS_GCP_PROJECT stands for when an agent asks: saving it would move
+    that project for everybody."""
+    return places.file_bindings() if registry.agent() else load_vault_bindings()
+
+
 def cmd_bindings_set(args) -> int:
     """Upsert one project's vault binding -- only explicitly-passed fields
     change, preserving whichever field wasn't passed (mirrors Registry.
     retag()'s only-passed-fields-change pattern). Identity-selector/topology
     strings only (account email, WIF audience) -- never a credential."""
-    bindings = load_vault_bindings()
+    registry = Registry()
+    bindings = _bindings_to_save(registry)
     existing = bindings.get(args.project)
     account = args.account if args.account else (existing.account if existing else "")
     wif_audience = (
@@ -3500,7 +3519,8 @@ def cmd_bindings_set(args) -> int:
     # Never silently strand local values (#246): references in this project
     # that follow the binding but whose value is in the local vault would
     # start resolving from a remote store that doesn't have them.
-    registry = Registry()
+    if backend != (existing.backend if existing else "") or args.push or args.pin_local:
+        registry.check_agent_project(args.project)
     stranded = routing_mod.rerouted_by_binding(
         registry, args.project, backend, routing_mod.local_vault_keys(home()),
         previous_backend=existing.backend if existing else "local",
@@ -3524,6 +3544,8 @@ def cmd_bindings_set(args) -> int:
         audit = AuditChain()
         gcp = GcloudBackend(bindings={**bindings, args.project: new_binding}, audit=audit)
         local = LocalEncryptedBackend()
+        for ref in stranded:
+            registry.check_agent_value(ref, "or move its stored value")
         for ref in stranded:
             try:
                 _push_local_value(local, gcp, ref.sm_name, args.project)
@@ -3851,8 +3873,12 @@ def cmd_rotate_zernio(args) -> int:
             if not confirm("run it?"):
                 _err("cancelled")
                 return 1
+        # The value goes from the vault straight to targets the caller names, so
+        # for an agent this is a use of it like any other (GH #345).
+        if registry.agent():
+            broker.check_injectable(ref.name, requester=Identity.from_env())
         show(run(dry_run=False))
-    except ZernioRotationError as exc:
+    except (ZernioRotationError, NotInjectable, ApprovalRequired, NotAuthorized) as exc:
         _err(str(exc))
         return 1
     return 0
@@ -3996,13 +4022,13 @@ def _parity_backend(kind: str, audit):
     raise KeyError(kind)
 
 
-def run_parity(names, all_refs: bool, targets) -> tuple:
+def run_parity(names, all_refs: bool, targets, build=None) -> tuple:
     """Shared by `portunus parity check` and the MCP tool. Returns
     (results, error) -- error is set only for an unknown reference name.
     Results carry target names only, never a value."""
     from . import liveness
 
-    registry, audit, broker, resolver = _build()
+    registry, audit, broker, resolver = (build or _build)()
     if all_refs:
         refs = liveness.parity_references(registry)
     else:
@@ -4341,6 +4367,31 @@ def cmd_vault_status(args) -> int:
     return 0
 
 
+def _refuse_agent_vault_copy(what: str) -> Optional[int]:
+    """An archive holds every value and the key to them, and a restore replaces
+    the gates themselves, so with a gated item both are for the owner (GH
+    #345). The owner's own jobs carry no agent marker and are not affected."""
+    from . import approval as approval_mod
+
+    marker = approval_mod.agent_marker()
+    if not marker:
+        return None
+    registry = Registry()
+    try:        # a registry that cannot be read may hold gated items
+        known = isinstance(json.loads(registry.path.read_text() or "{}"), dict)
+    except FileNotFoundError:
+        known = not (home() / "vault.enc.json").exists()
+    except (OSError, ValueError):
+        known = False
+    if known and not registry.gated():
+        return None
+    AuditChain().append(what, "-", f"refused:agent requester:{word(approval_mod.requester_name())} "
+                        f"marker:{marker}")
+    return _err(f"refused: this is running inside an agent ({marker} is set) and the vault has "
+                "gated items. Exporting the vault would give away their values, and importing one "
+                "would replace their gates. Ask the owner to run this at their own terminal.")
+
+
 def cmd_vault_export(args) -> int:
     """Coordinated, passphrase-locked snapshot of the vault's critical-state
     surface (registry.json, master.key, vault.enc.json, vault-bindings.json,
@@ -4349,6 +4400,9 @@ def cmd_vault_export(args) -> int:
     §6) -- an archive containing every secret in the vault should never be
     triggerable by an LLM-facing tool without a human directly initiating
     it."""
+    refused = _refuse_agent_vault_copy("vault_export")
+    if refused is not None:
+        return refused
     try:
         passphrase = _resolve_passphrase("export passphrase: ", confirm=True)
     except ValueError as exc:
@@ -4374,6 +4428,9 @@ def cmd_vault_import(args) -> int:
     """Reverse of `vault export` -- see backup.py::import_archive(). Fails
     closed on a wrong passphrase; refuses a target that already has vault
     state present unless --force (full replace, never a merge)."""
+    refused = _refuse_agent_vault_copy("vault_import")
+    if refused is not None:
+        return refused
     try:
         passphrase = _resolve_passphrase("import passphrase: ")
     except ValueError as exc:
@@ -4486,9 +4543,12 @@ def cmd_vault_access_import(args) -> int:
         return _err(f"invalid bundle JSON: {exc}")
 
     registry, audit, _, _ = _build()
-    vault_bindings = load_vault_bindings()
+    vault_bindings = _bindings_to_save(registry)
     rotation_bindings = load_rotation_bindings()
-    report = import_bundle(bundle, registry, vault_bindings, rotation_bindings, force=args.force)
+    try:
+        report = import_bundle(bundle, registry, vault_bindings, rotation_bindings, force=args.force)
+    except ValueError as exc:
+        return _err(f"{exc}; nothing was imported")
     save_vault_bindings(vault_bindings)
     # Re-apply only the bundle's providers onto a fresh locked read, so a
     # concurrent writer's binding for any other provider isn't clobbered by
@@ -4514,6 +4574,8 @@ def cmd_vault_access_import(args) -> int:
             f"vs bundle sm_name={conflict['new_sm_name']!r} backend={conflict['new_backend']!r} "
             f"(use --force to overwrite)"
         )
+    for kept in report.get("kept_bindings", []):
+        print(f"  binding kept: {kept['project']} -- {kept['error']}")
     return 0
 
 

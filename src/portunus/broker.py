@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Literal, Optional
 from urllib.parse import quote as url_quote, unquote
 
-from . import roles
+from . import places, roles
 from .audit import AuditChain
 from .paths import home
 from .plaintext import word
@@ -80,6 +80,8 @@ class Broker:
         self.registry = registry
         self.audit = audit or AuditChain()
         self.approvals_dir = Path(approvals_dir) if approvals_dir else home() / "approvals"
+        # The bindings the caller's router uses. None: read them from disk.
+        self.bindings = None
         self.approvals_dir.mkdir(parents=True, exist_ok=True)
         try:
             self.approvals_dir.chmod(0o700)
@@ -88,7 +90,8 @@ class Broker:
 
     # --- lifecycle guard -------------------------------------------------
     def check_injectable(self, name: str, requester: Optional[Identity] = None,
-                         consume: bool = True, command_grant=None) -> Reference:
+                         consume: bool = True, command_grant=None,
+                         read_as: Optional[Reference] = None) -> Reference:
         """Return the Reference iff it may be injected right now, else raise.
 
         Enforces the lifecycle state and the approval gate. This is the
@@ -121,6 +124,12 @@ class Broker:
         was already verified by the consent boundary before this call;
         lifecycle and roles policy still apply unchanged. With no proof
         (every pre-PANT-1792 caller) behavior is byte-identical.
+
+        For an agent the gate belongs to the value, not to the name (GH
+        #345): when `name` reads from the same place as another gated
+        reference, or Portunus cannot tell them apart, that reference must be
+        approved as well. `read_as` is for a caller that reads the value from
+        another store or project than the reference says.
         """
         ref = self.registry.require(name)
         state = ref.state or "enabled"
@@ -146,29 +155,16 @@ class Broker:
                 f"{_label(name, ref.sm_name)} is {state} — not injectable "
                 f"({hints.get(state, 'contact the owner')})"
             )
-        if ref.approval == "required":
-            if command_grant is not None:
-                if not command_grant.covers(name):
-                    self.audit.append("resolve", ref.sm_name,
-                                      f"consent-not-for:{name} grant:{command_grant.grant_id}")
-                    raise ApprovalRequired(
-                        f"{_label(name, ref.sm_name)} is not covered by command consent "
-                        f"{command_grant.grant_id} — fresh consent is needed for this reference"
-                    )
-                if not command_grant.live():
-                    self.audit.append("resolve", ref.sm_name,
-                                      f"consent-expired grant:{command_grant.grant_id}")
-                    raise ApprovalRequired(
-                        f"{_label(name, ref.sm_name)}: command consent "
-                        f"{command_grant.grant_id} has expired — request fresh consent"
-                    )
-                self.audit.append("resolve", ref.sm_name, f"consent:{command_grant.grant_id}")
-            elif not self._has_valid_approval(name, consume=consume):
-                self.audit.append("resolve", ref.sm_name, "pending-approval")
-                raise ApprovalRequired(
-                    f"{_label(name, ref.sm_name)} needs approval — a human must run: "
-                    f"{command('approve', name)}"
-                )
+        gated = [ref] if ref.approval == "required" else []
+        gated += self._same_value(ref, read_as)
+        tokens = [item for item in gated if not self._check_consent(ref, item, command_grant)]
+        # With several, look at all of them first, so that a missing approval
+        # does not use up the others.
+        if consume and len(tokens) > 1:
+            for item in tokens:
+                self._check_approval(ref, item, peek=True)
+        for item in tokens:
+            self._check_approval(ref, item, consume=consume)
         if requester is not None:
             decision = roles.evaluate(roles.load_policies(), requester, ref)
             verb = "would-allow" if decision.allow else "would-deny"
@@ -179,6 +175,57 @@ class Broker:
                     f"— no policy record grants this scope to this identity"
                 )
         return ref
+
+    def _same_value(self, ref: Reference, read_as: Optional[Reference]) -> list:
+        """The other gated references whose value this agent would get."""
+        if not self.registry.agent():
+            return []
+        from .bitwarden import item_id
+
+        gated = self.registry.gated()
+        found = {g.name: g for r in (ref, read_as) if r is not None
+                 for g in places.sharing(r, gated, self.bindings, item_id)}
+        return [found[name] for name in sorted(found)]
+
+    def _check_consent(self, ref: Reference, item: Reference, grant) -> bool:
+        """True when the exact-command consent covers `item`, False when it
+        needs an approval of its own."""
+        if grant is None or (item is not ref and not grant.covers(item.name)):
+            return False
+        if not grant.covers(item.name):
+            self.audit.append("resolve", ref.sm_name,
+                              f"consent-not-for:{ref.name} grant:{grant.grant_id}")
+            raise ApprovalRequired(
+                f"{_label(ref.name, ref.sm_name)} is not covered by command consent "
+                f"{grant.grant_id} — fresh consent is needed for this reference"
+            )
+        if not grant.live():
+            self.audit.append("resolve", item.sm_name, f"consent-expired grant:{grant.grant_id}")
+            raise ApprovalRequired(
+                f"{_label(item.name, item.sm_name)}: command consent "
+                f"{grant.grant_id} has expired — request fresh consent"
+            )
+        self.audit.append("resolve", item.sm_name, f"consent:{grant.grant_id}")
+        return True
+
+    def _check_approval(self, ref: Reference, item: Reference, consume: bool = False,
+                        peek: bool = False) -> None:
+        if self._has_valid_approval(item.name, consume=consume, peek=peek):
+            return
+        self.audit.append("resolve", item.sm_name, "pending-approval")
+        if item is ref:
+            raise ApprovalRequired(
+                f"{_label(ref.name, ref.sm_name)} needs approval — a human must run: "
+                f"{command('approve', ref.name)}"
+            )
+        self.audit.append("resolve", ref.sm_name, f"refused:same-value-as:{word(item.name)}")
+        hint = (" If they are different items, name both by their Bitwarden id."
+                if ref.sm_name.startswith("bitwarden:") else "")
+        raise ApprovalRequired(
+            f"{_label(ref.name, ref.sm_name)} reads the same stored value as "
+            f"{_label(item.name, item.sm_name)}, which is gated, or Portunus cannot tell them "
+            f"apart.{hint} It needs approval — a human must run: {command('approve', item.name)}"
+        )
 
     # --- session access gate (portunus-session-access-gate) --------------
     def check_session_access(
@@ -345,7 +392,8 @@ class Broker:
             out[key] = unquote(raw)
         return out
 
-    def _has_valid_approval(self, name: str, consume: bool = True) -> bool:
+    def _has_valid_approval(self, name: str, consume: bool = True, peek: bool = False) -> bool:
+        """`peek` counts a single-use approval without using it up."""
         from .approval import requester_name
 
         token = self.approvals_dir / name
@@ -373,7 +421,7 @@ class Broker:
             self.audit.append("resolve", ref.sm_name if ref else name,
                               f"approval-not-for:{word(requester_name())}")
             return False
-        if uses is None:
+        if uses is None or peek:
             return True
         if not consume:
             return False

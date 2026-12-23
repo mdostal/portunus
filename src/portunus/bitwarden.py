@@ -203,6 +203,20 @@ def _get_item(item_id: str, runner: Optional[Runner], timeout: int) -> dict:
     return entry
 
 
+_IDS: dict = {}     # item name -> (id, when asked), for this process
+_IDS_SECONDS = 60
+
+
+def item_id(name: str) -> str:
+    """The id of the item that `bw get` finds for `name`. Remembered for a
+    minute, because every question to `bw` takes a second or more."""
+    known, asked = _IDS.get(name, ("", 0.0))
+    if not known or time.monotonic() - asked > _IDS_SECONDS:
+        known = str(_get_item(name, None, 30)["id"])
+        _IDS[name] = (known, time.monotonic())
+    return known
+
+
 def _edit_item(item_id: str, entry: dict, runner: Optional[Runner], timeout: int) -> None:
     # `bw edit item <id>` reads the base64-encoded JSON from stdin when no
     # argument follows, so the value never appears on argv.

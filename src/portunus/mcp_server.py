@@ -406,7 +406,7 @@ def portunus_parity_check(names: Optional[List[str]] = None, all: bool = False,
     Pass `names`, or `all=True` for every reference with that tag."""
     from .cli import run_parity
 
-    results, error = run_parity(names, all, targets)
+    results, error = run_parity(names, all, targets, _build)
     if error:
         return {"error": error}
     return {"results": [r.to_dict() for r in results]}

@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import List
 from urllib.parse import quote as url_quote, unquote, urlsplit, urlunsplit
 
+from . import places
 from .paths import home_path
 from .plaintext import clean, quote
 
@@ -247,9 +248,10 @@ def _item(ref) -> dict:
 
 
 def item_hash(ref) -> str:
-    """Stands for what a prompt shows about the item and which secret it is, so
-    an answer can be tied to what the owner saw."""
-    text = json.dumps([str(ref.name), str(ref.sm_name), _item(ref)], sort_keys=True)
+    """Stands for what a prompt shows about the item, which secret it is and
+    where it is read from, so an answer can be tied to what the owner saw."""
+    text = json.dumps([str(ref.name), str(ref.sm_name), places.source(ref), _item(ref)],
+                      sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -379,7 +381,12 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
     unverified = "name not verified" + (", first request under this name" if first_request else "")
     rows.append(("Who", [line(f'"{claims["requester"]}" ({unverified})', "caller"),
                          line(_saw(origin), "hint")]))
-    rows.append(("Access", [line(facts["access"])]))
+    reach = [line(facts["access"])]
+    if action == "rotate":
+        thing = item["kind"] if item["kind"] != "secret" else "value"
+        reach.append(line(f"The current {thing} will be replaced and stops working wherever it "
+                          "is used"))
+    rows.append(("Access", reach))
     source = [line(f"{x['label']} ({x['url']})", "caller", x["url"]) for x in links]
     if thread:
         source.append(line(f'T3 thread "{thread}" (given by the requester)', "caller"))

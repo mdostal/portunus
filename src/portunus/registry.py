@@ -44,7 +44,7 @@ _STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", 
 # What an approval prompt shows as Portunus's own records, and what decides
 # whether an item counts as financial. An agent may not change these on a gated
 # reference (GH #345). These tags are shown or decide too, whatever their case.
-IDENTITY_FIELDS = ("sm_name", "kind", "secret_type", "provider", "org", "project", "env",
+IDENTITY_FIELDS = ("sm_name", "backend", "kind", "secret_type", "provider", "org", "project", "env",
                    "account", "description", "purpose", "card", "allowed_origins")
 IDENTITY_TAGS = frozenset(("email", "username", "user", "login", "reset_email", "category", "type",
                            "financial", "risk", "env", "environment"))
@@ -154,6 +154,17 @@ class IdentityLocked(RuntimeError):
             "description, purpose or tags with portunus_suggest_metadata.")
 
 
+class CacheKeyName(IdentityLocked):
+    """An agent chose a stored name that only Portunus itself writes."""
+
+    def __init__(self, ref: "Reference", marker: str):
+        super().__init__(ref, "a cached value", marker)
+        self.args = (
+            f"refused: this is running inside an agent ({marker}), and {clean(ref.sm_name, 80)!r} "
+            "is the form of a name that Portunus keeps for its own copies of stored values. "
+            "Choose a stored name without the project in front of it.",)
+
+
 def _identity(ref: "Reference") -> dict:
     out = {f: getattr(ref, f) for f in IDENTITY_FIELDS}
     out["tags"] = _identity_tags(ref.tags)
@@ -166,24 +177,7 @@ def _identity_tags(tags: dict) -> dict:
 
 def _place(ref: "Reference") -> tuple:
     """What decides which value a reference leads to."""
-    sm_name = ref.sm_name
-    if sm_name.startswith("bitwarden:"):
-        sm_name = sm_name.removesuffix(":password")     # the default field
-    return sm_name, ref.project, ref.backend
-
-
-def _same_value(a: "Reference", b: "Reference") -> bool:
-    """The local vault has one value per sm_name, a remote store one per project."""
-    if _place(a)[0] != _place(b)[0]:
-        return False
-    if a.project == b.project:
-        return True
-    from .backend import load_vault_bindings
-    from .routing import REMOTE_STORE_KINDS, resolve_backend
-
-    bindings = load_vault_bindings()
-    kinds = {resolve_backend(r, bindings).kind for r in (a, b)}
-    return len(kinds) == 1 and not kinds & set(REMOTE_STORE_KINDS)
+    return ref.sm_name, ref.project, ref.backend
 
 
 class RegistryLocked(RuntimeError):
@@ -366,10 +360,40 @@ class Registry:
 
     def _check_second_name(self, new: "Reference", agent: str) -> None:
         """A second name for the value of a gated reference would get around
-        the gate and the records shown with it."""
-        for ref in self:
-            if ref.name != new.name and ref.approval == "required" and _same_value(ref, new):
-                raise IdentityLocked(ref, "which names lead to its value", agent)
+        the gate and the records shown with it. The broker checks again when a
+        value is read; this says so early. Bitwarden is not asked here."""
+        from . import places
+        from .backend import load_vault_bindings
+
+        gated = self.gated()
+        shared = places.sharing(new, gated)
+        if shared:
+            raise IdentityLocked(shared[0], "which names lead to its value", agent)
+        if places.is_cache_key(new, load_vault_bindings(), gated):
+            raise CacheKeyName(new, agent)
+
+    def gated(self) -> List["Reference"]:
+        return [ref for ref in self if ref.approval == "required"]
+
+    def check_agent_value(self, ref: "Reference", what: str) -> None:
+        """Raise IdentityLocked when an agent is about to do `what` to a stored
+        value that belongs to a gated reference, under whatever name."""
+        from . import places
+
+        agent = self.agent()
+        if agent:
+            mine = [ref] if ref.approval == "required" else []
+            for owner in mine + places.sharing(ref, self.gated()):
+                raise IdentityLocked(owner, what, agent)
+
+    def check_agent_project(self, project: str, backends: tuple = ("",)) -> None:
+        """Raise IdentityLocked when an agent changes the settings of a project
+        that a gated reference with one of these backends follows."""
+        agent = self.agent()
+        for ref in self.gated() if agent else ():
+            if ref.project == project and ref.backend in backends:
+                raise IdentityLocked(ref, f"where the values of project {clean(project, 60)!r} "
+                                     "are read from", agent)
 
     def held_for_owner(self, name: str) -> bool:
         """True when this caller is an agent and `name` is gated."""
@@ -385,15 +409,26 @@ class Registry:
             return
         if ref is None or ref.sm_name != values["sm_name"]:
             self._check_second_name(Reference(name=name, sm_name=values["sm_name"],
-                                              project=values.get("project") or ""), agent)
+                                              project=values.get("project") or "",
+                                              backend=values.get("backend") or ""), agent)
         if not self.held_for_owner(name):
             return
+        backend = values.pop("backend", "")
         tags = _identity_tags(values.pop("tags", None) or {})
         changed = [f.replace("_", " ") for f, v in values.items() if v and v != getattr(ref, f)]
         if any(ref.tags.get(k) != v for k, v in tags.items()):
             changed.append("tags")
+        if backend and backend not in (ref.backend, self._routed(ref)):
+            changed.append("backend")
         if changed:
             raise IdentityLocked(ref, f"its {', '.join(changed)}", self.agent())
+
+    @staticmethod
+    def _routed(ref: "Reference") -> str:
+        from .backend import load_vault_bindings
+        from .routing import resolve_backend
+
+        return resolve_backend(ref, load_vault_bindings()).kind
 
     # --- mutation --------------------------------------------------------
     def add(
@@ -420,6 +455,7 @@ class Registry:
         reject_collisions: bool = False,
         secret_type: str = "",
         account: Optional[str] = None,
+        old_account: bool = False,
     ) -> Reference:
         """Register (or overwrite) a reference. Value is never accepted here.
 
@@ -435,6 +471,7 @@ class Registry:
         reference must never quietly ungate it. Only `gate --off` (or an
         explicit approval="") clears a gate. account=None keeps an existing
         account the same way, unless the name now points at another secret.
+        `old_account` takes an account from another vault as it is.
 
         For an agent the identity of a gated reference is fixed: values left
         empty keep what is recorded, others raise IdentityLocked."""
@@ -450,7 +487,8 @@ class Registry:
                 self.check_agent_change(
                     name, sm_name=sm_name, kind=kind, org=org, project=project, provider=provider,
                     env=env, description=description, purpose=purpose, secret_type=secret_type,
-                    account=account or (tags or {}).get(ACCOUNT_TAG), tags=tags)
+                    account=account or (tags or {}).get(ACCOUNT_TAG), tags=tags, backend=backend)
+                backend = existing.backend
                 kept = {"card": existing.card, "allowed_origins": existing.allowed_origins}
                 kind, org, project = existing.kind, existing.org, existing.project
                 provider, env, secret_type = existing.provider, existing.env, existing.secret_type
@@ -466,7 +504,7 @@ class Registry:
             if account is None:
                 account = tag_account if tag_account is not None else (
                     existing.account if existing and existing.sm_name == sm_name else "")
-            if existing is None or account != existing.account:
+            if not old_account and (existing is None or account != existing.account):
                 account = check_account(account)
             if reject_collisions:
                 clash = self.identical_tags(

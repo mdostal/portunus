@@ -1112,7 +1112,8 @@ def run_prompt(req: PromptRequest, registry, broker, backend, surface: str = "au
         registry.check_agent_change(
             req.name, sm_name=req.sm_name, kind=req.kind, org=req.org, provider=req.provider,
             project=req.project, env=req.env, tags=req.tags, description=req.description,
-            purpose=req.purpose, secret_type=req.secret_type, account=req.tags.get("account"))
+            purpose=req.purpose, secret_type=req.secret_type, account=req.tags.get("account"),
+            backend=written_backend_kind(backend))
     except IdentityLocked as exc:
         return {"error": f"{exc} Nothing was asked."}
     # Refuse a tag collision BEFORE asking the human for anything (#246).
