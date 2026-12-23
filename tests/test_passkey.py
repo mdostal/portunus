@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -206,6 +207,32 @@ def test_payload_hash_vectors(args, expected):
 def test_payload_hash_refuses_bad_input(args):
     with pytest.raises(ValueError):
         passkey.payload_hash(*args)
+
+
+# Votum's own vectors, copied; the file names its source.
+VOTUM = json.loads((Path(__file__).parent / "fixtures" / "votum-human-decision.vectors.json")
+                   .read_text(encoding="utf-8"))
+
+
+def test_votum_vectors_canonical_json():
+    assert len(VOTUM["canonicalJson"]) >= 5 and len(VOTUM["refusedJson"]) >= 8
+    for case in VOTUM["canonicalJson"]:
+        assert passkey.canonical_json(case["value"]) == case["text"].encode("utf-8")
+    for text in VOTUM["refusedJson"]:
+        with pytest.raises(ValueError):
+            passkey.canonical_json(json.loads(text))
+
+
+def test_votum_vectors_hashes():
+    assert {c["payload"]["choice"] for c in VOTUM["payloads"]} == {
+        "approve", "reject", "abstain", "overrule"}
+    for case in VOTUM["payloads"]:
+        p = case["payload"]
+        assert passkey.payload_hash(p["requestHash"], p["choice"], p.get("reason"),
+                                    p["person"]) == case["payloadHash"]
+    whole = VOTUM["request"]
+    assert hashlib.sha256(passkey.canonical_json(whole["request"])).hexdigest() == \
+        whole["requestHash"]
 
 
 # --- the happy path -----------------------------------------------------------
@@ -680,7 +707,7 @@ def test_list_and_remove(pk):
     rows = passkey.list_passkeys(AuditChain(), ALICE)["passkeys"]
     assert [r["credentialId"] for r in rows] == [b64(alice.credential_id)]
     assert set(rows[0]) == {"person", "credentialId", "label", "transports", "createdAt",
-                            "lastUsedAt"}
+                            "lastUsedAt", "nonAsciiName"}
     with pytest.raises(passkey.PasskeyError) as exc:
         passkey.remove(AuditChain(), ALICE, b64(bob.credential_id))
     assert exc.value.reason == "unknown_credential"
@@ -719,7 +746,11 @@ def test_untrusted_text_never_reaches_the_audit_log(pk):
     assert "injected" not in (pk / "audit.log").read_text()
 
 
-@pytest.mark.parametrize("person", ["", " a", "a\n", "a" * 201, "‮alice"])
+@pytest.mark.parametrize("person", ["", " a", "a\n", "a" * 201, "\u202ealice",
+                                    "Jose\u0301", "\u212bsa", "al\u200bice", "al\u00adice",
+                                    "a\u2028b", "a\u2029b", "a\u00a0b", "\u3164", "a\u3164",
+                                    "\u115f", "a\u1160", "a\uffa0", "a\u2800", "a\u034f",
+                                    "a\ufe0f", "a\U000e0100"])
 def test_bad_person_names_are_refused(pk, person):
     with pytest.raises(passkey.PasskeyError) as exc:
         passkey.mint_code(AuditChain(), person)
@@ -741,3 +772,106 @@ def test_state_holds_public_data_only(pk):
     assert set(cred) == {"person", "data", "sign_count", "user_handle", "label", "transports",
                          "created_at", "last_used_at"}
     assert not re.search("private", json.dumps(state))
+
+
+def test_list_flags_names_that_are_not_ascii(pk):
+    enrol("Jos\u00e9")
+    enrol("\u0430lice@example.com")      # a Cyrillic a, which looks like alice
+    enrol(ALICE)
+    rows = {r["person"]: r["nonAsciiName"]
+            for r in passkey.list_passkeys(AuditChain())["passkeys"]}
+    assert rows == {"Jos\u00e9": True, "\u0430lice@example.com": True, ALICE: False}
+
+
+# --- audit order ----------------------------------------------------------------
+
+def _break_audit(monkeypatch):
+    monkeypatch.setattr(AuditChain, "append", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+
+
+def _state(pk):
+    return json.loads((pk / "passkeys.json").read_text())
+
+
+def _finish_body(person=ALICE):
+    code = passkey.mint_code(AuditChain(), person)["code"]
+    begun = passkey.register_begin(AuditChain(), {"person": person, "code": code})
+    return {"person": person, "code": code, "registrationId": begun["registrationId"],
+            "credential": Authenticator().create(begun["publicKey"])}
+
+
+def test_a_passkey_that_cannot_be_audited_is_never_stored(pk, monkeypatch, capsys):
+    body = _finish_body()
+    with monkeypatch.context() as m:
+        _break_audit(m)
+        rc, out, _ = run_cli(capsys, m, ["register-finish"], body)
+    assert (rc, out["error"]) == (1, "home_unusable")
+    assert _state(pk)["credentials"] == {}
+
+
+def test_a_passkey_is_audited_before_it_is_usable(pk, monkeypatch):
+    body, real, stored = _finish_body(), AuditChain.append, []
+
+    def append(self, action, *args, **kwargs):
+        stored.append(dict(_state(pk)["credentials"]))
+        return real(self, action, *args, **kwargs)
+
+    monkeypatch.setattr(AuditChain, "append", append)
+    passkey.register_finish(AuditChain(), body)
+    assert stored == [{}]       # one entry, written while nothing was stored yet
+    assert len(_state(pk)["credentials"]) == 1
+
+
+def test_a_passkey_that_cannot_be_stored_is_not_left_looking_enrolled(pk, monkeypatch):
+    body, real, calls = _finish_body(), passkey.atomic_write, []
+
+    def second_write_fails(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(passkey, "atomic_write", second_write_fails)
+    with pytest.raises(passkey.PasskeyError):
+        passkey.register_finish(AuditChain(), body)
+    assert _state(pk)["credentials"] == {}
+    assert last_audit("passkey_register_finish")["result"] == "refused:home_unusable"
+
+
+def test_removing_works_when_the_audit_log_does_not_and_says_so(pk, monkeypatch, capsys):
+    auth = enrol()
+    made = ask()
+    with monkeypatch.context() as m:
+        _break_audit(m)
+        m.setattr(sys, "stdin", Tty())
+        assert main(["passkey", "remove", "--person", ALICE,
+                     "--credential-id=" + b64(auth.credential_id)]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["error"] == "removed_not_audited" and "was removed" in out["message"]
+    refused(verify(auth.get(made)), "unknown_credential")
+
+
+def test_a_remove_that_fails_says_the_passkey_still_works(pk, monkeypatch, capsys):
+    auth = enrol()
+    with monkeypatch.context() as m:
+        _break_audit(m)     # a full disk breaks both files
+        m.setattr(passkey, "atomic_write", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+        m.setattr(sys, "stdin", Tty())
+        assert main(["passkey", "remove", "--person", ALICE,
+                     "--credential-id=" + b64(auth.credential_id)]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["error"] == "not_removed" and "still works" in out["message"]
+    assert verify(auth.get(ask()))["verified"] is True
+
+
+def test_remove_drops_that_persons_codes_and_open_registrations(pk):
+    auth = enrol()
+    pending, bobs = _finish_body(ALICE), _finish_body(BOB)
+    passkey.remove(AuditChain(), ALICE, b64(auth.credential_id))
+    state = _state(pk)
+    assert {c["person"] for c in state["codes"].values()} == {BOB}
+    assert {r["person"] for r in state["registrations"].values()} == {BOB}
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.register_finish(AuditChain(), pending)
+    assert exc.value.reason == "bad_enrolment_code"
+    assert passkey.register_finish(AuditChain(), bobs)["registered"] is True

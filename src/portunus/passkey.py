@@ -25,6 +25,7 @@ import json
 import re
 import secrets
 import time
+import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable, Optional, Tuple
@@ -42,7 +43,7 @@ MAX_INPUT = 256 * 1024
 TEXT_MAX = 200
 PROOF_TYPE = "portunus-passkey"
 VERIFY_FORMAT = "votum.verify/1"
-CHOICES = ("approve", "reject", "abstain")
+CHOICES = ("approve", "reject", "abstain", "overrule")
 ALGORITHMS = (-7, -8, -257)     # ES256, EdDSA, RS256 (Windows Hello)
 INSTALL_HINT = ("passkeys need the optional `fido2` library: "
                 "pip install 'pantheon-portunus[passkey]' "
@@ -114,9 +115,25 @@ def _is_hash(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
 
 
-def _is_person(value: Any) -> bool:
+def _is_text(value: Any) -> bool:
+    """One visible line. isprintable() refuses control and format characters
+    (Cc, Cf), line and paragraph separators, and every space but U+0020."""
     return (isinstance(value, str) and 0 < len(value) <= TEXT_MAX
             and value.isprintable() and value == value.strip())
+
+
+# Characters isprintable() accepts although they show nothing: Hangul fillers,
+# the braille blank, the grapheme joiner, Khmer inherent vowels and variation
+# selectors.
+_INVISIBLE = re.compile("[\u115f\u1160\u3164\uffa0\u2800\u034f\u17b4\u17b5\u180b-\u180f"
+                        "\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+
+
+def _is_person(value: Any) -> bool:
+    """A name is compared exactly, so two names that look the same because of
+    hidden characters or a different encoding must not both exist."""
+    return (_is_text(value) and unicodedata.is_normalized("NFC", value)
+            and not _INVISIBLE.search(value))
 
 
 def _is_id(value: Any) -> bool:
@@ -139,8 +156,8 @@ def _unb64(text: Any) -> bytes:
 
 def _need_person(person: Any) -> str:
     if not _is_person(person):
-        raise PasskeyError("bad_person", f"person must be 1 to {TEXT_MAX} printable characters "
-                                         "with no space at either end")
+        raise PasskeyError("bad_person", f"person must be 1 to {TEXT_MAX} visible characters in "
+                                         "Unicode NFC form, with no space at either end")
     return person
 
 
@@ -314,18 +331,27 @@ def _target(person: Any) -> str:
     return f"passkey:{person}" if _is_person(person) else "passkey:-"
 
 
-def _audited(audit: AuditChain, action: str, person: Any, step: Callable[[], Tuple[dict, str]]
-             ) -> dict:
-    """Run `step` -> (result, audit detail) and record it, refusals included."""
+def _audited(audit: AuditChain, action: str, person: Any,
+             step: Callable[[], Tuple[dict, Optional[str]]]) -> dict:
+    """Run `step` -> (result, audit detail) and record it, refusals included.
+    A detail of None means the step sees to its own entry."""
     try:
         result, detail = step()
-    except PasskeyError as exc:
-        audit.append(action, _target(person), f"refused:{exc.reason}")
-        raise
-    except Exception:
-        audit.append(action, _target(person), "refused:internal_error")
-        raise PasskeyError("internal_error", "unexpected error; nothing was accepted") from None
-    audit.append(action, _target(person), f"ok {detail}".rstrip())
+    except Exception as exc:
+        if isinstance(exc, PasskeyError):
+            refusal = exc
+        elif isinstance(exc, OSError):
+            refusal = PasskeyError("home_unusable", "the Portunus home cannot be read or "
+                                                    "written; nothing was accepted")
+        else:
+            refusal = PasskeyError("internal_error", "unexpected error; nothing was accepted")
+        try:
+            audit.append(action, _target(person), f"refused:{refusal.reason}")
+        except OSError:
+            pass    # still a refusal, and its reason matters more than the entry
+        raise refusal from None
+    if detail is not None:
+        audit.append(action, _target(person), f"ok {detail}".rstrip())
     return result
 
 
@@ -404,7 +430,7 @@ def register_finish(audit: AuditChain, body: dict) -> dict:
         person = _need_person(body.get("person"))
         _need_fido2()
         label = body.get("label", "")
-        if label != "" and not _is_person(label):
+        if label != "" and not _is_text(label):
             raise PasskeyError("bad_label", f"label must be up to {TEXT_MAX} printable characters")
         code_hash, rid = _hash_code(body.get("code")), body.get("registrationId")
         with _locked():
@@ -420,12 +446,14 @@ def register_finish(audit: AuditChain, body: dict) -> dict:
             cid, record = _check_registration(body.get("credential"), reg, load_config())
             if cid in state["credentials"]:
                 raise PasskeyError("already_registered", "that passkey is already registered")
+            # Recorded before it is stored: if the log cannot be written, the
+            # passkey never becomes usable.
+            audit.append("passkey_register_finish", _target(person), f"ok credential:{cid}")
             state["credentials"][cid] = {
                 "person": person, "user_handle": reg["user_handle"], "label": label,
                 "created_at": int(_now()), "last_used_at": None, **record}
             _save(state)
-        return ({"registered": True, "person": person, "credentialId": cid, "label": label},
-                f"credential:{cid}")
+        return {"registered": True, "person": person, "credentialId": cid, "label": label}, None
     return _audited(audit, "passkey_register_finish", body.get("person"), step)
 
 
@@ -569,6 +597,7 @@ def _verify(text: str, seen: dict) -> dict:
                                "it may have been copied; remove it and enrol again")
         credential.update(sign_count=count, last_used_at=int(_now()))
         _save(state)
+    # Votum refuses an answer with any field besides these six.
     return {"verified": True, "payloadHash": payload, "person": person, "userVerified": True,
             "method": "passkey", "credentialId": credential_id}
 
@@ -615,13 +644,17 @@ def list_passkeys(audit: AuditChain, person: Optional[str] = None) -> dict:
         return {"passkeys": [
             {"person": c["person"], "credentialId": cid, "label": c["label"],
              "transports": c["transports"], "createdAt": c["created_at"],
-             "lastUsedAt": c["last_used_at"]}
+             "lastUsedAt": c["last_used_at"],
+             # A letter from another alphabet can look like a Latin one.
+             "nonAsciiName": not c["person"].isascii()}
             for cid, c in credentials.items() if person in (None, c["person"])]}, ""
     return _audited(audit, "passkey_list", person, step)
 
 
 def remove(audit: AuditChain, person: str, credential_id: str) -> dict:
-    """Forget one passkey. The caller has already checked a human is asking."""
+    """Forget one passkey, and cancel the person's enrolment codes and open
+    registrations, so none of them can bring a new one in afterwards. The
+    caller has already checked a human is asking."""
     def step():
         _need_person(person)
         with _locked():
@@ -629,7 +662,23 @@ def remove(audit: AuditChain, person: str, credential_id: str) -> dict:
             if credential_id not in _credentials_of(state, person):
                 raise PasskeyError("unknown_credential", "that is not a passkey of this person")
             del state["credentials"][credential_id]
-            _save(state)
-        return ({"removed": True, "person": person, "credentialId": credential_id},
-                f"credential:{credential_id}")
-    return _audited(audit, "passkey_remove", person, step)
+            for name in ("codes", "registrations"):
+                state[name] = {k: v for k, v in state[name].items() if v["person"] != person}
+            try:
+                _save(state)
+            except OSError:
+                raise PasskeyError("not_removed", "the change could not be saved, so assume this "
+                                   "passkey still works; fix the Portunus home (is the disk "
+                                   "full?) and run this again") from None
+        return {"removed": True, "person": person, "credentialId": credential_id}, None
+    result = _audited(audit, "passkey_remove", person, step)
+    # The opposite order to register_finish, on purpose. A missing log line is
+    # safer than a lost passkey that still works, so a broken log must not stop
+    # a removal. The owner is told about the gap instead.
+    try:
+        audit.append("passkey_remove", _target(person), f"ok credential:{credential_id}")
+    except OSError:
+        raise PasskeyError("removed_not_audited", "the passkey was removed and no longer works, "
+                           "but this could not be written to the audit log; check the log "
+                           "with `portunus verify`") from None
+    return result

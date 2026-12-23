@@ -37,9 +37,18 @@ If this file is missing or wrong, the commands fail and say so.
 
 A code registers one passkey for one person. Making a new code cancels the old one. If you cancel the browser prompt you can try again with the same code, but once an answer has been sent the code is used up, even if the answer was refused.
 
-`person` is compared exactly, so use the same spelling everywhere.
+`person` is compared exactly, so use the same spelling everywhere. It must be in Unicode NFC form, with no invisible characters. Letters from other alphabets are allowed, but some look the same as Latin ones, so `portunus passkey list` marks every name that is not plain ASCII with `"nonAsciiName": true`. Check those names.
 
-Lost a device? Find it with `portunus passkey list`, then run `portunus passkey remove --person alice@example.com --credential-id=<id>`. Write it with the `=`, because an ID can start with `-`.
+Lost a device? Find it with `portunus passkey list`, then run `portunus passkey remove --person alice@example.com --credential-id=<id>`. Write it with the `=`, because an ID can start with `-`. This also cancels the person's enrolment codes and unfinished registrations.
+
+If `remove` fails, read its `error`:
+
+| Error | Does the passkey still work? |
+|---|---|
+| `not_removed` | Assume yes. The change could not be saved. Fix the disk or the file permissions and run it again |
+| `removed_not_audited` | No. Only the audit entry could not be written |
+| `too_many_codes`, `factor_busy` | Yes. Wait as the message says and run it again |
+| `factor_damaged` | Yes. See [`approval`](cli-reference.md#approval) to repair the authenticator |
 
 ## For the page
 
@@ -126,6 +135,8 @@ If the proof is good it exits 0 and prints:
 {"verified": true, "payloadHash": "…", "person": "alice@example.com", "userVerified": true, "method": "passkey", "credentialId": "…"}
 ```
 
+These are the only fields it ever prints here, because Votum refuses an answer with any other.
+
 Otherwise it exits 1 and prints `{"verified": false, "reason": "…", "message": "…"}`.
 
 A challenge lasts five minutes and works once. **Any attempt that names it uses it up, even a failed one**, so do not run `verify` just to look. Ask for a new challenge after a refusal.
@@ -148,8 +159,13 @@ A challenge lasts five minutes and works once. **Any attempt that names it uses 
 
 `$PORTUNUS_HOME/passkeys.json` (mode 0600) holds public keys, hashes of enrolment codes, and open challenges. There is no private key: that never leaves the person's device. Vault export does not include this file.
 
-Every step, including refusals, is written to the [audit log](audit.md) with the person, payload hash, challenge ID and passkey ID where they are known. Codes and signatures are not.
+Every step, including refusals, is written to the [audit log](audit.md) with the person, payload hash, challenge ID and passkey ID where they are known. Codes and signatures are not. A new passkey is logged before it is stored, so if the log cannot be written, the passkey is not enrolled.
 
 ## Limits
 
-An agent running as the same system user with full file access could edit the config or state file. Stopping that needs a separate system user, as described in [Access control](access-control.md).
+Read these before you rely on a passkey for something that matters.
+
+- **A process running as the same system user can add its own key.** It only has to edit `passkeys.json`. Neither `verify` nor the audit log's check shows this: `verify` accepts the key, and the log just has no entry for it. Only a separate system user stops it, as described in [Access control](access-control.md).
+- **`PORTUNUS_HOME` decides which keys count.** A caller who controls that variable (or `DOSTAL_SECRETS_HOME`, `HOME`, `PATH` or `--home`) can point `verify` at a different key store. Any program that runs `verify` must use a fixed absolute command and a clean environment. Votum does.
+- **The device does not show what is being approved.** It shows the site's name at most. The person trusts the page to show the real request, so the page and the server behind it must be trusted.
+- **Portunus does not check what kind of device it is.** It asks for no attestation (`"none"`). The enrolment code is the only proof of who someone is, so give it to that person directly.

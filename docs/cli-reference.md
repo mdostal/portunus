@@ -748,8 +748,8 @@ portunus passkey remove --person <p> --credential-id=<id> [--code <authenticator
 | `register-begin` / `register-finish` | Browser registration. Both need the code |
 | `challenge` | A single-use, five-minute challenge for one payload and one person |
 | `verify` | Checks the browser's answer. Exit 0 only with `"verified": true` |
-| `list` | Registered passkeys. Public data only. Works without the extra |
-| `remove` | **Humans only.** Forgets one passkey. Works without the extra |
+| `list` | Registered passkeys. Public data only. Marks names that are not plain ASCII. Works without the extra |
+| `remove` | **Humans only.** Forgets one passkey and cancels that person's enrolment codes. Works without the extra |
 
 Audit actions: `passkey_enroll_code`, `passkey_register_begin`, `passkey_register_finish`, `passkey_challenge`, `passkey_verify`, `passkey_list`, `passkey_remove`.
 

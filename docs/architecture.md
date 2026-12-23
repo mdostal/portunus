@@ -1086,6 +1086,12 @@ judges a proof.
   exact-origin rule, the cross-origin refusal, the use counter and clear refusal reasons.
 - **Human-only enrolment.** `enroll-code` and `remove` follow the rule `approve` uses: no agent
   markers, a terminal, and the TOTP factor once enrolled.
+- **Audit order.** A new passkey is audited before it is stored, so an unwritable log blocks it. A
+  removal is the opposite: it is saved first, because a missing log line is safer than a lost
+  passkey that still works. The owner is told when the entry is missing.
+- **No check against the audit log.** `verify` does not look for a passkey's enrolment entry. That
+  would mean reading the whole log and its resealed archives on each call, and a process that can
+  edit the state file can also append a valid entry.
 - **State.** `PORTUNUS_HOME/passkeys.json` (0600) holds public keys, hashed enrolment codes and open
   challenges. A damaged file is an error, never an empty start.
 
