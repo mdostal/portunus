@@ -215,8 +215,37 @@ export interface ApprovalStatus {
   approved_for?: string; // the only requester the approval works for
   factor_required?: boolean; // approving needs an authenticator code
   // An agent's open `portunus request-approval` for this reference.
-  request?: { id: string; requester: string; summary: string; expires_in_seconds: number } | null;
+  request?: { id: string; requester: string; summary: string; view?: RequestView; expires_in_seconds: number } | null;
   pending: boolean; // an access was denied and is waiting on a human
   last_requested_seq: number | null;
   last_requested_ts: number | null;
+}
+
+// What every surface shows about a request (GH #345): one line per fact, and
+// whether Portunus knows it or the caller only says it. src/portunus/request_view.py
+export interface RequestView {
+  id: string;
+  kind: "approval" | "access";
+  status: string;
+  name: string;
+  question: string;
+  facts: { test_vault: string; created_at: number; expires_at: number };
+  claims: { requester: string; reason: string };
+  rows: { label: string; lines: { text: string; source: "portunus" | "caller"; url?: string }[] }[];
+}
+
+// `portunus requests show <id> --json`. Metadata only, never a value.
+export interface RequestDetails {
+  view: RequestView;
+  waiting: boolean;
+  approver: string;
+  decided_at: number;
+  factor_enrolled: boolean;
+  factor_error: string;
+  authenticator_entry: string;
+  approve_command: string;
+  refuse_command: string;
+  earlier: { id: string; name: string; status: string; reason: string; created_at: number }[];
+  earlier_count: number;
+  audit: { seq: number; ts: unknown; actor: string; action: string; result: string }[];
 }

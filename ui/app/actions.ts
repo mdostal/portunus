@@ -20,6 +20,9 @@ export const approve = (name: string, ttl: string, code = "") =>
 /** Approve an agent's pending request: one use, by that requester. */
 export const approveRequest = (name: string, request: string, code = "") =>
   postJson("/api/approve", code ? { name, request, code } : { name, request });
+/** Answer a request from its details page. Approving always needs the code. */
+export const answerRequest = (id: string, answer: "approve" | "refuse", code = "") =>
+  postJson("/api/request", answer === "approve" ? { id, answer, code } : { id, answer });
 export const setState = (name: string, state: string) => postJson("/api/state", { name, state });
 
 /** The approval durations offered in the UI. Wall-clock first: a human

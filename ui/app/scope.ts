@@ -21,3 +21,7 @@ export const CODE_PATTERN = /^\d{6}$/;
 
 /** An approval request id (`portunus request-approval`): 8 hex characters. */
 export const REQUEST_ID_PATTERN = /^[0-9a-f]{8}$/;
+
+/** Either kind of request a prompt links to: an approval (8 hex characters)
+ * or an access request (12). */
+export const ANY_REQUEST_ID_PATTERN = /^(?:[0-9a-f]{8}|[0-9a-f]{12})$/;

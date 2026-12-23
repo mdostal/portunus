@@ -15,6 +15,7 @@ import SetupWizard from "./components/SetupWizard";
 import AboutPage from "./components/AboutPage";
 import SearchBar from "./components/SearchBar";
 import RequestsView from "./components/RequestsView";
+import RequestDetailsPage from "./components/RequestDetailsPage";
 import InventoryPage from "./components/InventoryPage";
 import { fetchApprovals } from "./actions";
 import { themeWipe } from "./motion-kit";
@@ -163,6 +164,7 @@ function HomeInner() {
   //   ?q=<text>       Console filter; an exact reference name also opens it
   //   ?project=<p>    only that project's references (fixed for the load)
   //   ?fulfill=<ref>  the fill form for a requested reference
+  //   ?request=<id>   the details page an approval prompt links to (GH #345)
   const initialTab = searchParams.get("tab") as Tab | null;
   const [tab, setTabState] = useState<Tab>(
     initialTab && TABS.includes(initialTab) ? initialTab : "console",
@@ -171,10 +173,16 @@ function HomeInner() {
   const [project] = useState(() => (searchParams.get("project") || "").trim());
   const [approvals, setApprovals] = useState<Record<string, ApprovalStatus>>({});
   const qParamHandled = useRef(false);
+  const [requestId, setRequestId] = useState(() => (searchParams.get("request") || "").trim());
 
+  const openRequest = useCallback((id: string) => {
+    setRequestId(id);
+    replaceParams({ request: id || null });
+  }, []);
   const setTab = useCallback((t: Tab) => {
     setTabState(t);
-    replaceParams({ tab: t === "console" ? null : t });
+    setRequestId("");
+    replaceParams({ tab: t === "console" ? null : t, request: null });
   }, []);
   const setQuery = useCallback((q: string) => {
     setQueryState(q);
@@ -386,7 +394,7 @@ function HomeInner() {
 
   const addOpen = addDraftProvider !== null || rotateDraft !== null || fulfillDraft !== null;
 
-  if (needsSetup) {
+  if (needsSetup && !requestId) {
     return (
       <div className="shell">
         <SetupWizard
@@ -416,8 +424,8 @@ function HomeInner() {
           {TAB_LABELS.map(([t, label]) => (
             <button
               key={t}
-              className={`tab-btn ${tab === t ? "active" : ""}`}
-              aria-current={tab === t ? "page" : undefined}
+              className={`tab-btn ${!requestId && tab === t ? "active" : ""}`}
+              aria-current={!requestId && tab === t ? "page" : undefined}
               onClick={() => setTab(t)}
             >
               {label}
@@ -470,6 +478,20 @@ function HomeInner() {
 
       <div className="layout">
         <main className="main" id="panel" aria-labelledby="panel-title" tabIndex={-1}>
+          {requestId ? (
+            <RequestDetailsPage
+              id={requestId}
+              skeleton={<TableSkeleton label="Loading the request" />}
+              onOpenRequest={openRequest}
+              onOpenItem={(name) => {
+                const ref = refs.find((r) => r.name === name);
+                if (ref) setSelected(ref);
+              }}
+              onAnswered={refreshAll}
+              onClose={() => setTab("requests")}
+            />
+          ) : (
+          <>
           <div className="panel-head">
             <h2 id="panel-title">{PANELS[tab].title}</h2>
             <p className="panel-lede">{PANELS[tab].lede}</p>
@@ -545,6 +567,8 @@ function HomeInner() {
           )}
           {tab === "about" && <AboutPage />}
           </div>
+          </>
+          )}
         </main>
 
         {askOpen && <AskBar onAdd={() => setAddDraftProvider("")} />}

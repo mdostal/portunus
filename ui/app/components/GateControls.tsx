@@ -93,9 +93,13 @@ export default function GateControls({
           {request && (
             <div className="gate-request" data-testid="approval-request">
               <span className="gate-note">
-                <strong>{request.summary}</strong> · expires in{" "}
+                <strong>{request.view?.question || request.summary}</strong>
+                {request.view && <> &quot;{request.view.claims.reason}&quot;</>} · expires in{" "}
                 {Math.max(1, Math.round(request.expires_in_seconds / 60))}m
               </span>
+              <a className="link-btn" href={`?request=${request.id}`}>
+                Why, and for whom
+              </a>
               <button
                 className="btn solid"
                 disabled={busy || !codeReady}

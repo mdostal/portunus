@@ -2511,9 +2511,9 @@ def _access_line(r) -> str:
     until = ""
     if r.status in ("granted", "escalated") and r.expires_at:
         until = f", until {time.strftime('%Y-%m-%d %H:%M', time.localtime(r.expires_at))}"
-    why = f" -- {r.reason}" if r.reason else ""
+    why = f" -- {clean(r.reason)}" if r.reason else ""
     return (f"  {r.id}  {r.status:<9} {r.action:<6} {r.name}  by {clean(r.requester, 60)}"
-            f"  for {quote_text(r.purpose)}{until}{clean(why)}")
+            f"  for {quote_text(r.purpose)}{until}{why}")
 
 
 def _print_waiting(req, registry, others) -> None:
