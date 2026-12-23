@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -300,11 +301,11 @@ def gcp_reauth_remediation(project: str, binding: Optional[VaultBinding] = None)
     return (
         f"GCP credentials for {proj} need an interactive reauth Portunus cannot perform. "
         "Non-interactive fixes (any one, then re-run `portunus health`): "
-        f"(1) `portunus bindings set {proj} --credential-file <service-account-key-or-"
+        f"(1) `portunus bindings set {shlex.quote(proj)} --credential-file <service-account-key-or-"
         "external-account.json>`; "
-        f"(2) `portunus bindings set {proj} --account <identity-without-reauth-policy> "
+        f"(2) `portunus bindings set {shlex.quote(proj)} --account <identity-without-reauth-policy> "
         f"--impersonate-service-account {sa}`; "
-        f"(3) `portunus bindings set {proj} --wif-audience <provider> "
+        f"(3) `portunus bindings set {shlex.quote(proj)} --wif-audience <provider> "
         f"--impersonate-service-account {sa}`. "
         f"One-off interactive fallback: `gcloud auth login {account} --no-activate`."
     )

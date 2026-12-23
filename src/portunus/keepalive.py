@@ -205,7 +205,7 @@ def fix_command(binding: Optional[VaultBinding], account: str, project: str) -> 
         return ("refresh the harness OIDC token, then `portunus auth gcp --project "
                 f"{project}` to confirm")
     if binding is not None and binding.credential_file:
-        return (f"issue a new key and `portunus bindings set {project} --credential-file "
+        return (f"issue a new key and `portunus bindings set {shlex.quote(project)} --credential-file "
                 "<path>`")
     if binding is not None and binding.account:
         # --account is pinned per call, so the active account need not change.
@@ -314,7 +314,7 @@ def run_keepalive(
                 status = UNBOUND if (ref.provider == "gcp" and ref.project
                                      and ref.project not in bindings) else NO_UPSTREAM
                 detail = (f"no vault binding for GCP project {ref.project}: "
-                          f"`portunus bindings set {ref.project} --account <email>`"
+                          f"`portunus bindings set {shlex.quote(ref.project)} --account <email>`"
                           if status == UNBOUND else
                           "not routed to GCP -- a human supplies it via `portunus drop`")
                 report.entries.append(EntryResult(ref.name, ref.sm_name, ref.project,

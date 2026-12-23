@@ -59,6 +59,7 @@ import hmac
 import json
 import re
 import secrets
+import shlex
 import time
 import urllib.error
 import urllib.parse
@@ -1130,7 +1131,7 @@ class VercelLivenessAdapter(HTTPLivenessAdapter):
         if days >= self.EXPIRY_WARN_DAYS:
             return f"expires {day} (in {days}d)"
         return (f"EXPIRES {day} (in {max(days, 0)}d) -- rotate before then: "
-                f"portunus rotation run {ref_name}")
+                f"portunus rotation run {shlex.quote(ref_name)}")
 
 
 register_liveness_adapter("vercel", VercelLivenessAdapter)
@@ -1823,7 +1824,7 @@ class MulticaLivenessAdapter(HTTPLivenessAdapter):
         if days >= self.EXPIRY_WARN_DAYS:
             return f"; expires {when} (in {days}d)"
         return (f"; EXPIRES {when} (in {max(days, 0)}d) -- rotate before then: "
-                f"portunus rotation run {ref.name}")
+                f"portunus rotation run {shlex.quote(ref.name)}")
 
 
 register_liveness_adapter("multica", MulticaLivenessAdapter)
