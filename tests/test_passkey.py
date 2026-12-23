@@ -1,0 +1,743 @@
+"""Passkeys (vdg-5): prove that a specific person approved an exact payload.
+
+A software authenticator built here makes real ES256 assertions, so the
+`fido2` library checks real signatures. No network, no browser."""
+import base64
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+
+import pytest
+
+pytest.importorskip("fido2")
+
+from cryptography.hazmat.primitives import hashes  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
+from fido2 import cbor  # noqa: E402
+
+from portunus import approval, passkey  # noqa: E402
+from portunus.audit import AuditChain  # noqa: E402
+from portunus.cli import main  # noqa: E402
+
+RP_ID = "review.example.com"
+ORIGIN = "https://review.example.com"
+ALICE, BOB = "alice@example.com", "bob@example.com"
+HASH = hashlib.sha256(b"payload one").hexdigest()
+OTHER_HASH = hashlib.sha256(b"payload two").hexdigest()
+UP, UV, AT = 0x01, 0x04, 0x40
+
+
+def b64(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def unb64(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+class Authenticator:
+    """One passkey. `counter=None` behaves like a synced passkey (always 0)."""
+
+    def __init__(self, counter=None):
+        self.key = ec.generate_private_key(ec.SECP256R1())
+        self.credential_id = os.urandom(32)
+        self.counter = counter
+        self.user_handle = None
+
+    def _count(self):
+        if self.counter is None:
+            return 0
+        self.counter += 1
+        return self.counter
+
+    def _auth_data(self, rp_id, flags):
+        return (hashlib.sha256(rp_id.encode()).digest() + bytes([flags])
+                + self._count().to_bytes(4, "big"))
+
+    @staticmethod
+    def _client_data(kind, challenge, origin, **extra):
+        return json.dumps({"type": kind, "challenge": challenge, "origin": origin,
+                           "crossOrigin": False, **extra}).encode()
+
+    def create(self, options, origin=ORIGIN, rp_id=RP_ID, flags=UP | UV, alg=-7,
+               kind="webauthn.create", **client):
+        self.user_handle = options["user"]["id"]
+        nums = self.key.public_key().public_numbers()
+        cose = {1: 2, 3: alg, -1: 1, -2: nums.x.to_bytes(32, "big"),
+                -3: nums.y.to_bytes(32, "big")}
+        auth = (self._auth_data(rp_id, flags | AT) + b"\0" * 16
+                + len(self.credential_id).to_bytes(2, "big") + self.credential_id
+                + cbor.encode(cose))
+        cid = b64(self.credential_id)
+        return {"id": cid, "rawId": cid, "type": "public-key",
+                "authenticatorAttachment": "platform", "clientExtensionResults": {},
+                "response": {
+                    "clientDataJSON": b64(self._client_data(
+                        kind, options["challenge"], origin, **client)),
+                    "attestationObject": b64(cbor.encode(
+                        {"fmt": "none", "attStmt": {}, "authData": auth})),
+                    "transports": ["internal", "hybrid"]}}
+
+    def get(self, challenge, origin=ORIGIN, rp_id=RP_ID, flags=UP | UV, kind="webauthn.get",
+            **client):
+        auth = self._auth_data(rp_id, flags)
+        cdata = self._client_data(kind, challenge["publicKey"]["challenge"], origin, **client)
+        sig = self.key.sign(auth + hashlib.sha256(cdata).digest(), ec.ECDSA(hashes.SHA256()))
+        return {"type": "portunus-passkey", "challengeId": challenge["challengeId"],
+                "credentialId": b64(self.credential_id), "clientDataJSON": b64(cdata),
+                "authenticatorData": b64(auth), "signature": b64(sig),
+                "userHandle": self.user_handle}
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = {"t": 1_800_000_000}
+    monkeypatch.setattr(passkey, "_now", lambda: now["t"])
+    return now
+
+
+@pytest.fixture
+def pk(home, clock):
+    (home / "passkey-config.json").write_text(
+        json.dumps({"rp_id": RP_ID, "origins": [ORIGIN]}))
+    return home
+
+
+def enrol(person=ALICE, counter=None, label=""):
+    code = passkey.mint_code(AuditChain(), person)["code"]
+    begun = passkey.register_begin(AuditChain(), {"person": person, "code": code})
+    auth = Authenticator(counter)
+    passkey.register_finish(AuditChain(), {
+        "person": person, "code": code, "registrationId": begun["registrationId"],
+        "credential": auth.create(begun["publicKey"]), "label": label})
+    return auth
+
+
+def ask(person=ALICE, payload=HASH):
+    return passkey.create_challenge(AuditChain(), payload, person)
+
+
+def request(proof, person=ALICE, payload=HASH, **over):
+    return {"format": "votum.verify/1", "payloadHash": payload, "person": person,
+            "proof": proof, **over}
+
+
+def verify(proof, person=ALICE, payload=HASH, **over):
+    return passkey.verify(AuditChain(), json.dumps(request(proof, person, payload, **over)))
+
+
+def refused(result, reason):
+    assert result["verified"] is False
+    assert result["reason"] == reason, result
+    assert result["message"]
+    assert set(result) == {"verified", "reason", "message"}
+
+
+def last_audit(action):
+    return [e for e in AuditChain().entries() if e["action"] == action][-1]
+
+
+def run_cli(capsys, monkeypatch, argv, stdin=None):
+    import io
+    if stdin is not None:
+        monkeypatch.setattr(sys, "stdin", io.StringIO(
+            stdin if isinstance(stdin, str) else json.dumps(stdin)))
+    code = main(["passkey", *argv])
+    cap = capsys.readouterr()
+    return code, json.loads(cap.out), cap.err
+
+
+class Tty:
+    def isatty(self):
+        return True
+
+
+# --- canonical JSON and payloadHash (section 6) -------------------------------
+
+CANONICAL_VECTORS = [
+    ({}, "{}"),
+    ({"b": 1, "a": {"d": None, "c": [True, False]}}, '{"a":{"c":[true,false],"d":null},"b":1}'),
+    # Code unit order: U+1F600 (D83D DE00) sorts before U+FB33, unlike code points.
+    ({"דּ": 1, "\U0001f600": 2, "é": 3, "Z": 4}, '{"Z":4,"é":3,"\U0001f600":2,"דּ":1}'),
+    ({"t": "q\" b\\ s/ \b\f\n\r\t \x01\x1f\x7f  "},
+     '{"t":"q\\" b\\\\ s/ \\b\\f\\n\\r\\t \\u0001\\u001f\x7f  "}'),
+    ([9007199254740991, -9007199254740991, 0], "[9007199254740991,-9007199254740991,0]"),
+]
+
+ZERO, REQ = "0" * 64, hashlib.sha256(b"request").hexdigest()
+PAYLOAD_VECTORS = [
+    # (requestHash, choice, reason, person) -> payloadHash. Also checked with Node:
+    # JSON.stringify over the sorted keys, then sha256.
+    ((ZERO, "approve", "", "alice"),
+     "5c709c3da6f4185b9b085fe8a7cccae05322041d74c8d6a35d1f3631436fc846"),
+    ((ZERO, "reject", "", "alice"),
+     "ac5974ec67ed9511a60ce7d5f7b11ab170f964827ea244a15d1ebcc5402854f3"),
+    ((REQ, "reject", "Needs \"tests\"\nand docs — café \U0001f600", "alice@example.com"),
+     "5d9a6b173d7bb96709c2a0ad95426e990e3fa8e0b830be3acc11844b1f7d08ba"),
+    ((REQ, "abstain", None, "bob"),
+     "850961b1574cded9f8f4dd3939774df465b4bdba9116960ad7b8901843155cf6"),
+]
+
+
+@pytest.mark.parametrize("value,text", CANONICAL_VECTORS)
+def test_canonical_json_vectors(value, text):
+    assert passkey.canonical_json(value) == text.encode("utf-8")
+
+
+@pytest.mark.parametrize("bad", [1.5, 1.0, float("nan"), 2 ** 53, -(2 ** 53), {1: "x"},
+                                 {"a": object()}, "\ud800", {"\udc00": 1}, b"x"])
+def test_canonical_json_refuses_what_the_format_does_not_allow(bad):
+    with pytest.raises(ValueError):
+        passkey.canonical_json(bad)
+
+
+@pytest.mark.parametrize("args,expected", PAYLOAD_VECTORS)
+def test_payload_hash_vectors(args, expected):
+    assert passkey.payload_hash(*args) == expected
+
+
+@pytest.mark.parametrize("args", [("0" * 63, "approve", "", "a"), ("A" * 64, "approve", "", "a"),
+                                  (ZERO, "maybe", "", "a"), (ZERO, "approve", 1, "a"),
+                                  (ZERO, "approve", "", "")])
+def test_payload_hash_refuses_bad_input(args):
+    with pytest.raises(ValueError):
+        passkey.payload_hash(*args)
+
+
+# --- the happy path -----------------------------------------------------------
+
+def test_verify_accepts_a_real_assertion(pk):
+    auth = enrol()
+    assert verify(auth.get(ask())) == {
+        "verified": True, "payloadHash": HASH, "person": ALICE, "userVerified": True,
+        "method": "passkey", "credentialId": b64(auth.credential_id)}
+
+
+def test_challenge_is_sha256_of_nonce_then_payload_hash(pk):
+    enrol()
+    made = ask()
+    expected = hashlib.sha256(unb64(made["nonce"]) + bytes.fromhex(HASH)).digest()
+    assert unb64(made["publicKey"]["challenge"]) == expected
+    assert len(unb64(made["nonce"])) == 32
+    assert made["expiresAt"] == 1_800_000_000 + 300
+    assert made["publicKey"]["userVerification"] == "required"
+    assert made["publicKey"]["rpId"] == RP_ID
+    assert ask()["publicKey"]["challenge"] != made["publicKey"]["challenge"]
+
+
+def test_challenge_offers_only_that_persons_passkeys(pk):
+    alice, bob = enrol(ALICE), enrol(BOB)
+    ids = [c["id"] for c in ask(BOB)["publicKey"]["allowCredentials"]]
+    assert ids == [b64(bob.credential_id)] != [b64(alice.credential_id)]
+
+
+def test_cli_end_to_end(pk, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", Tty())
+    assert main(["passkey", "enroll-code", "--person", ALICE]) == 0
+    code = json.loads(capsys.readouterr().out)["code"]
+    rc, begun, _ = run_cli(capsys, monkeypatch, ["register-begin"],
+                           {"person": ALICE, "code": code})
+    assert rc == 0
+    auth = Authenticator()
+    rc, done, _ = run_cli(capsys, monkeypatch, ["register-finish"], {
+        "person": ALICE, "code": code, "registrationId": begun["registrationId"],
+        "credential": auth.create(begun["publicKey"]), "label": "laptop"})
+    assert (rc, done["registered"], done["credentialId"]) == (0, True, b64(auth.credential_id))
+    rc, made, _ = run_cli(capsys, monkeypatch,
+                          ["challenge", "--payload-hash", HASH, "--person", ALICE])
+    assert rc == 0
+    body = request(auth.get(made))
+    rc, out, err = run_cli(capsys, monkeypatch, ["verify", "--json"], body)
+    assert (rc, out["verified"], err) == (0, True, "")
+    rc, out, _ = run_cli(capsys, monkeypatch, ["verify", "--json"], body)
+    assert rc == 1
+    refused(out, "unknown_challenge")
+    rc, out, _ = run_cli(capsys, monkeypatch, ["list"])
+    assert rc == 0
+    assert out["passkeys"][0]["label"] == "laptop"
+
+
+# --- enrolment ----------------------------------------------------------------
+
+@pytest.mark.parametrize("argv", [["enroll-code", "--person", ALICE],
+                                  ["remove", "--person", ALICE, "--credential-id", "AAAA"]])
+@pytest.mark.parametrize("marker", ["CLAUDECODE", "DOSTAL_AGENT", "T3CODE_THREAD_ID"])
+def test_human_commands_are_refused_inside_an_agent(pk, monkeypatch, capsys, argv, marker):
+    monkeypatch.setenv(marker, "1")
+    monkeypatch.setattr(sys, "stdin", Tty())
+    assert main(["passkey", *argv]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "refused_agent"
+    entry = AuditChain().entries()[-1]
+    assert entry["result"].startswith("refused:refused_agent")
+    assert not (pk / "passkeys.json").exists()
+
+
+def test_enroll_code_needs_a_terminal(pk, monkeypatch, capsys):
+    rc, out, _ = run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE], "")
+    assert (rc, out["error"]) == (1, "needs_terminal")
+
+
+def test_enroll_code_and_remove_need_the_authenticator_code(pk, monkeypatch, capsys):
+    enrolled = enrol()
+    secret = approval.new_secret()
+    import time
+    now = time.time()
+    approval.enroll(secret, approval.totp(secret, int(now) // 30 - 1), now=now - 30)
+    monkeypatch.setattr(sys, "stdin", Tty())
+    remove = ["remove", "--person", ALICE, 
+              "--credential-id=" + b64(enrolled.credential_id)]
+    for argv in (["enroll-code", "--person", ALICE], remove):
+        assert main(["passkey", *argv, "--code", "000000x"]) == 1
+        assert json.loads(capsys.readouterr().out)["error"] == "bad_authenticator_code"
+    good = approval.totp(secret, int(time.time()) // 30)
+    assert main(["passkey", *remove, "--code", good]) == 0
+    assert json.loads(capsys.readouterr().out)["removed"] is True
+    # The same authenticator code never works twice.
+    assert main(["passkey", "enroll-code", "--person", ALICE, "--code", good]) == 1
+
+
+def test_code_is_stored_hashed_and_never_audited(pk):
+    code = passkey.mint_code(AuditChain(), ALICE)["code"]
+    bare = code.replace("-", "")
+    for name in ("passkeys.json", "audit.log"):
+        text = (pk / name).read_text()
+        assert code not in text and bare not in text
+    assert (pk / "passkeys.json").stat().st_mode & 0o777 == 0o600
+
+
+def _begin_error(person, code):
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.register_begin(AuditChain(), {"person": person, "code": code})
+    return exc.value.reason
+
+
+def test_code_expires_and_is_for_one_person(pk, clock):
+    code = passkey.mint_code(AuditChain(), ALICE)["code"]
+    assert _begin_error(BOB, code) == "bad_enrolment_code"
+    assert _begin_error(ALICE, "AAAA-AAAA-AAAA-AAAA") == "bad_enrolment_code"
+    clock["t"] += passkey.CODE_TTL
+    assert _begin_error(ALICE, code) == "bad_enrolment_code"
+
+
+def test_a_new_code_replaces_the_old_one(pk):
+    old = passkey.mint_code(AuditChain(), ALICE)["code"]
+    new = passkey.mint_code(AuditChain(), ALICE)["code"]
+    assert _begin_error(ALICE, old) == "bad_enrolment_code"
+    assert passkey.register_begin(AuditChain(), {"person": ALICE, "code": new.lower()})
+
+
+def test_code_registers_one_passkey_only(pk):
+    code = passkey.mint_code(AuditChain(), ALICE)["code"]
+    first, second = (passkey.register_begin(AuditChain(), {"person": ALICE, "code": code})
+                     for _ in range(2))
+
+    def finish(begun):
+        return passkey.register_finish(AuditChain(), {
+            "person": ALICE, "code": code, "registrationId": begun["registrationId"],
+            "credential": Authenticator().create(begun["publicKey"])})
+
+    assert finish(first)["registered"] is True
+    with pytest.raises(passkey.PasskeyError) as exc:
+        finish(second)
+    assert exc.value.reason == "bad_enrolment_code"
+    assert _begin_error(ALICE, code) == "bad_enrolment_code"
+    assert len(passkey.list_passkeys(AuditChain())["passkeys"]) == 1
+
+
+@pytest.mark.parametrize("kwargs,reason", [
+    ({"origin": "https://evil.example.com"}, "wrong_origin"),
+    ({"rp_id": "evil.example.com"}, "wrong_relying_party"),
+    ({"flags": UP}, "user_not_verified"),
+    ({"flags": UV}, "user_not_present"),
+    ({"kind": "webauthn.get"}, "wrong_type"),
+    ({"crossOrigin": True}, "cross_origin"),
+    ({"alg": -36}, "bad_registration"),
+])
+def test_register_finish_refusals(pk, kwargs, reason):
+    code = passkey.mint_code(AuditChain(), ALICE)["code"]
+    begun = passkey.register_begin(AuditChain(), {"person": ALICE, "code": code})
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.register_finish(AuditChain(), {
+            "person": ALICE, "code": code, "registrationId": begun["registrationId"],
+            "credential": Authenticator().create(begun["publicKey"], **kwargs)})
+    assert exc.value.reason == reason
+    assert last_audit("passkey_register_finish")["result"] == f"refused:{reason}"
+    assert passkey.list_passkeys(AuditChain())["passkeys"] == []
+    assert _begin_error(ALICE, code) == "bad_enrolment_code"  # the attempt used it up
+
+
+def test_register_finish_refuses_another_challenge_and_a_known_passkey(pk):
+    auth = enrol()
+    code = passkey.mint_code(AuditChain(), BOB)["code"]
+    begun = passkey.register_begin(AuditChain(), {"person": BOB, "code": code})
+    body = {"person": BOB, "code": code, "registrationId": begun["registrationId"]}
+    wrong = {**begun["publicKey"], "challenge": b64(os.urandom(32))}
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.register_finish(AuditChain(), {**body, "credential": Authenticator().create(wrong)})
+    assert exc.value.reason == "wrong_challenge"
+    code = passkey.mint_code(AuditChain(), BOB)["code"]
+    begun = passkey.register_begin(AuditChain(), {"person": BOB, "code": code})
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.register_finish(AuditChain(), {
+            "person": BOB, "code": code, "registrationId": begun["registrationId"],
+            "credential": auth.create(begun["publicKey"])})
+    assert exc.value.reason == "already_registered"
+
+
+def test_second_passkey_reuses_the_user_and_excludes_the_first(pk):
+    first = enrol()
+    code = passkey.mint_code(AuditChain(), ALICE)["code"]
+    options = passkey.register_begin(AuditChain(), {"person": ALICE, "code": code})["publicKey"]
+    assert options["user"]["id"] == first.user_handle
+    assert [c["id"] for c in options["excludeCredentials"]] == [b64(first.credential_id)]
+    assert ALICE.encode() not in unb64(options["user"]["id"])
+
+
+# --- verify: every refusal ----------------------------------------------------
+
+def test_replay_is_refused(pk):
+    proof = enrol().get(ask())
+    assert verify(proof)["verified"] is True
+    refused(verify(proof), "unknown_challenge")
+
+
+def test_expired_challenge_is_refused(pk, clock):
+    auth = enrol()
+    made = ask()
+    clock["t"] += 299
+    assert verify(auth.get(made))["verified"] is True
+    made = ask()
+    clock["t"] += 300
+    refused(verify(auth.get(made)), "challenge_expired")
+
+
+def test_wrong_payload_hash_is_refused_and_uses_up_the_challenge(pk):
+    proof = enrol().get(ask())
+    refused(verify(proof, payload=OTHER_HASH), "payload_mismatch")
+    refused(verify(proof), "unknown_challenge")
+
+
+def test_wrong_person_is_refused(pk):
+    alice = enrol(ALICE)
+    enrol(BOB)
+    refused(verify(alice.get(ask(ALICE)), person=BOB), "person_mismatch")
+    # Bob's challenge, signed with Alice's passkey.
+    refused(verify(alice.get(ask(BOB)), person=BOB), "unknown_credential")
+
+
+@pytest.mark.parametrize("kwargs,reason", [
+    ({"origin": "https://evil.example.com"}, "wrong_origin"),
+    ({"origin": ORIGIN + ":8443"}, "wrong_origin"),
+    ({"origin": "https://sub.review.example.com"}, "wrong_origin"),
+    ({"origin": "http://review.example.com"}, "wrong_origin"),
+    ({"origin": None}, "wrong_origin"),
+    ({"rp_id": "example.com"}, "wrong_relying_party"),
+    ({"flags": UP}, "user_not_verified"),
+    ({"flags": UV}, "user_not_present"),
+    ({"kind": "webauthn.create"}, "wrong_type"),
+    ({"crossOrigin": True}, "cross_origin"),
+    ({"topOrigin": "https://evil.example.com"}, "cross_origin"),
+])
+def test_verify_refusals(pk, kwargs, reason):
+    auth = enrol()
+    made = ask()
+    refused(verify(auth.get(made, **kwargs)), reason)
+    refused(verify(auth.get(made)), "unknown_challenge")
+    assert f"refused:{reason}" in [e["result"].split(" ")[0] for e in AuditChain().entries()]
+
+
+def test_unknown_and_removed_credentials_are_refused(pk):
+    auth = enrol()
+    refused(verify(Authenticator().get(ask())), "unknown_credential")
+    made = ask()
+    passkey.remove(AuditChain(), ALICE, b64(auth.credential_id))
+    refused(verify(auth.get(made)), "unknown_credential")
+    with pytest.raises(passkey.PasskeyError) as exc:
+        ask()
+    assert exc.value.reason == "no_passkey"
+
+
+def _flip(text):
+    raw = bytearray(unb64(text))
+    raw[-1] ^= 1
+    return b64(bytes(raw))
+
+
+def test_tampering_is_refused(pk):
+    auth, evil = enrol(), Authenticator()
+    proof = auth.get(ask())
+    refused(verify({**proof, "signature": _flip(proof["signature"])}), "bad_signature")
+    proof = auth.get(ask())
+    refused(verify({**proof, "authenticatorData": _flip(proof["authenticatorData"])}),
+            "bad_signature")
+    # Client data re-written after signing: everything reads right but the signature.
+    proof = auth.get(ask(), origin="https://evil.example.com")
+    fixed = unb64(proof["clientDataJSON"]).replace(b"evil", b"review")
+    refused(verify({**proof, "clientDataJSON": b64(fixed)}), "bad_signature")
+    # Signed by another key that claims Alice's credential id.
+    evil.credential_id, evil.user_handle = auth.credential_id, auth.user_handle
+    refused(verify(evil.get(ask())), "bad_signature")
+    # A signature over one challenge offered with another challenge's id.
+    one, two = ask(), ask(payload=OTHER_HASH)
+    refused(verify({**auth.get(one), "challengeId": two["challengeId"]}, payload=OTHER_HASH),
+            "wrong_challenge")
+    proof = auth.get(ask())
+    refused(verify({**proof, "userHandle": b64(b"someone else")}), "wrong_user_handle")
+
+
+@pytest.mark.parametrize("change", [
+    {"type": "other"}, {"signature": None}, {"signature": "a+b/"}, {"signature": "AAAA="},
+    {"clientDataJSON": b64(b"not json")}, {"clientDataJSON": b64(b"[]")},
+    {"authenticatorData": b64(b"short")}, {"credentialId": 7}, {"extra": 1},
+])
+def test_malformed_proof_is_refused_and_uses_up_the_challenge(pk, change):
+    auth = enrol()
+    proof = auth.get(ask())
+    refused(verify({**proof, **change}), "malformed_proof")
+    refused(verify(proof), "unknown_challenge")
+
+
+@pytest.mark.parametrize("over", [{"format": "votum.verify/2"}, {"payloadHash": HASH.upper()},
+                                  {"person": ""}, {"person": 3}, {"more": True}])
+def test_malformed_request_is_refused_and_uses_up_the_challenge(pk, over):
+    proof = enrol().get(ask())
+    refused(verify(proof, **over), "malformed_request")
+    refused(verify(proof), "unknown_challenge")
+
+
+@pytest.mark.parametrize("text", ["", "{", "[]", "null", "{}", '{"proof":{"challengeId":[]}}',
+                                  "[" * 100_000, "x" * (passkey.MAX_INPUT + 1)])
+def test_garbage_on_stdin_is_refused_as_json(pk, monkeypatch, capsys, text):
+    rc, out, _ = run_cli(capsys, monkeypatch, ["verify", "--json"], text)
+    assert rc == 1
+    refused(out, "malformed_request")
+
+
+# --- sign counters ------------------------------------------------------------
+
+def test_counter_must_go_up_when_the_passkey_has_one(pk):
+    auth = enrol(counter=10)
+    assert verify(auth.get(ask()))["verified"] is True   # 12
+    auth.counter = 11
+    refused(verify(auth.get(ask())), "counter_regression")  # 12 again: a copy
+    auth.counter = None
+    refused(verify(auth.get(ask())), "counter_regression")  # back to 0
+    auth.counter = 12
+    assert verify(auth.get(ask()))["verified"] is True
+
+
+def test_synced_passkeys_report_zero_every_time(pk):
+    auth = enrol(counter=None)
+    assert all(verify(auth.get(ask()))["verified"] for _ in range(3))
+
+
+# --- concurrency --------------------------------------------------------------
+
+def test_concurrent_verifies_in_one_process_accept_once(pk):
+    proof = enrol().get(ask())
+    results, gate = [], threading.Barrier(8)
+
+    def attempt():
+        gate.wait()
+        results.append(verify(proof))
+
+    threads = [threading.Thread(target=attempt) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(r["verified"] for r in results) == [False] * 7 + [True]
+    assert AuditChain().verify()
+
+
+def test_concurrent_verify_processes_accept_once(pk, monkeypatch):
+    import time
+    monkeypatch.setattr(passkey, "_now", time.time)
+    body = json.dumps(request(enrol().get(ask()))).encode()
+    procs = [subprocess.Popen([sys.executable, "-m", "portunus", "passkey", "verify", "--json"],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) for _ in range(4)]
+    for p in procs:
+        p.stdin.write(body)
+    for p in procs:
+        p.stdin.close()
+    outs = [(json.loads(p.stdout.read()), p.wait()) for p in procs]
+    [p.stdout.close() for p in procs]
+    assert sorted(rc for _, rc in outs) == [0, 1, 1, 1]
+    assert all(out["verified"] is (rc == 0) for out, rc in outs)
+
+
+def test_challenge_is_used_up_before_the_signature_is_checked(pk, monkeypatch):
+    proof = enrol().get(ask())
+
+    def crash(*_a, **_k):
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(passkey, "_check_assertion", crash)
+        with pytest.raises(KeyboardInterrupt):
+            verify(proof)
+    refused(verify(proof), "unknown_challenge")
+
+
+# --- configuration, library, state --------------------------------------------
+
+@pytest.mark.parametrize("config", [
+    None, "{", "[]", {}, {"rp_id": RP_ID}, {"rp_id": RP_ID, "origins": []},
+    {"rp_id": RP_ID, "origins": ORIGIN}, {"rp_id": "https://x.com", "origins": [ORIGIN]},
+    {"rp_id": RP_ID, "origins": ["https://evil.com"]},
+    {"rp_id": RP_ID, "origins": ["https://evilreview.example.com"]},
+    {"rp_id": RP_ID, "origins": [ORIGIN + "/"]}, {"rp_id": RP_ID, "origins": [ORIGIN + "/x"]},
+    {"rp_id": RP_ID, "origins": ["http://review.example.com"]},
+    {"rp_id": RP_ID, "origins": [ORIGIN + ":443"]}, {"rp_id": RP_ID, "origins": ["*"]},
+    {"rp_id": RP_ID, "origins": [ORIGIN], "origin": "typo"},
+    {"rp_id": "com", "origins": ["https://com"]},
+    {"rp_id": "127.0.0.1", "origins": ["http://127.0.0.1"]},
+])
+def test_missing_or_bad_config_is_a_clear_error(home, monkeypatch, capsys, config):
+    if config is not None:
+        (home / "passkey-config.json").write_text(
+            config if isinstance(config, str) else json.dumps(config))
+    rc, out, _ = run_cli(capsys, monkeypatch,
+                         ["challenge", "--payload-hash", HASH, "--person", ALICE])
+    assert (rc, out["error"]) == (1, "bad_config")
+    assert "passkey-config.json" in out["message"]
+
+
+@pytest.mark.parametrize("config", [
+    {"rp_id": "localhost", "origins": ["http://localhost:3000"]},
+    {"rp_id": "example.com", "origins": ["https://a.example.com", "https://example.com:8443"]},
+])
+def test_good_config(home, config):
+    (home / "passkey-config.json").write_text(json.dumps(config))
+    assert passkey.load_config().origins == tuple(config["origins"])
+
+
+def test_without_fido2_the_commands_say_how_to_install(pk, monkeypatch, capsys):
+    auth = enrol()
+    proof = auth.get(ask())
+    monkeypatch.setitem(sys.modules, "fido2", None)
+    monkeypatch.setitem(sys.modules, "fido2.server", None)
+    rc, out, _ = run_cli(capsys, monkeypatch, ["verify", "--json"], request(proof))
+    assert rc == 1
+    refused(out, "fido2_missing")
+    assert "pantheon-portunus[passkey]" in out["message"]
+    rc, out, _ = run_cli(capsys, monkeypatch,
+                         ["challenge", "--payload-hash", HASH, "--person", ALICE])
+    assert (rc, out["error"]) == (1, "fido2_missing")
+    # A lost passkey can still be found and removed.
+    assert passkey.list_passkeys(AuditChain())["passkeys"]
+    assert passkey.remove(AuditChain(), ALICE, b64(auth.credential_id))["removed"] is True
+
+
+def test_damaged_state_fails_closed(pk):
+    proof = enrol().get(ask())
+    (pk / "passkeys.json").write_text("{")
+    refused(verify(proof), "state_unreadable")
+    assert (pk / "passkeys.json").read_text() == "{"
+
+
+def test_an_unexpected_error_is_a_refusal_without_details(pk, monkeypatch):
+    proof = enrol().get(ask())
+
+    def boom(*_a, **_k):
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(passkey, "_check_assertion", boom)
+    result = verify(proof)
+    refused(result, "internal_error")
+    assert "secret detail" not in json.dumps(result) + (pk / "audit.log").read_text()
+
+
+def test_nothing_is_verified_that_was_not_audited(pk, monkeypatch):
+    proof = enrol().get(ask())
+    monkeypatch.setattr(AuditChain, "append", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+    assert passkey.verify(AuditChain(), json.dumps(request(proof)))["verified"] is False
+
+
+def test_an_unusable_home_is_still_a_json_refusal(pk, monkeypatch, capsys):
+    monkeypatch.setattr("portunus.cli.AuditChain", lambda: (_ for _ in ()).throw(OSError()))
+    rc, out, _ = run_cli(capsys, monkeypatch, ["verify", "--json"], "{}")
+    assert rc == 1
+    refused(out, "home_unusable")
+    rc, out, _ = run_cli(capsys, monkeypatch, ["list"])
+    assert (rc, out["error"]) == (1, "home_unusable")
+
+
+@pytest.mark.parametrize("action", ["register-begin", "register-finish"])
+def test_garbage_registration_input_is_refused_and_audited(pk, monkeypatch, capsys, action):
+    rc, out, _ = run_cli(capsys, monkeypatch, [action], "[]")
+    assert (rc, out["error"]) == (1, "malformed_request")
+    entry = last_audit("passkey_" + action.replace("-", "_"))
+    assert entry["result"] == "refused:malformed_request"
+
+
+# --- list, remove, audit --------------------------------------------------------
+
+def test_list_and_remove(pk):
+    alice, bob = enrol(ALICE, label="phone"), enrol(BOB)
+    rows = passkey.list_passkeys(AuditChain(), ALICE)["passkeys"]
+    assert [r["credentialId"] for r in rows] == [b64(alice.credential_id)]
+    assert set(rows[0]) == {"person", "credentialId", "label", "transports", "createdAt",
+                            "lastUsedAt"}
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.remove(AuditChain(), ALICE, b64(bob.credential_id))
+    assert exc.value.reason == "unknown_credential"
+    passkey.remove(AuditChain(), ALICE, b64(alice.credential_id))
+    assert [r["person"] for r in passkey.list_passkeys(AuditChain())["passkeys"]] == [BOB]
+
+
+def test_every_step_is_audited_in_an_intact_chain(pk):
+    auth = enrol()
+    made = ask()
+    proof = auth.get(made)
+    verify(proof)
+    verify(proof)
+    passkey.list_passkeys(AuditChain())
+    passkey.remove(AuditChain(), ALICE, b64(auth.credential_id))
+    entries = AuditChain().entries()
+    assert [e["action"] for e in entries] == [
+        "passkey_enroll_code", "passkey_register_begin", "passkey_register_finish",
+        "passkey_challenge", "passkey_verify", "passkey_verify", "passkey_list",
+        "passkey_remove"]
+    ok, replay = entries[4], entries[5]
+    assert ok["secret"] == f"passkey:{ALICE}"
+    assert ok["result"].startswith("ok ") and f"payload:{HASH}" in ok["result"]
+    assert b64(auth.credential_id) in ok["result"]
+    assert replay["result"].startswith("refused:unknown_challenge")
+    assert AuditChain().verify()
+    log = (pk / "audit.log").read_text()
+    for secret in (proof["signature"], proof["clientDataJSON"], made["nonce"],
+                   made["publicKey"]["challenge"]):
+        assert secret not in log
+
+
+def test_untrusted_text_never_reaches_the_audit_log(pk):
+    proof = enrol().get(ask())
+    verify({**proof, "challengeId": "x\ninjected"}, person="eve\ninjected")
+    assert "injected" not in (pk / "audit.log").read_text()
+
+
+@pytest.mark.parametrize("person", ["", " a", "a\n", "a" * 201, "‮alice"])
+def test_bad_person_names_are_refused(pk, person):
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.mint_code(AuditChain(), person)
+    assert exc.value.reason == "bad_person"
+
+
+def test_challenge_refuses_a_bad_payload_hash(pk):
+    enrol()
+    for bad in ("", HASH[:-1], HASH.upper(), HASH + "\n"):
+        with pytest.raises(passkey.PasskeyError) as exc:
+            ask(payload=bad)
+        assert exc.value.reason == "bad_payload_hash"
+
+
+def test_state_holds_public_data_only(pk):
+    enrol()
+    state = json.loads((pk / "passkeys.json").read_text())
+    (cred,) = state["credentials"].values()
+    assert set(cred) == {"person", "data", "sign_count", "user_handle", "label", "transports",
+                         "created_at", "last_used_at"}
+    assert not re.search("private", json.dumps(state))

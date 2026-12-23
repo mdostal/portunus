@@ -6,6 +6,13 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Passkeys: prove a person approved an exact payload (vdg-5).** `portunus passkey` enrols
+  WebAuthn passkeys and checks their answers. `verify` is a verifier command for Votum:
+  `votum.verify/1` JSON on stdin, a verdict on stdout, exit 0 only when verified. A challenge is
+  tied to one payload hash and one person, lasts five minutes and is used up by any attempt.
+  Enrolment needs a one-time code that only a person can mint (refused inside an agent; needs the
+  authenticator code once one is enrolled). Only public keys are stored and every step is audited.
+  Needs the new `passkey` extra (`fido2`). See `docs/passkeys.md`.
 - **Access requests for password-manager items (PANT-2977, GH #291).** `portunus access request`
   (and the MCP tool `portunus_access_request`) records requester, item, purpose and duration,
   never a value. A pluggable approver decides: Votum through a command contract (request JSON on

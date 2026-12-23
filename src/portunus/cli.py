@@ -2475,6 +2475,84 @@ def cmd_access_list(args) -> int:
     return 0
 
 
+def _passkey_human(args, audit, action: str) -> str:
+    """The human-only rule for passkeys, the same one `approve` follows: no
+    agent markers, a terminal, and the authenticator code once one is
+    enrolled. Returns the factor used."""
+    from . import approval as approval_mod
+    from . import passkey as pk
+
+    def refuse(reason: str, message: str, detail: str = ""):
+        pk.record_refusal(audit, action, args.person, reason + detail)
+        raise pk.PasskeyError(reason, message)
+
+    marker = approval_mod.agent_marker()
+    if marker:
+        refuse("refused_agent", f"this looks like it is running inside an agent ({marker} is "
+               "set). Only a person can do this, at their own terminal.", f" marker:{marker}")
+    if approval_mod.factor_enrolled():
+        code = _read_factor_code(args)
+        if not code or not approval_mod.verify_code(code):
+            refuse("bad_authenticator_code", "the authenticator code did not match (pass --code "
+                   "or type it when asked)")
+        return "totp"
+    if not sys.stdin.isatty():
+        refuse("needs_terminal", "a person must run this at their own terminal")
+    print("warning: no approval factor is enrolled, so anything that can run `portunus` as you "
+          "can do this. Run `portunus approval enroll` once.", file=sys.stderr)
+    return ""
+
+
+def cmd_passkey(args) -> int:
+    """Passkeys: prove a person approved an exact payload. Always one JSON
+    object on stdout; exit 0 only when the step was accepted."""
+    from . import passkey as pk
+
+    action = args.passkey_action
+    try:
+        return _run_passkey(args, action, pk, AuditChain())
+    except pk.PasskeyError as exc:
+        reason, message = exc.reason, str(exc)
+    except OSError:     # the state home or the audit log cannot be used
+        reason, message = "home_unusable", "the Portunus home cannot be read or written"
+    if action == "verify":
+        print(json.dumps({"verified": False, "reason": reason, "message": message}))
+    else:
+        print(json.dumps({"error": reason, "message": message}))
+    return 1
+
+
+def _run_passkey(args, action: str, pk, audit) -> int:
+    if action == "verify":
+        try:
+            text = sys.stdin.read(pk.MAX_INPUT + 1)
+        except ValueError:      # not UTF-8
+            text = ""
+        out = pk.verify(audit, text)
+        print(json.dumps(out))
+        return 0 if out["verified"] is True else 1
+    if action == "enroll-code":
+        _passkey_human(args, audit, "passkey_enroll_code")
+        out = pk.mint_code(audit, args.person)
+    elif action == "remove":
+        _passkey_human(args, audit, "passkey_remove")
+        out = pk.remove(audit, args.person, args.credential_id)
+    elif action in ("register-begin", "register-finish"):
+        try:
+            body = pk.parse_object(sys.stdin.read(pk.MAX_INPUT + 1))
+        except (ValueError, pk.PasskeyError):
+            pk.record_refusal(audit, "passkey_" + action.replace("-", "_"), None,
+                              "malformed_request")
+            raise pk.PasskeyError("malformed_request", "stdin must be one JSON object") from None
+        out = (pk.register_begin if action == "register-begin" else pk.register_finish)(audit, body)
+    elif action == "challenge":
+        out = pk.create_challenge(audit, args.payload_hash, args.person)
+    else:
+        out = pk.list_passkeys(audit, args.person)
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def cmd_requests_fill(args) -> int:
     """Fulfill one `state=requested` reference by routing the human through
     `portunus prompt` -- the value never enters the agent's context, lands in
@@ -5854,6 +5932,33 @@ def build_parser() -> argparse.ArgumentParser:
     ac_ls.add_argument("--json", action="store_true")
     ac_ls.add_argument("--open", action="store_true", help="only waiting or granted")
     ac_ls.set_defaults(func=cmd_access_list)
+
+    pky = sub.add_parser("passkey", help="passkeys: prove a person approved an exact payload "
+                                         "(JSON output)")
+    pkysub = pky.add_subparsers(dest="passkey_action", required=True)
+    pk_code = pkysub.add_parser("enroll-code", help="mint a one-time enrolment code (humans only)")
+    pk_code.add_argument("--person", required=True)
+    pk_code.add_argument("--code", help="authenticator code (else asked for)")
+    pk_begin = pkysub.add_parser("register-begin",
+                                 help='stdin {"person","code"}: creation options for the browser')
+    pk_fin = pkysub.add_parser("register-finish",
+                               help='stdin {"person","code","registrationId","credential",'
+                                    '"label"?}: store the public key')
+    pk_ch = pkysub.add_parser("challenge", help="a single-use challenge for one payload")
+    pk_ch.add_argument("--payload-hash", required=True, help="64 lowercase hex characters")
+    pk_ch.add_argument("--person", required=True)
+    pk_ver = pkysub.add_parser("verify", help="check a votum.verify/1 request on stdin")
+    pk_ls = pkysub.add_parser("list", help="list registered passkeys")
+    pk_ls.add_argument("--person", default=None)
+    pk_rm = pkysub.add_parser("remove", help="forget a passkey (humans only)")
+    pk_rm.add_argument("--person", required=True)
+    pk_rm.add_argument("--credential-id", required=True,
+                       help="from `list`; write --credential-id=ID, since an ID can start with -")
+    pk_rm.add_argument("--code", help="authenticator code (else asked for)")
+    for sp in (pk_code, pk_begin, pk_fin, pk_ch, pk_ver, pk_ls, pk_rm):
+        sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
+        sp.set_defaults(func=cmd_passkey)
+
     rq_fill = rqsub.add_parser("fill", help="fulfill a requested reference via `portunus prompt`")
     rq_fill.add_argument("name")
     rq_fill.add_argument("--surface", default="auto",
@@ -6660,7 +6765,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     # write would be pointless at best, protocol-adjacent noise at worst);
     # `update` already does its own live check -- a stale passive notice on
     # top of it would be confusing, not helpful.
-    skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation")
+    skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation", "passkey")
     if not args.home:
         rc = args.func(args)
         if not skip_notify:

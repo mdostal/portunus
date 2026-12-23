@@ -726,6 +726,33 @@ Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_r
 
 ---
 
+### `passkey`
+
+Prove that a person approved an exact payload. Output is always one JSON object (`--json` is accepted and changes nothing). Needs `pip install 'pantheon-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
+
+```
+portunus passkey enroll-code --person <p> [--code <authenticator code>]
+portunus passkey register-begin                # JSON on stdin
+portunus passkey register-finish               # JSON on stdin
+portunus passkey challenge --payload-hash <64 hex> --person <p>
+portunus passkey verify --json                 # votum.verify/1 on stdin
+portunus passkey list [--person <p>]
+portunus passkey remove --person <p> --credential-id=<id> [--code <authenticator code>]
+```
+
+| Command | Description |
+|---|---|
+| `enroll-code` | **Humans only.** Prints a one-time code that registers one passkey within 10 minutes |
+| `register-begin` / `register-finish` | Browser registration. Both need the code |
+| `challenge` | A single-use, five-minute challenge for one payload and one person |
+| `verify` | Checks the browser's answer. Exit 0 only with `"verified": true` |
+| `list` | Registered passkeys. Public data only. Works without the extra |
+| `remove` | **Humans only.** Forgets one passkey. Works without the extra |
+
+Audit actions: `passkey_enroll_code`, `passkey_register_begin`, `passkey_register_finish`, `passkey_challenge`, `passkey_verify`, `passkey_list`, `passkey_remove`.
+
+---
+
 ### `grant`
 
 Record an access widening to a named member in the audit log only. No IAM change is made; apply the real permission at the provider yourself.

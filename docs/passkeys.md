@@ -1,0 +1,155 @@
+# Passkeys
+
+A passkey lets Portunus prove that a specific person approved a specific thing. The person confirms with a fingerprint, face or PIN on their own device, and the answer is tied to one exact payload.
+
+Three programs take part:
+
+- **Human Review** shows the page and passes the browser's answers along.
+- **Votum** runs `portunus passkey verify` to check an answer.
+- **Portunus** is the only one that decides whether an answer is good.
+
+## Set up
+
+Install the optional library:
+
+```sh
+pip install 'pantheon-portunus[passkey]'
+# or, with pipx:
+pipx inject pantheon-portunus 'fido2>=2.2.1,<3'
+```
+
+Then create `$PORTUNUS_HOME/passkey-config.json`:
+
+```json
+{"rp_id": "review.example.com", "origins": ["https://review.example.com"]}
+```
+
+- `rp_id` is the domain the passkeys belong to. If you change it, everyone must enrol again.
+- `origins` lists the exact page addresses allowed to use them, as the browser sends them: no path and no default port. Each must be on `rp_id` or a subdomain. Plain `http` is allowed only for `localhost`.
+
+If this file is missing or wrong, the commands fail and say so.
+
+## Enrol a passkey
+
+1. At your own terminal, run `portunus passkey enroll-code --person alice@example.com`. This is refused inside an agent. If you have an authenticator app enrolled (`portunus approval enroll`), it also asks for that code. Without one, anything that can open a terminal as you could mint a code, so enrol one first.
+2. Type the printed code into the Human Review page within 10 minutes.
+3. Confirm on your device.
+
+A code registers one passkey for one person. Making a new code cancels the old one. If you cancel the browser prompt you can try again with the same code, but once an answer has been sent the code is used up, even if the answer was refused.
+
+`person` is compared exactly, so use the same spelling everywhere.
+
+Lost a device? Find it with `portunus passkey list`, then run `portunus passkey remove --person alice@example.com --credential-id=<id>`. Write it with the `=`, because an ID can start with `-`.
+
+## For the page
+
+Every command prints one JSON object. On failure the exit code is 1 and the object is `{"error": "<reason>", "message": "<text>"}`. Times are whole seconds since 1970. Binary fields are base64url without padding.
+
+### Register
+
+`register-begin` reads this on stdin. The code goes on stdin because command arguments are visible to other processes.
+
+```json
+{"person": "alice@example.com", "code": "ABCD-EFGH-IJKL-MNOP"}
+```
+
+It prints:
+
+```json
+{"registrationId": "…", "person": "alice@example.com", "expiresAt": 1800000300, "publicKey": {"…": "…"}}
+```
+
+Pass `publicKey` to `PublicKeyCredential.parseCreationOptionsFromJSON()`, then to `navigator.credentials.create()`. Within five minutes, send the credential's `toJSON()` to `register-finish` on stdin:
+
+```json
+{
+  "person": "alice@example.com",
+  "code": "ABCD-EFGH-IJKL-MNOP",
+  "registrationId": "…",
+  "label": "Alice's phone",
+  "credential": {
+    "id": "…", "rawId": "…", "type": "public-key",
+    "response": {"clientDataJSON": "…", "attestationObject": "…", "transports": ["internal"]}
+  }
+}
+```
+
+`label` and `transports` are optional. It prints:
+
+```json
+{"registered": true, "person": "alice@example.com", "credentialId": "…", "label": "Alice's phone"}
+```
+
+### Ask for an approval
+
+`portunus passkey challenge --payload-hash <64 hex> --person alice@example.com` prints:
+
+```json
+{
+  "challengeId": "…", "person": "alice@example.com", "payloadHash": "…",
+  "nonce": "…", "expiresAt": 1800000300,
+  "publicKey": {"challenge": "…", "rpId": "review.example.com", "allowCredentials": [], "userVerification": "required", "timeout": 300000}
+}
+```
+
+`allowCredentials` lists that person's passkeys. `publicKey.challenge` is SHA-256 of the nonce bytes followed by the 32 payload hash bytes. Pass `publicKey` to `PublicKeyCredential.parseRequestOptionsFromJSON()`, then to `navigator.credentials.get()`.
+
+### The proof
+
+Build the proof from the challenge and the browser's answer:
+
+```json
+{
+  "type": "portunus-passkey",
+  "challengeId": "<challengeId from challenge>",
+  "credentialId": "<credential.rawId>",
+  "clientDataJSON": "<credential.response.clientDataJSON>",
+  "authenticatorData": "<credential.response.authenticatorData>",
+  "signature": "<credential.response.signature>",
+  "userHandle": "<credential.response.userHandle>"
+}
+```
+
+`userHandle` may be missing or `null`. No other fields are allowed.
+
+## Check a proof
+
+`portunus passkey verify --json` reads this on stdin:
+
+```json
+{"format": "votum.verify/1", "payloadHash": "…", "person": "alice@example.com", "proof": {"type": "portunus-passkey", "…": "…"}}
+```
+
+If the proof is good it exits 0 and prints:
+
+```json
+{"verified": true, "payloadHash": "…", "person": "alice@example.com", "userVerified": true, "method": "passkey", "credentialId": "…"}
+```
+
+Otherwise it exits 1 and prints `{"verified": false, "reason": "…", "message": "…"}`.
+
+A challenge lasts five minutes and works once. **Any attempt that names it uses it up, even a failed one**, so do not run `verify` just to look. Ask for a new challenge after a refusal.
+
+| Reason | Meaning |
+|---|---|
+| `malformed_request`, `malformed_proof` | The input is not in the shape above |
+| `unknown_challenge` | Never issued, or already used |
+| `challenge_expired` | More than five minutes old |
+| `payload_mismatch`, `person_mismatch` | The challenge was made for something or someone else |
+| `unknown_credential` | Not a passkey of this person |
+| `wrong_origin`, `cross_origin`, `wrong_relying_party` | Used on the wrong page, or inside a frame on another site |
+| `wrong_type`, `wrong_challenge`, `wrong_user_handle` | The answer belongs to a different request or user |
+| `user_not_present`, `user_not_verified` | The device did not check the person |
+| `bad_signature` | The answer was changed, or signed by another key |
+| `counter_regression` | The passkey's use counter did not go up, so it may have been copied. Passkeys that always report 0, as synced ones do, are fine |
+| `fido2_missing`, `bad_config`, `state_unreadable`, `home_unusable`, `busy`, `internal_error` | Portunus could not check. Nothing was accepted. If the library is missing, the challenge is not used up |
+
+## What is stored
+
+`$PORTUNUS_HOME/passkeys.json` (mode 0600) holds public keys, hashes of enrolment codes, and open challenges. There is no private key: that never leaves the person's device. Vault export does not include this file.
+
+Every step, including refusals, is written to the [audit log](audit.md) with the person, payload hash, challenge ID and passkey ID where they are known. Codes and signatures are not.
+
+## Limits
+
+An agent running as the same system user with full file access could edit the config or state file. Stopping that needs a separate system user, as described in [Access control](access-control.md).
