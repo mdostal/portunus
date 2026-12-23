@@ -28,7 +28,7 @@ agent:    resolves {{secret:bw-github}} until the grant expires
 Escalations use the same surface selection as `request-approval`. With an enrolled authenticator, Portunus offers a T3 Code card inside a T3 thread or opens an available desktop dialog. The prompt is described in [Approval prompts](approval-prompts.md). A valid code grants the displayed scope.
 
 - Choosing Refuse in the desktop dialog or exhausting its three code attempts denies the request.
-- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. The file is deleted once it is read. A wrong code denies the request. Dismissing the card leaves it pending until the owner decides or it expires.
+- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. The file is deleted once it is read. A wrong code denies the request. Declining the card leaves it pending until the owner decides or it expires.
 - If no factor or usable prompt is available, relay `ask_human_to_run`. The owner can also find the request in `portunus requests list` and answer at their terminal.
 
 ```
@@ -36,6 +36,8 @@ portunus access decide <id> grant [--ttl 30m] [--code <authenticator code>]
 portunus access decide <id> deny
 portunus requests refuse <id>            # no code needed
 ```
+
+The first answer counts. If the request was already answered or has expired, a later one changes nothing and says so. If the item changed after the request was made, a grant is refused, and so is a rotation granted before the change.
 
 `decide` is refused inside an agent (same rule as `portunus approve`). When an authenticator factor is enrolled it needs a valid code. Every refused code is audited as `refused:<reason>`, whichever way it came in.
 
@@ -65,12 +67,18 @@ The command receives the request on **stdin**:
   "kind": "portunus.access_request",
   "version": 1,
   "request": {"id": "…", "name": "bw-github", "requester": "auriga-build", "purpose": "…",
-              "action": "read", "duration_seconds": 1800, "created_at": 1766400000, "…": "…"},
+              "if_refused": "the release waits", "action": "read", "duration_seconds": 1800,
+              "links": [{"label": "github.com", "url": "https://github.com/org/repo/issues/12"}],
+              "created_at": 1766400000, "…": "…"},
   "context": {"first_time_requester": false,
-              "item": {"name": "bw-github", "provider": "github", "kind": "password", "tags": {}},
+              "item": {"name": "bw-github", "provider": "github", "kind": "password",
+                       "account": "you@example.com", "description": "", "project": "", "env": "",
+                       "card": {}, "tags": {}},
               "view": {"question": "Use your GitHub password?", "rows": [], "claims": {}, "facts": {}, "…": "…"}}
 }
 ```
+
+`card` is `{"brand": "visa", "last4": "4242"}` for a card whose details are recorded. `if_refused` is empty when the agent did not say.
 
 It prints a verdict on **stdout** and exits 0:
 

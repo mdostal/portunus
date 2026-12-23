@@ -123,7 +123,7 @@ Rules inside T3 Code:
   the vault.** A card on its own stores nothing: the human is asked again next time, and
   the file stays on disk. Start from `portunus_prompt` and let it tell you which card to
   raise. A bare card is only right for a value that is used once and then thrown away.
-- If the human dismisses the card, stop. Do not call `portunus_prompt` a second time and
+- If the human declines the card, stop. Do not call `portunus_prompt` a second time and
   do not raise the card again unless they ask.
 - The human can make `auto` use the desktop dialog again with
   `PORTUNUS_PROMPT_SURFACE=kdialog` (or any other surface name). Passing `surface=`
@@ -177,7 +177,7 @@ owner's desktop.
   with exactly `card.arguments`; the human types a code from their authenticator app into
   it. Then call `portunus_request_approval` with the arguments in `then`, putting the card's
   path in `code_file`. Do not read the file. `{"approved": true, "uses": 1}` means you may
-  resolve the reference **once**, within 10 minutes. If the human dismisses the card, stop.
+  resolve the reference **once**, within 10 minutes. If the human declines the card, stop.
 - With a desktop dialog the human answers inline: `{"approved": true}` or `{"denied": true}`.
 - Otherwise `{"pending": true, "ask_human_to_run": "portunus approve visa-work --request <id>"}`:
   ask the human to run that command, then resolve.

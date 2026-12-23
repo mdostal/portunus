@@ -616,14 +616,15 @@ portunus gate <name> [--off]
 Grant a time-boxed approval for a gated reference. **Humans only:** run inside an agent (any of `DOSTAL_AGENT`, `PORTUNUS_AGENT`, `AI_AGENT`, `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `T3CODE_THREAD_ID`, `MULTICA_AGENT_ID` is set) it is refused with exit 1 and an audited `refused:agent` line.
 
 ```
-portunus approve <name> [--ttl <N | duration>] [--once] [--request <id>] [--code <code>]
+portunus approve <name> [--ttl <N | duration>] [--once] [--code <code>]
+portunus approve [<name>] --request <id> [--code <code>]
 ```
 
 | Flag | Description |
 |---|---|
 | `--ttl` | A number of audit-clock ticks (roughly accesses; default 3) or a wall-clock duration such as `90s`, `30m`, `2h` or `1d`. `portunus approve sudo-pw --ttl 2h` gives a two-hour window |
 | `--once` | The approval lets exactly one resolve through |
-| `--request` | Approve an agent's pending request (see `request-approval`): one resolve, only by that requester, within 10 minutes. The whole request is printed first |
+| `--request` | Approve an agent's pending request (see `request-approval`): one resolve, only by that requester, within 10 minutes. The id is enough; the name is optional. The whole request is printed first. Refused when it was already answered or the item changed |
 | `--code` | The authenticator code. When an approval factor is enrolled (`portunus approval enroll`) a valid code is required and is asked for when omitted; a wrong or reused code is refused and audited. Without a factor, `approve` works as before but warns |
 
 The audit line records `approved:<approver>` plus `requester:`, `channel:`, `request:`, `factor:` and `uses:1` where they apply.
@@ -660,7 +661,7 @@ portunus request-approval <name> --request <id> --code-file <path>
 | Flag | Description |
 |---|---|
 | `--purpose` | The task, in a short sentence. Inside an agent an empty, one-word or placeholder reason is refused |
-| `--if-refused` | What happens when the human says no. When left out, the prompt says so and the result has an `improve` hint |
+| `--if-refused` | What happens when the human says no. When left out, the prompt says "Not explained" and the result has an `improve` hint |
 | `--link` | The ticket or pull request. `https`, or `http` for a local address. Repeatable, up to 5 |
 | `--amount`, `--merchant` | For a payment |
 

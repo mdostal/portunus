@@ -10,9 +10,10 @@ All notable changes to Portunus are documented in this file.
   the real thing ("Use your Visa ending 4242?") and says what it is, whose, for what, why, what happens
   if you refuse, who asks and where to check. The desktop window, T3 Code card, terminal, request lists,
   MCP results (`view`) and dashboard show the same content. The caller's words are cleaned, quoted and
-  kept apart from what Portunus knows itself, which now includes the program, folder and T3 thread.
+  kept apart from Portunus's own records. The program and folder that asked are shown as a hint, the
+  T3 thread as something the requester says.
   Buttons say Approve and Refuse (kdialog cannot rename them), the authenticator entry is named, and a
-  vault other than your own `~/.portunus` says TEST VAULT. See `docs/approval-prompts.md`.
+  vault other than the default `~/.portunus` says TEST VAULT and names its folder. See `docs/approval-prompts.md`.
 - `--if-refused` and `--link` on `request-approval` and `access request`; `--merchant` and `--amount` on
   `access request`. The MCP tools take the same fields.
 - `portunus requests show <id>` and `portunus requests refuse <id>`, and a dashboard page at
@@ -64,8 +65,29 @@ All notable changes to Portunus are documented in this file.
   a proof. Previews, grant records and the audit chain never hold a resolved value (AST-level
   structural test included). CLI-only: no MCP tool or UI surface yet.
 
+### Security
+
+- **One answer per request (GH #345).** A code typed in an open window could approve a request that was
+  refused or had expired meanwhile, and refusing after an approval said "denied" while the approval
+  stayed live. Every answer now reads the request again under one lock. A late answer changes nothing
+  and says so.
+- **You approve what you saw.** An approval is refused when the item changed after it was shown, also
+  in the dashboard.
+- **Agents cannot rewrite gated references.** They could change the account, card facts, provider and
+  other details that the owner is shown. `reg add`, `retag`, `reg rm`, `gate --off` and the MCP tools now
+  refuse that inside an agent. Suggestions, new values and rotations still work.
+- **The link in a prompt goes only to this vault's dashboard.** It came from the caller's environment.
+  Now the dashboard writes its address to a private `dashboard.json` and proves itself first.
+- **At most 20 wrong codes a day from files that agents hand over.** Guessing there for a year now has
+  about a 2.2% chance, down from about 10%. Your own codes have no daily limit.
+- Names from agents can no longer send control characters to a terminal or add fields to an approval.
+  Suggested commands are quoted. `GET /api/request`, `/api/approvals` and `/api/audit` refuse a
+  non-loopback `Host`.
+
 ### Fixed
 
+- A reference that is moved to another secret no longer keeps the old account. An old account that is
+  not plain text no longer blocks other changes, and `"tags": null` loads as empty.
 - **The approval factor fails closed, and guessing codes is slow (vdg-5).** A damaged or unreadable
   `approval-factor.json`, or a missing one while the encrypted secret is still there, used to read
   as "no factor enrolled", so approvals went ahead without a code. Every command that needs a code
