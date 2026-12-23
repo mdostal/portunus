@@ -22,7 +22,6 @@ import re
 import shlex
 import socket
 import textwrap
-import time
 import unicodedata
 import urllib.request
 from pathlib import Path
@@ -440,8 +439,3 @@ def dashboard_answers(base: str, request_id: str) -> bool:
 def details_url(request_id: str, env: Optional[Mapping[str, str]] = None) -> str:
     base = dashboard_url(env)
     return f"{base}/?request={request_id}" if base and dashboard_answers(base, request_id) else ""
-
-
-def since(ts: int, now: Optional[float] = None) -> str:
-    seconds = int((time.time() if now is None else now) - ts)
-    return human_time(max(60, seconds - seconds % 60))

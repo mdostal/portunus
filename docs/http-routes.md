@@ -2,8 +2,9 @@
 
 The standalone UI (`ui/`) is the only part of Portunus that listens on a network port. The CLI
 changes the vault in-process. `portunus mcp` speaks MCP over stdio and also changes the vault
-in-process. Neither one sends a request to the UI (`tests/test_write_credential_scope.py` checks
-this), so the write credential below does not apply to them.
+in-process. Neither one sends a write to the UI (`tests/test_write_credential_scope.py` checks
+this). Their only request is `GET /api/request?id=`, on a loopback address, to learn whether an
+approval prompt can link to the dashboard. So the write credential below does not apply to them.
 
 ## The write credential
 
@@ -144,6 +145,8 @@ No route is in the **secret value** class. No route returns a secret value over 
 | `/api/oauth-store` | POST | state-changing | Stores an OAuth credential bundle (from the body, or from the server user's ADC file with `use_local_adc`) and registers its reference. |
 | `/api/registry` | GET | metadata | The whole registry (every reference's metadata). `?project=<name>` returns only that project's references (matched on project, repo or group root). This narrows the view; it is not an access boundary. |
 | `/api/report` | GET | metadata | Markdown deploy-docs report. |
+| `/api/request` | GET | metadata | One approval or access request by `?id=` (`portunus requests show <id> --json`): what the prompt shows, earlier requests under the same name, audit entries and `factor_enrolled`. |
+| `/api/request` | POST | state-changing | Answers a request: `{id, answer: "refuse"}` runs `portunus requests refuse`. `{id, answer: "approve", code}` runs `portunus approve --request` or `portunus access decide`. Approving returns 400 without a 6-digit `code` and 409 when no authenticator is enrolled. |
 | `/api/retag` | POST | state-changing | Changes a reference's routing fields and tags. |
 | `/api/roles` | GET | metadata | Policy records. |
 | `/api/roles` | POST | state-changing | Sets/deletes a policy record. |

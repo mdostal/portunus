@@ -60,6 +60,7 @@ nav:
   - Keyless Claude Access (Anthropic WIF): anthropic-wif.md
   - Security:
     - Access Control (Petitio): access-control.md
+    - Approval Prompts: approval-prompts.md
     - Access Requests (password manager): access-requests.md
     - Passkeys: passkeys.md
     - Audit Log: audit.md

@@ -151,9 +151,27 @@ You cannot approve yourself: `portunus approve` is refused inside an agent. When
 answers that approval is required, ask for it:
 
 ```
-portunus_request_approval(name="visa-work", purpose="domain renewal",
-                          amount="$12.00", merchant="Porkbun")
+portunus_request_approval(
+    name="visa-work",
+    purpose="Renew example.com before it expires on Friday",
+    if_refused="the domain expires and the site goes offline",
+    links=["https://github.com/org/site/issues/12"],
+    amount="$12.00", merchant="Porkbun")
 ```
+
+The human may know nothing about your task. Write for them:
+
+- `purpose`: what you are doing and what it leads to, in one short sentence. "test", "deploy"
+  or "need access" is refused.
+- `if_refused` (required): what really happens when they say no. If nothing much, say that.
+- `links`: the ticket or pull request this work belongs to, not a home page. `https`, or `http`
+  for a local address. Never a link with a token in it. Without one the prompt says "No ticket
+  or thread linked". A T3 thread is added for you.
+- Never put a secret, a card number or a code in any of these.
+
+`portunus_access_request` takes the same fields. If you ask for trial or test purposes, use a
+throwaway `PORTUNUS_HOME` and set `PORTUNUS_PROMPT_SURFACE=cli`, so that no window opens on the
+owner's desktop.
 
 - In T3 Code it returns `{"pending": true, "request_id", "card", "then"}`. Raise the card
   with exactly `card.arguments`; the human types a code from their authenticator app into
@@ -164,8 +182,8 @@ portunus_request_approval(name="visa-work", purpose="domain renewal",
 - Otherwise `{"pending": true, "ask_human_to_run": "portunus approve visa-work --request <id>"}`:
   ask the human to run that command, then resolve.
 
-Say truthfully what the payment is for: the human sees your purpose, amount and merchant,
-and the audit log records them with your name.
+Say truthfully what the payment is for. The human sees your words marked as yours, next to what
+Portunus sees itself: the card or account, your program and your folder.
 
 ## What you'll see
 

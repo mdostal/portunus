@@ -180,16 +180,23 @@ portunus state anthropic-key enabled
 List every `state=requested` reference — a secret an agent asked a human to add that nobody has fulfilled yet — with how many times agents tried to resolve it (the ask count) and its age. `fill` fulfills one by routing the human through `portunus prompt`, so the value never enters the agent's context and the reference is promoted to `enabled`.
 
 ```
-portunus requests list [--json]
+portunus requests list [--access] [--open] [--json]
+portunus requests show <id> [--json]
+portunus requests refuse <id>
 portunus requests fill <name> [--surface auto] [--gate] [--timeout N]
 ```
 
 | Flag | Description |
 |---|---|
 | `--json` | (`list`) print one JSON object per requested reference: `name`, `sm_name`, `ask_count`, `first_ts`, `last_asked_ts`, `last_actor` |
+| `--access`, `--open` | (`list`) access requests instead; `--open` keeps the waiting and granted ones |
 | `--surface` | (`fill`) the prompt surface (`auto` picks; see [`prompt`](#prompt)) |
 | `--gate` | (`fill`) require `portunus approve` before the filled reference resolves |
 | `--timeout` | (`fill`) human-prompt timeout in seconds (default `300`) |
+
+Without `--json`, `list` first shows every request that waits for your answer, in the same words as its [prompt](approval-prompts.md).
+
+`show` prints one approval or access request by the id its prompt shows: the full request, earlier requests under the same name and its audit entries. `refuse` says no to a waiting request. It needs no code and is refused inside an agent.
 
 `fill` only works on a reference still in `state=requested`. It carries the reference's own metadata (provider/project/env/tags/description) into the prompt, so the collision/`routing` guards from [`prompt`](#prompt) still apply. `portunus health` also reports stuck requested references: an advisory warning listing each one and its ask count, escalating to a degraded status once a reference has been asked for three or more times.
 
@@ -345,7 +352,7 @@ Manage the reference registry directly.
 
 ```
 portunus reg show
-portunus reg add <name> <sm_name> [--scope <s>] [--kind <k>] [--org <o>] [--project <p>] [--description <d>] [--purpose <p>] [--tags <k=v,...>] [--group <g>] [--related <r,...>] [--repo <repo>]
+portunus reg add <name> <sm_name> [--scope <s>] [--kind <k>] [--org <o>] [--project <p>] [--account <a>] [--description <d>] [--purpose <p>] [--tags <k=v,...>] [--group <g>] [--related <r,...>] [--repo <repo>]
 portunus reg rm <name> [--purge-value]
 portunus reg json [--with-backend]
 ```
@@ -371,8 +378,10 @@ portunus reg add linear-api demo-linear --provider linear --project example.com 
 Update a reference's routing/metadata in place — never touches a value.
 
 ```
-portunus retag <name> [--org <o>] [--provider <p>] [--project <p>] [--env <e>] [--tags <k=v,...>] [--description <d>] [--purpose <p>] [--group <g>] [--related <r,...>] [--repo <repo>] [--source-files <f,...>] [--backend <kind>|default]
+portunus retag <name> [--org <o>] [--provider <p>] [--project <p>] [--env <e>] [--tags <k=v,...>] [--account <a>] [--description <d>] [--purpose <p>] [--group <g>] [--related <r,...>] [--repo <repo>] [--source-files <f,...>] [--backend <kind>|default]
 ```
+
+`--account` records whose the secret is: an email, a username or a business name, never a secret. Approval prompts show it. An empty value clears it. `drop`, `prompt` and `reg add` take it too. It is stored as the `account` tag, so an older Portunus can still read the registry.
 
 `--backend` pins where the reference resolves from; `default` clears the pin so it follows the project's binding again.
 
@@ -614,7 +623,7 @@ portunus approve <name> [--ttl <N | duration>] [--once] [--request <id>] [--code
 |---|---|
 | `--ttl` | A number of audit-clock ticks (roughly accesses; default 3) or a wall-clock duration such as `90s`, `30m`, `2h` or `1d`. `portunus approve sudo-pw --ttl 2h` gives a two-hour window |
 | `--once` | The approval lets exactly one resolve through |
-| `--request` | Approve an agent's pending request (see `request-approval`): one resolve, only by that requester, within 10 minutes. The request's purpose, amount and merchant are printed first |
+| `--request` | Approve an agent's pending request (see `request-approval`): one resolve, only by that requester, within 10 minutes. The whole request is printed first |
 | `--code` | The authenticator code. When an approval factor is enrolled (`portunus approval enroll`) a valid code is required and is asked for when omitted; a wrong or reused code is refused and audited. Without a factor, `approve` works as before but warns |
 
 The audit line records `approved:<approver>` plus `requester:`, `channel:`, `request:`, `factor:` and `uses:1` where they apply.
@@ -642,14 +651,21 @@ portunus approval remove [--code <code>]
 Ask the human to allow **one** use of a gated reference. This is what an agent runs instead of `approve`. Never returns a value. Prints one JSON object.
 
 ```
-portunus request-approval <name> --purpose "<what for>" [--amount "$12.00"] [--merchant "<who is paid>"] [--surface auto|t3|cli|osascript|kdialog|zenity|pinentry]
+portunus request-approval <name> --purpose "<what for>" [--amount "$12.00"] [--merchant "<who is paid>"] [--if-refused "<what happens>"] [--link <url>]... [--surface auto|t3|cli|osascript|kdialog|zenity|pinentry]
 portunus request-approval <name> --request <id> --code-file <path>
 ```
 
-The human sees `<requester> asks to pay <amount> to <merchant> for <purpose> (with <name>)` and approves with a code from their authenticator app:
+| Flag | Description |
+|---|---|
+| `--purpose` | The task, in a short sentence. Inside an agent an empty, one-word or placeholder reason is refused |
+| `--if-refused` | What happens when the human says no. When left out, the prompt says so and the result has an `improve` hint |
+| `--link` | The ticket or pull request. `https`, or `http` for a local address. Repeatable, up to 5 |
+| `--amount`, `--merchant` | For a payment |
+
+The human sees one question with what, why, who and where to check, as shown in [Approval prompts](approval-prompts.md). The same content is in the result as `view`. The human approves with a code from their authenticator app:
 
 - **t3** (picked by `auto` inside a T3 Code thread): returns `{"pending": true, "request_id", "card": {...}, "then": {...}}`. The agent raises the card; the human types the code into it; the agent finishes with `--request <id> --code-file <path>`. The file is deleted. Three wrong codes deny the request.
-- **a desktop dialog**: the human types the code (up to 3 tries) or cancels, which denies the request. Channel `dialog:<surface>`.
+- **a desktop dialog**: the human types the code and chooses Approve (up to 3 tries), or chooses Refuse, which denies the request. Channel `dialog:<surface>`.
 - **cli**, or when no factor is enrolled: returns `{"pending": true, "request_id", "ask_human_to_run": "portunus approve <name> --request <id>"}`.
 
 A request expires after 15 minutes; an approval from it must be used within 10. Exit 0 when approved or pending, 1 otherwise.
@@ -710,7 +726,7 @@ When several grants match, the narrowest scope wins (once before task before per
 Access requests for password-manager items (PANT-2977): an agent asks for an item, a pluggable approver (Votum, or the owner when none is configured) grants, denies or escalates, and a grant covers one item for one requester until it expires. Never prints a value. See [Access requests](access-requests.md).
 
 ```
-portunus access request <name> --purpose "<what for>" [--duration 1h] [--action read|rotate]
+portunus access request <name> --purpose "<what for>" [--if-refused "<what happens>"] [--link <url>]... [--merchant <m>] [--amount <a>] [--duration 1h] [--action read|rotate]
 portunus access request <name> --request <id> --code-file <private-t3-file>
 portunus access decide <id> grant|deny [--ttl 30m] [--code <code>]
 portunus access rotate <id>
@@ -719,7 +735,7 @@ portunus access list [--open] [--json]
 
 | Command | Description |
 |---|---|
-| `request` | Returns JSON with `status` and `request_id`. Escalations use a desktop dialog, a T3 card or `ask_human_to_run`. For T3, follow `then.cli` with the card file path without reading it. |
+| `request` | Returns JSON with `status`, `request_id` and, when the owner must answer, the `view` they see. The reason, `--if-refused` and `--link` follow the same rules as [`request-approval`](#request-approval). Escalations use a desktop dialog, a T3 card or `ask_human_to_run`. For T3, follow `then.cli` with the card file path without reading it. |
 | `decide` | **Humans only** (agent markers refused). Answers an escalated request; needs a valid authenticator code when a factor is enrolled |
 | `rotate` | Requires a registered site rotator and a password field. No site rotators ship yet, so the command refuses before writing. |
 | `list` | Every access request (`--open`: pending and escalated only). `portunus requests list --access` is the same |

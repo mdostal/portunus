@@ -6,6 +6,20 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Approval prompts that explain themselves (GH #345).** Every prompt now asks a plain question about
+  the real thing ("Use your Visa ending 4242?") and says what it is, whose, for what, why, what happens
+  if you refuse, who asks and where to check. The desktop window, T3 Code card, terminal, request lists,
+  MCP results (`view`) and dashboard show the same content. The caller's words are cleaned, quoted and
+  kept apart from what Portunus knows itself, which now includes the program, folder and T3 thread.
+  Buttons say Approve and Refuse (kdialog cannot rename them), the authenticator entry is named, and a
+  vault other than your own `~/.portunus` says TEST VAULT. See `docs/approval-prompts.md`.
+- `--if-refused` and `--link` on `request-approval` and `access request`; `--merchant` and `--amount` on
+  `access request`. The MCP tools take the same fields.
+- `portunus requests show <id>` and `portunus requests refuse <id>`, and a dashboard page at
+  `?request=<id>` where the owner can check a request and answer it.
+- **An `account` for each reference**: whose it is, such as an email or a business name. Set it with
+  `--account` on `retag`, `reg add`, `drop` and `prompt`, or in the dashboard.
+
 - **Passkeys: prove a person approved an exact payload (vdg-5).** `portunus passkey` enrols
   WebAuthn passkeys and checks their answers. `verify` is a verifier command for Votum:
   `votum.verify/1` JSON on stdin, a verdict on stdout, exit 0 only when verified. A challenge is
