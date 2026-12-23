@@ -19,7 +19,7 @@ from mcp.server.fastmcp import FastMCP
 from .backend import BackendError, SyncingBackend, load_vault_bindings
 from .broker import ApprovalRequired, Identity, NotAuthorized, NotInjectable
 from .cli import (
-    _build, _build_tree, _collision_message, _eager_sync_down, _TREE_KEY_FNS, _wif_configured,
+    _build as _build_cli, _build_tree, _collision_message, _eager_sync_down, _TREE_KEY_FNS, _wif_configured,
 )
 from .crawl import crawl_candidates
 from .impact import impact as impact_of
@@ -38,7 +38,9 @@ from .discover import DiscoverError, diff_against_registry, list_gcp_secrets, re
 from .search import search_references
 from . import bitwarden
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .registry import (
+    SUGGESTIBLE_FIELDS, AmbiguousMatch, IdentityLocked, NoMatch, Registry,
+)
 from .requests import request_states
 from .resolver import NotTotp, UnknownReference
 from .routing import reference_metadata
@@ -52,6 +54,15 @@ Never read a resolved tempfile into agent context. If a resolve fails, report th
 Portunus returns it (including GcpReauthRequired) instead of working around it with another
 provider or credential-access path.
 """
+
+
+def _build():
+    """The CLI's stack, for callers that are always agents, marked or not."""
+    registry, backend, broker, resolver = _build_cli()
+    if registry is not None:
+        registry.by_agent = True
+    return registry, backend, broker, resolver
+
 
 mcp = FastMCP("portunus", instructions=MCP_INSTRUCTIONS)
 
@@ -804,6 +815,8 @@ def portunus_drop(
         )
     except AmbiguousMatch as exc:
         return {"error": _collision_message(name, exc)}
+    except (IdentityLocked, ValueError) as exc:
+        return {"error": str(exc)}
     local_backend.store(ref.sm_name, value)
     del value
     broker.audit.append("drop", ref.sm_name, "stored")
@@ -858,7 +871,7 @@ def portunus_prompt(
          set to that path. Portunus stores the value, deletes the file and
          returns the usual metadata plus "file_removed".
     If the result has file_removed False, delete the path yourself without
-    reading it. If the human dismisses the card, make no second call.
+    reading it. If the human declines the card, make no second call.
 
     kind="card" stores a payment card (number, expiry, CVC, name, postal
     code) as ONE reference. Portunus checks it (Luhn, expiry not in the
@@ -1135,7 +1148,7 @@ def portunus_drop_bulk(entries: List[dict]) -> dict:
             created.append(ref.name)
         except AmbiguousMatch as exc:
             failed.append({"name": entry_name, "error": _collision_message(entry_name, exc)})
-        except (ValueError, KeyError) as exc:
+        except (IdentityLocked, ValueError, KeyError) as exc:
             failed.append({"name": entry_name, "error": str(exc)})
     return {"created": created, "failed": failed}
 

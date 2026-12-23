@@ -47,18 +47,20 @@ import html
 import json
 import os
 import select
+import shlex
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, List, Optional
 
 from . import card as card_mod
 from . import totp as totp_mod
 from .localvault import written_backend_kind
+from .registry import IdentityLocked
 from urllib.parse import unquote
 
 DIALOG_SURFACES = ("osascript", "kdialog", "zenity", "pinentry")
@@ -726,7 +728,7 @@ def complete_from_file(req: PromptRequest, registry, broker, backend, value_file
         # failed. The file has done its job, so it still goes.
         result = {"name": req.name, "stored": True, "surface": T3_SURFACE,
                   "warning": f"the value was stored but finishing up failed ({type(exc).__name__}); "
-                             f"check `portunus status {req.name}`"}
+                             f"check `portunus status {shlex.quote(req.name)}`"}
     finally:
         del value
     if result.get("error"):
@@ -1031,7 +1033,7 @@ def complete_card_from_files(req: PromptRequest, registry, broker, backend,
         result = {"name": req.name, "stored": True, "surface": T3_SURFACE,
                   "kind": card_mod.KIND,
                   "warning": f"the card was stored but finishing up failed "
-                             f"({type(exc).__name__}); check `portunus status {req.name}`"}
+                             f"({type(exc).__name__}); check `portunus status {shlex.quote(req.name)}`"}
     finally:
         del card
     left = _remove_files(paths)
@@ -1100,6 +1102,19 @@ def run_prompt(req: PromptRequest, registry, broker, backend, surface: str = "au
             "error": "prompt requires the local-encrypted backend "
             "(unset PORTUNUS_BACKEND or set it to unset/local)"
         }
+    # An agent may ask for a new value of a gated reference, but not change what
+    # the owner is shown about it. Say so before a person types (GH #345).
+    prior = registry.get(req.name)
+    if registry.held_for_owner(req.name):
+        if req.kind == "password":      # the default, so not a statement about the kind
+            req = replace(req, kind=prior.kind)
+    try:
+        registry.check_agent_change(
+            req.name, sm_name=req.sm_name, kind=req.kind, org=req.org, provider=req.provider,
+            project=req.project, env=req.env, tags=req.tags, description=req.description,
+            purpose=req.purpose, secret_type=req.secret_type, account=req.tags.get("account"))
+    except IdentityLocked as exc:
+        return {"error": f"{exc} Nothing was asked."}
     # Refuse a tag collision BEFORE asking the human for anything (#246).
     clash = registry.identical_tags(
         req.name, org=req.org, provider=req.provider, project=req.project,
@@ -1136,10 +1151,13 @@ def run_prompt(req: PromptRequest, registry, broker, backend, surface: str = "au
     if surface == "ui":
         if open_ui is None:
             return {"error": "the ui surface is not available from here"}
-        ref = registry.request(
-            req.name, req.sm_name, org=req.org, provider=req.provider,
-            project=req.project, env=req.env, tags=req.tags,
-        )
+        try:
+            ref = registry.request(
+                req.name, req.sm_name, org=req.org, provider=req.provider,
+                project=req.project, env=req.env, tags=req.tags,
+            )
+        except IdentityLocked as exc:
+            return {"error": str(exc)}
         broker.audit.append("prompt", ref.sm_name or ref.name, "requested:ui")
         opened = open_ui(ref.name)
         if "error" in opened:

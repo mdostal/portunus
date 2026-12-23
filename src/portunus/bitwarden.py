@@ -32,6 +32,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Callable, List, Optional, Tuple
 
+from .registry import IdentityLocked
+
 SM_PREFIX = "bitwarden:"
 DEFAULT_FIELD = "password"
 # Standard login fields addressable as `bitwarden:<id>:<field>`. Anything else
@@ -308,10 +310,14 @@ def register_items(registry, items: List[BitwardenItem]) -> BitwardenRegisterRep
             tags["username"] = item.username
         if item.uris:
             tags["uri"] = item.uris[0]
-        registry.add(
-            local_name, sm_name, state="requested", provider="bitwarden",
-            backend="bitwarden", kind="password",
-            description=f"Bitwarden login: {item.name}", tags=tags,
-        )
+        try:
+            registry.add(
+                local_name, sm_name, state="requested", provider="bitwarden",
+                backend="bitwarden", kind="password",
+                description=f"Bitwarden login: {item.name}", tags=tags,
+            )
+        except IdentityLocked:      # an agent, and a gated reference holds this value
+            report.conflicts.append(local_name)
+            continue
         report.registered.append(local_name)
     return report

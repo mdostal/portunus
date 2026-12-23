@@ -41,6 +41,14 @@ _STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", 
 # description/purpose/tags/group is annoying, not dangerous -- that's the
 # whole reason these four, and only these four, get the lighter suggest/
 # confirm workflow (portunus-vault-trust-and-access design-discussion.md §2).
+# What an approval prompt shows as Portunus's own records, and what decides
+# whether an item counts as financial. An agent may not change these on a gated
+# reference (GH #345). These tags are shown or decide too, whatever their case.
+IDENTITY_FIELDS = ("sm_name", "kind", "secret_type", "provider", "org", "project", "env",
+                   "account", "description", "purpose", "card", "allowed_origins")
+IDENTITY_TAGS = frozenset(("email", "username", "user", "login", "reset_email", "category", "type",
+                           "financial", "risk", "env", "environment"))
+
 CONSUMER_KINDS = ("service", "agent", "daemon", "ci", "repo", "host")
 
 SUGGESTIBLE_FIELDS = ("description", "purpose", "tags", "group", "consumers")
@@ -133,6 +141,51 @@ def check_account(account: str) -> str:
     return account
 
 
+class IdentityLocked(RuntimeError):
+    """An agent tried to change what the owner is shown about a gated
+    reference. Not a ValueError, so no "bad input" handler hides it."""
+
+    def __init__(self, ref: "Reference", what: str, marker: str):
+        self.name, self.sm_name, self.what, self.marker = ref.name, ref.sm_name, what, marker
+        super().__init__(
+            f"refused: {clean(ref.name, 80)!r} is gated, and this is running inside an agent "
+            f"({marker}). An agent cannot change {what}: the owner is shown Portunus's records "
+            "before they approve. Ask the owner to run this at their own terminal, or suggest a "
+            "description, purpose or tags with portunus_suggest_metadata.")
+
+
+def _identity(ref: "Reference") -> dict:
+    out = {f: getattr(ref, f) for f in IDENTITY_FIELDS}
+    out["tags"] = _identity_tags(ref.tags)
+    return out
+
+
+def _identity_tags(tags: dict) -> dict:
+    return {k: v for k, v in tags.items() if str(k).strip().lower() in IDENTITY_TAGS}
+
+
+def _place(ref: "Reference") -> tuple:
+    """What decides which value a reference leads to."""
+    sm_name = ref.sm_name
+    if sm_name.startswith("bitwarden:"):
+        sm_name = sm_name.removesuffix(":password")     # the default field
+    return sm_name, ref.project, ref.backend
+
+
+def _same_value(a: "Reference", b: "Reference") -> bool:
+    """The local vault has one value per sm_name, a remote store one per project."""
+    if _place(a)[0] != _place(b)[0]:
+        return False
+    if a.project == b.project:
+        return True
+    from .backend import load_vault_bindings
+    from .routing import REMOTE_STORE_KINDS, resolve_backend
+
+    bindings = load_vault_bindings()
+    kinds = {resolve_backend(r, bindings).kind for r in (a, b)}
+    return len(kinds) == 1 and not kinds & set(REMOTE_STORE_KINDS)
+
+
 class RegistryLocked(RuntimeError):
     """Could not acquire the registry write lock within the timeout."""
 
@@ -184,6 +237,8 @@ class Reference:
                             # never a secret. On disk this is the `account` tag, see _stored_dict.
 
     def __post_init__(self):
+        if not isinstance(self.tags, dict):     # an entry with "tags": null
+            self.tags = {}
         if not self.account and isinstance(self.tags.get(ACCOUNT_TAG), str):
             self.tags = dict(self.tags)
             self.account = self.tags.pop(ACCOUNT_TAG)
@@ -218,7 +273,21 @@ class Registry:
         self._data: Dict[str, Reference] = {}
         self._unknown: Dict[str, dict] = {}  # fields written by a newer build, kept as they are
         self._warned = False
+        # True: every caller is an agent (the MCP server). None: look for the
+        # markers an agent runtime sets, like `portunus approve` does.
+        self.by_agent: Optional[bool] = None
         self._load()
+
+    def reload(self) -> None:
+        """Read the file again, for a caller that waited for a person."""
+        self._load()
+
+    def agent(self) -> str:
+        """Why this caller counts as an agent, or ""."""
+        from .approval import agent_marker
+
+        marker = agent_marker() if self.by_agent is not False else ""
+        return f"{marker} is set" if marker else "an MCP caller" if self.by_agent else ""
 
     # --- persistence -----------------------------------------------------
     def _load(self) -> None:
@@ -247,13 +316,15 @@ class Registry:
             indent=2))
 
     @contextmanager
-    def _locked(self):
+    def _locked(self, trusted: bool = False):
         """Serialize mutation across processes/threads sharing this registry file.
 
         Acquires an exclusive flock (bounded by lock_timeout, else RegistryLocked),
         reloads the freshest on-disk state so this instance never overwrites a
         sibling writer's update with a stale in-memory copy, yields for the
-        mutation, then flushes and releases.
+        mutation, then flushes and releases. An agent's mutation is dropped
+        with IdentityLocked when it touched the identity of a gated reference;
+        `trusted` is for facts Portunus itself took from what a person typed.
         """
         with ExitStack() as stack:
             try:
@@ -267,8 +338,62 @@ class Registry:
                     f"({self.lock_path})"
                 ) from exc
             self._load()
+            agent = "" if trusted else self.agent()
+            before = {r.name: (_identity(r), r.approval, _place(r)) for r in self} if agent else {}
             yield
+            if agent:
+                try:
+                    self._check_identity(before, agent)
+                except IdentityLocked:
+                    self._load()
+                    raise
             self._flush()
+
+    def _check_identity(self, before: dict, agent: str) -> None:
+        gated = {n: identity for n, (identity, gate, _) in before.items() if gate == "required"}
+        for name, identity in gated.items():
+            old = Reference(name=name, sm_name=identity["sm_name"])
+            ref = self._data.get(name)
+            if ref is None or ref.approval != "required":
+                raise IdentityLocked(old, "or remove its gate", agent)
+            now = _identity(ref)
+            changed = [f.replace("_", " ") for f in identity if identity[f] != now[f]]
+            if changed:
+                raise IdentityLocked(old, f"its {', '.join(changed)}", agent)
+        for ref in self:
+            if before.get(ref.name, (None, "", ""))[2] != _place(ref):
+                self._check_second_name(ref, agent)
+
+    def _check_second_name(self, new: "Reference", agent: str) -> None:
+        """A second name for the value of a gated reference would get around
+        the gate and the records shown with it."""
+        for ref in self:
+            if ref.name != new.name and ref.approval == "required" and _same_value(ref, new):
+                raise IdentityLocked(ref, "which names lead to its value", agent)
+
+    def held_for_owner(self, name: str) -> bool:
+        """True when this caller is an agent and `name` is gated."""
+        ref = self._data.get(name)
+        return ref is not None and ref.approval == "required" and bool(self.agent())
+
+    def check_agent_change(self, name: str, **values) -> None:
+        """Raise IdentityLocked when an agent gives a gated reference other
+        identity values than it has. Empty values are not a change: they keep
+        what is recorded. Lets a prompt refuse before a person types."""
+        agent, ref = self.agent(), self._data.get(name)
+        if not agent:
+            return
+        if ref is None or ref.sm_name != values["sm_name"]:
+            self._check_second_name(Reference(name=name, sm_name=values["sm_name"],
+                                              project=values.get("project") or ""), agent)
+        if not self.held_for_owner(name):
+            return
+        tags = _identity_tags(values.pop("tags", None) or {})
+        changed = [f.replace("_", " ") for f, v in values.items() if v and v != getattr(ref, f)]
+        if any(ref.tags.get(k) != v for k, v in tags.items()):
+            changed.append("tags")
+        if changed:
+            raise IdentityLocked(ref, f"its {', '.join(changed)}", self.agent())
 
     # --- mutation --------------------------------------------------------
     def add(
@@ -309,7 +434,10 @@ class Registry:
         this call overwrites it (GH #257): re-dropping or fulfilling a gated
         reference must never quietly ungate it. Only `gate --off` (or an
         explicit approval="") clears a gate. account=None keeps an existing
-        account the same way."""
+        account the same way, unless the name now points at another secret.
+
+        For an agent the identity of a gated reference is fixed: values left
+        empty keep what is recorded, others raise IdentityLocked."""
         if state not in VALID_STATES:
             raise ValueError(f"invalid state: {state!r} (want one of {VALID_STATES})")
         if secret_type not in _SECRET_TYPES:
@@ -317,14 +445,29 @@ class Registry:
         sm_path = f"projects/{project}/secrets/{sm_name}" if project else ""
         with self._locked():
             existing = self._data.get(name)
+            kept: dict = {}
+            if self.held_for_owner(name):
+                self.check_agent_change(
+                    name, sm_name=sm_name, kind=kind, org=org, project=project, provider=provider,
+                    env=env, description=description, purpose=purpose, secret_type=secret_type,
+                    account=account or (tags or {}).get(ACCOUNT_TAG), tags=tags)
+                kept = {"card": existing.card, "allowed_origins": existing.allowed_origins}
+                kind, org, project = existing.kind, existing.org, existing.project
+                provider, env, secret_type = existing.provider, existing.env, existing.secret_type
+                description, purpose = existing.description, existing.purpose
+                account, approval = existing.account, existing.approval
+                tags = {**(_identity_tags(existing.tags) if tags else existing.tags), **(tags or {})}
+                tags.pop(ACCOUNT_TAG, None)
+                sm_path = f"projects/{project}/secrets/{sm_name}" if project else ""
             if approval is None:
                 approval = existing.approval if existing is not None else ""
             tags = dict(tags or {})
             tag_account = tags.pop(ACCOUNT_TAG, None)
             if account is None:
                 account = tag_account if tag_account is not None else (
-                    existing.account if existing is not None else "")
-            account = check_account(account)
+                    existing.account if existing and existing.sm_name == sm_name else "")
+            if existing is None or account != existing.account:
+                account = check_account(account)
             if reject_collisions:
                 clash = self.identical_tags(
                     name, org=org, provider=provider, project=project, env=env,
@@ -341,7 +484,7 @@ class Registry:
                 group=group, related=list(related or []), backend=backend,
                 repo=repo, source_files=list(source_files or []),
                 secret_type=secret_type, account=account,
-                consumers=existing.consumers if existing else [],
+                consumers=existing.consumers if existing else [], **kept,
             )
             self._data[name] = ref
         return ref
@@ -403,9 +546,10 @@ class Registry:
         return ref
 
     def set_card(self, name: str, meta: Optional[dict]) -> Reference:
-        """Record a card's display metadata (brand + last four, nothing else)."""
+        """Record a card's display metadata (brand + last four, nothing else).
+        Portunus takes it from the number a person typed, never from a caller."""
         allowed = {k: str(v) for k, v in (meta or {}).items() if k in ("brand", "last4")}
-        with self._locked():
+        with self._locked(trusted=True):
             ref = self.require(name)
             ref.card = allowed
         return ref
@@ -504,7 +648,7 @@ class Registry:
             tag_account = new_tags_dict.pop(ACCOUNT_TAG, None)
             if account is None:
                 account = tag_account if tag_account is not None else ref.account
-            new_account = check_account(account)
+            new_account = account if account == ref.account else check_account(account)
             new_description = description if description is not None else ref.description
             new_purpose = purpose if purpose is not None else ref.purpose
             new_injected_as = injected_as if injected_as is not None else ref.injected_as

@@ -17,13 +17,14 @@ metadata (verified structurally in tests/test_vault_transfer_export.py).
 from __future__ import annotations
 
 import json
+import shlex
 from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, Optional
 
 from .backend import BackendError, VaultBinding
 from .broker import ApprovalRequired, NotAuthorized, NotInjectable
-from .registry import Reference, Registry
+from .registry import IdentityLocked, Reference, Registry
 from .rotation import RotationBinding
 from .routing import resolve_backend
 
@@ -134,6 +135,12 @@ def _write_reference(registry: Registry, entry: dict, state: str, backend: str) 
     )
 
 
+def _conflict(existing, entry: dict, backend: str, **more) -> dict:
+    return {"name": existing.name, "existing_sm_name": existing.sm_name,
+            "existing_backend": existing.backend, "new_sm_name": entry["sm_name"],
+            "new_backend": backend, **more}
+
+
 def import_bundle(
     bundle: dict,
     registry: Registry,
@@ -161,9 +168,17 @@ def import_bundle(
         state = "requested" if resolved_backend == "local" else entry.get("state", "enabled")
         existing = registry.get(name)
 
+        def write(kind: str) -> None:
+            try:
+                _write_reference(registry, entry, state, resolved_backend)
+                report[kind].append(name)
+            except IdentityLocked as exc:   # an agent, and a gated item
+                report["conflicted"].append(_conflict(
+                    existing or registry.require(exc.name), entry, resolved_backend,
+                    error=str(exc)))
+
         if existing is None:
-            _write_reference(registry, entry, state, resolved_backend)
-            report["created"].append(name)
+            write("created")
             continue
 
         same_identity = existing.sm_name == entry["sm_name"] and existing.backend == resolved_backend
@@ -171,22 +186,14 @@ def import_bundle(
             if existing.state == state:
                 report["skipped"].append(name)
             else:
-                _write_reference(registry, entry, state, resolved_backend)
-                report["updated"].append(name)
+                write("updated")
             continue
 
         if not force:
-            report["conflicted"].append({
-                "name": name,
-                "existing_sm_name": existing.sm_name,
-                "existing_backend": existing.backend,
-                "new_sm_name": entry["sm_name"],
-                "new_backend": resolved_backend,
-            })
+            report["conflicted"].append(_conflict(existing, entry, resolved_backend))
             continue
 
-        _write_reference(registry, entry, state, resolved_backend)
-        report["updated"].append(name)
+        write("updated")
 
     for project, raw in bundle.get("vault_bindings", {}).items():
         vault_bindings[project] = VaultBinding(**raw)
@@ -228,7 +235,7 @@ def verify_access(
         except NotInjectable:
             report["needs_drop"].append({
                 "name": ref.name,
-                "hint": f"portunus drop {ref.name} {ref.sm_name} --stdin",
+                "hint": f"portunus drop {shlex.quote(ref.name)} {shlex.quote(ref.sm_name)} --stdin",
             })
         except BackendError:
             binding = vault_bindings.get(ref.project)
@@ -237,7 +244,7 @@ def verify_access(
             report["needs_auth"].append({
                 "name": ref.name,
                 "hint": (
-                    f"portunus auth login {account}, or grant IAM access: "
+                    f"portunus auth login {shlex.quote(account)}, or grant IAM access: "
                     f"gcloud projects add-iam-policy-binding {proj} "
                     f"--member=user:{account} --role=roles/secretmanager.secretAccessor"
                 ),
