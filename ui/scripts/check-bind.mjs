@@ -106,9 +106,11 @@ async function listenAddrs(port) {
 
 async function runCase(c) {
   const port = await freePort();
+  // A folder that does not exist: the server must not write to the real vault.
+  const home = path.join(UI_DIR, ".check-bind-no-vault");
   const child = spawn("sh", ["-c", c.cmd], {
     cwd: UI_DIR,
-    env: { ...process.env, HOSTNAME: "0.0.0.0", PORTUNUS_UI_HOST: "", ...c.env, PORT: String(port), PORTUNUS_UI_PORT: String(port) },
+    env: { ...process.env, PORTUNUS_HOME: home, HOSTNAME: "0.0.0.0", PORTUNUS_UI_HOST: "", ...c.env, PORT: String(port), PORTUNUS_UI_PORT: String(port) },
     stdio: ["ignore", "ignore", "pipe"],
     detached: true,
   });

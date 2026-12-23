@@ -17,12 +17,13 @@ async function postJson(url: string, body: unknown): Promise<string> {
 export const setGate = (name: string, on: boolean) => postJson("/api/gate", { name, on });
 export const approve = (name: string, ttl: string, code = "") =>
   postJson("/api/approve", code ? { name, ttl, code } : { name, ttl });
-/** Approve an agent's pending request: one use, by that requester. */
-export const approveRequest = (name: string, request: string, code = "") =>
-  postJson("/api/approve", code ? { name, request, code } : { name, request });
+/** Approve an agent's pending request: one use, by that requester. `shown` is
+ * the item_hash of the view on screen, so a changed item is not approved. */
+export const approveRequest = (name: string, request: string, shown: string, code = "") =>
+  postJson("/api/approve", code ? { name, request, shown, code } : { name, request, shown });
 /** Answer a request from its details page. Approving always needs the code. */
-export const answerRequest = (id: string, answer: "approve" | "refuse", code = "") =>
-  postJson("/api/request", answer === "approve" ? { id, answer, code } : { id, answer });
+export const answerRequest = (id: string, answer: "approve" | "refuse", shown: string, code = "") =>
+  postJson("/api/request", answer === "approve" ? { id, answer, shown, code } : { id, answer });
 export const setState = (name: string, state: string) => postJson("/api/state", { name, state });
 
 /** The approval durations offered in the UI. Wall-clock first: a human

@@ -103,7 +103,7 @@ export default function GateControls({
               <button
                 className="btn solid"
                 disabled={busy || !codeReady}
-                onClick={() => run(() => approveRequest(reference.name, request.id, code))}
+                onClick={() => run(() => approveRequest(reference.name, request.id, request.view?.item_hash || "", code))}
               >
                 Approve this request
               </button>

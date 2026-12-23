@@ -6,3 +6,4 @@ next-env.d.ts
 .env*.local
 .e2e-portunus-stub.log
 test-results/
+.e2e-portunus-home/

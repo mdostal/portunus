@@ -222,16 +222,18 @@ export interface ApprovalStatus {
 }
 
 // What every surface shows about a request (GH #345): one line per fact, and
-// whether Portunus knows it or the caller only says it. src/portunus/request_view.py
+// where it comes from: Portunus's own records, the caller's words, or a hint
+// Portunus saw that a program can fake. src/portunus/request_view.py
 export interface RequestView {
   id: string;
   kind: "approval" | "access";
   status: string;
   name: string;
   question: string;
+  item_hash: string; // sent back with an approval: what was shown
   facts: { test_vault: string; created_at: number; expires_at: number };
   claims: { requester: string; reason: string };
-  rows: { label: string; lines: { text: string; source: "portunus" | "caller"; url?: string }[] }[];
+  rows: { label: string; lines: { text: string; source: "portunus" | "caller" | "hint"; url?: string }[] }[];
 }
 
 // `portunus requests show <id> --json`. Metadata only, never a value.

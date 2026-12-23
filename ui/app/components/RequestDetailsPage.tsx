@@ -65,7 +65,7 @@ export default function RequestDetailsPage({
     setBusy(true);
     setMessage(null);
     try {
-      await answerRequest(id, what, code);
+      await answerRequest(id, what, data?.view.item_hash || "", code);
       setMessage(what === "approve" ? "Approved." : "Refused. Nothing was shared.");
       onAnswered();
     } catch (e) {
@@ -115,17 +115,17 @@ export default function RequestDetailsPage({
       </header>
       <h2 className="request-question" id="panel-title">{view.question}</h2>
       {view.facts.test_vault && (
-        <p className="request-test-vault">This is a test vault, not your real one: {view.facts.test_vault}</p>
+        <p className="request-test-vault">{view.facts.test_vault}. This is not your default vault (~/.portunus)</p>
       )}
 
       <dl className="request-rows">
-        {/* The banner above already names a test vault. */}
+        {/* The banner above already names the vault. */}
         {view.rows.filter((row) => row.label !== "Vault").map((row) => (
           <div className="request-row" key={row.label}>
             <dt>{row.label}</dt>
             <dd>
               {row.lines.map((line) => (
-                <p key={line.text} className={line.source === "caller" ? "said" : "seen"}>
+                <p key={line.text} className={line.source === "portunus" ? "seen" : "said"}>
                   {line.url && /^https?:\/\//.test(line.url) ? (
                     <a href={line.url} target="_blank" rel="noopener noreferrer">{line.text}</a>
                   ) : (
@@ -138,8 +138,8 @@ export default function RequestDetailsPage({
         ))}
       </dl>
       <p className="gate-note request-legend">
-        Underlined lines and links come from the program that asks. Portunus did not check them.
-        The rest is what Portunus knows itself.{" "}
+        Underlined lines and links are not proven: they come from the program that asks, or are
+        hints that it can fake. The rest comes from Portunus&apos;s own records.{" "}
         <button className="link-btn" onClick={() => onOpenItem(view.name)}>Open {view.name}</button>
       </p>
 
