@@ -76,6 +76,21 @@ All notable changes to Portunus are documented in this file.
 - **Agents cannot rewrite gated references.** They could change the account, card facts, provider and
   other details that the owner is shown. `reg add`, `retag`, `reg rm`, `gate --off` and the MCP tools now
   refuse that inside an agent. Suggestions, new values and rotations still work.
+- **The gate now belongs to the value, not only to the name.** An agent could read a gated value through
+  a second name: a cached copy (`p1:visa-sm`), a local fallback, or another spelling of the same Bitwarden
+  or GCP item. Portunus now works out where each value is read from, every time an agent reads it, and
+  asks for the approval of every gated reference with the same value. If it cannot tell, it refuses.
+  Names like `<project>:<name>`, `session:` and `oauth:` are refused when an agent registers them.
+- **Agents cannot export or replace a vault with gated items.** `vault export` and `vault import` gave an
+  agent the gated values, or let it rewrite the gates. Backups that you run yourself are not affected.
+  `vault access import`, `bindings set`, `infisical map`, `doctor --fix-routing`, `reg rm --purge-value`
+  and `oauth remove` can no longer move or delete a gated value inside an agent, and `rotate zernio`
+  needs its approval.
+- **The store is part of what you approve.** An agent could switch a gated reference to another store after
+  you saw the prompt. It now cannot, and an approval is refused when the store changed. Requests that
+  were waiting during the upgrade must be made again.
+- Prompts to change a password or key say that the current one will be replaced and stops working. More
+  characters that look like quotes can no longer end a quoted text.
 - **The link in a prompt goes only to this vault's dashboard.** It came from the caller's environment.
   Now the dashboard writes its address to a private `dashboard.json` and proves itself first.
 - **At most 20 wrong codes a day from files that agents hand over.** Guessing there for a year now has
@@ -86,6 +101,8 @@ All notable changes to Portunus are documented in this file.
 
 ### Fixed
 
+- `vault access import` stopped halfway at an old, long `account` and dropped the rest. Old accounts are now
+  kept as they are, and a damaged bundle is refused before anything is written.
 - A reference that is moved to another secret no longer keeps the old account. An old account that is
   not plain text no longer blocks other changes, and `"tags": null` loads as empty.
 - **The approval factor fails closed, and guessing codes is slow (vdg-5).** A damaged or unreadable

@@ -432,6 +432,8 @@ portunus vault export [--out <path>]
 
 The passphrase is read from `PORTUNUS_EXPORT_PASSPHRASE` or interactively (prompted twice).
 
+Refused inside an agent when the vault has a gated item. Backup jobs that you run yourself (cron, systemd) are not affected.
+
 **Example:**
 ```sh
 portunus vault export --out ~/backups/portunus-$(date +%Y%m%d).pvault
@@ -446,6 +448,8 @@ Restore a vault export. Refuses an existing vault unless `--force`.
 ```
 portunus vault import <archive> [--force]
 ```
+
+Refused inside an agent when the vault has a gated item.
 
 ---
 
@@ -466,6 +470,8 @@ Import a scoped access bundle from another instance.
 ```
 portunus vault access import <bundle> [--force]
 ```
+
+The whole bundle is checked first: if it is damaged, nothing is imported. An `account` from an older vault is taken as it is. Inside an agent, gated references and the bindings of their projects are kept and listed.
 
 ---
 
