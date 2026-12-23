@@ -91,7 +91,8 @@ from .leakscan import (
     summarize,
 )
 from .discover import DiscoverError, list_gcp_secrets, register_discovered
-from .localvault import LocalEncryptedBackend, SessionExpired, written_backend_kind
+from .localvault import (LocalEncryptedBackend, MasterKeyError, SessionExpired,
+                         written_backend_kind)
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
@@ -6901,6 +6902,30 @@ def _t3_op_argv(argv: List[str]) -> Optional[tuple]:
     return None
 
 
+def _passkey_usage_error(argv: List[str]) -> Optional[dict]:
+    """What `[--home X] passkey ...` prints on stdout after a usage error, or
+    None for another command. Its callers parse stdout. The arguments are not
+    repeated, since one of them may be a code."""
+    rest = list(argv)
+    if rest[:1] == ["--home"]:
+        rest = rest[2:]
+    elif rest and rest[0].startswith("--home="):
+        rest = rest[1:]
+    if rest[:1] != ["passkey"]:
+        return None
+    message = "wrong arguments; stderr has the details"
+    if rest[1:2] == ["verify"]:
+        return {"verified": False, "reason": "bad_usage", "message": message}
+    return {"error": "bad_usage", "message": message}
+
+
+def _run_command(args) -> int:
+    try:
+        return args.func(args)
+    except MasterKeyError as exc:   # most commands open the local vault first
+        return _err(str(exc))
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     t3_op = _t3_op_argv(raw_argv)
@@ -6919,14 +6944,21 @@ def main(argv: Optional[List[str]] = None) -> int:
             else:
                 os.environ["PORTUNUS_HOME"] = prior
     parser = build_parser()
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        usage = _passkey_usage_error(raw_argv) if exc.code else None
+        if usage is None:
+            raise
+        print(json.dumps(usage))
+        return 1
     # `mcp` is a long-running stdio server (a passive-check subprocess/stderr
     # write would be pointless at best, protocol-adjacent noise at worst);
     # `update` already does its own live check -- a stale passive notice on
     # top of it would be confusing, not helpful.
     skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation", "passkey")
     if not args.home:
-        rc = args.func(args)
+        rc = _run_command(args)
         if not skip_notify:
             update_mod.maybe_notify()
         return rc
@@ -6939,7 +6971,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     prior = os.environ.get("PORTUNUS_HOME")
     os.environ["PORTUNUS_HOME"] = args.home
     try:
-        rc = args.func(args)
+        rc = _run_command(args)
         if not skip_notify:
             update_mod.maybe_notify()
         return rc

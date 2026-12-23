@@ -644,6 +644,8 @@ portunus approval remove [--code <code>]
 
 **If the factor is damaged, or you lost your phone:** no command can reset it without a code, because an agent could then run that command too. At your own terminal, find out what changed the files, delete `approval-factor.json` and `approval-factor.enc.json` from `$PORTUNUS_HOME`, then run `portunus approval enroll`.
 
+**If the message names `master.key`:** the factor is not the problem. Restore `master.key` from a backup and delete nothing. Without a backup the stored values are lost; the message says how to start again.
+
 ---
 
 ### `request-approval`
@@ -746,7 +748,7 @@ Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_r
 
 ### `passkey`
 
-Prove that a person approved an exact payload. Output is always one JSON object (`--json` is accepted and changes nothing). Needs `pip install 'pantheon-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
+Prove that a person approved an exact payload. Output is always one JSON object, also after wrong arguments (`--json` is accepted and changes nothing). Only `--help` prints plain text. Needs `pip install 'pantheon-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
 
 ```
 portunus passkey enroll-code --person <p> [--code <authenticator code>]

@@ -114,9 +114,12 @@ def _vault_path() -> Path:
 
 
 def _factor_vault():
-    from .localvault import LocalEncryptedBackend
+    from .localvault import LocalEncryptedBackend, MasterKeyError
 
-    return LocalEncryptedBackend(vault_path=_vault_path())
+    try:
+        return LocalEncryptedBackend(vault_path=_vault_path())
+    except MasterKeyError as exc:   # the factor's own files may be fine
+        raise FactorError(str(exc), "master-key-damaged") from None
 
 
 def _state_path() -> Path:
@@ -164,7 +167,7 @@ def _load_state() -> dict:
         raise _damaged("its state file cannot be read") from None
     if (not isinstance(state, dict) or state.get("enrolled") is not True
             or not _is_count(state.get("last_step"))
-            or not all(_is_count(state.get(k, 0)) for k in ("failures", "failed_at"))):
+            or not all(_is_count(state.get(k, 0)) for pair in _COUNTS.values() for k in pair)):
         raise _damaged("its state file is not valid")
     return state
 
@@ -240,22 +243,37 @@ def remove_factor() -> None:
         _state_path().unlink(missing_ok=True)
 
 
-# Wrong codes slow down guessing on every path, because they share one count.
-# The wait is capped and a good code clears it, so an agent that keeps typing
-# wrong codes can delay the owner but never lock them out for good.
+# Wrong codes make the next try wait. Codes the owner types (terminal, dialog,
+# dashboard) and codes in a file an agent hands over are counted apart, so an
+# agent that hands over wrong codes only slows its own path. A good code clears
+# only the count of the path it came in on.
+#
+# Worst case, someone guessing on both paths without a break: 102 guesses per
+# path on the first day, then 96 a day (one per 15 minutes). A guess hits one of
+# the 3 live codes out of 1,000,000, so that is about 1 in 1,600 for a day and
+# 19% for a year. Every wrong code is in the audit log. A good code gives its
+# own path about 7 extra quick guesses.
+#
+# Known limit: an agent that hides its markers can run `portunus approve` as if
+# it were the owner, or put a fake dialog program on its PATH. Its wrong codes
+# then count as the owner's, and one each time the wait ends keeps the owner
+# waiting for as long as it runs. Only a separate OS user stops that.
+OWNER, CODE_FILE = "owner", "code-file"
+_COUNTS = {OWNER: ("failures", "failed_at"), CODE_FILE: ("file_failures", "file_failed_at")}
 FREE_TRIES = 3
 FIRST_WAIT = 30
 MAX_WAIT = 15 * 60
 
 
-def _wait(state: dict, now: float) -> int:
+def _wait(state: dict, now: float, source: str = OWNER) -> int:
     """Seconds until the next try is allowed. A clock that was set back
     counts as no wait, or it could last for days."""
-    failures = state.get("failures", 0)
+    count, last = _COUNTS[source]
+    failures = state.get(count, 0)
     if failures < FREE_TRIES:
         return 0
     wait = min(MAX_WAIT, FIRST_WAIT * 2 ** min(failures - FREE_TRIES, 10))
-    waited = int(now) - state.get("failed_at", 0)
+    waited = int(now) - state.get(last, 0)
     return max(0, wait - waited) if waited >= 0 else 0
 
 
@@ -264,34 +282,37 @@ def _read_secret() -> str:
         secret_b32 = _factor_vault().access(_FACTOR_KEY)
         totp(secret_b32, 0)
         return secret_b32
-    except LockTimeout:
+    except (LockTimeout, FactorError):
         raise
-    except Exception:   # wrong master key, bad JSON, bad token: all mean damaged
+    except Exception:   # another master key, bad JSON, bad token: all mean damaged
         raise _damaged("its secret cannot be decrypted") from None
 
 
-def verify_code(code: str, now: Optional[float] = None) -> bool:
+def verify_code(code: str, now: Optional[float] = None, source: str = OWNER) -> bool:
     """True once per valid code: the step it belongs to is recorded and an
     older-or-equal step is never accepted again. The read, the check and the
     save are one locked step, so two callers cannot both use one code.
-    Raises FactorError when no code can be checked now."""
+    `source` says whose wrong codes count here: CODE_FILE for a file an agent
+    hands over. Raises FactorError when no code can be checked now."""
+    count, last = _COUNTS[source]
     now = time.time() if now is None else now
     with _factor_locked():
         state = _load_state()
         if not state:
             raise FactorError("no approval factor enrolled -- the human runs "
                               "`portunus approval enroll`", "no-factor")
-        wait = _wait(state, now)
+        wait = _wait(state, now, source)
         if wait:    # not judged and not counted, so trying now never adds to the wait
-            raise FactorError(f"too many wrong authenticator codes; try again in {wait} seconds",
-                              "too-many-codes")
+            raise FactorError(f"too many wrong authenticator codes; try again in {wait} seconds"
+                              + (", or the owner can answer at their own terminal now"
+                                 if source == CODE_FILE else ""), "too-many-codes")
         if not re.fullmatch(rf"[0-9]{{{TOTP_DIGITS}}}", re.sub(r"\s", "", code or "")):
             return False    # not a guess: it could never match
         step = _matching_step(_read_secret(), code, now, after=state["last_step"])
         if step is None:
-            state.update(failures=state.get("failures", 0) + 1, failed_at=int(now))
+            state.update({count: state.get(count, 0) + 1, last: int(now)})
         else:
-            state.update(failures=0, last_step=step)
+            state.update({count: 0, "last_step": step})
         _save_state(state)
         return step is not None
 
@@ -631,7 +652,7 @@ def complete_with_code_file(broker, req: ApprovalRequest, code_file: str) -> dic
     except OSError:
         pass
     try:
-        valid = verify_code(code)
+        valid = verify_code(code, source=CODE_FILE)
     except FactorError as exc:
         return _cannot_check(broker, req, "t3", exc)
     if valid:

@@ -28,7 +28,7 @@ agent:    resolves {{secret:bw-github}} until the grant expires
 Escalations use the same surface selection as `request-approval`. With an enrolled authenticator, Portunus offers a T3 Code card inside a T3 thread or opens an available desktop dialog. The prompt is described in [Approval prompts](approval-prompts.md). A valid code grants the displayed scope.
 
 - Choosing Refuse in the desktop dialog or exhausting its three code attempts denies the request.
-- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. A wrong code denies the request. Dismissing the card leaves it pending until the owner decides or it expires.
+- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. The file is deleted once it is read. A wrong code denies the request. Dismissing the card leaves it pending until the owner decides or it expires.
 - If no factor or usable prompt is available, relay `ask_human_to_run`. The owner can also find the request in `portunus requests list` and answer at their terminal.
 
 ```
@@ -37,7 +37,7 @@ portunus access decide <id> deny
 portunus requests refuse <id>            # no code needed
 ```
 
-`decide` is refused inside an agent (same rule as `portunus approve`). When an authenticator factor is enrolled it needs a valid code. A wrong code is audited and refused.
+`decide` is refused inside an agent (same rule as `portunus approve`). When an authenticator factor is enrolled it needs a valid code. Every refused code is audited as `refused:<reason>`, whichever way it came in.
 
 ## The approver
 

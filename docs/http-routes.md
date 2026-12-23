@@ -38,6 +38,9 @@ That check fails when writes are refused, and the overall status is then at leas
 When writes are open, its detail starts with `OPEN:`. The token itself is never logged or
 returned.
 
+Authenticator codes sent through the dashboard count with the ones the owner types at a terminal.
+While writes are open, any local process can send wrong ones and make the owner wait.
+
 The checks that already existed still run first:
 
 1. A foreign `Origin` gets 403.

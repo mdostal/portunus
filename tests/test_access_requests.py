@@ -499,7 +499,7 @@ def test_owner_card(item, monkeypatch, tmp_path, valid):
     monkeypatch.setenv(prompt.T3_THREAD_ENV, "test")
     monkeypatch.delenv(prompt.SURFACE_ENV, raising=False)
     monkeypatch.setattr(approval, "factor_enrolled", lambda: True)
-    monkeypatch.setattr(approval, "verify_code", lambda code: valid and code == "123456")
+    monkeypatch.setattr(approval, "verify_code", lambda code, **_: valid and code == "123456")
     out = mcp_server.portunus_access_request(NAME, "deploy the site", if_refused="the site stays old")
     assert out["card"]["tool"] == prompt.T3_CARD_TOOL and out["pending"]
     _denied(item)
@@ -514,8 +514,9 @@ def test_owner_card(item, monkeypatch, tmp_path, valid):
     result = mcp_server.portunus_access_request(**args)
     assert result["status"] == ("granted" if valid else "denied")
     assert result["request_id"] == out["request_id"]
+    assert not path.exists()
     if valid:
-        assert not path.exists() and _resolve(item) == SECRET
+        assert _resolve(item) == SECRET
     else:
         _denied(item)
     assert "123456" not in json.dumps(result) + item["audit"].path.read_text()

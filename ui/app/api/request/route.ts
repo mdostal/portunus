@@ -34,6 +34,11 @@ export async function GET(req: NextRequest) {
 // authenticator is enrolled, because then a person is at a terminal. A web
 // page is not that, so here approving always needs an enrolled authenticator
 // and a code. Refusing shares nothing and needs none.
+//
+// A wrong code here counts with the owner's own tries (approval.py, OWNER), as
+// does /api/approve: the owner types it, and ui/proxy.ts wants the write
+// credential, which agents are not given. If the operator turned that check
+// off, any local process can use up the owner's tries through this route.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const id = String(body.id ?? "").trim();

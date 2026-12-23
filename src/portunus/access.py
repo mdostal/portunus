@@ -498,12 +498,17 @@ def _answer(broker, req, granted, channel):
         return {"error": str(exc), "request_id": req.id}
 
 
+def _audit_refused(broker, req, reason, channel):
+    _audit(broker, "access_decision", req, f"refused:{reason} channel:{channel}")
+
+
 def _prompt_owner(broker, req, env):
     view = _request_view(broker, req, request_view.details_url(req.id, env))
     shown = dict(_result(req), view=view)
     if not req.if_refused:
         shown["improve"] = approval.IF_REFUSED_HINT
     fallback = dict(shown, surface="cli", ask_human_to_run=owner_instruction(req))
+    surface = "cli"
     try:
         if not approval.factor_enrolled():
             return fallback
@@ -522,8 +527,12 @@ def _prompt_owner(broker, req, env):
                 ask_human_to_run=owner_instruction(req))
         if surface in prompt.DIALOG_SURFACES:
             decision = approval.dialog_decision(view, surface)
+            if decision == "bad-code":
+                _audit_refused(broker, req, "bad-code", f"dialog:{surface}")
             return _answer(broker, req, decision == "grant", f"dialog:{surface}")
     except approval.FactorError as exc:
+        _audit_refused(broker, req, exc.reason,
+                       f"dialog:{surface}" if surface in prompt.DIALOG_SURFACES else surface)
         fallback["warning"] = str(exc)
     except prompt.PromptError:
         fallback["warning"] = "Owner prompt unavailable. Use the terminal."
@@ -537,20 +546,22 @@ def complete_card(broker, name: str, request_id: str, code_file: str) -> dict:
     except AccessError as exc:
         return {"error": str(exc)}
     try:
-        if (req.status != "escalated" or req.name != name or req.requester != requester_name()
-                or not approval.factor_enrolled()):
-            return {"error": "no matching escalation with an enrolled factor"}
+        if (req.status != "escalated" or req.name != name
+                or req.requester != requester_name()):
+            return {"error": "no matching escalation"}
         code = prompt.read_value_file(code_file).strip()
-        valid = approval.verify_code(code)
-    except approval.FactorError as exc:
-        return {"error": str(exc), "request_id": req.id}
-    except prompt.PromptError:
-        return {"error": "could not verify the owner code", "request_id": req.id}
-    if valid:
         try:
             os.unlink(code_file)
         except OSError:
             pass
+        valid = approval.verify_code(code, source=approval.CODE_FILE)
+    except approval.FactorError as exc:
+        _audit_refused(broker, req, exc.reason, "t3")
+        return {"error": str(exc), "request_id": req.id}
+    except prompt.PromptError:
+        return {"error": "could not verify the owner code", "request_id": req.id}
+    if not valid:
+        _audit_refused(broker, req, "bad-code", "t3")
     return _answer(broker, req, valid, "t3")
 
 

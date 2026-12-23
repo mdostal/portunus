@@ -37,7 +37,7 @@ If this file is missing or wrong, the commands fail and say so.
 
 A code registers one passkey for one person. Making a new code cancels the old one. If you cancel the browser prompt you can try again with the same code, but once an answer has been sent the code is used up, even if the answer was refused.
 
-`person` is compared exactly, so use the same spelling everywhere. It must be in Unicode NFC form, with no invisible characters. Letters from other alphabets are allowed, but some look the same as Latin ones, so `portunus passkey list` marks every name that is not plain ASCII with `"nonAsciiName": true`. Check those names.
+`person` is compared exactly, so use the same spelling everywhere. It must be in Unicode NFC form, with no invisible characters and never two spaces together. Letters from other alphabets are allowed, but some look the same as Latin ones, so `portunus passkey list` marks every name that is not plain ASCII with `"nonAsciiName": true`. Check those names.
 
 Lost a device? Find it with `portunus passkey list`, then run `portunus passkey remove --person alice@example.com --credential-id=<id>`. Write it with the `=`, because an ID can start with `-`. This also cancels the person's enrolment codes and unfinished registrations.
 
@@ -49,10 +49,11 @@ If `remove` fails, read its `error`:
 | `removed_not_audited` | No. Only the audit entry could not be written |
 | `too_many_codes`, `factor_busy` | Yes. Wait as the message says and run it again |
 | `factor_damaged` | Yes. See [`approval`](cli-reference.md#approval) to repair the authenticator |
+| `master_key_damaged` | Yes. Restore `master.key` from a backup, then run it again |
 
 ## For the page
 
-Every command prints one JSON object. On failure the exit code is 1 and the object is `{"error": "<reason>", "message": "<text>"}`. Times are whole seconds since 1970. Binary fields are base64url without padding.
+Every command prints one JSON object. On failure the exit code is 1 and the object is `{"error": "<reason>", "message": "<text>"}`. Wrong arguments give `bad_usage`, with the details on stderr. Times are whole seconds since 1970. Binary fields are base64url without padding.
 
 ### Register
 
@@ -144,6 +145,7 @@ A challenge lasts five minutes and works once. **Any attempt that names it uses 
 | Reason | Meaning |
 |---|---|
 | `malformed_request`, `malformed_proof` | The input is not in the shape above |
+| `bad_usage` | Wrong command-line arguments. No challenge is used up |
 | `unknown_challenge` | Never issued, or already used |
 | `challenge_expired` | More than five minutes old |
 | `payload_mismatch`, `person_mismatch` | The challenge was made for something or someone else |
