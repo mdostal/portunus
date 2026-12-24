@@ -631,7 +631,11 @@ portunus approval status [--json]
 portunus approval remove [--code <code>]
 ```
 
-`enroll` prints a new TOTP secret and `otpauth://` URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each.
+`enroll` prints a new TOTP secret and `otpauth://` URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each. If the factor is damaged it says so and exits 1.
+
+**If the factor is damaged, or you lost your phone:** no command can reset it without a code, because an agent could then run that command too. At your own terminal, find out what changed the files, delete `approval-factor.json` and `approval-factor.enc.json` from `$PORTUNUS_HOME`, then run `portunus approval enroll`.
+
+**If the message names `master.key`:** the factor is not the problem. Restore `master.key` from a backup and delete nothing. Without a backup the stored values are lost; the message says how to start again.
 
 ---
 
@@ -723,6 +727,33 @@ portunus access list [--open] [--json]
 | `list` | Every access request (`--open`: pending and escalated only). `portunus requests list --access` is the same |
 
 Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_rotate`.
+
+---
+
+### `passkey`
+
+Prove that a person approved an exact payload. Output is always one JSON object, also after wrong arguments (`--json` is accepted and changes nothing). Only `--help` prints plain text. Needs `pip install 'pantheon-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
+
+```
+portunus passkey enroll-code --person <p> [--code <authenticator code>]
+portunus passkey register-begin                # JSON on stdin
+portunus passkey register-finish               # JSON on stdin
+portunus passkey challenge --payload-hash <64 hex> --person <p>
+portunus passkey verify --json                 # votum.verify/1 on stdin
+portunus passkey list [--person <p>]
+portunus passkey remove --person <p> --credential-id=<id> [--code <authenticator code>]
+```
+
+| Command | Description |
+|---|---|
+| `enroll-code` | **Humans only.** Prints a one-time code that registers one passkey within 10 minutes |
+| `register-begin` / `register-finish` | Browser registration. Both need the code |
+| `challenge` | A single-use, five-minute challenge for one payload and one person |
+| `verify` | Checks the browser's answer. Exit 0 only with `"verified": true` |
+| `list` | Registered passkeys. Public data only. Marks names that are not plain ASCII. Works without the extra |
+| `remove` | **Humans only.** Forgets one passkey and cancels that person's enrolment codes. Works without the extra |
+
+Audit actions: `passkey_enroll_code`, `passkey_register_begin`, `passkey_register_finish`, `passkey_challenge`, `passkey_verify`, `passkey_list`, `passkey_remove`.
 
 ---
 

@@ -49,6 +49,7 @@ _PRIVATE_FILES = (
     "registry.json", "audit.log", ".clock", "master.key", "vault.enc.json",
     "vault-bindings.json", "gcp-bindings.json", "rotation-bindings.json",
     "roles.json", "roles-enforce.json", "leak-status.json", "liveness-status.json",
+    "passkeys.json",
 )
 
 _STUB_BACKENDS = ("aws", "vault", "doppler", "onepassword", "azure")

@@ -1377,6 +1377,8 @@ src/portunus/
   command_consent.py  exact-command secret consent (PANT-1792) -- grants bound to caller,
                  executable identity (path + SHA-256), exact argv, directory, runtime and
                  secret refs; once/task/persistent scopes, atomic single-use, value-free audit
+  passkey.py     passkeys (WebAuthn): enrolment, single-use challenges bound to one payload, and
+                 the `votum.verify/1` verifier command -- see docs/passkeys.md
   audit.py       tamper-evident hash-chain access log
   resolver.py    OSTIARIUS — boundary-only {{secret:NAME}} resolution  ← the core
   adapters.py    boundary injection adapters (env var, file) -- see Roadmap for HTTP-client

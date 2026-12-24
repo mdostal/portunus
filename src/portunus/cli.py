@@ -91,7 +91,8 @@ from .leakscan import (
     summarize,
 )
 from .discover import DiscoverError, list_gcp_secrets, register_discovered
-from .localvault import LocalEncryptedBackend, SessionExpired, written_backend_kind
+from .localvault import (LocalEncryptedBackend, MasterKeyError, SessionExpired,
+                         written_backend_kind)
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
@@ -1988,6 +1989,21 @@ def _read_factor_code(args, prompt_text: str = "authenticator code: ") -> str:
     return getpass.getpass(prompt_text).strip()
 
 
+def _check_factor(args, prompt_text: str = "authenticator code: ") -> str:
+    """"totp" after a good code, or "" when no factor is enrolled. Every
+    command that needs the code goes through here. Raises FactorError when
+    the code is wrong or cannot be checked; damaged files never read as "no
+    factor"."""
+    from . import approval as approval_mod
+
+    if not approval_mod.factor_enrolled():
+        return ""
+    if not approval_mod.verify_code(_read_factor_code(args, prompt_text)):
+        raise approval_mod.FactorError("the authenticator code did not match (pass --code or "
+                                       "type it when asked)", "bad-code")
+    return "totp"
+
+
 def cmd_approve(args) -> int:
     from . import approval as approval_mod
 
@@ -2008,18 +2024,14 @@ def cmd_approve(args) -> int:
         if req.status != "pending":
             return _err(f"request {req.id} is {req.status}")
         print(f"request {req.id}: {req.summary()}", file=sys.stderr)
-    factor = ""
-    if approval_mod.factor_enrolled():
-        code = _read_factor_code(args)
-        if not code or not approval_mod.verify_code(code):
-            ref = broker.registry.get(args.name)
-            broker.audit.append("approve", ref.sm_name,
-                                "refused:bad-code channel:cli"
-                                + (f" request:{req.id}" if req else ""))
-            return _err("refused: the authenticator code did not match (pass --code or "
-                        "type it when asked)")
-        factor = "totp"
-    else:
+    try:
+        factor = _check_factor(args)
+    except approval_mod.FactorError as exc:
+        ref = broker.registry.get(args.name)
+        broker.audit.append("approve", ref.sm_name, f"refused:{exc.reason} channel:cli"
+                            + (f" request:{req.id}" if req else ""))
+        return _err(f"refused: {exc}")
+    if not factor:
         print("warning: no approval factor is enrolled, so anything that can run "
               "`portunus` as you can approve. Run `portunus approval enroll` once.",
               file=sys.stderr)
@@ -2068,7 +2080,11 @@ def cmd_approvals(args) -> int:
     # and the factor decides whether approving needs an authenticator code.
     from . import approval as approval_mod
 
-    factor = approval_mod.factor_enrolled()
+    try:
+        factor = approval_mod.factor_enrolled()
+    except approval_mod.FactorError as exc:
+        factor = True   # a code is needed, and none can be checked
+        print(f"warning: {exc}", file=sys.stderr)
     asked = {}
     for req in approval_mod.pending_requests():
         asked[req.name] = req  # sorted by id; one open request per row is enough
@@ -2117,44 +2133,50 @@ def cmd_approval(args) -> int:
     _, _, broker, _ = _build()
     if args.action == "status":
         pending = approval_mod.pending_requests()
-        out = {"factor_enrolled": approval_mod.factor_enrolled(),
+        problem = ""
+        try:
+            enrolled = approval_mod.factor_enrolled()
+        except approval_mod.FactorError as exc:
+            enrolled, problem = None, str(exc)
+        out = {"factor_enrolled": enrolled, **({"factor_error": problem} if problem else {}),
                "pending": [{"request_id": r.id, "name": r.name, "requester": r.requester,
                             "summary": r.summary(),
                             "expires_in_seconds": max(0, int(r.expires_at - time.time()))}
                            for r in pending]}
         if args.json:
             print(json.dumps(out, indent=2))
-            return 0
-        print(f"approval factor: {'enrolled' if out['factor_enrolled'] else 'not enrolled'}")
+            return 1 if problem else 0
+        print("approval factor: "
+              + (f"DAMAGED -- {problem}" if problem else "enrolled" if enrolled
+                 else "not enrolled"))
         if not pending:
             print("no pending requests")
         for r in out["pending"]:
             print(f"  {r['request_id']}  {r['summary']}  "
                   f"(expires in {r['expires_in_seconds'] // 60}m) -> "
                   f"portunus approve {r['name']} --request {r['request_id']}")
-        return 0
+        return 1 if problem else 0
     refused = _refuse_agent_approval(broker, "", f"approval-{args.action}")
     if refused is not None:
         return refused
     if not sys.stdin.isatty() and not getattr(args, "code", None):
         return _err(f"`portunus approval {args.action}` needs a terminal")
+    try:
+        if args.action == "enroll" and approval_mod.factor_enrolled() and not args.replace:
+            return _err("an approval factor is already enrolled (use --replace)")
+        factor = _check_factor(args, "current authenticator code: ")
+        if args.action == "remove":
+            if not factor:
+                return _err("no approval factor is enrolled")
+            approval_mod.remove_factor()
+    except approval_mod.FactorError as exc:
+        broker.audit.append(f"approval-{args.action}", "-", f"refused:{exc.reason}")
+        return _err(f"refused: {exc}")
     if args.action == "remove":
-        if not approval_mod.factor_enrolled():
-            return _err("no approval factor is enrolled")
-        code = _read_factor_code(args, "current authenticator code: ")
-        if not approval_mod.verify_code(code):
-            return _err("refused: the authenticator code did not match")
-        approval_mod.remove_factor()
         broker.audit.append("approval-remove", "-", "removed:totp")
         print("approval factor removed")
         return 0
     # enroll
-    if approval_mod.factor_enrolled():
-        if not args.replace:
-            return _err("an approval factor is already enrolled (use --replace)")
-        code = _read_factor_code(args, "current authenticator code: ")
-        if not approval_mod.verify_code(code):
-            return _err("refused: the current authenticator code did not match")
     secret = approval_mod.new_secret()
     account = f"{os.environ.get('USER', 'user')}@{socket.gethostname()}"
     print("Add this to an authenticator app on a device your agents cannot reach "
@@ -2231,13 +2253,12 @@ def cmd_consent(args) -> int:
         if refused is not None:
             return refused
         factor = ""
-        if action == "approve" and approval_mod.factor_enrolled():
-            code = _read_factor_code(args)
-            if not code or not approval_mod.verify_code(code):
-                audit.append("consent_approve", "-", "refused:bad-code channel:cli")
-                return _err("refused: the authenticator code did not match (pass --code "
-                            "or type it when asked)")
-            factor = "totp"
+        if action == "approve":
+            try:
+                factor = _check_factor(args)
+            except approval_mod.FactorError as exc:
+                audit.append("consent_approve", "-", f"refused:{exc.reason} channel:cli")
+                return _err(f"refused: {exc}")
         approver = os.environ.get("USER") or "unknown"
         try:
             grant = cc.decide(args.grant_id, "active" if action == "approve" else "denied",
@@ -2434,15 +2455,12 @@ def cmd_access_decide(args) -> int:
     if refused is not None:
         return refused
     print(f"request {req.id}: {req.summary()}", file=sys.stderr)
-    factor = ""
-    if approval_mod.factor_enrolled():
-        code = _read_factor_code(args)
-        if not code or not approval_mod.verify_code(code):
-            broker.audit.append("access_decision", req.sm_name or req.name,
-                                f"refused:bad-code request:{req.id} channel:cli")
-            return _err("refused: the authenticator code did not match (pass --code or "
-                        "type it when asked)")
-        factor = "totp"
+    try:
+        factor = _check_factor(args)
+    except approval_mod.FactorError as exc:
+        broker.audit.append("access_decision", req.sm_name or req.name,
+                            f"refused:{exc.reason} request:{req.id} channel:cli")
+        return _err(f"refused: {exc}")
     ttl = None
     if args.ttl:
         try:
@@ -2472,6 +2490,86 @@ def cmd_access_list(args) -> int:
         print(json.dumps([r.to_dict() for r in reqs]))
         return 0
     _print_access_requests(reqs)
+    return 0
+
+
+def _passkey_human(args, audit, action: str) -> str:
+    """The human-only rule for passkeys, the same one `approve` follows: no
+    agent markers, a terminal, and the authenticator code once one is
+    enrolled. Returns the factor used."""
+    from . import approval as approval_mod
+    from . import passkey as pk
+
+    def refuse(reason: str, message: str, detail: str = ""):
+        pk.record_refusal(audit, action, args.person, reason + detail)
+        raise pk.PasskeyError(reason, message)
+
+    marker = approval_mod.agent_marker()
+    if marker:
+        refuse("refused_agent", f"this looks like it is running inside an agent ({marker} is "
+               "set). Only a person can do this, at their own terminal.", f" marker:{marker}")
+    try:
+        if _check_factor(args):
+            return "totp"
+    except approval_mod.FactorError as exc:
+        refuse("bad_authenticator_code" if exc.reason == "bad-code"
+               else exc.reason.replace("-", "_"), str(exc))
+    if not sys.stdin.isatty():
+        refuse("needs_terminal", "a person must run this at their own terminal")
+    print("warning: no approval factor is enrolled, so anything that can run `portunus` as you "
+          "can do this. Run `portunus approval enroll` once.", file=sys.stderr)
+    return ""
+
+
+def cmd_passkey(args) -> int:
+    """Passkeys: prove a person approved an exact payload. Always one JSON
+    object on stdout; exit 0 only when the step was accepted."""
+    from . import passkey as pk
+
+    action = args.passkey_action
+    try:
+        return _run_passkey(args, action, pk, AuditChain())
+    except pk.PasskeyError as exc:
+        reason, message = exc.reason, str(exc)
+    except OSError:     # the state home or the audit log cannot be used
+        reason, message = "home_unusable", "the Portunus home cannot be read or written"
+    except Exception:   # callers parse stdout, so never a traceback instead of JSON
+        reason, message = "internal_error", "unexpected error; nothing was accepted"
+    if action == "verify":
+        print(json.dumps({"verified": False, "reason": reason, "message": message}))
+    else:
+        print(json.dumps({"error": reason, "message": message}))
+    return 1
+
+
+def _run_passkey(args, action: str, pk, audit) -> int:
+    if action == "verify":
+        try:
+            text = sys.stdin.read(pk.MAX_INPUT + 1)
+        except ValueError:      # not UTF-8
+            text = ""
+        out = pk.verify(audit, text)
+        print(json.dumps(out))
+        return 0 if out["verified"] is True else 1
+    if action == "enroll-code":
+        _passkey_human(args, audit, "passkey_enroll_code")
+        out = pk.mint_code(audit, args.person)
+    elif action == "remove":
+        _passkey_human(args, audit, "passkey_remove")
+        out = pk.remove(audit, args.person, args.credential_id)
+    elif action in ("register-begin", "register-finish"):
+        try:
+            body = pk.parse_object(sys.stdin.read(pk.MAX_INPUT + 1))
+        except (ValueError, pk.PasskeyError):
+            pk.record_refusal(audit, "passkey_" + action.replace("-", "_"), None,
+                              "malformed_request")
+            raise pk.PasskeyError("malformed_request", "stdin must be one JSON object") from None
+        out = (pk.register_begin if action == "register-begin" else pk.register_finish)(audit, body)
+    elif action == "challenge":
+        out = pk.create_challenge(audit, args.payload_hash, args.person)
+    else:
+        out = pk.list_passkeys(audit, args.person)
+    print(json.dumps(out, indent=2))
     return 0
 
 
@@ -5854,6 +5952,33 @@ def build_parser() -> argparse.ArgumentParser:
     ac_ls.add_argument("--json", action="store_true")
     ac_ls.add_argument("--open", action="store_true", help="only waiting or granted")
     ac_ls.set_defaults(func=cmd_access_list)
+
+    pky = sub.add_parser("passkey", help="passkeys: prove a person approved an exact payload "
+                                         "(JSON output)")
+    pkysub = pky.add_subparsers(dest="passkey_action", required=True)
+    pk_code = pkysub.add_parser("enroll-code", help="mint a one-time enrolment code (humans only)")
+    pk_code.add_argument("--person", required=True)
+    pk_code.add_argument("--code", help="authenticator code (else asked for)")
+    pk_begin = pkysub.add_parser("register-begin",
+                                 help='stdin {"person","code"}: creation options for the browser')
+    pk_fin = pkysub.add_parser("register-finish",
+                               help='stdin {"person","code","registrationId","credential",'
+                                    '"label"?}: store the public key')
+    pk_ch = pkysub.add_parser("challenge", help="a single-use challenge for one payload")
+    pk_ch.add_argument("--payload-hash", required=True, help="64 lowercase hex characters")
+    pk_ch.add_argument("--person", required=True)
+    pk_ver = pkysub.add_parser("verify", help="check a votum.verify/1 request on stdin")
+    pk_ls = pkysub.add_parser("list", help="list registered passkeys")
+    pk_ls.add_argument("--person", default=None)
+    pk_rm = pkysub.add_parser("remove", help="forget a passkey (humans only)")
+    pk_rm.add_argument("--person", required=True)
+    pk_rm.add_argument("--credential-id", required=True,
+                       help="from `list`; write --credential-id=ID, since an ID can start with -")
+    pk_rm.add_argument("--code", help="authenticator code (else asked for)")
+    for sp in (pk_code, pk_begin, pk_fin, pk_ch, pk_ver, pk_ls, pk_rm):
+        sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
+        sp.set_defaults(func=cmd_passkey)
+
     rq_fill = rqsub.add_parser("fill", help="fulfill a requested reference via `portunus prompt`")
     rq_fill.add_argument("name")
     rq_fill.add_argument("--surface", default="auto",
@@ -6637,6 +6762,30 @@ def _t3_op_argv(argv: List[str]) -> Optional[tuple]:
     return None
 
 
+def _passkey_usage_error(argv: List[str]) -> Optional[dict]:
+    """What `[--home X] passkey ...` prints on stdout after a usage error, or
+    None for another command. Its callers parse stdout. The arguments are not
+    repeated, since one of them may be a code."""
+    rest = list(argv)
+    if rest[:1] == ["--home"]:
+        rest = rest[2:]
+    elif rest and rest[0].startswith("--home="):
+        rest = rest[1:]
+    if rest[:1] != ["passkey"]:
+        return None
+    message = "wrong arguments; stderr has the details"
+    if rest[1:2] == ["verify"]:
+        return {"verified": False, "reason": "bad_usage", "message": message}
+    return {"error": "bad_usage", "message": message}
+
+
+def _run_command(args) -> int:
+    try:
+        return args.func(args)
+    except MasterKeyError as exc:   # most commands open the local vault first
+        return _err(str(exc))
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     t3_op = _t3_op_argv(raw_argv)
@@ -6655,14 +6804,21 @@ def main(argv: Optional[List[str]] = None) -> int:
             else:
                 os.environ["PORTUNUS_HOME"] = prior
     parser = build_parser()
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        usage = _passkey_usage_error(raw_argv) if exc.code else None
+        if usage is None:
+            raise
+        print(json.dumps(usage))
+        return 1
     # `mcp` is a long-running stdio server (a passive-check subprocess/stderr
     # write would be pointless at best, protocol-adjacent noise at worst);
     # `update` already does its own live check -- a stale passive notice on
     # top of it would be confusing, not helpful.
-    skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation")
+    skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation", "passkey")
     if not args.home:
-        rc = args.func(args)
+        rc = _run_command(args)
         if not skip_notify:
             update_mod.maybe_notify()
         return rc
@@ -6675,7 +6831,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     prior = os.environ.get("PORTUNUS_HOME")
     os.environ["PORTUNUS_HOME"] = args.home
     try:
-        rc = args.func(args)
+        rc = _run_command(args)
         if not skip_notify:
             update_mod.maybe_notify()
         return rc

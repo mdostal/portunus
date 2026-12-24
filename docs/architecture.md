@@ -1071,6 +1071,30 @@ the human approves precisely what the requester's environment produced. CLI-only
 tool or UI surface ships with this epic (a card/dialog approval surface is natural follow-up
 work, deliberately not assumed here).
 
+## 23. Passkeys (vdg-5)
+
+`passkey.py` answers one question: did this person approve exactly this payload? Votum runs
+`portunus passkey verify` as its verifier command, and Human Review serves the page. Neither of them
+judges a proof.
+
+- **Bound to the payload.** The WebAuthn challenge is SHA-256(nonce || payload hash), so an
+  assertion cannot be moved to another payload.
+- **Used once.** Under one `flock`, `verify` deletes the challenge and writes the state file before
+  it judges anything. Two processes with the same proof cannot both succeed, and a crash halfway
+  leaves the challenge used.
+- **Signatures are the library's job.** `fido2` (the `passkey` extra) checks them. Portunus adds the
+  exact-origin rule, the cross-origin refusal, the use counter and clear refusal reasons.
+- **Human-only enrolment.** `enroll-code` and `remove` follow the rule `approve` uses: no agent
+  markers, a terminal, and the TOTP factor once enrolled.
+- **Audit order.** A new passkey is audited before it is stored, so an unwritable log blocks it. A
+  removal is the opposite: it is saved first, because a missing log line is safer than a lost
+  passkey that still works. The owner is told when the entry is missing.
+- **No check against the audit log.** `verify` does not look for a passkey's enrolment entry. That
+  would mean reading the whole log and its resealed archives on each call, and a process that can
+  edit the state file can also append a valid entry.
+- **State.** `PORTUNUS_HOME/passkeys.json` (0600) holds public keys, hashed enrolment codes and open
+  challenges. A damaged file is an error, never an empty start.
+
 ## See also
 
 - [README.md](https://github.com/mdostal/portunus#readme) — component model table, install/usage, MCP tool reference
