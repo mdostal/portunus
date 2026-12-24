@@ -111,6 +111,20 @@ def load_mappings(path: Optional[Path] = None) -> Dict[str, InfisicalMapping]:
     return out
 
 
+class Mappings:
+    """The mappings, read from disk once. The gate and the read that follows it
+    share one of these, so that both see the same address (GH #345)."""
+
+    def __init__(self, path: Optional[Path] = None):
+        self._path = path
+        self._known: Optional[Dict[str, InfisicalMapping]] = None
+
+    def __call__(self) -> Dict[str, InfisicalMapping]:
+        if self._known is None:
+            self._known = load_mappings(self._path)
+        return self._known
+
+
 def save_mappings(mappings: Dict[str, InfisicalMapping], path: Optional[Path] = None) -> None:
     p = config_path(path)
     p.parent.mkdir(parents=True, exist_ok=True)

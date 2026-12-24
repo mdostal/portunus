@@ -247,11 +247,23 @@ def _item(ref) -> dict:
     return item
 
 
+def _named(ref) -> list:
+    """The references that the item's tags name, as they are now, or None."""
+    from .registry import Registry
+
+    names = sorted(places.named_references(ref.tags) - {ref.name})
+    known = Registry() if names else None
+    return [(name, known.get(name)) for name in names]
+
+
 def item_hash(ref) -> str:
-    """Stands for what a prompt shows about the item, which secret it is and
-    where it is read from, so an answer can be tied to what the owner saw."""
-    text = json.dumps([str(ref.name), str(ref.sm_name), places.source(ref), _item(ref)],
-                      sort_keys=True)
+    """Stands for what a prompt shows about the item, which secret it is, where
+    it is read from and where a rotation sends it, so an answer can be tied to
+    what the owner saw."""
+    named = [[name, found and [found.sm_name, places.source(found), found.tags]]
+             for name, found in _named(ref)]
+    text = json.dumps([str(ref.name), str(ref.sm_name), places.source(ref), _item(ref),
+                       ref.tags, ref.injected_as, named], sort_keys=True, default=str)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -299,6 +311,41 @@ def _recorded(item: dict) -> str:
     if not (item["description"] or item["used_for"]):
         text += ", no description recorded"
     return text
+
+
+_LINES_MAX = 20
+
+
+def _whole(value, room: int = 160) -> str:
+    """The text, saying so when it does not fit: its end can matter most."""
+    text = clean(value, 100_000)
+    return text if len(text) <= room else \
+        f"{text[:room]} ({len(text) - room} more characters not shown. Refuse if unsure)"
+
+
+def _sent_to(ref, item: dict) -> List[str]:
+    """Where a rotation sends the value, from the item's tags. Every tag is
+    here: a tag this build does not know could matter to a provider."""
+    addresses, targets, others = [], [], []
+    for key, value in sorted((str(k), str(v)) for k, v in ref.tags.items()):
+        name = _whole(key, 60)
+        if key.lower().endswith("_targets"):
+            targets += [f"{_whole(spec)} ({name})" for spec in re.split(r"[\s,;]+", value) if spec]
+        elif "://" in value or key.lower().endswith(("_url", "_host")):
+            addresses.append(f"{name}: {_whole(value)}")
+        elif key not in ("rotation_requested",):
+            others.append(f"{name}: {_whole(value)}")
+    for name, found in _named(ref):
+        for key, value in sorted((found.tags if found else {}).items()):
+            if "://" in str(value) or str(key).lower().endswith(("_url", "_host")):
+                addresses.append(f"{_whole(key, 60)} of {_whole(name, 80)}: {_whole(value)}")
+        if not found:
+            others.append(f"{_whole(name, 80)}: no such reference")
+    lines = [f"{item['service'] or 'The service'}, the service it belongs to",
+             *targets, *addresses, *(f"setting {text}" for text in others)]
+    if len(lines) > _LINES_MAX:
+        lines[_LINES_MAX:] = [f"{len(lines) - _LINES_MAX} more not shown. Refuse if unsure"]
+    return lines
 
 
 # --- the view -----------------------------------------------------------------
@@ -387,6 +434,8 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
         reach.append(line(f"The current {thing} will be replaced and stops working wherever it "
                           "is used"))
     rows.append(("Access", reach))
+    if action == "rotate":
+        rows.append(("Sent to", [line(text) for text in _sent_to(ref, item)]))
     source = [line(f"{x['label']} ({x['url']})", "caller", x["url"]) for x in links]
     if thread:
         source.append(line(f'T3 thread "{thread}" (given by the requester)', "caller"))

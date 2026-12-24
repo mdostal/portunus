@@ -930,6 +930,7 @@ def portunus_request_approval(
     code_file: str = "",
     if_refused: str = "",
     links: Optional[list] = None,
+    action: str = "read",
 ) -> dict:
     """Ask the HUMAN to allow ONE use of an approval-gated reference.
 
@@ -942,6 +943,9 @@ def portunus_request_approval(
       - `links`: where this comes from, such as the ticket or pull request
         (https, or a local address). Without one the human is told so.
       - `amount` and `merchant` for a payment.
+      - `action="rotate"` to change the item with `portunus rotation run`,
+        `rotation roll`, `rotate zernio` or `reset`. The human then sees where the
+        value is sent. An approval to read does not cover this, or the reverse.
     The human sees that text next to what Portunus itself knows (the card or
     account, your program and folder) and approves with a code from their authenticator app, which you cannot
     reach. An approval lets exactly one resolve through, by you, within ten
@@ -960,7 +964,7 @@ def portunus_request_approval(
     return approval_mod.run_request(
         registry, broker, name, purpose=purpose, amount=amount, merchant=merchant,
         surface=surface, request_id=request_id, code_file=code_file,
-        if_refused=if_refused, links=links or [], strict=True,
+        if_refused=if_refused, links=links or [], strict=True, action=action,
     )
 
 

@@ -403,9 +403,13 @@ class ApprovalRequest:
     channel: str = ""
     decided_at: int = 0
     # Newer details live in here too, because an older build fails on a request
-    # file with a field it does not know: if_refused, links, origin, sm_name and
-    # item_hash (what the item looked like when the request was made, GH #345).
+    # file with a field it does not know: action, if_refused, links, origin, sm_name
+    # and item_hash (what the item looked like when the request was made, GH #345).
     extra: Dict[str, object] = field(default_factory=dict)
+
+    @property
+    def action(self) -> str:
+        return "rotate" if self.extra.get("action") == "rotate" else "read"
 
     @property
     def if_refused(self) -> str:
@@ -434,13 +438,14 @@ class ApprovalRequest:
         shared view (request_view.py)."""
         amount, merchant = clean(self.amount, 40), clean(self.merchant, 80)
         name = clean(self.name, 80)
+        use = "change" if self.action == "rotate" else "use"
         what = f"pay {amount} to {merchant}" if amount and merchant else (
             f"pay {amount}" if amount else (
-                f"pay {merchant}" if merchant else f"use {name}"))
+                f"pay {merchant}" if merchant else f"{use} {name}"))
         line = f"{clean(self.requester, 60)} asks to {what}"
         if self.purpose:
             line += f" for {clean(self.purpose)}"
-        if what != f"use {name}":
+        if what != f"{use} {name}":
             line += f" (with {name})"
         return line
 
@@ -492,9 +497,11 @@ IF_REFUSED_HINT = ("Add --if-refused with what happens when the owner says no. T
 def create_request(name: str, purpose: str, amount: str = "", merchant: str = "",
                    env: Optional[Mapping[str, str]] = None,
                    now: Optional[float] = None, if_refused: str = "", links=(),
-                   strict: bool = False, ref=None) -> ApprovalRequest:
+                   strict: bool = False, ref=None, action: str = "read") -> ApprovalRequest:
     """`ref` is the item as it is now; without it the request is not tied to
     what the item looks like."""
+    if action not in ("read", "rotate"):
+        raise RequestError("action must be read or rotate")
     now = int(time.time() if now is None else now)
     purpose = _clean(purpose, "purpose")
     if not purpose:
@@ -512,6 +519,7 @@ def create_request(name: str, purpose: str, amount: str = "", merchant: str = ""
         marker=agent_marker(env), purpose=purpose, amount=_clean(amount, "amount"),
         merchant=_clean(merchant, "merchant"), created_at=now, expires_at=now + REQUEST_TTL,
         extra={**({"if_refused": if_refused} if if_refused else {}),
+               **({"action": action} if action != "read" else {}),
                **({"links": links} if links else {}), "origin": origin.detect(env),
                **({"sm_name": ref.sm_name, "item_hash": request_view.item_hash(ref)}
                   if ref else {})},
@@ -561,7 +569,7 @@ def answer(broker, request_id: str, status: str, approver: str, channel: str, *,
         if status == "approved":
             broker.approve(req.name, ttl_seconds=WINDOW_SECONDS, approver=approver, once=True,
                            requester=req.requester, channel=channel, request_id=req.id,
-                           factor=factor)
+                           factor=factor, action=req.action, item=req.item_hash)
         return req
 
 
@@ -618,7 +626,7 @@ def _grant(broker, req: ApprovalRequest, channel: str, shown: str = "") -> dict:
         return _not_done(req, exc)
     return {"approved": True, "request_id": req.id, "name": req.name,
             "channel": channel, "uses": 1, "window_seconds": WINDOW_SECONDS,
-            "note": f"one resolve of {req.name} by {req.requester} within "
+            "note": f"one {'rotation' if req.action == 'rotate' else 'resolve'} of {req.name} by {req.requester} within "
                     f"{WINDOW_SECONDS // 60} minutes"}
 
 
@@ -765,7 +773,7 @@ def complete_with_code_file(broker, req: ApprovalRequest, code_file: str) -> dic
 def run_request(registry, broker, name: str, purpose: str = "", amount: str = "",
                 merchant: str = "", surface: str = "auto", request_id: str = "",
                 code_file: str = "", cli: bool = False, env=None, if_refused: str = "",
-                links=(), strict: bool = False, **dialog_kwargs) -> dict:
+                links=(), strict: bool = False, action: str = "read", **dialog_kwargs) -> dict:
     """Ask the human to allow ONE use of a gated reference. Never returns a
     value. See the module docstring for the flow."""
     from .prompt import (DIALOG_SURFACES, T3_SURFACE, PromptError, available_surfaces,
@@ -794,7 +802,7 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
                 "note": f"{name} is not gated; no approval is needed"}
     try:
         req = create_request(name, purpose, amount, merchant, env=env, if_refused=if_refused,
-                             links=links, strict=strict, ref=ref)
+                             links=links, strict=strict, ref=ref, action=action)
     except RequestError as exc:
         return {"error": str(exc)}
     broker.audit.append("approval_request", ref.sm_name,

@@ -217,6 +217,13 @@ def item_id(name: str) -> str:
     return known
 
 
+def checked_id(name: str) -> str:
+    """The id that item_id() just gave the gate for `name`, so that a renamed
+    item is not read in its place, or `name` itself when nobody asked."""
+    known, asked = _IDS.get(name, ("", 0.0))
+    return known if known and time.monotonic() - asked < 2 * _IDS_SECONDS else name
+
+
 def _edit_item(item_id: str, entry: dict, runner: Optional[Runner], timeout: int) -> None:
     # `bw edit item <id>` reads the base64-encoded JSON from stdin when no
     # argument follows, so the value never appears on argv.

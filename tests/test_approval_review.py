@@ -306,8 +306,10 @@ def test_an_agent_can_still_store_a_new_value_and_keep_the_records(vault, monkey
     after = _entry()
     assert {k: after[k] for k in ("kind", "description", "purpose", "card", "tags", "approval")} == \
         {k: before[k] for k in ("kind", "description", "purpose", "card", "tags", "approval")}
-    assert main(["retag", "gh-login", "--tags", "key_id=2", "--group", "web"]) == 0
-    assert _entry("gh-login")["tags"] == {"key_id": "2"}
+    tags = _entry("gh-login")["tags"]
+    assert main(["retag", "gh-login", "--tags", "key_id=2"]) == 1
+    assert main(["retag", "gh-login", "--group", "web"]) == 0
+    assert _entry("gh-login")["tags"] == tags and _entry("gh-login")["group"] == "web"
 
 
 def test_a_prompt_by_an_agent_is_refused_before_the_owner_types(vault, monkeypatch):

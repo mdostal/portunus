@@ -66,10 +66,10 @@ def _bitwarden(sm_name: str, lookup: Optional[Lookup]) -> Place:
     return ("bitwarden", item_id, fld)
 
 
-def _infisical(ref, logins: bool) -> Set[Place]:
+def _infisical(ref, logins: bool, mappings: Optional[Callable] = None) -> Set[Place]:
     from .infisical import load_mappings, parse_address
 
-    addr = parse_address(ref.sm_name, ref.project, load_mappings())
+    addr = parse_address(ref.sm_name, ref.project, (mappings or load_mappings)())
     folder = posixpath.normpath("/" + addr.secret_path.lstrip("/"))
     places = {("infisical", addr.project_id.lower(), addr.environment.lower(), folder.lower(),
                addr.name.lower())}
@@ -82,17 +82,43 @@ def _present(names: Iterable[str]) -> Set[Place]:
     return {("local", n) for n in set(names) & local_vault_keys(home())}
 
 
-def _in_store(kind: str, ref, lookup: Optional[Lookup] = None, reading: bool = False) -> Set[Place]:
+def _plain(name: str) -> Optional[str]:
+    """The secret's own name in any spelling of it, or ANY."""
+    path = _GCP_PATH.fullmatch(name.strip())
+    if path:
+        return path.group(2).casefold()
+    if "/secrets/" in name:
+        return ANY
+    return name.strip().rstrip("/").rpartition("/")[2].casefold() or ANY
+
+
+def _splits(name: str) -> List[Tuple[str, str]]:
+    """(project, name) for each way to read `name` as a cache key. A project
+    or a name can have a colon in it too."""
+    if name.startswith(SCHEMES):
+        return []
+    parts = name.split(":")
+    return [(":".join(parts[:i]), ":".join(parts[i:])) for i in range(1, len(parts))]
+
+
+def _local(name: str) -> Set[Place]:
+    """A local value. With a colon in its name it may be a cached copy, and its
+    project may have no binding any more, so any item of that name counts."""
+    return {("local", name)} | {("copy", _plain(rest)) for _, rest in _splits(name)}
+
+
+def _in_store(kind: str, ref, lookup: Optional[Lookup] = None, reading: bool = False,
+              mappings: Optional[Callable] = None) -> Set[Place]:
     name = ref.sm_name
     try:
         if kind in ("local", "mock"):
-            return {("local", name)}
+            return _local(name) if reading else {("local", name)}
         if kind == "gcp":
             return {_gcp(name, ref.project)}
         if kind == "bitwarden":
             return {_bitwarden(name, lookup)}
         if kind == "infisical":
-            return _infisical(ref, logins=reading)
+            return _infisical(ref, logins=reading, mappings=mappings)
         if kind == "oauth":
             from .localvault import LocalEncryptedBackend
 
@@ -113,6 +139,24 @@ def _in_store(kind: str, ref, lookup: Optional[Lookup] = None, reading: bool = F
     return {(kind, ref.project, name)}
 
 
+_SPEC_KINDS = ("convex", "vercel", "convex-fn")
+
+
+def named_references(tags: dict) -> Set[str]:
+    """The references that an item's tags name: the keys and addresses that
+    decide where its value is sent or how it is rotated. Every such tag ends in
+    `_ref`, or holds targets like `convex:<reference>:<VAR>`."""
+    names = set()
+    for key, value in tags.items():
+        key = str(key).lower()
+        if key.endswith("_ref"):
+            names.add(str(value).strip())
+        elif key.endswith("_targets") or key == "rotation_verify":
+            specs = (spec.split(":") for spec in re.split(r"[\s,;]+", str(value)))
+            names |= {spec[1] for spec in specs if len(spec) > 1 and spec[0] in _SPEC_KINDS}
+    return names - {""}
+
+
 # --- one reference ------------------------------------------------------------
 
 def file_bindings() -> Dict[str, object]:
@@ -125,19 +169,23 @@ def file_bindings() -> Dict[str, object]:
     return {}
 
 
-def read_places(ref, bindings, lookup: Optional[Lookup] = None) -> Set[Place]:
+def read_places(ref, bindings, lookup: Optional[Lookup] = None,
+                mappings: Optional[Callable] = None) -> Set[Place]:
     """Every place a read of `ref` could take a value from, now and here."""
     route = resolve_backend(ref, bindings)
-    places = _in_store(route.kind, ref, lookup, reading=True)
+    places = _in_store(route.kind, ref, lookup, True, mappings)
     if route.kind in REMOTE_STORE_KINDS and route.source != "global-fallback":
         # A local copy is served when the store does not have the secret (#246). The cache
         # key of a plain name holds what the remote place above says.
-        places |= _present([ref.sm_name]
-                           + ([f"{ref.project}:{ref.sm_name}"] if ":" in ref.sm_name else []))
+        if ":" in ref.sm_name:      # stored or not: a cache can be filled at any time
+            places |= _local(ref.sm_name) | {("local", f"{ref.project}:{ref.sm_name}")}
+        else:
+            places |= _present([ref.sm_name])
     return places
 
 
-def gated_places(ref, bindings: Dict[str, object], lookup: Optional[Lookup] = None) -> Set[Place]:
+def gated_places(ref, bindings: Dict[str, object], lookup: Optional[Lookup] = None,
+                 mappings: Optional[Callable] = None) -> Set[Place]:
     """Every place that may hold the value of the gated `ref`, whatever the
     environment says. `bindings` are the ones on disk."""
     binding = bindings.get(ref.project)
@@ -149,14 +197,21 @@ def gated_places(ref, bindings: Dict[str, object], lookup: Optional[Lookup] = No
               ("local", f"{ref.project}:{ref.sm_name}")}
     if kinds & set(REMOTE_STORE_KINDS):     # a cache under a project it was in before
         places |= {("local", f"{p}:{ref.sm_name}") for p in bindings}
+    if not ref.sm_name.startswith(SCHEMES) or ref.sm_name.startswith("infisical:"):
+        places.add(("copy", _plain(ref.sm_name)))
+        # When the gated item is itself a cached copy: where that copy came from.
+        places |= {_gcp(rest, project) for project, rest in _splits(ref.sm_name)
+                   if "/" not in rest or _GCP_PATH.fullmatch(rest)}
     for kind in kinds:
-        places |= _in_store(kind, ref, lookup)
+        places |= _in_store(kind, ref, lookup, mappings=mappings)
     return places
 
 
-def sharing(ref, gated: Iterable, bindings=None, lookup: Optional[Lookup] = None) -> List:
+def sharing(ref, gated: Iterable, bindings=None, lookup: Optional[Lookup] = None,
+            mappings: Optional[Callable] = None) -> List:
     """Those of the `gated` references whose value a read of `ref` could give.
-    `lookup` is asked only when Bitwarden names leave it open."""
+    `lookup` is asked only when Bitwarden names leave it open. `mappings` gives
+    the Infisical mappings that the read will use."""
     others = [g for g in gated if g.name != ref.name]
     if not others:
         return []
@@ -166,8 +221,8 @@ def sharing(ref, gated: Iterable, bindings=None, lookup: Optional[Lookup] = None
 
         bindings = load_vault_bindings()
     for ask in (None, lookup) if lookup else (None,):
-        mine = read_places(ref, bindings, ask)
-        others = [g for g in others if match(mine, gated_places(g, disk, ask))]
+        mine = read_places(ref, bindings, ask, mappings)
+        others = [g for g in others if match(mine, gated_places(g, disk, ask, mappings))]
         if not others or not any(p[0] == "bitwarden" for p in mine):
             break
     return others

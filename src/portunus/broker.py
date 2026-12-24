@@ -17,7 +17,8 @@ from __future__ import annotations
 import os
 import secrets
 import time
-from dataclasses import dataclass
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, Optional
 from urllib.parse import quote as url_quote, unquote
@@ -82,6 +83,10 @@ class Broker:
         self.approvals_dir = Path(approvals_dir) if approvals_dir else home() / "approvals"
         # The bindings the caller's router uses. None: read them from disk.
         self.bindings = None
+        # The Infisical mappings that this caller's reads use. None: from disk.
+        self.mappings = None
+        self._rotating = ""         # the reference that an approved rotation is changing
+        self._shared: dict = {}     # which gated references each checked one shares a value with
         self.approvals_dir.mkdir(parents=True, exist_ok=True)
         try:
             self.approvals_dir.chmod(0o700)
@@ -91,7 +96,8 @@ class Broker:
     # --- lifecycle guard -------------------------------------------------
     def check_injectable(self, name: str, requester: Optional[Identity] = None,
                          consume: bool = True, command_grant=None,
-                         read_as: Optional[Reference] = None) -> Reference:
+                         read_as: Optional[Reference] = None,
+                         action: str = "read") -> Reference:
         """Return the Reference iff it may be injected right now, else raise.
 
         Enforces the lifecycle state and the approval gate. This is the
@@ -129,7 +135,9 @@ class Broker:
         #345): when `name` reads from the same place as another gated
         reference, or Portunus cannot tell them apart, that reference must be
         approved as well. `read_as` is for a caller that reads the value from
-        another store or project than the reference says.
+        another store or project than the reference says. `action` is "read" or
+        "rotate": an approval that answered a request covers only the one the
+        owner was shown.
         """
         ref = self.registry.require(name)
         state = ref.state or "enabled"
@@ -155,16 +163,18 @@ class Broker:
                 f"{_label(name, ref.sm_name)} is {state} — not injectable "
                 f"({hints.get(state, 'contact the owner')})"
             )
-        gated = [ref] if ref.approval == "required" else []
-        gated += self._same_value(ref, read_as)
+        same = self._same_value(ref, read_as)
+        self._shared[name] = {item.name for item in same}
+        gated = [item for item in ([ref] if ref.approval == "required" else []) + same
+                 if item.name != self._rotating]
         tokens = [item for item in gated if not self._check_consent(ref, item, command_grant)]
         # With several, look at all of them first, so that a missing approval
         # does not use up the others.
         if consume and len(tokens) > 1:
             for item in tokens:
-                self._check_approval(ref, item, peek=True)
+                self._check_approval(ref, item, peek=True, action=action)
         for item in tokens:
-            self._check_approval(ref, item, consume=consume)
+            self._check_approval(ref, item, consume=consume, action=action)
         if requester is not None:
             decision = roles.evaluate(roles.load_policies(), requester, ref)
             verb = "would-allow" if decision.allow else "would-deny"
@@ -184,8 +194,41 @@ class Broker:
 
         gated = self.registry.gated()
         found = {g.name: g for r in (ref, read_as) if r is not None
-                 for g in places.sharing(r, gated, self.bindings, item_id)}
+                 for g in places.sharing(r, gated, self.bindings, item_id, self.mappings)}
         return [found[name] for name in sorted(found)]
+
+    def check_after_read(self, ref: Reference) -> None:
+        """Raise when the value of a gated reference turned up, while `ref` was
+        being read, in a place that `ref` reads from: a local copy, for example.
+        What was read is then not handed out."""
+        for item in self._same_value(ref, None):
+            if item.name not in self._shared.get(ref.name, ()) and item.name != self._rotating:
+                self._refuse(ref, item)
+
+    @contextmanager
+    def rotation(self, ref: Reference):
+        """Everything that rotates an item or sends its value on runs inside
+        this (GH #345). For an agent, a gated item needs the owner's approval
+        first, once for the whole rotation. The adapters read the local value
+        directly, so the check looks at that one too."""
+        if not self.registry.agent():
+            yield
+            return
+        others = self._same_value(ref, replace(ref, backend="local"))
+        if others:      # its own tags say where the value goes, and nobody approved those
+            self.audit.append("rotate", ref.sm_name, f"refused:same-value-as:{word(others[0].name)}")
+            raise ApprovalRequired(
+                f"{_label(ref.name, ref.sm_name)} has the same stored value as "
+                f"{_label(others[0].name, others[0].sm_name)}, which is gated. Rotate that one, "
+                "with the owner's approval.")
+        if ref.approval == "required":
+            self.check_injectable(ref.name, requester=Identity.from_env(), action="rotate")
+            self._rotating = ref.name
+        self.registry.recording = ref.name
+        try:
+            yield
+        finally:
+            self._rotating = self.registry.recording = ""
 
     def _check_consent(self, ref: Reference, item: Reference, grant) -> bool:
         """True when the exact-command consent covers `item`, False when it
@@ -209,14 +252,18 @@ class Broker:
         return True
 
     def _check_approval(self, ref: Reference, item: Reference, consume: bool = False,
-                        peek: bool = False) -> None:
-        if self._has_valid_approval(item.name, consume=consume, peek=peek):
-            return
+                        peek: bool = False, action: str = "read") -> None:
+        if not self._has_valid_approval(item.name, consume=consume, peek=peek, action=action):
+            self._refuse(ref, item, action)
+
+    def _refuse(self, ref: Reference, item: Reference, action: str = "read") -> None:
         self.audit.append("resolve", item.sm_name, "pending-approval")
         if item is ref:
+            ask = (f". To ask for it: {command('request-approval', ref.name)} --action rotate"
+                   if action == "rotate" else "")
             raise ApprovalRequired(
-                f"{_label(ref.name, ref.sm_name)} needs approval — a human must run: "
-                f"{command('approve', ref.name)}"
+                f"{_label(ref.name, ref.sm_name)} needs approval{' to rotate' if ask else ''} — "
+                f"a human must run: {command('approve', ref.name)}{ask}"
             )
         self.audit.append("resolve", ref.sm_name, f"refused:same-value-as:{word(item.name)}")
         hint = (" If they are different items, name both by their Bitwarden id."
@@ -279,14 +326,16 @@ class Broker:
     def approve(self, name: str, ttl: int = 3, approver: Optional[str] = None,
                 ttl_seconds: Optional[int] = None, once: bool = False,
                 requester: str = "", channel: str = "", request_id: str = "",
-                factor: str = "") -> Path:
+                factor: str = "", action: str = "", item: str = "") -> Path:
         """Grant a time-boxed approval. By default it lasts `ttl` audit-clock
         ticks; pass `ttl_seconds` instead for a wall-clock window (e.g. a
         two-hour sudo session), which isn't capped by access count.
 
         `once` makes it single-use: exactly one resolve passes the gate,
         then the approval is gone. `requester` binds it to that requester
-        (see approval.requester_name); anyone else is refused. `channel`,
+        (see approval.requester_name); anyone else is refused. `action` limits
+        it to "read" or "rotate", and `item` (an item_hash) to the item as the
+        owner saw it. `channel`,
         `request_id` and `factor` are recorded in the audit entry."""
         ref = self.registry.require(name)
         approver = approver or os.environ.get("USER", "unknown")
@@ -301,8 +350,9 @@ class Broker:
             fields.append("uses=1")
         if requester:
             fields.append(f"for={url_quote(requester, safe='@:')}")
-        if request_id:
-            fields.append(f"req={request_id}")
+        for key, val in (("req", request_id), ("act", action), ("item", item)):
+            if val:
+                fields.append(f"{key}={val}")
         tmp = self.approvals_dir / f".{name}.{secrets.token_hex(4)}.tmp"
         tmp.write_text(" ".join(fields) + "\n")
         os.chmod(tmp, 0o600)
@@ -392,9 +442,11 @@ class Broker:
             out[key] = unquote(raw)
         return out
 
-    def _has_valid_approval(self, name: str, consume: bool = True, peek: bool = False) -> bool:
+    def _has_valid_approval(self, name: str, consume: bool = True, peek: bool = False,
+                            action: str = "read") -> bool:
         """`peek` counts a single-use approval without using it up."""
         from .approval import requester_name
+        from .request_view import item_hash
 
         token = self.approvals_dir / name
         try:
@@ -420,6 +472,10 @@ class Broker:
             ref = self.registry.get(name)
             self.audit.append("resolve", ref.sm_name if ref else name,
                               f"approval-not-for:{word(requester_name())}")
+            return False
+        if fields.get("act", action) != action:
+            return False
+        if fields.get("item") and fields["item"] != item_hash(self.registry.require(name)):
             return False
         if uses is None or peek:
             return True

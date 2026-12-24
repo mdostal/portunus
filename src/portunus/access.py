@@ -378,7 +378,7 @@ def _apply_grant(broker, req: AccessRequest, ttl: int, approver: str, decided_by
         # this requester, which expires on its own.
         broker.approve(req.name, ttl_seconds=ttl, approver=decided_by,
                        requester=req.requester, channel=f"access:{approver}",
-                       request_id=req.id)
+                       request_id=req.id, action="read")
     _audit(broker, "access_decision", req,
            f"granted by:{word(decided_by)} via:{approver} ttl:{ttl}s")
 

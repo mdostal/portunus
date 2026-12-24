@@ -42,12 +42,13 @@ _STRUCTURED_TAG_FIELDS = ("org", "provider", "project", "env", "scope", "kind", 
 # whole reason these four, and only these four, get the lighter suggest/
 # confirm workflow (portunus-vault-trust-and-access design-discussion.md §2).
 # What an approval prompt shows as Portunus's own records, and what decides
-# whether an item counts as financial. An agent may not change these on a gated
-# reference (GH #345). These tags are shown or decide too, whatever their case.
+# where a value is read from or sent to and how it is rotated. An agent may not
+# change these on a gated reference (GH #345), nor any tag but the ones below:
+# too many tags name an address, an account or another key.
 IDENTITY_FIELDS = ("sm_name", "backend", "kind", "secret_type", "provider", "org", "project", "env",
-                   "account", "description", "purpose", "card", "allowed_origins")
-IDENTITY_TAGS = frozenset(("email", "username", "user", "login", "reset_email", "category", "type",
-                           "financial", "risk", "env", "environment"))
+                   "account", "description", "purpose", "card", "allowed_origins",
+                   "injected_as", "repo", "scope")
+HARMLESS_TAGS = frozenset(("rotation_requested",))
 
 CONSUMER_KINDS = ("service", "agent", "daemon", "ci", "repo", "host")
 
@@ -172,7 +173,7 @@ def _identity(ref: "Reference") -> dict:
 
 
 def _identity_tags(tags: dict) -> dict:
-    return {k: v for k, v in tags.items() if str(k).strip().lower() in IDENTITY_TAGS}
+    return {k: v for k, v in tags.items() if k not in HARMLESS_TAGS and k != ACCOUNT_TAG}
 
 
 def _place(ref: "Reference") -> tuple:
@@ -270,6 +271,9 @@ class Registry:
         # True: every caller is an agent (the MCP server). None: look for the
         # markers an agent runtime sets, like `portunus approve` does.
         self.by_agent: Optional[bool] = None
+        # The reference that an approved rotation is changing: its adapter may
+        # record tags on it, such as the id of the new key (Broker.rotation).
+        self.recording = ""
         self._load()
 
     def reload(self) -> None:
@@ -350,13 +354,50 @@ class Registry:
             ref = self._data.get(name)
             if ref is None or ref.approval != "required":
                 raise IdentityLocked(old, "or remove its gate", agent)
-            now = _identity(ref)
-            changed = [f.replace("_", " ") for f in identity if identity[f] != now[f]]
+            changed = self._changed(ref, identity)
             if changed:
-                raise IdentityLocked(old, f"its {', '.join(changed)}", agent)
+                raise IdentityLocked(old, f"its {changed}", agent)
+        for name, owner in self._destinations(
+                Reference(name=n, sm_name=i["sm_name"], tags=i["tags"])
+                for n, i in gated.items()).items():
+            ref, (identity, *_) = self._data.get(name), before.get(name, (None,))
+            if (ref is None) != (identity is None) or (ref and self._changed(ref, identity)):
+                raise self._locked_destination(owner, name, agent)
         for ref in self:
             if before.get(ref.name, (None, "", ""))[2] != _place(ref):
                 self._check_second_name(ref, agent)
+
+    def _changed(self, ref: "Reference", identity: dict) -> str:
+        now = _identity(ref)
+        return ", ".join(f.replace("_", " ") for f in identity if identity[f] != now[f]
+                         and not (f == "tags" and ref.name == self.recording))
+
+    @staticmethod
+    def _destinations(gated) -> Dict[str, "Reference"]:
+        """The references that gated ones name in their tags, each with one that
+        names it. Whoever changes these changes where a gated value goes."""
+        from .places import named_references
+
+        return {name: ref for ref in gated for name in named_references(ref.tags)
+                if name != ref.name}
+
+    @staticmethod
+    def _locked_destination(owner: "Reference", name: str, agent: str) -> IdentityLocked:
+        return IdentityLocked(owner, f"{clean(name, 80)!r}, which decides where its value is sent "
+                              "or how it is rotated", agent)
+
+    def check_agent_store(self, ref: "Reference") -> None:
+        """Raise IdentityLocked when an agent is about to register or store
+        `ref` and a gated reference names it, or its value, in its tags: another
+        deploy key there would send the gated value to another place."""
+        from . import places
+
+        agent = self.agent()
+        named = self._destinations(self.gated()) if agent else {}
+        if ref.name in named:
+            raise self._locked_destination(named[ref.name], ref.name, agent)
+        for other in places.sharing(ref, [self._data[n] for n in named if n in self._data]):
+            raise self._locked_destination(named[other.name], other.name, agent)
 
     def _check_second_name(self, new: "Reference", agent: str) -> None:
         """A second name for the value of a gated reference would get around
@@ -385,12 +426,15 @@ class Registry:
             mine = [ref] if ref.approval == "required" else []
             for owner in mine + places.sharing(ref, self.gated()):
                 raise IdentityLocked(owner, what, agent)
+            self.check_agent_store(ref)
 
     def check_agent_project(self, project: str, backends: tuple = ("",)) -> None:
         """Raise IdentityLocked when an agent changes the settings of a project
-        that a gated reference with one of these backends follows."""
+        that a gated reference with one of these backends follows, or one that
+        a gated reference names."""
         agent = self.agent()
-        for ref in self.gated() if agent else ():
+        gated = self.gated() if agent else []
+        for ref in gated + [self._data[n] for n in self._destinations(gated) if n in self._data]:
             if ref.project == project and ref.backend in backends:
                 raise IdentityLocked(ref, f"where the values of project {clean(project, 60)!r} "
                                      "are read from", agent)
@@ -411,6 +455,9 @@ class Registry:
             self._check_second_name(Reference(name=name, sm_name=values["sm_name"],
                                               project=values.get("project") or "",
                                               backend=values.get("backend") or ""), agent)
+        self.check_agent_store(Reference(name=name, sm_name=values["sm_name"],
+                                         project=values.get("project") or "",
+                                         backend=values.get("backend") or ""))
         if not self.held_for_owner(name):
             return
         backend = values.pop("backend", "")
@@ -483,18 +530,22 @@ class Registry:
         with self._locked():
             existing = self._data.get(name)
             kept: dict = {}
+            self.check_agent_store(Reference(name=name, sm_name=sm_name, project=project,
+                                             backend=backend))
             if self.held_for_owner(name):
                 self.check_agent_change(
                     name, sm_name=sm_name, kind=kind, org=org, project=project, provider=provider,
                     env=env, description=description, purpose=purpose, secret_type=secret_type,
-                    account=account or (tags or {}).get(ACCOUNT_TAG), tags=tags, backend=backend)
+                    account=account or (tags or {}).get(ACCOUNT_TAG), tags=tags, backend=backend,
+                    injected_as=injected_as, repo=repo, scope=scope)
                 backend = existing.backend
                 kept = {"card": existing.card, "allowed_origins": existing.allowed_origins}
                 kind, org, project = existing.kind, existing.org, existing.project
                 provider, env, secret_type = existing.provider, existing.env, existing.secret_type
                 description, purpose = existing.description, existing.purpose
                 account, approval = existing.account, existing.approval
-                tags = {**(_identity_tags(existing.tags) if tags else existing.tags), **(tags or {})}
+                injected_as, repo, scope = existing.injected_as, existing.repo, existing.scope
+                tags = {**existing.tags, **(tags or {})}
                 tags.pop(ACCOUNT_TAG, None)
                 sm_path = f"projects/{project}/secrets/{sm_name}" if project else ""
             if approval is None:

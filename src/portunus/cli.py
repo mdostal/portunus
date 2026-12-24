@@ -102,6 +102,7 @@ from .registry import (CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, Ident
                        Reference, Registry, check_account)
 from .requests import format_age, request_states
 from . import access as access_mod
+from . import infisical as infisical_mod
 from . import places
 from . import request_log, request_view
 from .resolver import NotTotp, Resolver, UnknownReference
@@ -118,7 +119,7 @@ def _err(msg: str) -> int:
     return 1
 
 
-def _make_backend_router(vault_bindings, audit, fallback_backend):
+def _make_backend_router(vault_bindings, audit, fallback_backend, mappings=None):
     """The actual per-project/per-reference router (portunus-vault-routing).
     3-level precedence: (1) ref.backend, if set, wins outright; (2) else the
     reference's project VaultBinding.backend (wrapped in a recency-aware
@@ -142,7 +143,8 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
         elif kind == "vault":
             inst = VaultServerBackend()
         elif kind == "infisical":
-            inst = InfisicalBackend(local_backend=_for_kind("local"), audit=audit)
+            inst = InfisicalBackend(local_backend=_for_kind("local"), audit=audit,
+                                    mappings=mappings)
         elif kind == "doppler":
             inst = DopplerBackend()
         elif kind == "onepassword":
@@ -212,6 +214,7 @@ def _build(project: str = ""):
         return registry, audit, broker, Resolver(registry, backend, broker)
 
     vault_bindings = broker.bindings = load_vault_bindings()
+    broker.mappings = infisical_mod.Mappings()
     if backend_kind == "gcp":
         backend = GcloudBackend(
             project=project or os.environ.get("PORTUNUS_GCP_PROJECT", ""),
@@ -227,7 +230,7 @@ def _build(project: str = ""):
         # leaves this machine, let alone an LLM context.
         backend = LocalEncryptedBackend()
 
-    backend_for = _make_backend_router(vault_bindings, audit, backend)
+    backend_for = _make_backend_router(vault_bindings, audit, backend, broker.mappings)
     return registry, audit, broker, Resolver(registry, backend, broker, backend_for=backend_for)
 
 
@@ -885,6 +888,8 @@ def cmd_oauth_store(args) -> int:
     except json.JSONDecodeError as exc:
         return _err(f"invalid credential JSON: {exc}")
 
+    _registry.check_agent_store(
+        Reference(name="", sm_name=f"{args.provider}:{args.account}", backend="oauth"))
     try:
         backend.store_oauth_credential(args.provider, args.account, credential)
     except ValueError as exc:
@@ -1101,6 +1106,11 @@ def _chrome_sink_plan(args, registry, source_ref: str):
     if not getattr(args, "yes", False) and not getattr(args, "dry_run", False) and not sys.stdin.isatty():
         raise ValueError("--also-update-chrome: Chrome applies an update without asking, so Portunus asks "
                          "instead -- re-run in a terminal to confirm, or pass --yes. Nothing was changed.")
+    source = registry.get(source_ref)
+    if registry.agent() and source is not None and source.approval == "required":
+        raise ValueError(f"--also-update-chrome is refused inside an agent: {source_ref!r} is gated, and "
+                         "the approval of a rotation does not show this profile. Rotate first, then "
+                         "ask for `portunus browser update`. Nothing was changed.")
     target = _chrome_target(registry, args.also_update_chrome)
     user_data_dir = Path(args.user_data_dir).expanduser()
     try:
@@ -2267,7 +2277,7 @@ def cmd_request_approval(args) -> int:
         registry, broker, args.name, purpose=args.purpose or "", amount=args.amount or "",
         merchant=args.merchant or "", surface=args.surface, request_id=args.request or "",
         code_file=args.code_file or "", cli=True, if_refused=args.if_refused or "",
-        links=args.link or [],
+        links=args.link or [], action=args.action,
     )
     print(json.dumps(out, indent=2))
     if out.get("error"):
@@ -3351,6 +3361,8 @@ def cmd_gcp_add_version(args) -> int:
             return _err(f"cannot read --value-file: {exc.strerror or 'unreadable'}")
     if not value:
         return _err("empty secret value; nothing written")
+    Registry().check_agent_store(
+        Reference(name="", sm_name=args.secret, project=args.project, backend="gcp"))
     audit = AuditChain()
     backend = GcloudBackend(project=args.project, bindings=bindings, audit=audit)
     try:
@@ -3695,7 +3707,10 @@ def cmd_rotation_run(args) -> int:
         return 1
 
     try:
-        result = adapter.rotate(ref, resolver=resolver, retire_old=args.retire_old)
+        with broker.rotation(ref):
+            result = adapter.rotate(ref, resolver=resolver, retire_old=args.retire_old)
+    except (NotInjectable, ApprovalRequired, NotAuthorized) as exc:
+        return _err(str(exc))
     except RotationAdapterError as exc:
         _err(str(exc))
         audit.append("rotate", ref.sm_name, "error")
@@ -3759,10 +3774,11 @@ def cmd_rotation_roll(args) -> int:
     local_backend = LocalEncryptedBackend()
     adapter = factory(local_backend, audit)
     try:
-        result = rollout.roll_everywhere(
-            ref, adapter, plan, resolver, local_backend, audit=audit,
-            provider=provider, keep_old=args.keep_old,
-        )
+        with broker.rotation(ref):
+            result = rollout.roll_everywhere(
+                ref, adapter, plan, resolver, local_backend, audit=audit,
+                provider=provider, keep_old=args.keep_old,
+            )
     except (RotationAdapterError, NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
         return _err(str(exc))
     print(
@@ -3819,6 +3835,9 @@ def cmd_rotate_zernio(args) -> int:
     try:
         ref = _zernio_ref(registry, args)
         targets = targets_for(ref, args.target)
+        if registry.held_for_owner(ref.name) and not set(targets) <= set(targets_for(ref, None)):
+            raise ValueError(f"refused: {ref.name!r} is gated, so an agent can send it only to the "
+                             "targets in its zernio_targets tag")
     except (ValueError, TargetSpecError) as exc:
         _err(str(exc))
         return 1
@@ -3861,23 +3880,20 @@ def cmd_rotate_zernio(args) -> int:
             print(f"  {step.name:<9} {step.detail}")
 
     try:
-        plan = run(dry_run=True)
-        if args.dry_run:
-            show(plan)
-            return 0
-        if not args.yes:
-            show(plan)
+        if args.dry_run or not args.yes:
+            show(run(dry_run=True))
+            if args.dry_run:
+                return 0
             if not interactive:
                 _err("not a terminal -- review the plan above and re-run with --yes")
                 return 1
             if not confirm("run it?"):
                 _err("cancelled")
                 return 1
-        # The value goes from the vault straight to targets the caller names, so
-        # for an agent this is a use of it like any other (GH #345).
-        if registry.agent():
-            broker.check_injectable(ref.name, requester=Identity.from_env())
-        show(run(dry_run=False))
+        with broker.rotation(ref):
+            if args.yes:
+                run(dry_run=True)       # the preflight
+            show(run(dry_run=False))
     except (ZernioRotationError, NotInjectable, ApprovalRequired, NotAuthorized) as exc:
         _err(str(exc))
         return 1
@@ -3916,21 +3932,22 @@ def cmd_reset(args) -> int:
             print(f"  person    {report.needs_person}")
 
     try:
-        plan = flow.reset(ref, dry_run=True, force=args.force)
-        if args.dry_run:
-            show(plan)
-            return 0
-        if not args.yes:
-            show(plan)
+        if args.dry_run or not args.yes:
+            show(flow.reset(ref, dry_run=True, force=args.force))
+            if args.dry_run:
+                return 0
             if not interactive:
                 return _err("not a terminal -- review the plan above and re-run with --yes")
             if input("run it? [y/N] ").strip().lower() not in ("y", "yes"):
                 return _err("cancelled")
-        show(flow.reset(ref, force=args.force))
+        with broker.rotation(ref):
+            if args.yes:
+                flow.reset(ref, dry_run=True, force=args.force)     # the preflight
+            show(flow.reset(ref, force=args.force))
     except HumanCheckRequired as exc:
         _err(f"stopped for a person: {exc}")
         return 2
-    except ResetError as exc:
+    except (ResetError, NotInjectable, ApprovalRequired, NotAuthorized) as exc:
         return _err(str(exc))
     return 0
 
@@ -6053,6 +6070,8 @@ def build_parser() -> argparse.ArgumentParser:
                          help="ask the human to allow ONE use of a gated reference")
     rqa.add_argument("name")
     rqa.add_argument("--purpose", help="what the value is for (shown to the human)")
+    rqa.add_argument("--action", choices=("read", "rotate"), default="read",
+                     help="rotate: change the item, or send its value to its targets")
     rqa.add_argument("--amount", help="amount, e.g. '$12.00' (shown to the human)")
     rqa.add_argument("--merchant", help="who is paid (shown to the human)")
     rqa.add_argument("--surface", default="auto",

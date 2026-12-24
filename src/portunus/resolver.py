@@ -108,7 +108,9 @@ class Resolver:
 
     def _access(self, ref) -> str:
         backend = self.backend_for(ref) if self.backend_for is not None else self.backend
-        return backend.access(ref.sm_name, project=ref.project)
+        value = backend.access(ref.sm_name, project=ref.project)
+        self.broker.check_after_read(ref)
+        return value
 
     # --- TOTP (PANT-1404) ---------------------------------------------------
     def otp(self, name: str, now: Optional[float] = None) -> dict:
