@@ -394,6 +394,9 @@ class InboxPasswordReset:
         if getattr(ref, "backend", "") not in ("", "local"):
             raise ResetError(f"{name!r} lives in the {ref.backend!r} backend; a reset stores the new "
                              "password in the local vault only")
+        held = getattr(self._registry, "held_for_owner", None)
+        if held and held(name):     # an agent may not repoint it afterwards (GH #345)
+            self._registry.check_agent_change(name, sm_name=sm_name, backend="local")
         marker, prev_name = sm_name + RESETTING_SUFFIX, sm_name + PREVIOUS_SUFFIX
         if self._local.has(marker) and not force:
             raise ResetError(
@@ -583,7 +586,10 @@ class InboxPasswordReset:
             tags[LAST_BY_TAG] = self._actor
             # The new value lives in the local vault: pin an unpinned ref there so it
             # resolves from where it was written (same rule as prompt/drop, PANT-1218).
-            pin = {"backend": "local"} if not getattr(ref, "backend", "") else {}
+            # An agent leaves a gated one as it is: reset() saw that it is read from there.
+            held = getattr(self._registry, "held_for_owner", None)
+            pin = {} if getattr(ref, "backend", "") or (held and held(ref.name)) \
+                else {"backend": "local"}
             self._registry.retag(ref.name, tags=tags, **pin)
         return f"rotation binding {provider} updated; reset by {self._actor} at {_iso(now)}"
 

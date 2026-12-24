@@ -54,6 +54,7 @@ so only named metadata fields are read from them.
 from __future__ import annotations
 
 import secrets
+import shlex
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -208,7 +209,7 @@ class ZernioRotation:
         if not rollback and self._local_has(marker):
             raise ZernioRotationError(
                 f"an earlier switch of {name!r} did not finish -- Zernio may still sign with the "
-                f"secret stashed in {prev_name}. Run `portunus rotate zernio --ref {name} --rollback` "
+                f"secret stashed in {prev_name}. Run `portunus rotate zernio --ref {shlex.quote(name)} --rollback` "
                 "first; rotating again now would overwrite that stash")
         steps = [Step("preflight", self._describe_webhook(admin, webhook_id))]
         steps += self._preflight_targets(targets)
@@ -247,7 +248,7 @@ class ZernioRotation:
             raise ZernioRotationError(
                 f"Zernio webhook update failed for {name!r} ({self._describe(status, resp)}) -- every "
                 f"target already holds the new secret but Zernio still signs with {prev_name}; run "
-                f"`portunus rotate zernio --ref {name} --rollback`")
+                f"`portunus rotate zernio --ref {shlex.quote(name)} --rollback`")
         del resp
         self._local.remove(marker)
         steps.append(Step("switch", f"Zernio webhook {webhook_id} now signs with the new secret"))
@@ -259,7 +260,7 @@ class ZernioRotation:
             raise ZernioRotationError(
                 f"webhook {webhook_id} test delivery was not accepted after the switch ({verdict}); "
                 f"the secret is switched everywhere Portunus writes. Check the receivers, or run "
-                f"`portunus rotate zernio --ref {name} --rollback`")
+                f"`portunus rotate zernio --ref {shlex.quote(name)} --rollback`")
         steps.append(Step("verify", f"test delivery to webhook {webhook_id} accepted"))
 
         # 7. replay what the receivers rejected while the two sides disagreed.
@@ -381,7 +382,7 @@ class ZernioRotation:
             raise ZernioRotationError(
                 f"the admin key can't list Zernio API keys ({self._describe(status, resp)}). "
                 "zrk_ keys can't manage keys: re-issue the key in the Zernio dashboard, store it "
-                f"(`portunus drop {name} ...`), then `portunus rotate zernio --ref {name} --push-only`")
+                f"(`portunus drop {shlex.quote(name)} ...`), then `portunus rotate zernio --ref {shlex.quote(name)} --push-only`")
         keys = [k for k in resp.get("apiKeys") or [] if isinstance(k, dict)]
         del resp
         old = next((k for k in keys if k.get("id") == old_id), None) if old_id else None
@@ -431,7 +432,7 @@ class ZernioRotation:
             except ZernioRotationError as exc:
                 raise ZernioRotationError(
                     f"{exc} -- the new key is stored and the old key is still valid; fix the target "
-                    f"and run `portunus rotate zernio --ref {name} --push-only`") from None
+                    f"and run `portunus rotate zernio --ref {shlex.quote(name)} --push-only`") from None
         finally:
             del new_key
 

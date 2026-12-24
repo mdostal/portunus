@@ -53,6 +53,18 @@ def written_backend_kind(store_backend, explicit: str = "") -> str:
     return "local" if isinstance(store_backend, LocalEncryptedBackend) else ""
 
 
+class MasterKeyError(BackendError):
+    """master.key is there but is not a key (cut short, overwritten)."""
+
+    def __init__(self, key_path: Path):
+        super().__init__(
+            f"{key_path} is damaged (not a valid key), so nothing in the local vault can be read, "
+            "the authenticator secret included. This is for the owner to fix, never an agent: "
+            "restore master.key from a backup and delete nothing. Without a backup the stored "
+            "values are lost. Then move master.key, vault.enc.json, approval-factor.json and "
+            "approval-factor.enc.json out of the way and run `portunus approval enroll`.")
+
+
 class LocalEncryptedBackend:
     """ARCA local-encrypted tier: an encrypted-at-rest ``SecretBackend``.
 
@@ -68,7 +80,11 @@ class LocalEncryptedBackend:
         self.vault_path = Path(vault_path) if vault_path else base / "vault.enc.json"
         self.key_path = Path(key_path) if key_path else base / "master.key"
         self.lock_path = self.vault_path.with_suffix(".lock")
-        self._fernet = Fernet(self._load_or_create_key())
+        key = self._load_or_create_key()
+        try:
+            self._fernet = Fernet(key)
+        except ValueError:
+            raise MasterKeyError(self.key_path) from None
 
     @contextmanager
     def _locked(self):

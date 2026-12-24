@@ -111,8 +111,9 @@ export function tagsToArg(tags: Record<string, string> | string | undefined): st
     .join(",");
 }
 
-/** Strip the CLI's "portunus: " error prefix for cleaner UI-facing messages. */
+/** The CLI's last "portunus: ..." message, without that prefix. Anything it
+ * printed before the error (a warning, the request being answered) is left out. */
 export function cleanError(stderr: string, fallback: string): string {
-  const msg = stderr.trim().replace(/^portunus:\s*/i, "");
+  const msg = (stderr.trim().split(/^portunus:\s*/im).pop() || "").trim();
   return msg || fallback;
 }

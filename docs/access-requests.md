@@ -7,7 +7,8 @@ Access requests sit on top of the approval gate: a gated reference resolves only
 ## The flow
 
 ```
-agent:    portunus access request bw-github --purpose "renew deploy key" --duration 30m
+agent:    portunus access request bw-github --purpose "Renew the deploy key so the release can go out" \
+              --if-refused "the release waits" --link https://github.com/org/repo/issues/12 --duration 30m
 approver: granted (scope + expiry) | denied | escalated
 owner:    portunus access decide <id> grant|deny      # only for escalated requests
 agent:    resolves {{secret:bw-github}} until the grant expires
@@ -15,8 +16,8 @@ agent:    resolves {{secret:bw-github}} until the grant expires
 
 | Step | What happens |
 |---|---|
-| request | Records the requester (from the agent marker, e.g. `DOSTAL_AGENT`), the item, the purpose, the duration (default `1h`, max `24h`) and the action (`read` or `rotate`). Audit: `access_request`. A `read` of an ungated item returns `{"needed": false}`: no request is needed |
-| decide | The configured approver sees the request and the item's **metadata** (name, provider, kind, project, env, tags, description, whether this is the requester's first request), never its value |
+| request | Records the requester (from the agent marker, e.g. `DOSTAL_AGENT`), the item, the purpose, what happens if refused, links, the duration (default `1h`, max `24h`) and the action (`read` or `rotate`). Audit: `access_request`. A `read` of an ungated item returns `{"needed": false}`: no request is needed |
+| decide | The configured approver sees the request and the item's **metadata** (name, provider, kind, account, project, env, tags, description, whether this is the requester's first request) and the same `view` the owner would see, never its value |
 | granted | A `read` grant is a time-boxed approval of that one item for that one requester (`scope: read:<item>:<requester>`). It lasts the approver's TTL or the requested duration, whichever is shorter. Another requester, or another item, is still refused. Audit: `access_decision` |
 | denied | Nothing resolves. Audit: `access_decision` |
 | escalated | The request waits for the owner, whose answer is recorded (`decided_by`, `escalated: true`). An unanswered escalation expires after 24 hours. Audit: `access_escalate`, then `access_decision` |
@@ -24,18 +25,21 @@ agent:    resolves {{secret:bw-github}} until the grant expires
 
 ### The owner's answer
 
-Escalations use the same surface selection as `request-approval`. With an enrolled authenticator, Portunus offers a T3 Code card inside a T3 thread or opens an available desktop dialog. The prompt shows the requester, action, item, purpose and duration. A valid code grants the displayed scope.
+Escalations use the same surface selection as `request-approval`. With an enrolled authenticator, Portunus offers a T3 Code card inside a T3 thread or opens an available desktop dialog. The prompt is described in [Approval prompts](approval-prompts.md). A valid code grants the displayed scope.
 
-- Cancelling the desktop dialog or exhausting its three code attempts denies the request.
-- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. A wrong code denies the request. Dismissing the card leaves it pending until the owner decides or it expires.
+- Choosing Refuse in the desktop dialog or exhausting its three code attempts denies the request.
+- For T3, call the returned `card` tool and follow `then` with the private file path it returns. Pass the path without reading the file. The file is deleted once it is read. A wrong code denies the request. Declining the card leaves it pending until the owner decides or it expires.
 - If no factor or usable prompt is available, relay `ask_human_to_run`. The owner can also find the request in `portunus requests list` and answer at their terminal.
 
 ```
 portunus access decide <id> grant [--ttl 30m] [--code <authenticator code>]
 portunus access decide <id> deny
+portunus requests refuse <id>            # no code needed
 ```
 
-`decide` is refused inside an agent (same rule as `portunus approve`). When an authenticator factor is enrolled it needs a valid code. A wrong code is audited and refused.
+The first answer counts. If the request was already answered or has expired, a later one changes nothing and says so. If the item changed after the request was made, a grant is refused, and so is a rotation granted before the change.
+
+`decide` is refused inside an agent (same rule as `portunus approve`). When an authenticator factor is enrolled it needs a valid code. Every refused code is audited as `refused:<reason>`, whichever way it came in.
 
 ## The approver
 
@@ -63,11 +67,18 @@ The command receives the request on **stdin**:
   "kind": "portunus.access_request",
   "version": 1,
   "request": {"id": "…", "name": "bw-github", "requester": "auriga-build", "purpose": "…",
-              "action": "read", "duration_seconds": 1800, "created_at": 1766400000, "…": "…"},
+              "if_refused": "the release waits", "action": "read", "duration_seconds": 1800,
+              "links": [{"label": "github.com", "url": "https://github.com/org/repo/issues/12"}],
+              "created_at": 1766400000, "…": "…"},
   "context": {"first_time_requester": false,
-              "item": {"name": "bw-github", "provider": "github", "kind": "password", "tags": {}}}
+              "item": {"name": "bw-github", "provider": "github", "kind": "password",
+                       "account": "you@example.com", "description": "", "project": "", "env": "",
+                       "card": {}, "tags": {}},
+              "view": {"question": "Use your GitHub password?", "rows": [], "claims": {}, "facts": {}, "…": "…"}}
 }
 ```
+
+`card` is `{"brand": "visa", "last4": "4242"}` for a card whose details are recorded. `if_refused` is empty when the agent did not say.
 
 It prints a verdict on **stdout** and exits 0:
 
@@ -117,7 +128,7 @@ portunus requests list --access [--open] [--json]
 portunus access list [--open] [--json]
 ```
 
-MCP: `portunus_access_request(name, purpose, duration="1h", action="read", request_id="", code_file="")`, `portunus_access_requests(open_only=False)`, `portunus_access_rotate(request_id)`.
+MCP: `portunus_access_request(name, purpose, duration="1h", action="read", request_id="", code_file="", if_refused="", links=[], amount="", merchant="")`, `portunus_access_requests(open_only=False)`, `portunus_access_rotate(request_id)`.
 
 ## Limitations
 

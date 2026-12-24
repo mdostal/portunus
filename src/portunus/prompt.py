@@ -43,21 +43,24 @@ command exists to avoid.
 from __future__ import annotations
 
 import getpass
+import html
 import json
 import os
 import select
+import shlex
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, List, Optional
 
 from . import card as card_mod
 from . import totp as totp_mod
 from .localvault import written_backend_kind
+from .registry import IdentityLocked
 from urllib.parse import unquote
 
 DIALOG_SURFACES = ("osascript", "kdialog", "zenity", "pinentry")
@@ -227,19 +230,46 @@ def _applescript_quote(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _dialog_argv(surface: str, title: str, text: str, hidden: bool = True) -> List[str]:
+def _literal(surface: str, text: str) -> str:
+    """`text` written so the tool shows exactly that. The words may come from
+    an agent, so nothing in them may turn into markup (GH #345)."""
+    if surface == "kdialog":
+        # Its password window always reads the text as rich text, and kdialog
+        # itself unescapes backslashes.
+        lines = html.escape(text, quote=False).replace("\\", "\\\\").split("\n")
+        return "<qt>" + "<br>".join(
+            "&nbsp;" * (len(line) - len(line.lstrip(" "))) + line.lstrip(" ")
+            for line in lines) + "</qt>"
+    if surface == "zenity":
+        # --entry: backslash escapes, and an underscore marks a shortcut key.
+        return text.replace("\\", "\\\\").replace("_", "__")
+    if surface == "zenity-forms":
+        # --forms: backslash escapes, and the text is Pango markup.
+        return html.escape(text, quote=False).replace("\\", "\\\\")
+    return text
+
+
+def _dialog_argv(surface: str, title: str, text: str, hidden: bool = True,
+                 ok: str = "", cancel: str = "") -> List[str]:
     """`hidden=False` is only for card fields that are not secret on their
-    own (expiry, name, postal code), so the human can see what they type."""
+    own (expiry, name, postal code), so the human can see what they type.
+    `ok` and `cancel` name the buttons where the tool can: kdialog ignores its
+    label options for this kind of window, so they are not passed there."""
+    text = _literal(surface, text)
     if surface == "kdialog":
         return ["kdialog", "--title", title, "--password" if hidden else "--inputbox", text]
     if surface == "zenity":
         return ["zenity", "--entry", *(["--hide-text"] if hidden else []),
-                "--title", title, "--text", text]
+                "--title", title, "--text", text,
+                *(["--ok-label", ok] if ok else []), *(["--cancel-label", cancel] if cancel else [])]
     if surface == "osascript":
         script = (
             f"display dialog {_applescript_quote(text)} default answer \"\" "
             f"{'with hidden answer ' if hidden else ''}with title {_applescript_quote(title)}"
         )
+        if ok and cancel:
+            script += (f" buttons {{{_applescript_quote(cancel)}, {_applescript_quote(ok)}}}"
+                       f" default button 2 cancel button 1")
         return ["osascript", "-e", script, "-e", "text returned of result"]
     raise PromptError(f"not a dialog surface: {surface}")
 
@@ -248,12 +278,15 @@ def _pinentry_escape(text: str) -> str:
     return text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
 
 
-def _ask_pinentry(binary: str, title: str, text: str, prompt: str, runner, timeout: int) -> str:
+def _ask_pinentry(binary: str, title: str, text: str, prompt: str, runner, timeout: int,
+                  ok: str = "", cancel: str = "") -> str:
     script = "".join(
         f"{line}\n" for line in (
             f"SETTITLE {_pinentry_escape(title)}",
             f"SETDESC {_pinentry_escape(text)}",
             f"SETPROMPT {_pinentry_escape(prompt)}",
+            *([f"SETOK {_pinentry_escape(ok)}"] if ok else []),
+            *([f"SETCANCEL {_pinentry_escape(cancel)}"] if cancel else []),
             "GETPIN",
             "BYE",
         )
@@ -277,15 +310,16 @@ def _ask_pinentry(binary: str, title: str, text: str, prompt: str, runner, timeo
 
 
 def _ask_dialog(surface: str, text: str, title: str, runner, timeout: int, which,
-                hidden: bool = True) -> str:
+                hidden: bool = True, ok: str = "", cancel: str = "") -> str:
     if surface == "pinentry":
         binary = _pinentry_binary(which)
         if not binary:
             raise PromptError("no GUI pinentry found")
-        return _ask_pinentry(binary, title, text, "Secret:", runner, timeout)
+        return _ask_pinentry(binary, title, text, "Code:" if ok else "Secret:", runner, timeout,
+                             ok, cancel)
     try:
         proc = runner(
-            _dialog_argv(surface, title, text, hidden),
+            _dialog_argv(surface, title, text, hidden, ok, cancel),
             capture_output=True, text=True, timeout=timeout,
         )
     except subprocess.TimeoutExpired:
@@ -694,7 +728,7 @@ def complete_from_file(req: PromptRequest, registry, broker, backend, value_file
         # failed. The file has done its job, so it still goes.
         result = {"name": req.name, "stored": True, "surface": T3_SURFACE,
                   "warning": f"the value was stored but finishing up failed ({type(exc).__name__}); "
-                             f"check `portunus status {req.name}`"}
+                             f"check `portunus status {shlex.quote(req.name)}`"}
     finally:
         del value
     if result.get("error"):
@@ -769,7 +803,7 @@ _FORM_SEPARATOR = "\x1e"  # ASCII record separator: nobody types it into a card
 
 
 def _card_form_argv(title: str, text: str) -> List[str]:
-    argv = ["zenity", "--forms", "--title", title, "--text", text,
+    argv = ["zenity", "--forms", "--title", title, "--text", _literal("zenity-forms", text),
             "--separator", _FORM_SEPARATOR]
     for fld in card_mod.FIELDS:
         label = fld.label if fld.required else f"{fld.label} (optional)"
@@ -999,7 +1033,7 @@ def complete_card_from_files(req: PromptRequest, registry, broker, backend,
         result = {"name": req.name, "stored": True, "surface": T3_SURFACE,
                   "kind": card_mod.KIND,
                   "warning": f"the card was stored but finishing up failed "
-                             f"({type(exc).__name__}); check `portunus status {req.name}`"}
+                             f"({type(exc).__name__}); check `portunus status {shlex.quote(req.name)}`"}
     finally:
         del card
     left = _remove_files(paths)
@@ -1068,6 +1102,20 @@ def run_prompt(req: PromptRequest, registry, broker, backend, surface: str = "au
             "error": "prompt requires the local-encrypted backend "
             "(unset PORTUNUS_BACKEND or set it to unset/local)"
         }
+    # An agent may ask for a new value of a gated reference, but not change what
+    # the owner is shown about it. Say so before a person types (GH #345).
+    prior = registry.get(req.name)
+    if registry.held_for_owner(req.name):
+        if req.kind == "password":      # the default, so not a statement about the kind
+            req = replace(req, kind=prior.kind)
+    try:
+        registry.check_agent_change(
+            req.name, sm_name=req.sm_name, kind=req.kind, org=req.org, provider=req.provider,
+            project=req.project, env=req.env, tags=req.tags, description=req.description,
+            purpose=req.purpose, secret_type=req.secret_type, account=req.tags.get("account"),
+            backend=written_backend_kind(backend))
+    except IdentityLocked as exc:
+        return {"error": f"{exc} Nothing was asked."}
     # Refuse a tag collision BEFORE asking the human for anything (#246).
     clash = registry.identical_tags(
         req.name, org=req.org, provider=req.provider, project=req.project,
@@ -1104,10 +1152,13 @@ def run_prompt(req: PromptRequest, registry, broker, backend, surface: str = "au
     if surface == "ui":
         if open_ui is None:
             return {"error": "the ui surface is not available from here"}
-        ref = registry.request(
-            req.name, req.sm_name, org=req.org, provider=req.provider,
-            project=req.project, env=req.env, tags=req.tags,
-        )
+        try:
+            ref = registry.request(
+                req.name, req.sm_name, org=req.org, provider=req.provider,
+                project=req.project, env=req.env, tags=req.tags,
+            )
+        except IdentityLocked as exc:
+            return {"error": str(exc)}
         broker.audit.append("prompt", ref.sm_name or ref.name, "requested:ui")
         opened = open_ui(ref.name)
         if "error" in opened:

@@ -20,6 +20,8 @@ export async function POST(req: NextRequest) {
     const tags = tagsToArg(body.tags);
     if (tags) args.push("--tags", tags);
   }
+  // One argument, so a value that starts with "-" is never read as an option.
+  if (body.account !== undefined) args.push(`--account=${String(body.account)}`);
   if (body.description !== undefined) args.push("--description", String(body.description));
   if (body.purpose !== undefined) args.push("--purpose", String(body.purpose));
   if (body.injected_as !== undefined) {

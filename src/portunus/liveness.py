@@ -59,11 +59,12 @@ import hmac
 import json
 import re
 import secrets
+import shlex
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
@@ -429,7 +430,7 @@ def reference_fetcher(resolver, ref_name: str) -> Callable:
     return digesting(lambda digest: resolver.resolve_call("{{secret:%s}}" % ref_name, digest))
 
 
-def policy_backend_fetcher(broker, backend, ref, project: str = "") -> Callable:
+def policy_backend_fetcher(broker, backend, ref, project: str = "", kind: str = "") -> Callable:
     """Digesting fetcher for `ref`'s copy in one specific backend (say GCP
     Secret Manager when the reference normally resolves from the local
     vault). The broker's policy check runs first, as it does for a resolve,
@@ -437,7 +438,8 @@ def policy_backend_fetcher(broker, backend, ref, project: str = "") -> Callable:
     from .broker import Identity
 
     def fetch(digest):
-        checked = broker.check_injectable(ref.name, requester=Identity.from_env())
+        read_as = replace(ref, backend=kind, project=project or ref.project) if kind else None
+        checked = broker.check_injectable(ref.name, requester=Identity.from_env(), read_as=read_as)
         value = backend.access(checked.sm_name, project=project or checked.project)
         try:
             return digest(value)
@@ -1130,7 +1132,7 @@ class VercelLivenessAdapter(HTTPLivenessAdapter):
         if days >= self.EXPIRY_WARN_DAYS:
             return f"expires {day} (in {days}d)"
         return (f"EXPIRES {day} (in {max(days, 0)}d) -- rotate before then: "
-                f"portunus rotation run {ref_name}")
+                f"portunus rotation run {shlex.quote(ref_name)}")
 
 
 register_liveness_adapter("vercel", VercelLivenessAdapter)
@@ -1373,7 +1375,7 @@ def parity_fetchers(ref, specs: Iterable[str], registry, broker, resolver,
                 backend = backend_for_kind(kind)
             except KeyError:
                 raise ParityTargetError(f"{spec!r}: unknown target kind {kind!r}") from None
-            fetchers[spec] = policy_backend_fetcher(broker, backend, ref, project=rest)
+            fetchers[spec] = policy_backend_fetcher(broker, backend, ref, project=rest, kind=kind)
     if len(fetchers) < 2:
         raise ParityTargetError(f"{ref.name}: parity needs at least two targets, got {len(fetchers)}")
     return fetchers
@@ -1823,7 +1825,7 @@ class MulticaLivenessAdapter(HTTPLivenessAdapter):
         if days >= self.EXPIRY_WARN_DAYS:
             return f"; expires {when} (in {days}d)"
         return (f"; EXPIRES {when} (in {max(days, 0)}d) -- rotate before then: "
-                f"portunus rotation run {ref.name}")
+                f"portunus rotation run {shlex.quote(ref.name)}")
 
 
 register_liveness_adapter("multica", MulticaLivenessAdapter)

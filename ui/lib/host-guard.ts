@@ -1,7 +1,6 @@
-// The DNS-rebinding half of ui/proxy.ts's write guard, shared with
-// /api/health so the health result reflects whether a write sent with the
-// same Host would get through. proxy.ts skips GET/HEAD, so without this a
-// deployment reached over a non-loopback Host (container-to-container by
+// The DNS-rebinding half of ui/proxy.ts's guard, shared with /api/health so the
+// health result reflects whether a write sent with the same Host would get
+// through. proxy.ts skips most GET/HEAD calls, so without this a deployment reached over a non-loopback Host (container-to-container by
 // service name, say) reports healthy while every write is 403'd.
 
 const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -14,7 +13,7 @@ function hostnameOf(host: string): string {
   }
 }
 
-// True when a mutating request carrying this Host header passes the
+// True when a guarded request carrying this Host header passes the
 // rebinding check: either the Host is a loopback name, or the operator
 // explicitly rebound the UI via PORTUNUS_UI_HOST.
 export function writeHostAllowed(host: string): boolean {

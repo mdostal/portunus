@@ -2,8 +2,9 @@
 
 The standalone UI (`ui/`) is the only part of Portunus that listens on a network port. The CLI
 changes the vault in-process. `portunus mcp` speaks MCP over stdio and also changes the vault
-in-process. Neither one sends a request to the UI (`tests/test_write_credential_scope.py` checks
-this), so the write credential below does not apply to them.
+in-process. Neither one sends a write to the UI (`tests/test_write_credential_scope.py` checks
+this). Their only request is `GET /api/request?id=&nonce=`, on a loopback address, to learn whether an
+approval prompt can link to the dashboard. So the write credential below does not apply to them.
 
 ## The write credential
 
@@ -37,11 +38,18 @@ That check fails when writes are refused, and the overall status is then at leas
 When writes are open, its detail starts with `OPEN:`. The token itself is never logged or
 returned.
 
+Authenticator codes sent through the dashboard count with the ones the owner types at a terminal.
+While writes are open, any local process can send wrong ones and make the owner wait.
+
 The checks that already existed still run first:
 
 1. A foreign `Origin` gets 403.
 2. A non-loopback `Host` gets 403, unless `PORTUNUS_UI_HOST` is set.
 3. A `Content-Type` other than JSON gets 415.
+
+The `Host` check also covers three reads that show who asks for what: `GET /api/request`,
+`/api/approvals` and `/api/audit`. Without it a web page could point its own name at this machine
+(DNS rebinding) and read them.
 
 These checks stop a hostile web page. They do nothing against a client that sets its own
 headers. That includes a container that reaches the host's loopback port, another local user,
@@ -117,7 +125,7 @@ No route is in the **secret value** class. No route returns a secret value over 
 | Route | Method | Class | What it does |
 |---|---|---|---|
 | `/api/approvals` | GET | metadata | Approval-gate status per gated reference (`portunus approvals --json`): gated, approved, time box (`expires_at` or `ticks_left`), whether the approval is `single_use` or bound to one requester (`approved_for`), pending, an agent's open approval `request`, and `factor_required` (approving needs an authenticator code). `?project=` narrows it to one project. |
-| `/api/approve` | POST | state-changing | Approves a gated reference. `{name, ttl}` runs `portunus approve <name> --ttl <ttl>` (`15m`, `2h`, `1d`, or a bare count of accesses). `{name, request}` approves an agent's pending request instead (`--request <id>`: one use, by that requester, within 10 minutes). Add `code` (6 digits) when an approval factor is enrolled; it is passed as `--code`. The CLI refuses when the UI server itself runs inside an agent. |
+| `/api/approve` | POST | state-changing | Approves a gated reference. `{name, ttl}` runs `portunus approve <name> --ttl <ttl>` (`15m`, `2h`, `1d`, or a bare count of accesses). `{name, request, shown}` approves an agent's pending request instead (`--request <id>`: one use, by that requester, within 10 minutes); `shown` is the `item_hash` of the view on screen. Add `code` (6 digits) when an approval factor is enrolled; it is passed as `--code`. The CLI refuses when the UI server itself runs inside an agent. |
 | `/api/ask` | POST | state-changing | Resolve-only preview of a natural-language request; returns the matched reference's metadata. A "rotate" request tags the reference `rotation_requested=true` (a retag). |
 | `/api/audit` | GET | metadata | Audit trail entries (actor, action, reference name, result). |
 | `/api/auth-login` | POST | state-changing | Runs `gcloud auth login <email>` on the server host (a browser OAuth flow). |
@@ -144,6 +152,8 @@ No route is in the **secret value** class. No route returns a secret value over 
 | `/api/oauth-store` | POST | state-changing | Stores an OAuth credential bundle (from the body, or from the server user's ADC file with `use_local_adc`) and registers its reference. |
 | `/api/registry` | GET | metadata | The whole registry (every reference's metadata). `?project=<name>` returns only that project's references (matched on project, repo or group root). This narrows the view; it is not an access boundary. |
 | `/api/report` | GET | metadata | Markdown deploy-docs report. |
+| `/api/request` | GET | metadata | One approval or access request by `?id=` (`portunus requests show <id> --json`): what the prompt shows, earlier requests under the same name, audit entries and `factor_enrolled`. With `nonce` (16 to 64 hex digits) the answer has `proof`: the HMAC-SHA256 of `<url>|<nonce>|<id>` with the secret in `dashboard.json`. See [Approval prompts](approval-prompts.md#the-details-page). |
+| `/api/request` | POST | state-changing | Answers a request: `{id, answer: "refuse"}` runs `portunus requests refuse`. `{id, answer: "approve", shown, code}` runs `portunus approve --request` or `portunus access decide`. `shown` is the `view.item_hash` of the page; the approval is refused when the item changed since. Approving returns 400 without `shown` or a 6-digit `code` and 409 when no authenticator is enrolled. |
 | `/api/retag` | POST | state-changing | Changes a reference's routing fields and tags. |
 | `/api/roles` | GET | metadata | Policy records. |
 | `/api/roles` | POST | state-changing | Sets/deletes a policy record. |

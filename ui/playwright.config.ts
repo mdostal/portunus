@@ -11,6 +11,13 @@ export const STUB_LOG = path.join(__dirname, ".e2e-portunus-stub.log");
 export const WRITE_TOKEN_FILE = path.join(__dirname, "e2e", "fixtures", "write-token");
 export const WRITE_TOKEN = fs.readFileSync(WRITE_TOKEN_FILE, "utf8").trim();
 
+// The dashboard writes dashboard.json into the vault's home at start
+// (lib/dashboard-proof.ts), so every test server gets a home of its own and
+// never the real ~/.portunus.
+export const VAULT_HOME = path.join(__dirname, ".e2e-portunus-home");
+fs.mkdirSync(VAULT_HOME, { recursive: true, mode: 0o700 });
+process.env.PORTUNUS_HOME = VAULT_HOME;
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -37,6 +44,7 @@ export default defineConfig({
     env: {
       PATH: `${path.join(__dirname, "e2e", "fixtures", "bin")}${path.delimiter}${process.env.PATH}`,
       PORTUNUS_STUB_LOG: STUB_LOG,
+      PORTUNUS_HOME: VAULT_HOME,
       PORTUNUS_WRITE_TOKEN_FILE: WRITE_TOKEN_FILE,
     },
   },

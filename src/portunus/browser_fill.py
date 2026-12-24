@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from .cdp import CDPConnection, CDPError, browser_ws_url, endpoint_from
+from .request_view import command
 
 
 class BrowserFillError(RuntimeError):
@@ -402,7 +403,7 @@ def fill(
         audit.append("browser_fill", ref.sm_name, "denied-no-allowed-origins")
         raise BrowserFillError(
             f"{name} has no allowed origins, so it is never typed into a page -- a human can "
-            f"allow one with: portunus browser allow {name} https://<origin>"
+            f"allow one with: {command('browser', 'allow', name)} https://<origin>"
         )
 
     endpoint = endpoint_from(cdp)
@@ -420,7 +421,7 @@ def fill(
             audit.append("browser_fill", ref.sm_name, f"denied-origin:{','.join(refused)}")
             raise BrowserFillError(
                 f"{name} may not be typed into {', '.join(refused)} (allowed: {', '.join(allowed)}). "
-                f"If this page should get it, a human can run: portunus browser allow {name} <origin>"
+                f"If this page should get it, a human can run: {command('browser', 'allow', name)} <origin>"
             )
 
         filled: List[FilledField] = []

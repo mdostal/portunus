@@ -339,7 +339,7 @@ def test_cli_resolve_and_inject_refuse_totp(home, local, monkeypatch, capsys):
     capsys.readouterr()
     assert main(["resolve", "{{secret:gh-2fa}}"]) != 0
     res = capsys.readouterr()
-    assert "portunus otp gh-2fa" in res.err
+    assert " otp gh-2fa" in res.err
     _assert_never_seen(res.out, res.err)
 
     target = home / "out.env"

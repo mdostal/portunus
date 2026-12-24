@@ -16,6 +16,7 @@ traversal itself follows -- a suggestion never silently becomes an edge.
 """
 from __future__ import annotations
 
+import shlex
 from collections import deque
 from typing import Dict, List, Optional
 
@@ -224,7 +225,7 @@ def render_text(result: dict) -> str:
         lines.append("")
         lines.append(
             "suggested related -- NOT linked, not walked above; promote with "
-            f"`portunus retag {result['root']} --related ...` (replaces the list):"
+            f"`portunus retag {shlex.quote(result['root'])} --related ...` (replaces the list):"
         )
         for sug in result["suggested_related"]:
             lines.append(f"  {sug['name']}  [{'; '.join(sug['reasons'])}]")

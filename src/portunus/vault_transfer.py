@@ -17,13 +17,15 @@ metadata (verified structurally in tests/test_vault_transfer_export.py).
 from __future__ import annotations
 
 import json
+import shlex
 from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, Optional
 
 from .backend import BackendError, VaultBinding
 from .broker import ApprovalRequired, NotAuthorized, NotInjectable
-from .registry import Reference, Registry
+from .plaintext import clean
+from .registry import VALID_STATES, IdentityLocked, Reference, Registry
 from .rotation import RotationBinding
 from .routing import resolve_backend
 
@@ -130,7 +132,41 @@ def _write_reference(registry: Registry, entry: dict, state: str, backend: str) 
         backend=backend,
         repo=entry.get("repo", ""),
         source_files=entry.get("source_files", []),
+        account=entry.get("account") or None,
+        old_account=True,       # the other vault accepted it, maybe under older rules
     )
+
+
+def _check_bundle(bundle) -> tuple:
+    """(references, vault bindings, rotation bindings), or ValueError before
+    anything is written, so that a damaged bundle is never half imported."""
+    if not isinstance(bundle, dict):
+        raise ValueError("damaged bundle: not an object")
+    entries = bundle.get("references", [])
+    if not isinstance(entries, list):
+        raise ValueError("damaged bundle: references is not a list")
+    for entry in entries:
+        if not isinstance(entry, dict) or not all(
+                isinstance(entry.get(k), str) and entry[k] for k in ("name", "sm_name")):
+            raise ValueError("damaged bundle: a reference without a name and an sm_name")
+        if entry.get("state", "enabled") not in VALID_STATES:
+            raise ValueError(f"damaged bundle: {clean(entry['name'], 80)!r} has an unknown state")
+        for key, kind in (("tags", dict), ("injected_as", dict), ("related", list),
+                          ("source_files", list), ("account", str)):
+            if not isinstance(entry.get(key) or kind(), kind):
+                raise ValueError(f"damaged bundle: {clean(entry['name'], 80)!r} has a wrong {key}")
+    try:
+        return (entries,
+                {p: VaultBinding(**raw) for p, raw in bundle.get("vault_bindings", {}).items()},
+                {p: RotationBinding(**raw) for p, raw in bundle.get("rotation_bindings", {}).items()})
+    except (TypeError, AttributeError):
+        raise ValueError("damaged bundle: a binding that this build cannot read") from None
+
+
+def _conflict(existing, entry: dict, backend: str, **more) -> dict:
+    return {"name": existing.name, "existing_sm_name": existing.sm_name,
+            "existing_backend": existing.backend, "new_sm_name": entry["sm_name"],
+            "new_backend": backend, **more}
 
 
 def import_bundle(
@@ -152,17 +188,26 @@ def import_bundle(
     target's own current dicts -- mutated in place (upsert, never clobbering
     an unrelated existing binding); the caller persists them via
     save_vault_bindings()/save_rotation_bindings() after this returns."""
+    entries, new_bindings, new_rotations = _check_bundle(bundle)
     report: Dict[str, list] = {"created": [], "updated": [], "conflicted": [], "skipped": []}
 
-    for entry in bundle.get("references", []):
+    for entry in entries:
         name = entry["name"]
         resolved_backend = entry.get("resolved_backend", "")
         state = "requested" if resolved_backend == "local" else entry.get("state", "enabled")
         existing = registry.get(name)
 
+        def write(kind: str) -> None:
+            try:
+                _write_reference(registry, entry, state, resolved_backend)
+                report[kind].append(name)
+            except IdentityLocked as exc:   # an agent, and a gated item
+                report["conflicted"].append(_conflict(
+                    existing or registry.require(exc.name), entry, resolved_backend,
+                    error=str(exc)))
+
         if existing is None:
-            _write_reference(registry, entry, state, resolved_backend)
-            report["created"].append(name)
+            write("created")
             continue
 
         same_identity = existing.sm_name == entry["sm_name"] and existing.backend == resolved_backend
@@ -170,27 +215,23 @@ def import_bundle(
             if existing.state == state:
                 report["skipped"].append(name)
             else:
-                _write_reference(registry, entry, state, resolved_backend)
-                report["updated"].append(name)
+                write("updated")
             continue
 
         if not force:
-            report["conflicted"].append({
-                "name": name,
-                "existing_sm_name": existing.sm_name,
-                "existing_backend": existing.backend,
-                "new_sm_name": entry["sm_name"],
-                "new_backend": resolved_backend,
-            })
+            report["conflicted"].append(_conflict(existing, entry, resolved_backend))
             continue
 
-        _write_reference(registry, entry, state, resolved_backend)
-        report["updated"].append(name)
+        write("updated")
 
-    for project, raw in bundle.get("vault_bindings", {}).items():
-        vault_bindings[project] = VaultBinding(**raw)
-    for provider, raw in bundle.get("rotation_bindings", {}).items():
-        rotation_bindings[provider] = RotationBinding(**raw)
+    for project, binding in new_bindings.items():
+        try:
+            if binding.backend != getattr(vault_bindings.get(project), "backend", ""):
+                registry.check_agent_project(project)
+            vault_bindings[project] = binding
+        except IdentityLocked as exc:   # an agent, and a gated item follows this project
+            report.setdefault("kept_bindings", []).append({"project": project, "error": str(exc)})
+    rotation_bindings.update(new_rotations)
 
     return report
 
@@ -227,7 +268,7 @@ def verify_access(
         except NotInjectable:
             report["needs_drop"].append({
                 "name": ref.name,
-                "hint": f"portunus drop {ref.name} {ref.sm_name} --stdin",
+                "hint": f"portunus drop {shlex.quote(ref.name)} {shlex.quote(ref.sm_name)} --stdin",
             })
         except BackendError:
             binding = vault_bindings.get(ref.project)
@@ -236,7 +277,7 @@ def verify_access(
             report["needs_auth"].append({
                 "name": ref.name,
                 "hint": (
-                    f"portunus auth login {account}, or grant IAM access: "
+                    f"portunus auth login {shlex.quote(account)}, or grant IAM access: "
                     f"gcloud projects add-iam-policy-binding {proj} "
                     f"--member=user:{account} --role=roles/secretmanager.secretAccessor"
                 ),
