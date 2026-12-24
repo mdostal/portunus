@@ -224,6 +224,8 @@ class Broker:
         if ref.approval == "required":
             self.check_injectable(ref.name, requester=Identity.from_env(), action="rotate")
             self._rotating = ref.name
+        else:
+            self.registry.check_agent_store(ref)
         self.registry.recording = ref.name
         try:
             yield

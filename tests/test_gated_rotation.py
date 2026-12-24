@@ -1,6 +1,7 @@
 """An agent cannot steer a gated value (GH #345): not with the tags that say
 where a rotation sends it, not with the references those tags name, and not by
 rotating it without the owner. The values here are fake."""
+import io
 import json
 
 import pytest
@@ -219,6 +220,33 @@ def test_an_agent_cannot_store_another_key_for_a_destination(hook, owner, monkey
         assert "refused" in mcp_server.portunus_drop(name, "prod-key-sm", "mine")["error"]
     assert LocalEncryptedBackend().access("prod-key-sm") == "real"
     assert "error" not in mcp_server.portunus_drop("mykey", "mykey-sm", "mine")
+
+
+@pytest.mark.parametrize("backend", ["", "local", "chrome", "gcp", "keychain", "bitwarden", "oauth"])
+def test_naming_another_store_does_not_hide_a_write_to_a_destination(hook, owner, monkeypatch,
+                                                                     capsys, backend):
+    """A drop always lands in the local vault, whatever store it names."""
+    LocalEncryptedBackend().store("prod-key-sm", "real")
+    as_agent(monkeypatch)
+    entry = dict(name="al", sm_name="prod-key-sm", value="mine", backend=backend)
+    assert "refused" in mcp_server.portunus_drop(**entry)["error"]
+    assert "refused" in mcp_server.portunus_drop_bulk([entry])["failed"][0]["error"]
+    monkeypatch.setattr("sys.stdin", io.StringIO("mine"))
+    assert main(["drop", "al", "prod-key-sm", "--stdin", *(["--backend", backend] if backend else [])])
+    assert "refused" in capsys.readouterr().err
+    assert LocalEncryptedBackend().access("prod-key-sm") == "real"
+
+
+def test_an_agent_cannot_rotate_a_destination_under_an_older_name(hook, owner, monkeypatch):
+    LocalEncryptedBackend().store("prod-key-sm", "real")
+    add("old-alias", "prod-key-sm")
+    as_agent(monkeypatch)
+    for name in ("prod-key", "old-alias"):
+        with pytest.raises(IdentityLocked), broker().rotation(Registry().get(name)):
+            pass
+    as_owner(monkeypatch)
+    with broker().rotation(Registry().get("prod-key")):
+        pass
 
 
 def test_an_agent_cannot_register_a_destination_that_is_missing(owner, monkeypatch, capsys):

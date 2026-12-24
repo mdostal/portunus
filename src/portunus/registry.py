@@ -12,7 +12,7 @@ import json
 import sys
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
-from dataclasses import MISSING, asdict, dataclass, field, fields
+from dataclasses import MISSING, asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional
 
@@ -389,15 +389,19 @@ class Registry:
     def check_agent_store(self, ref: "Reference") -> None:
         """Raise IdentityLocked when an agent is about to register or store
         `ref` and a gated reference names it, or its value, in its tags: another
-        deploy key there would send the gated value to another place."""
+        deploy key there would send the gated value to another place. New values
+        always land in the local vault, so that place counts whatever store
+        `ref` names."""
         from . import places
 
         agent = self.agent()
         named = self._destinations(self.gated()) if agent else {}
         if ref.name in named:
             raise self._locked_destination(named[ref.name], ref.name, agent)
-        for other in places.sharing(ref, [self._data[n] for n in named if n in self._data]):
-            raise self._locked_destination(named[other.name], other.name, agent)
+        known = [self._data[n] for n in named if n in self._data]
+        for written in (ref, replace(ref, backend="local")):
+            for other in places.sharing(written, known):
+                raise self._locked_destination(named[other.name], other.name, agent)
 
     def _check_second_name(self, new: "Reference", agent: str) -> None:
         """A second name for the value of a gated reference would get around
