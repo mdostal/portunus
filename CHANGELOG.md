@@ -75,17 +75,25 @@ All notable changes to Portunus are documented in this file.
   in the dashboard.
 - **Agents cannot rewrite gated references.** They could change the account, card facts, provider and
   other details that the owner is shown. `reg add`, `retag`, `reg rm`, `gate --off` and the MCP tools now
-  refuse that inside an agent. Suggestions, new values and rotations still work.
+  refuse that inside an agent. Suggestions and new values still work.
 - **The gate now belongs to the value, not only to the name.** An agent could read a gated value through
   a second name: a cached copy (`p1:visa-sm`), a local fallback, or another spelling of the same Bitwarden
   or GCP item. Portunus now works out where each value is read from, every time an agent reads it, and
   asks for the approval of every gated reference with the same value. If it cannot tell, it refuses.
+  Names of cached copies count in every spelling, also when their project is no longer bound. The check
+  and the read use the same Infisical mapping and Bitwarden item, so a change in between has no effect.
   Names like `<project>:<name>`, `session:` and `oauth:` are refused when an agent registers them.
 - **Agents cannot export or replace a vault with gated items.** `vault export` and `vault import` gave an
   agent the gated values, or let it rewrite the gates. Backups that you run yourself are not affected.
   `vault access import`, `bindings set`, `infisical map`, `doctor --fix-routing`, `reg rm --purge-value`
   and `oauth remove` can no longer move or delete a gated value inside an agent, and `rotate zernio`
   needs its approval.
+- **Agents cannot steer a rotation of a gated item.** An agent could change a tag such as `hub_url` or
+  `zernio_targets` and rotate, and the value went to an address of its choice. Agents can no longer change
+  the tags of a gated item, except `rotation_requested`, or the references that those tags name. Every
+  rotation of a gated item by an agent now needs an approval of its own:
+  `request-approval <name> --action rotate` (MCP: `action="rotate"`). The prompt shows where the value is
+  sent, and the approval ends when that changes.
 - **The store is part of what you approve.** An agent could switch a gated reference to another store after
   you saw the prompt. It now cannot, and an approval is refused when the store changed. Requests that
   were waiting during the upgrade must be made again.

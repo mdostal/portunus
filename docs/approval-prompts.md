@@ -33,6 +33,7 @@ The words are the same on every surface. T3 Code drops line breaks, so its card 
 | Why, If you refuse | The task, and what happens if you refuse | The agent |
 | Who | A name, then the program and folder that asked | The name comes from the agent and is not checked. Portunus looks up the program and folder itself, but a program can fake them. If the program is not a known agent, the agent above it is shown too |
 | Access | How often and how long the secret can be read. For a password or key change: that the current one will be replaced and stops working wherever it is used | Portunus |
+| Sent to | Only for a password or key change: the service, every target and address the new value goes to, and the other settings of the rotation. Refuse if you do not know one of them | Portunus's records |
 | Source | The ticket, pull request or T3 thread | The agent |
 | Request | The id, also used in lists and in the audit log | Portunus |
 
@@ -62,7 +63,7 @@ A prompt starts with **TEST VAULT** when the vault is not your default one, `~/.
 ## When you answer
 
 - The first answer counts. If the request was already answered, or has expired, your answer changes nothing and the message says so.
-- You approve what you saw. If the item, or the store its value is read from, changed after the request was made or after the page was loaded, the approval is refused. Refuse the request and let the agent ask again.
+- You approve what you saw. If the item, one of its tags, a reference that its tags name, or the store its value is read from changed after the request was made or after the page was loaded, the approval is refused. Refuse the request and let the agent ask again.
 - An agent cannot change what a gated item says about itself. See [Access control](access-control.md#approval-windows).
 
 ## The details page

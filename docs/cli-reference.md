@@ -660,7 +660,7 @@ portunus approval remove [--code <code>]
 Ask the human to allow **one** use of a gated reference. This is what an agent runs instead of `approve`. Never returns a value. Prints one JSON object.
 
 ```
-portunus request-approval <name> --purpose "<what for>" [--amount "$12.00"] [--merchant "<who is paid>"] [--if-refused "<what happens>"] [--link <url>]... [--surface auto|t3|cli|osascript|kdialog|zenity|pinentry]
+portunus request-approval <name> --purpose "<what for>" [--amount "$12.00"] [--merchant "<who is paid>"] [--if-refused "<what happens>"] [--link <url>]... [--action read|rotate] [--surface auto|t3|cli|osascript|kdialog|zenity|pinentry]
 portunus request-approval <name> --request <id> --code-file <path>
 ```
 
@@ -670,6 +670,7 @@ portunus request-approval <name> --request <id> --code-file <path>
 | `--if-refused` | What happens when the human says no. When left out, the prompt says "Not explained" and the result has an `improve` hint |
 | `--link` | The ticket or pull request. `https`, or `http` for a local address. Repeatable, up to 5 |
 | `--amount`, `--merchant` | For a payment |
+| `--action` | `read` (default), or `rotate` for one `rotation run`, `rotation roll`, `rotate zernio` or `reset`. One does not cover the other |
 
 The human sees one question with what, why, who and where to check, as shown in [Approval prompts](approval-prompts.md). The same content is in the result as `view`. The human approves with a code from their authenticator app:
 
