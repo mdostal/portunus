@@ -13,19 +13,22 @@ Non-negotiable invariants (see docs/harness-side-injection.md):
   * a resolved value is NEVER returned up the stack to a caller/model
   * a resolved value is NEVER written to the audit log or any normal-mode disk
   * the only sinks for a resolved value are: a caller-supplied boundary
-    callable, a 0600 temp file the caller must delete, or the argv of an
-    exec'd subprocess
+    callable, a 0600 temp file the caller must delete (unclaimed ones are
+    swept after PORTUNUS_TEMPFILE_TTL_SECONDS), or the argv of an exec'd
+    subprocess
 
 Every placeholder passes ``Broker.check_injectable`` before its value is
 fetched, so lifecycle/approval policy is enforced at the point of use.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import stat
 import tempfile
-from typing import Callable, List, Optional, Sequence
+import time
+from typing import Callable, Iterator, List, Optional, Sequence
 
 from . import totp as totp_mod
 from .backend import SecretBackend
@@ -33,6 +36,79 @@ from .broker import Broker, Identity, NotInjectable
 
 # {{secret:NAME}} where NAME is anything but a closing brace.
 PLACEHOLDER_RE = re.compile(r"\{\{secret:([^}]+)\}\}")
+
+# resolve_to_tempfile's own file names: mkstemp(prefix="portunus-") appends
+# exactly 8 characters from [a-z0-9_]. Anchored so the other, longer
+# Portunus prefixes (portunus-session-*, portunus-gcp-token-*, ...) and
+# anything else in the temp dir never match.
+TEMPFILE_PREFIX = "portunus-"
+_TEMPFILE_NAME_RE = re.compile(r"^portunus-[a-z0-9_]{8}$")
+
+# How long an unclaimed resolve temp file may live before Portunus removes it
+# itself. The caller is still told to delete it right away; this bounds the
+# damage when a caller (a script, an agent, a loop) never does.
+TEMPFILE_TTL_ENV = "PORTUNUS_TEMPFILE_TTL_SECONDS"
+DEFAULT_TEMPFILE_TTL_SECONDS = 60 * 60
+
+
+def tempfile_ttl_seconds() -> int:
+    """The configured lifetime of an unclaimed resolve temp file. 0 or a
+    negative value turns the sweep off; junk falls back to the default."""
+    raw = os.environ.get(TEMPFILE_TTL_ENV, "").strip()
+    if not raw:
+        return DEFAULT_TEMPFILE_TTL_SECONDS
+    try:
+        return int(raw)
+    except ValueError:
+        return DEFAULT_TEMPFILE_TTL_SECONDS
+
+
+def sweep_stale_tempfiles(
+    max_age_seconds: Optional[int] = None,
+    directory: Optional[str] = None,
+    now: Optional[float] = None,
+) -> int:
+    """Remove resolve temp files this user left behind; return how many.
+
+    Only a file that looks exactly like one resolve_to_tempfile made is
+    touched: name ``portunus-`` + 8 mkstemp characters, a regular file (never
+    a symlink, never a directory), owned by the current user, mode 0600, last
+    modified more than `max_age_seconds` ago. Never reads a file's contents.
+    Never raises: a file that vanished or can't be removed is skipped.
+    """
+    ttl = tempfile_ttl_seconds() if max_age_seconds is None else max_age_seconds
+    if ttl <= 0:
+        return 0
+    directory = directory or tempfile.gettempdir()
+    now = time.time() if now is None else now
+    uid = os.getuid() if hasattr(os, "getuid") else None
+    removed = 0
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return 0
+    for name in names:
+        if not _TEMPFILE_NAME_RE.match(name):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            continue
+        if uid is not None and st.st_uid != uid:
+            continue
+        if stat.S_IMODE(st.st_mode) != (stat.S_IRUSR | stat.S_IWUSR):
+            continue
+        if now - st.st_mtime <= ttl:
+            continue
+        try:
+            os.unlink(path)
+            removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 class UnknownReference(KeyError):
@@ -189,13 +265,44 @@ class Resolver:
 
         The path — never the value — is returned. The caller is responsible for
         reading and deleting the file. Mirrors ``secrets resolve`` text mode.
+
+        Resolution happens in memory first, so a refused or failed resolve
+        never creates a file at all; a failure while writing removes the file
+        before re-raising. Each call also sweeps this user's own unclaimed
+        resolve temp files older than PORTUNUS_TEMPFILE_TTL_SECONDS (default
+        one hour), so a caller that never deletes its file can't pile them up.
+        Python callers that want the file gone the moment they're done should
+        use ``resolved_tempfile()`` instead.
         """
-        fd, path = tempfile.mkstemp(prefix="portunus-")
+        sweep_stale_tempfiles()
+        resolved = self._substitute(text)
         try:
-            os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR)  # 0600
-            with os.fdopen(fd, "w") as fh:
-                fh.write(self._substitute(text))
-        except BaseException:
-            os.unlink(path)
-            raise
+            fd, path = tempfile.mkstemp(prefix=TEMPFILE_PREFIX)
+            try:
+                os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR)  # 0600
+                fh = os.fdopen(fd, "w")
+            except BaseException:
+                os.close(fd)
+                os.unlink(path)
+                raise
+            try:
+                with fh:
+                    fh.write(resolved)
+            except BaseException:
+                with contextlib.suppress(FileNotFoundError):
+                    os.unlink(path)
+                raise
+        finally:
+            del resolved  # drop our reference promptly
         return path
+
+    @contextlib.contextmanager
+    def resolved_tempfile(self, text: str) -> Iterator[str]:
+        """Context manager over resolve_to_tempfile: yields the path and
+        removes the file on exit, whether the block returned or raised."""
+        path = self.resolve_to_tempfile(text)
+        try:
+            yield path
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(path)

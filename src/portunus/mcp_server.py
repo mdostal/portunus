@@ -40,7 +40,7 @@ from . import bitwarden
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
 from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
 from .requests import request_states
-from .resolver import NotTotp, UnknownReference
+from .resolver import NotTotp, UnknownReference, sweep_stale_tempfiles, tempfile_ttl_seconds
 from .routing import reference_metadata
 from . import totp as totp_mod
 from .rotation import load_rotation_bindings, rotation_adapter_for, rotation_audit_data
@@ -634,7 +634,10 @@ def portunus_resolve_to_tempfile(name: str = "", tags: Optional[dict] = None) ->
     injectable (dropped/revoked/requested/gated). You are responsible for
     not reading the file's contents back into your own response -- treat
     the path as a pointer to hand to another tool/command, not something
-    to inspect yourself."""
+    to inspect yourself. Delete the file as soon as the command that needs
+    it has run; an unclaimed file is removed automatically once it is older
+    than PORTUNUS_TEMPFILE_TTL_SECONDS (default one hour). Prefer
+    portunus_resolve_exec when the value only needs to reach a command."""
     registry, _audit, broker, resolver = _build()
     try:
         ref = _resolve_address(registry, name, tags)
@@ -654,7 +657,11 @@ def portunus_resolve_to_tempfile(name: str = "", tags: Optional[dict] = None) ->
         return {"error": str(exc)}
     except BackendError as exc:
         return {"error": str(exc)}
-    return {"path": path}
+    ttl = tempfile_ttl_seconds()
+    note = "delete this file as soon as you are done with it"
+    if ttl > 0:
+        note += f"; Portunus removes it automatically after {ttl} seconds"
+    return {"path": path, "note": note}
 
 
 class _ExecTimeout(Exception):
@@ -1210,4 +1217,7 @@ def portunus_sync(project: str) -> dict:
 
 def run_server() -> None:
     """Entry point for `portunus mcp` -- starts the stdio MCP server."""
+    # One-time cleanup of resolve temp files a previous caller never deleted
+    # (only this user's own portunus-XXXXXXXX files past the TTL).
+    sweep_stale_tempfiles()
     mcp.run()

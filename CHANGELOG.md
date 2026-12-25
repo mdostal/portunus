@@ -41,6 +41,21 @@ All notable changes to Portunus are documented in this file.
   a proof. Previews, grant records and the audit chain never hold a resolved value (AST-level
   structural test included). CLI-only: no MCP tool or UI surface yet.
 
+### Fixed
+
+- **Resolve temp files no longer pile up in the temp dir.** `portunus resolve` (text/`--stdin`
+  mode) and the `portunus_resolve_to_tempfile` MCP tool hand back the path of a 0600
+  `portunus-XXXXXXXX` file that the caller is meant to delete. A caller that never did (a script
+  or agent on a timer) left one file holding a resolved value per call, forever. Now every resolve
+  to a temp file, and `portunus mcp` at startup, removes this user's own unclaimed resolve temp
+  files older than `PORTUNUS_TEMPFILE_TTL_SECONDS` (default 3600; `0` turns the sweep off). The
+  sweep touches only regular, non-symlink, 0600 files owned by the current user whose name is
+  exactly `portunus-` plus the 8 mkstemp characters, and it never reads them. A refused or failed
+  resolve now creates no file at all (the value is resolved in memory first), a failed write removes
+  its file, and Python callers get `Resolver.resolved_tempfile()`, a context manager that removes
+  the file on exit. The MCP tool result now carries a `note` saying to delete the file. The test
+  suite now gives every test (and any `portunus` subprocess it spawns) its own temp dir.
+
 ## [0.35.0] - 2026-12-08
 
 Closes the Chrome credential write-back epic (#182). Only the CDP test-profile driver exists;
