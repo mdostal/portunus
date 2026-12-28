@@ -47,6 +47,14 @@ All notable changes to Portunus are documented in this file.
   a proof. Previews, grant records and the audit chain never hold a resolved value (AST-level
   structural test included). CLI-only: no MCP tool or UI surface yet.
 
+### Fixed
+
+- **A full disk or a crash no longer damages the audit log (PANT-3756).** A failed append is cut
+  back to the log's previous size, so it leaves no half line. A half line already in the log (a
+  crash mid-write) no longer swallows the next entry: that entry starts on its own line and stays
+  readable, and `portunus verify` still reports the half line. Appends are fsynced before they
+  return, so a command that reports success (such as a passkey verify) has its entry on disk.
+
 ## [0.35.0] - 2026-12-08
 
 Closes the Chrome credential write-back epic (#182). Only the CDP test-profile driver exists;
