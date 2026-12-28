@@ -135,9 +135,39 @@ class AuditChain:
             digest = hashlib.sha256((prev + body).encode()).hexdigest()
             entry = json.loads(body)
             entry["h"] = digest
-            with self.path.open("a") as fh:
-                fh.write(json.dumps(entry, separators=(",", ":"), sort_keys=False) + "\n")
+            self._write_line(json.dumps(entry, separators=(",", ":"), sort_keys=False))
         return entry
+
+    def _write_line(self, line: str) -> None:
+        """Durably append one entry line; call with the lock held.
+
+        A write that fails partway (disk full) is cut back to the size the log
+        had before it, so it leaves no half line behind. A half line that is
+        already there (a crash mid-write) is closed with a newline first, so
+        the new entry stays readable on its own line instead of being glued
+        onto it; the half line is kept and ``check()`` still reports it. The
+        line is fsynced before returning, so a caller that sees success (a
+        ``passkey verify`` that reports verified) has its entry on disk."""
+        data = line.encode() + b"\n"
+        fd = os.open(self.path, os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o600)
+        try:
+            start = os.lseek(fd, 0, os.SEEK_END)
+            if start > 0 and os.pread(fd, 1, start - 1) != b"\n":
+                data = b"\n" + data
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(fd, view):]
+                os.fsync(fd)
+            except BaseException:
+                try:
+                    os.ftruncate(fd, start)
+                    os.fsync(fd)
+                except OSError:
+                    pass  # the original failure is the one to report
+                raise
+        finally:
+            os.close(fd)
 
     def entries(self) -> List[dict]:
         """Parseable entries in log order. Corrupt lines are skipped rather
@@ -196,8 +226,7 @@ class AuditChain:
             digest = hashlib.sha256((old_tail + body).encode()).hexdigest()
             entry = json.loads(body)
             entry["h"] = digest
-            with self.path.open("a") as fh:
-                fh.write(json.dumps(entry, separators=(",", ":"), sort_keys=False) + "\n")
+            self._write_line(json.dumps(entry, separators=(",", ":"), sort_keys=False))
         return {
             "entry": entry,
             "archive": str(archive),
