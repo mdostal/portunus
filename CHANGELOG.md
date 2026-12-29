@@ -6,6 +6,16 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Approval proofs for chats and calls: one proof, several methods (PANT-3805, GH #350).**
+  `portunus proof` checks a person's answer from a channel against one exact Human Review
+  payload, by authenticator code (`totp`), hardware token code (`hardware-code`, counter or
+  time) or a key-pair signature (Ed25519, ECDSA, RSA), alone or several together. `verify` is
+  Human Review's `human-review.proof-verify/1` verifier. Its answer names the person, method,
+  channel, request hash, choice, time and expiry. Proofs work once and expire. Codes come only on
+  stdin and never reach output, errors, the audit log or state. Wrong answers count per person
+  across methods and channels, with a growing wait that never touches the passkey. `methods`
+  reports each method's strength. Methods are off until the owner turns them on, and setup
+  needs the owner's terminal or passkey. See `docs/approval-proofs.md`.
 - **Agents stop asking for passwords Portunus already holds (PANT-3856, GH #352).** Search
   matches common words: "system password", "admin password" and "root" find a sudo password.
   `drop` and `reg add` ask for a description and purpose at a terminal and suggest `host`/`user`
