@@ -15,6 +15,15 @@ provider-dashboard environment dumps, or whole environment files to fetch a cred
 around a failed resolve. If a resolve fails, report the remediation Portunus returns (including
 `GcpReauthRequired`) to the human instead of bypassing Portunus.
 
+**Search Portunus first, and never ask for a stored password.** Before asking the human for any
+password, token or key, search Portunus with the words you would use (`portunus search
+"system password"`, or the MCP `portunus_search` tool): common words such as "system
+password", "admin password" or "root" find a sudo password. If it is stored, never ask the
+human for the value; use it through Portunus, and if it is gated, request approval
+(`portunus request-approval`) so the human types an authenticator code instead of the
+password. Only when the search finds nothing, ask the human to store it (`portunus prompt`),
+with a description and purpose so the next search finds it.
+
 **Check the vault first.** Run `portunus_search` (or `portunus_ask_preview`) for the secret
 before you prompt. Only prompt when it is missing. A human who already stored their sudo
 password should not be asked for it again.

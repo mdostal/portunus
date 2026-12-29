@@ -6,6 +6,17 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Agents stop asking for passwords Portunus already holds (PANT-3856, GH #352).** Search
+  matches common words: "system password", "admin password" and "root" find a sudo password.
+  `drop` and `reg add` ask for a description and purpose at a terminal and suggest `host`/`user`
+  tags for a machine login; `portunus reg missing` lists every entry without them, with the
+  `retag` fix, and `portunus prompt` results carry the same hint. An approval request offers
+  once, this session (12 hours) or a number of days (`approve --request ID --for session|7d`,
+  or a length typed after the code in the T3 card or dialog) and shows the exact command.
+  `request-approval --exec` (MCP `command`) limits any lasting approval to that exact command
+  through a consent grant; `consent approve --for` picks the length too. Until an authenticator
+  is enrolled, the first request explains how to add it once. The MCP instructions and every
+  agent skill now say: search Portunus first, never ask for a stored password.
 - **Approval prompts that explain themselves (GH #345).** Every prompt now asks a plain question about
   the real thing ("Use your Visa ending 4242?") and says what it is, whose, for what, why, what happens
   if you refuse, who asks and where to check. The desktop window, T3 Code card, terminal, request lists,

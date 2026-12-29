@@ -787,7 +787,26 @@ def _store_value(req: PromptRequest, registry, broker, backend, value: str, used
     if req.secret_type:
         out["secret_type"] = req.secret_type
         out.update(extra)
+    _note_undescribed(out, ref)
     return out
+
+
+def _note_undescribed(out: dict, ref) -> None:
+    """PANT-3856: an entry stored without a description or purpose is one
+    the next agent won't find by search, so it asks the owner again. Say
+    so, with the fix. Metadata only."""
+    from . import describe
+
+    if not describe.needs_attention(ref):
+        return
+    info = describe.report(ref)
+    out["describe"] = {
+        "missing": info["missing"], "suggested_tags": info["suggested_tags"],
+        "fix": info["fix"],
+        "note": "Agents find stored secrets by searching name, description, purpose and "
+                "tags. Ask the human for what is missing (never for the value) and run "
+                "the fix, or suggest it with portunus_suggest_metadata.",
+    }
 
 
 # --- card kind (GH #251) ----------------------------------------------------

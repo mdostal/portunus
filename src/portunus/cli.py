@@ -32,6 +32,7 @@ from typing import Dict, List, Optional
 from . import __version__
 from . import agent_setup
 from . import card as card_mod
+from . import describe as describe_mod
 from . import diagnose as diagnose_mod
 from . import health as health_mod
 from . import prompt as prompt_mod
@@ -236,7 +237,7 @@ def _build(project: str = ""):
 
 # --- subcommand handlers -------------------------------------------------
 def cmd_reg(args) -> int:
-    if args.action in ("show", "json"):
+    if args.action in ("show", "json", "missing"):
         registry = Registry()
     else:
         registry, audit, broker, resolver = _build()
@@ -252,17 +253,34 @@ def cmd_reg(args) -> int:
                   f"(scope={ref.scope}, kind={ref.kind}, state={ref.state}){gate}  "
                   f"backend: {route.display()}")
         return 0
+    if args.action == "missing":
+        refs = describe_mod.undescribed(registry)
+        if args.json:
+            print(json.dumps([describe_mod.report(r) for r in refs], indent=2))
+            return 0
+        if not refs:
+            print("every entry has a description and a purpose")
+            return 0
+        for ref in refs:
+            missing = describe_mod.missing_fields(ref) or ["tags"]
+            print(f"  {ref.name:<32} missing: {', '.join(missing)}")
+            print(f"    {describe_mod.fix_command(ref, describe_mod.suggested_tags(ref))}")
+        return 0
     if args.action == "add":
         try:
             injected_as = _parse_tags(args.injected_as) if args.injected_as else None
             related = _parse_related(args.related) if args.related else None
         except ValueError as exc:
             return _err(str(exc))
+        description, purpose, tags = _ask_describe(
+            args.name, args.sm_name, args.kind, args.description or "", args.purpose or "",
+            {}, interactive=sys.stdin.isatty(),
+        )
         try:
             ref = registry.add(args.name, args.sm_name, scope=args.scope,
                                kind=args.kind, org=args.org or "", project=args.project or "",
                                provider=args.provider,
-                               description=args.description or "", purpose=args.purpose or "",
+                               description=description, purpose=purpose, tags=tags,
                                injected_as=injected_as, group=args.group or "", related=related,
                                repo=args.repo or "", reject_collisions=True,
                                account=args.account)
@@ -272,6 +290,7 @@ def cmd_reg(args) -> int:
         except ValueError as exc:
             return _err(str(exc))
         print(f"registered {{{{secret:{ref.name}}}}} -> {ref.sm_name}")
+        _warn_undescribed(ref)
         sharing = _refs_sharing_value(registry, resolver, ref)
         if sharing:
             _err(
@@ -365,6 +384,51 @@ def _hint_consumer_reuse(registry, ref) -> None:
                  f"If so, use `{request_view.command('consumers', 'add', other.name)} <consumer>` "
                  "to record reuse.")
             break
+
+
+def _ask_describe(name: str, sm_name: str, kind: str, description: str, purpose: str,
+                  tags: dict, interactive: bool):
+    """PANT-3856: an entry nobody can find by search gets asked for again.
+    At a terminal, ask for the description and purpose that are missing
+    and offer host/user tags for a machine login (Enter skips any of them).
+    Returns (description, purpose, tags). Never sees a value."""
+    from .registry import Reference
+
+    if not interactive:
+        return description, purpose, tags
+    draft = Reference(name=name, sm_name=sm_name, kind=kind, description=description,
+                      purpose=purpose, tags=dict(tags))
+    examples = {"description": "e.g. sudo password for this Mac",
+                "purpose": "e.g. running admin commands such as brew upgrades"}
+    answers = {}
+    try:
+        for field_name in describe_mod.missing_fields(draft):
+            answers[field_name] = input(
+                f"{field_name} -- {'what it is' if field_name == 'description' else 'what it is for'} "
+                f"({examples[field_name]}; Enter to skip): ").strip()
+        draft.description = answers.get("description", description) or description
+        draft.purpose = answers.get("purpose", purpose) or purpose
+        suggested = describe_mod.suggested_tags(draft)
+        if suggested:
+            shown = ",".join(f"{k}={v}" for k, v in suggested.items())
+            reply = input(f"add tags {shown} so agents can tell it apart? [Y/n] ").strip().lower()
+            if reply in ("", "y", "yes"):
+                tags = {**tags, **suggested}
+    except EOFError:
+        pass
+    return draft.description, draft.purpose, tags
+
+
+def _warn_undescribed(ref) -> None:
+    """Saved without a description or purpose: say how agents will miss it."""
+    if not describe_mod.needs_attention(ref):
+        return
+    missing = describe_mod.missing_fields(ref)
+    what = " and ".join(missing) if missing else "tags"
+    _err(f"note: {ref.name} has no {what}, so an agent searching Portunus may not find "
+         f"it and will ask you for it instead. Add it with:\n  "
+         f"{describe_mod.fix_command(ref, describe_mod.suggested_tags(ref))}\n"
+         "  (`portunus reg missing` lists every entry like this)")
 
 
 def _consumer_line(consumer: dict) -> str:
@@ -1595,11 +1659,15 @@ def cmd_drop(args) -> int:
         source_files = _parse_related(args.source_files) if args.source_files else []
     except ValueError as exc:
         return _err(str(exc))
+    description, purpose, extra_tags = _ask_describe(
+        args.name, args.sm_name, args.kind, args.description, args.purpose, extra_tags,
+        interactive=not args.stdin and sys.stdin.isatty(),
+    )
     try:
         ref = registry.add(
             args.name, args.sm_name, scope=args.scope, kind=args.kind, state="dropped",
             org=args.org, provider=args.provider, project=args.project, env=args.env,
-            tags=extra_tags, description=args.description, purpose=args.purpose,
+            tags=extra_tags, description=description, purpose=purpose,
             injected_as=injected_as, group=args.group, related=related,
             # Pin on write (#246): the value goes to the local vault, so the
             # reference says so -- never "" left to follow a remote binding.
@@ -1617,6 +1685,7 @@ def cmd_drop(args) -> int:
     _hint_consumer_reuse(registry, ref)
     del value  # scrub our local reference promptly
     broker.audit.append("drop", ref.sm_name, "stored")
+    _warn_undescribed(ref)
     if secret_type == totp_mod.SECRET_TYPE_TOTP:
         who = "/".join(p for p in (typed_meta.get("issuer"), typed_meta.get("account")) if p)
         print(
@@ -2084,6 +2153,19 @@ def cmd_approve(args) -> int:
         if req.status != "pending":
             return _err(str(approval_mod.already(req)))
         shown = args.shown or _print_request(broker.registry, req)
+    elif args.for_choice:
+        return _err("--for picks how long to allow an agent's request; pass --request ID "
+                    "(or use --ttl for a direct approval)")
+    choice = args.for_choice or "once"
+    try:
+        label, _ = approval_mod.parse_choice(choice)
+    except approval_mod.RequestError as exc:
+        return _err(str(exc))
+    if req is not None:
+        print(f"allowing: {approval_mod.describe_choice(label)}"
+              + ("" if args.for_choice or req.action != "read" else
+                 " (or --for session, or --for 7d for a number of days)"),
+              file=sys.stderr)
     try:
         factor = _check_factor(args)
     except approval_mod.FactorError as exc:
@@ -2093,20 +2175,19 @@ def cmd_approve(args) -> int:
         return _err(f"refused: {exc}")
     if not factor:
         print("warning: no approval factor is enrolled, so anything that can run "
-              "`portunus` as you can approve. Run `portunus approval enroll` once.",
+              "`portunus` as you can approve.\n" + approval_mod.SETUP_AUTHENTICATOR,
               file=sys.stderr)
     approver = os.environ.get("USER") or "unknown"
     if req is not None:
         try:
-            approval_mod.answer(broker, req.id, "approved", approver, "cli", factor=factor,
-                                shown=shown)
+            req = approval_mod.answer(broker, req.id, "approved", approver, "cli",
+                                      factor=factor, shown=shown, choice=choice)
         except approval_mod.RequestError as exc:
             return _err(str(exc))
-        print(f"approved request {req.id}: one resolve of {clean(args.name)} by {clean(req.requester)} "
-              f"within {approval_mod.WINDOW_SECONDS // 60} minutes")
+        print(f"approved request {req.id}: {clean(approval_mod.granted(req, 'cli')['note'], 400)}")
         return 0
     try:
-        unit, amount = _parse_ttl(str(args.ttl))
+        unit, amount = _parse_ttl(str(args.ttl or "3"))
     except ValueError as exc:
         return _err(str(exc))
     if amount <= 0:
@@ -2277,7 +2358,7 @@ def cmd_request_approval(args) -> int:
         registry, broker, args.name, purpose=args.purpose or "", amount=args.amount or "",
         merchant=args.merchant or "", surface=args.surface, request_id=args.request or "",
         code_file=args.code_file or "", cli=True, if_refused=args.if_refused or "",
-        links=args.link or [], action=args.action,
+        links=args.link or [], action=args.action, command=args.exec_argv or (),
     )
     print(json.dumps(out, indent=2))
     if out.get("error"):
@@ -2329,7 +2410,25 @@ def cmd_consent(args) -> int:
         if refused is not None:
             return refused
         factor = ""
+        scope, ttl = "", None
         if action == "approve":
+            try:
+                label, ttl = approval_mod.parse_choice(args.for_choice or "")
+            except approval_mod.RequestError as exc:
+                return _err(str(exc))
+            try:
+                pending = cc.load_grant(args.grant_id)
+            except cc.ConsentError:
+                pending = None      # decide() says so, after the factor is checked
+            if args.for_choice:
+                scope = "once" if ttl is None else (
+                    "task" if label == "session" and pending and pending.task
+                    else "persistent")
+            if pending is not None:
+                print(cc.format_preview(cc.preview(pending.binding, scope or pending.scope,
+                                                   pending.task, pending.purpose,
+                                                   pending.expires_at, status=pending.status)),
+                      file=sys.stderr)
             try:
                 factor = _check_factor(args)
             except approval_mod.FactorError as exc:
@@ -2338,7 +2437,8 @@ def cmd_consent(args) -> int:
         approver = os.environ.get("USER") or "unknown"
         try:
             grant = cc.decide(args.grant_id, "active" if action == "approve" else "denied",
-                              approver=approver, channel="cli", factor=factor)
+                              approver=approver, channel="cli", factor=factor,
+                              scope=scope, ttl_seconds=ttl)
         except cc.ConsentError as exc:
             return _err(str(exc))
         audit.append(f"consent_{action}", cc.secret_label(grant.binding.refs, registry),
@@ -5521,6 +5621,10 @@ def build_parser() -> argparse.ArgumentParser:
     rm.add_argument("--purge-value", action="store_true",
                     help="also delete the stored value; refused while another reference "
                          "shares the same backend + sm_name")
+    reg_missing = rs.add_parser(
+        "missing", help="list entries an agent can't find by search (no description, "
+                        "purpose or tags) and the command that fixes each")
+    reg_missing.add_argument("--json", action="store_true", help="machine-readable output")
     reg_json = rs.add_parser("json", help="dump the registry as JSON")
     reg_json.add_argument("--with-backend", action="store_true", help="include effective routing metadata")
     r.set_defaults(func=cmd_reg)
@@ -6034,7 +6138,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("name", nargs="?", default="",
                     help="the reference (not needed with --request)")
     ap.add_argument(
-        "--ttl", default="3",
+        "--ttl", default=None,
         help="a tick count (default 3: audit-clock ticks, roughly accesses) or a wall-clock "
              "duration such as 90s, 30m, 2h, 1d",
     )
@@ -6042,7 +6146,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="the approval lets exactly one resolve through")
     ap.add_argument("--request", metavar="ID",
                     help="approve an agent's pending request: one resolve, by that "
-                         "requester, within 10 minutes")
+                         "requester, within 10 minutes (see --for)")
+    ap.add_argument("--for", dest="for_choice", metavar="LENGTH", default="",
+                    help="with --request: once (default), session (12 hours), or a number "
+                         "of days such as 7d. A request for an exact command stays limited "
+                         "to that command")
     ap.add_argument("--shown", default="", metavar="HASH", help=argparse.SUPPRESS)
     ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     ap.set_defaults(func=cmd_approve)
@@ -6079,6 +6187,10 @@ def build_parser() -> argparse.ArgumentParser:
     rqa.add_argument("--request", metavar="ID", help="complete a pending t3 request")
     rqa.add_argument("--code-file", help="the file the T3 Code card returned")
     _add_context_args(rqa)
+    rqa.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER, default=None,
+                     help="ask for this exact command only (last option): --exec cmd args... "
+                          "{{secret:NAME}}. Whatever the human allows, once or for days, "
+                          "covers only it; run it with `portunus consent exec --exec ...`")
     rqa.set_defaults(func=cmd_request_approval)
 
     cs = sub.add_parser(
@@ -6105,6 +6217,9 @@ def build_parser() -> argparse.ArgumentParser:
     cs_req.set_defaults(func=cmd_consent)
     cs_ap = cs_sub.add_parser("approve", help="human: approve a pending exact-command grant")
     cs_ap.add_argument("grant_id")
+    cs_ap.add_argument("--for", dest="for_choice", metavar="LENGTH", default="",
+                       help="how long: once, session (12 hours, the task when there is "
+                            "one), or a number of days such as 7d (default: as requested)")
     cs_ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     cs_ap.set_defaults(func=cmd_consent)
     cs_dn = cs_sub.add_parser("deny", help="human: deny a pending exact-command grant")

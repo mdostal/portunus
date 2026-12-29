@@ -129,6 +129,9 @@ def test_every_packaged_skill_forbids_bypassing_portunus():
         "provider-dashboard environment dumps",
         "whole environment files",
         "GcpReauthRequired",
+        # PANT-3856: search first, never ask for a stored password.
+        "Search Portunus first",
+        "never ask for a stored password",
     )
     for name in agent_setup.skill_names():
         skill = (agent_setup.AGENT_SKILLS_DIR / name / "SKILL.md").read_text()

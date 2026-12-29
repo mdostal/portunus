@@ -35,12 +35,13 @@ import json
 import os
 import re
 import secrets
+import shlex
 import struct
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote
 
 from . import origin, request_view
@@ -433,6 +434,25 @@ class ApprovalRequest:
     def item_hash(self) -> str:
         return str(self.extra.get("item_hash") or "")
 
+    @property
+    def command(self) -> str:
+        """The exact command the approval is for, placeholders intact
+        (PANT-3856); empty for a request on the reference name alone."""
+        return str(self.extra.get("command") or "")
+
+    @property
+    def argv(self) -> List[str]:
+        try:
+            argv = json.loads(str(self.extra.get("argv") or "[]"))
+        except ValueError:
+            return []
+        return [str(a) for a in argv] if isinstance(argv, list) else []
+
+    @property
+    def choice(self) -> str:
+        """How long the owner allowed it: once, session or Nd (PANT-3856)."""
+        return str(self.extra.get("choice") or "once")
+
     def summary(self) -> str:
         """One line for a log or a list. What a person decides on is the
         shared view (request_view.py)."""
@@ -447,6 +467,8 @@ class ApprovalRequest:
             line += f" for {clean(self.purpose)}"
         if what != f"{use} {name}":
             line += f" (with {name})"
+        if self.command:
+            line += f", running: {clean(self.command, 300)}"
         return line
 
     def to_dict(self) -> dict:
@@ -497,9 +519,16 @@ IF_REFUSED_HINT = ("Add --if-refused with what happens when the owner says no. T
 def create_request(name: str, purpose: str, amount: str = "", merchant: str = "",
                    env: Optional[Mapping[str, str]] = None,
                    now: Optional[float] = None, if_refused: str = "", links=(),
-                   strict: bool = False, ref=None, action: str = "read") -> ApprovalRequest:
+                   strict: bool = False, ref=None, action: str = "read",
+                   command: Sequence[str] = ()) -> ApprovalRequest:
     """`ref` is the item as it is now; without it the request is not tied to
-    what the item looks like."""
+    what the item looks like.
+
+    `command` (PANT-3856) asks for one exact command instead of the
+    reference name: the human sees that command, and whatever they allow --
+    once, this session, or a number of days -- covers only it. It rides on
+    an exact-command consent grant (command_consent), so the agent then runs
+    it with `portunus consent exec --exec ...`."""
     if action not in ("read", "rotate"):
         raise RequestError("action must be read or rotate")
     now = int(time.time() if now is None else now)
@@ -514,6 +543,24 @@ def create_request(name: str, purpose: str, amount: str = "", merchant: str = ""
         links = request_view.check_links(links)
     except request_view.LinkError as exc:
         raise RequestError(str(exc)) from None
+    binding: Dict[str, str] = {}
+    if command:
+        if action != "read":
+            raise RequestError("an exact command is approved to read; ask without --exec "
+                               "to rotate")
+        from . import command_consent as cc
+
+        try:
+            consent = cc.build_binding(list(command), env=env)
+            if name not in consent.refs:
+                raise RequestError(
+                    f"the command must use {{{{secret:{name}}}}} where the value goes")
+            grant = cc.create_request(consent, scope="once", task=cc.current_task(env),
+                                      purpose=purpose, env=env, now=now)
+        except cc.ConsentError as exc:
+            raise RequestError(str(exc)) from None
+        binding = {"command": shlex.join(command), "argv": json.dumps(list(command)),
+                   "grant": grant.id}
     req = ApprovalRequest(
         id=secrets.token_hex(4), name=name, requester=requester_name(env),
         marker=agent_marker(env), purpose=purpose, amount=_clean(amount, "amount"),
@@ -522,7 +569,7 @@ def create_request(name: str, purpose: str, amount: str = "", merchant: str = ""
                **({"action": action} if action != "read" else {}),
                **({"links": links} if links else {}), "origin": origin.detect(env),
                **({"sm_name": ref.sm_name, "item_hash": request_view.item_hash(ref)}
-                  if ref else {})},
+                  if ref else {}), **binding},
     )
     _write(req)
     return req
@@ -551,26 +598,58 @@ def load_request(request_id: str, now: Optional[float] = None) -> ApprovalReques
 
 def answer(broker, request_id: str, status: str, approver: str, channel: str, *,
            factor: str = "", why: str = "refused", shown: str = "",
-           now: Optional[float] = None) -> ApprovalRequest:
+           now: Optional[float] = None, choice: str = "once") -> ApprovalRequest:
     """The one place where a request is approved or denied, on every surface.
     The caller has checked the factor. Raises RequestError, and changes nothing,
-    when the request was already answered, has expired or its item changed."""
+    when the request was already answered, has expired or its item changed.
+
+    `choice` (PANT-3856) is how long: once, session or Nd. A lasting approval
+    of a name lets every resolve of it by the requester through; one of an
+    exact command covers only that command."""
+    label, seconds = parse_choice(choice)
     with deciding():
         req = load_request(request_id, now)
         if req.status != "pending":
             raise already(req)
         if status == "approved":
+            if seconds and req.action == "rotate":
+                raise RequestError("a rotation is approved once; nothing changed",
+                                   req.status, "rotate-once")
             try:
                 check_item(broker, req, shown)
             except RequestError as exc:
                 _audit(broker, req, f"refused:{exc.reason}", channel)
                 raise
+            req.extra["choice"] = label
         _save_answer(broker, req, status, approver, channel, why, now)
-        if status == "approved":
-            broker.approve(req.name, ttl_seconds=WINDOW_SECONDS, approver=approver, once=True,
-                           requester=req.requester, channel=channel, request_id=req.id,
-                           factor=factor, action=req.action, item=req.item_hash)
+        if status == "approved" and req.extra.get("grant"):
+            _approve_command(broker, req, approver, channel, factor, seconds)
+        elif status == "approved":
+            broker.approve(req.name, ttl_seconds=seconds or WINDOW_SECONDS, approver=approver,
+                           once=not seconds, requester=req.requester, channel=channel,
+                           request_id=req.id, factor=factor, action=req.action,
+                           item=req.item_hash)
         return req
+
+
+def _approve_command(broker, req: ApprovalRequest, approver: str, channel: str, factor: str,
+                     seconds: Optional[int]) -> None:
+    """Approve the exact command behind `req`: its consent grant goes active
+    for the chosen length, and nothing else about the reference opens."""
+    from . import command_consent as cc
+
+    scope = "once"
+    if seconds:
+        scope = "task" if cc.load_grant(str(req.extra["grant"])).task else "persistent"
+    try:
+        grant = cc.decide(str(req.extra["grant"]), "active", approver=approver,
+                          channel=channel, factor=factor, scope=scope, ttl_seconds=seconds)
+    except cc.ConsentError as exc:
+        raise RequestError(f"{exc}; nothing was approved", "approved", "consent") from None
+    broker.audit.append("consent_approve", cc.secret_label(grant.binding.refs, broker.registry),
+                        f"approve:{grant.id} approver:{word(approver)} scope:{grant.scope} "
+                        f"request:{req.id} channel:{channel}"
+                        + (f" factor:{factor}" if factor else ""))
 
 
 def _save_answer(broker, req, status, approver, channel, why, now=None) -> None:
@@ -610,6 +689,108 @@ def all_requests(now: Optional[float] = None) -> List[ApprovalRequest]:
 MAX_BAD_CODES = 3
 _CODE_FILE_PLACEHOLDER = "<file path returned by the card>"
 
+# --- how long an approval lasts (PANT-3856) ----------------------------------
+# The human picks: once (the default), this session, or a number of days.
+# A lasting approval on a reference name lets every resolve of it by the
+# requester through; one on an exact command covers only that command.
+
+SESSION_SECONDS = 12 * 3600
+MAX_DAYS = 90
+CHOICE_HINT = ("The code alone allows it ONCE. For this session (12 hours), type the code, "
+               "a space and s; for a number of days, the code, a space and e.g. 7d.")
+SETUP_AUTHENTICATOR = (
+    "One-time setup, so you can approve with a code instead of being asked for the "
+    "password: in your own terminal run `portunus approval enroll`. It prints a setup "
+    "key and an otpauth:// link; add it to an authenticator app on your phone (Google "
+    "Authenticator, 1Password, Authy: add account, enter setup key), then type the "
+    "6-digit code the app shows. From then on you approve by typing a code from the app "
+    "in the T3 Code card, a dialog or `portunus approve`, and no agent can approve for you."
+)
+
+
+def parse_choice(raw: str) -> Tuple[str, Optional[int]]:
+    """once / session / Nd -> (label, lasting seconds or None for once)."""
+    raw = (raw or "once").strip().lower()
+    if raw in ("once", "o", "1x"):
+        return "once", None
+    if raw in ("session", "s"):
+        return "session", SESSION_SECONDS
+    match = re.fullmatch(r"(\d+)\s*(?:d|day|days)", raw)
+    if match:
+        days = int(match.group(1))
+        if not 1 <= days <= MAX_DAYS:
+            raise RequestError(f"a lasting approval runs 1 to {MAX_DAYS} days")
+        return f"{days}d", days * 86400
+    raise RequestError(f"unknown approval length {clean(raw, 20)!r}: use once, session, or "
+                       "days such as 7d")
+
+
+def describe_choice(label: str) -> str:
+    if label == "once":
+        return f"one use within {WINDOW_SECONDS // 60} minutes"
+    if label == "session":
+        return f"this session ({SESSION_SECONDS // 3600} hours)"
+    return f"{label[:-1]} day" + ("" if label == "1d" else "s")
+
+
+def split_code_reply(text: str) -> Tuple[str, str]:
+    """What the human typed into a card or dialog: the code, then optionally
+    how long ("123456", "123456 s", "123456 7d")."""
+    parts = (text or "").split()
+    if not parts:
+        return "", "once"
+    return parts[0], " ".join(parts[1:]) or "once"
+
+
+def approval_options(req: ApprovalRequest) -> dict:
+    """The human's choices for a pending request, each with the exact
+    terminal command (PANT-3856)."""
+    base = human_instruction(req)
+    if req.action == "rotate":
+        return {"choices": [{"choice": "once", "means": "one rotation within "
+                             f"{WINDOW_SECONDS // 60} minutes", "command": base}],
+                "limited_to": "a rotation is approved once"}
+    out = {
+        "choices": [
+            {"choice": "once", "means": describe_choice("once"), "command": base},
+            {"choice": "session", "means": describe_choice("session"),
+             "command": f"{base} --for session"},
+            {"choice": "days", "means": f"a number of days, up to {MAX_DAYS}",
+             "command": f"{base} --for 7d"},
+        ],
+    }
+    if req.command:
+        out["command"] = req.command
+        out["limited_to"] = ("every choice covers only this exact command; anything else "
+                             "needs a new approval")
+    else:
+        out["limited_to"] = (f"a lasting approval lets every use of {req.name} by "
+                             f"{req.requester} through. To limit it to exact commands, "
+                             "ask with the command instead (request-approval --exec, or "
+                             "the MCP `command` argument)")
+    return out
+
+
+def granted(req: ApprovalRequest, channel: str) -> dict:
+    """The result of an approved request, by what the owner chose."""
+    label = req.choice
+    _, seconds = parse_choice(label)
+    out = {"approved": True, "request_id": req.id, "name": req.name, "channel": channel,
+           "choice": label, "window_seconds": seconds or WINDOW_SECONDS}
+    if req.command:
+        return {**out, "command": req.command,
+                "run_with": ["portunus", "consent", "exec", "--exec", *req.argv],
+                "note": f"{req.command} by {req.requester}, {describe_choice(label)}; "
+                        "nothing else is approved. Run it with `portunus consent exec "
+                        "--exec ...`"}
+    if not seconds:
+        what = "rotation" if req.action == "rotate" else "resolve"
+        return {**out, "uses": 1,
+                "note": f"one {what} of {req.name} by {req.requester} within "
+                        f"{WINDOW_SECONDS // 60} minutes"}
+    return {**out, "note": f"every resolve of {req.name} by {req.requester} for "
+                           f"{describe_choice(label)}"}
+
 
 def _not_done(req: ApprovalRequest, exc: RequestError) -> dict:
     return {"error": str(exc), "request_id": req.id, "approved": exc.status == "approved"}
@@ -619,15 +800,14 @@ def _owner() -> str:
     return clean(os.environ.get("USER"), 60) or "unknown"
 
 
-def _grant(broker, req: ApprovalRequest, channel: str, shown: str = "") -> dict:
+def _grant(broker, req: ApprovalRequest, channel: str, shown: str = "",
+           choice: str = "once") -> dict:
     try:
-        answer(broker, req.id, "approved", _owner(), channel, factor="totp", shown=shown)
+        req = answer(broker, req.id, "approved", _owner(), channel, factor="totp",
+                     shown=shown, choice=choice)
     except RequestError as exc:
         return _not_done(req, exc)
-    return {"approved": True, "request_id": req.id, "name": req.name,
-            "channel": channel, "uses": 1, "window_seconds": WINDOW_SECONDS,
-            "note": f"one {'rotation' if req.action == 'rotate' else 'resolve'} of {req.name} by {req.requester} within "
-                    f"{WINDOW_SECONDS // 60} minutes"}
+    return granted(req, channel)
 
 
 def _bad_code(broker, req: ApprovalRequest, channel: str) -> dict:
@@ -664,12 +844,14 @@ def human_instruction(req: ApprovalRequest) -> str:
     return request_view.command("approve", *([req.name] if plain else []), "--request", req.id)
 
 
-def t3_card(view: dict) -> dict:
-    """The arguments of T3 Code's secret card. Its buttons are Save and Decline."""
+def t3_card(view: dict, choices: bool = False) -> dict:
+    """The arguments of T3 Code's secret card. Its buttons are Save and Decline.
+    With `choices` the owner may add how long after the code (CHOICE_HINT)."""
     from .prompt import T3_CARD_TOOL, T3_LABEL_MAX
 
     label = request_view.label(view, T3_LABEL_MAX)
-    closing = [request_view.entry_line(factor_entry()), request_view.refuse_line("Choose Decline")]
+    closing = [*([CHOICE_HINT] if choices else []), request_view.entry_line(factor_entry()),
+               request_view.refuse_line("Choose Decline")]
     return {"tool": T3_CARD_TOOL, "arguments": {
         "label": label, "reason": request_view.paragraph(view, label, closing),
         "delivery": "file"}}
@@ -687,8 +869,8 @@ def _t3_handoff(req: ApprovalRequest, view: dict, cli: bool) -> dict:
     return {
         "approved": False, "pending": True, "surface": T3_SURFACE, "request_id": req.id,
         "name": req.name, "summary": req.summary(), "view": view,
-        "card": t3_card(view),
-        "then": then,
+        "card": t3_card(view, choices=req.action == "read"),
+        "then": then, "options": approval_options(req),
         "note": "Call the card tool, then call portunus_request_approval again with "
                 "code_file set to the path it returned. Do not read that file. If the "
                 "human declines the card, make no second call: the request expires.",
@@ -700,11 +882,12 @@ def _ask_by_dialog(broker, req: ApprovalRequest, view: dict, surface: str, *, ru
     channel = f"dialog:{surface}"
     try:
         result = dialog_decision(view, surface, runner=runner, which=which,
-                                 timeout=timeout)
+                                 timeout=timeout, choices=req.action == "read")
     except FactorError as exc:
         return _cannot_check(broker, req, channel, exc)
-    if result == "grant":
-        return _grant(broker, req, channel, view["item_hash"])
+    if result.startswith("grant"):
+        return _grant(broker, req, channel, view["item_hash"],
+                      result.partition(":")[2] or "once")
     cancelled = result == "cancelled"
     try:
         answer(broker, req.id, "denied", _owner() if cancelled else "", channel, why=result)
@@ -717,19 +900,23 @@ def _ask_by_dialog(broker, req: ApprovalRequest, view: dict, surface: str, *, ru
             "request_id": req.id, "approved": False}
 
 
-def dialog_text(view: dict, surface: str, retry: bool = False) -> str:
+def dialog_text(view: dict, surface: str, retry: bool = False, choices: bool = False,
+                problem: str = "") -> str:
     """What the desktop window says. kdialog cannot rename the buttons of its
     password window, so there the text says which button refuses."""
     refuse = "Choose Cancel" if surface == "kdialog" else "Choose Refuse"
+    lead = f"{problem}. " if problem else ("That code did not match. " if retry else "")
     return "\n".join((request_view.render(view, aligned=False, width=88), "",
-                      ("That code did not match. " if retry else "")
-                      + request_view.entry_line(factor_entry()),
+                      *([CHOICE_HINT] if choices else []),
+                      lead + request_view.entry_line(factor_entry()),
                       request_view.refuse_line(refuse)))
 
 
 def dialog_decision(view: dict, surface: str, *, runner=None, which=None,
-                    timeout: int = 300) -> str:
-    """Collect an owner decision without issuing a grant or returning the code."""
+                    timeout: int = 300, choices: bool = False) -> str:
+    """Collect an owner decision without issuing a grant or returning the code.
+    With `choices`, the owner may add how long after the code (CHOICE_HINT);
+    a grant then comes back as "grant" (once) or "grant:<session|Nd>"."""
     import shutil
     import subprocess
 
@@ -737,15 +924,24 @@ def dialog_decision(view: dict, surface: str, *, runner=None, which=None,
 
     runner = runner or subprocess.run
     which = which or shutil.which
+    problem = ""
     for attempt in range(MAX_BAD_CODES):
         try:
-            code = _ask_dialog(surface, dialog_text(view, surface, retry=attempt > 0),
-                               view["title"], runner, timeout, which,
-                               ok="Approve", cancel="Refuse")
+            reply = _ask_dialog(surface, dialog_text(view, surface, retry=attempt > 0,
+                                                     choices=choices, problem=problem),
+                                view["title"], runner, timeout, which,
+                                ok="Approve", cancel="Refuse")
         except PromptCancelled:
             return "cancelled"
+        code, choice = split_code_reply(reply) if choices else (reply, "once")
+        try:
+            label, _ = parse_choice(choice)
+        except RequestError as exc:
+            problem = str(exc)      # a typo in the length is not a wrong code
+            continue
+        problem = ""
         if verify_code(code):
-            return "grant"
+            return "grant" if label == "once" else f"grant:{label}"
     return "bad-code"
 
 
@@ -761,19 +957,25 @@ def complete_with_code_file(broker, req: ApprovalRequest, code_file: str) -> dic
         os.unlink(code_file)
     except OSError:
         pass
+    code, choice = split_code_reply(code)
+    try:
+        parse_choice(choice)
+    except RequestError as exc:
+        return {"error": f"{exc}; nothing approved", "request_id": req.id, "approved": False}
     try:
         valid = verify_code(code, source=CODE_FILE)
     except FactorError as exc:
         return _cannot_check(broker, req, "t3", exc)
     if valid:
-        return _grant(broker, req, "t3")
+        return _grant(broker, req, "t3", choice=choice)
     return _bad_code(broker, req, "t3")
 
 
 def run_request(registry, broker, name: str, purpose: str = "", amount: str = "",
                 merchant: str = "", surface: str = "auto", request_id: str = "",
                 code_file: str = "", cli: bool = False, env=None, if_refused: str = "",
-                links=(), strict: bool = False, action: str = "read", **dialog_kwargs) -> dict:
+                links=(), strict: bool = False, action: str = "read",
+                command: Sequence[str] = (), **dialog_kwargs) -> dict:
     """Ask the human to allow ONE use of a gated reference. Never returns a
     value. See the module docstring for the flow."""
     from .prompt import (DIALOG_SURFACES, T3_SURFACE, PromptError, available_surfaces,
@@ -797,12 +999,13 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         return complete_with_code_file(broker, req, code_file)
     if code_file:
         return {"error": "code_file completes a request; pass request_id too"}
-    if ref.approval != "required":
+    if ref.approval != "required" and not command:
         return {"approved": True, "needed": False, "name": name,
                 "note": f"{name} is not gated; no approval is needed"}
     try:
         req = create_request(name, purpose, amount, merchant, env=env, if_refused=if_refused,
-                             links=links, strict=strict, ref=ref, action=action)
+                             links=links, strict=strict, ref=ref, action=action,
+                             command=command)
     except RequestError as exc:
         return {"error": str(exc)}
     broker.audit.append("approval_request", ref.sm_name,
@@ -812,7 +1015,9 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
     view = request_log.view(req, registry, request_view.details_url(req.id))
     pending = {"approved": False, "pending": True, "request_id": req.id, "name": name,
                "summary": req.summary(), "view": view, "expires_in_seconds": REQUEST_TTL,
-               "ask_human_to_run": human_instruction(req)}
+               "ask_human_to_run": human_instruction(req), "options": approval_options(req)}
+    if req.command:
+        pending["command"] = req.command
     if not req.if_refused:
         pending["improve"] = IF_REFUSED_HINT
     try:
@@ -823,6 +1028,9 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         enrolled = factor_enrolled()
     except FactorError as exc:
         return _cannot_check(broker, req, surface, exc)
+    if not enrolled:
+        # The first approval is where the human learns the factor exists.
+        pending["setup_authenticator"] = SETUP_AUTHENTICATOR
     if surface == "cli" or not enrolled:
         if surface not in ("auto", "cli"):
             pending["warning"] = ("no approval factor is enrolled, so only the human's own "

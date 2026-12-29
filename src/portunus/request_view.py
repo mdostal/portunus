@@ -399,6 +399,7 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
         "action": action, "item": item, "access": _access(action, seconds, once), **origin,
         "first_request": bool(first_request), "test_vault": vault, "weak_reason": bool(weak),
         "created_at": req.created_at, "expires_at": req.expires_at,
+        "command": clean(getattr(req, "command", ""), 300),
     }
     question = _question(item, action)
     shown = item_hash(ref)
@@ -434,6 +435,11 @@ def build(req, ref, *, kind: str, once: bool, seconds: int, first_request: bool 
         reach.append(line(f"The current {thing} will be replaced and stops working wherever it "
                           "is used"))
     rows.append(("Access", reach))
+    exact = clean(getattr(req, "command", ""), 300)
+    if exact:
+        # PANT-3856: what the approval is for, exactly. Portunus binds the
+        # grant to this command, so any choice covers it and nothing else.
+        rows.append(("Command", [line(exact), line("Only this exact command, nothing else")]))
     if action == "rotate":
         rows.append(("Sent to", [line(text) for text in _sent_to(ref, item)]))
     source = [line(f"{x['label']} ({x['url']})", "caller", x["url"]) for x in links]

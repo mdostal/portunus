@@ -430,12 +430,21 @@ def load_grant(grant_id: str, now: Optional[float] = None) -> CommandGrant:
 
 
 def decide(grant_id: str, status: str, approver: str, channel: str, factor: str = "",
-           now: Optional[float] = None) -> CommandGrant:
+           now: Optional[float] = None, scope: str = "",
+           ttl_seconds: Optional[int] = None) -> CommandGrant:
     """Human decision on a pending grant: active (approved) or denied. The
     binding is NEVER recomputed here -- the human approves exactly what the
-    requester's environment produced, even from a different terminal."""
+    requester's environment produced, even from a different terminal.
+
+    `scope` and `ttl_seconds` let the approver pick how long it lasts
+    (PANT-3856: once, this session, a number of days) instead of the
+    requested scope; the binding stays exact either way."""
     if status not in ("active", "denied"):
         raise ConsentError(f"cannot decide a grant {status!r}")
+    if scope and scope not in SCOPES:
+        raise ConsentError(f"unknown scope {scope!r}: use once, task or persistent")
+    if ttl_seconds is not None and ttl_seconds <= 0:
+        raise ConsentError("--ttl must be positive")
     now = int(time.time() if now is None else now)
     with flock_path(_lock_path()):
         grant = _load(grant_id, now)
@@ -446,6 +455,12 @@ def decide(grant_id: str, status: str, approver: str, channel: str, factor: str 
         grant.channel = channel
         grant.factor = factor
         grant.decided_at = now
+        if status == "active" and scope:
+            if scope == "task" and not grant.task:
+                raise ConsentError("task scope needs a task id; this grant has none")
+            grant.scope = scope
+        if status == "active" and ttl_seconds is not None:
+            grant.ttl_seconds = int(ttl_seconds)
         if status == "active":
             # The use window starts at approval, not at request time.
             if grant.scope == "once":

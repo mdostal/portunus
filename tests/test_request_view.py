@@ -100,6 +100,7 @@ Request: {out["request_id"]}
 
 Details, in a terminal: portunus requests show {out["request_id"]}
 
+The code alone allows it ONCE. For this session (12 hours), type the code, a space and s; for a number of days, the code, a space and e.g. 7d.
 Type the code from "Portunus: mat@dragon" in your authenticator app.
 Didn't expect this? Choose Refuse. Nothing is shared."""
 

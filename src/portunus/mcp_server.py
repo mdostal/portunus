@@ -53,6 +53,12 @@ resolve tools. Never use raw `gcloud secrets`, `vercel env pull`, provider-dashb
 Never read a resolved tempfile into agent context. If a resolve fails, report that remediation to the human exactly as
 Portunus returns it (including GcpReauthRequired) instead of working around it with another
 provider or credential-access path.
+Search Portunus first: before asking the human for any password, token or key, call
+portunus_search with the words you would use ("system password", "admin password" and "root"
+all find a sudo password). Never ask the human for a password that is stored in Portunus; use
+it through Portunus, and if it is gated call portunus_request_approval so the human approves
+with an authenticator code. Only if nothing is found, ask them to store it with portunus_prompt,
+including a description and purpose.
 """
 
 
@@ -931,6 +937,7 @@ def portunus_request_approval(
     if_refused: str = "",
     links: Optional[list] = None,
     action: str = "read",
+    command: Optional[List[str]] = None,
 ) -> dict:
     """Ask the HUMAN to allow ONE use of an approval-gated reference.
 
@@ -948,8 +955,8 @@ def portunus_request_approval(
         value is sent. An approval to read does not cover this, or the reverse.
     The human sees that text next to what Portunus itself knows (the card or
     account, your program and folder) and approves with a code from their authenticator app, which you cannot
-    reach. An approval lets exactly one resolve through, by you, within ten
-    minutes, and the audit log records requester, approver and channel.
+    reach. By default an approval lets exactly one resolve through, by you,
+    within ten minutes, and the audit log records requester, approver and channel.
 
     In a T3 Code thread (surface t3) this is two calls: the first returns a
     `card` to show with mcp__t3-code__request_secret; call this tool again
@@ -957,6 +964,13 @@ def portunus_request_approval(
     not read that file. With a desktop dialog the human answers inline.
     Otherwise the result is pending with `ask_human_to_run`: tell the human
     to run that command. Never returns a secret value.
+
+    The human chooses how long: once, this session (12 hours) or a number of
+    days (`options` lists the exact command for each). Pass `command` (an
+    argv with {{secret:NAME}} where the value goes) to ask for that exact
+    command only: the human sees it, a lasting approval covers nothing else,
+    and you run it with `portunus consent exec --exec ...`. When no
+    authenticator is set up yet, `setup_authenticator` says how; pass it on.
     """
     from . import approval as approval_mod
 
@@ -965,6 +979,7 @@ def portunus_request_approval(
         registry, broker, name, purpose=purpose, amount=amount, merchant=merchant,
         surface=surface, request_id=request_id, code_file=code_file,
         if_refused=if_refused, links=links or [], strict=True, action=action,
+        command=command or (),
     )
 
 

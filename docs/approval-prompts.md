@@ -66,6 +66,14 @@ A prompt starts with **TEST VAULT** when the vault is not your default one, `~/.
 - You approve what you saw. If the item, one of its tags, a reference that its tags name, or the store its value is read from changed after the request was made or after the page was loaded, the approval is refused. Refuse the request and let the agent ask again.
 - An agent cannot change what a gated item says about itself. See [Access control](access-control.md#approval-windows).
 
+### How long you allow it
+
+The code alone allows it **once**, within 10 minutes. To allow more, add a length after the code, in the T3 Code card or the window: `123456 s` for this session (12 hours), or `123456 7d` for a number of days (up to 90). In a terminal, `portunus approve --request <id> --for session` or `--for 7d`. A rotation is always allowed once.
+
+A lasting approval of an item lets every use of it by that agent through. When the agent asked with an exact command (`request-approval --exec`, or the MCP `command` argument), the prompt has a **Command** row, and whatever you allow covers only that command. Anything else needs a new approval.
+
+The first prompt before an authenticator is enrolled says how to add one: run `portunus approval enroll` in your own terminal and add the setup key to an authenticator app on your phone.
+
 ## The details page
 
 The dashboard shows a request at `?request=<id>`, with the same rows, earlier requests, and the audit entries. You can answer there. Approving needs the same authenticator code as everywhere else. If no authenticator is enrolled, the page can only refuse and shows the command to approve in your own terminal.
