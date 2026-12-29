@@ -1,6 +1,6 @@
 # Plan: run the approval part of Portunus where agents can't change it
 
-Ticket: PANT-4194, GitHub #364. Status: plan, revised after the security review (§15). Waiting for the owner's OK on the decisions in §14. No code yet.
+Ticket: PANT-4194, GitHub #364. Status: plan, revised after the security review (§15) and its re-review (§16, verdict "approve with changes"; §16 overrides earlier sections where they disagree). Waiting for the owner's OK on the decisions in §14. No code yet.
 
 ## 1. The problem in one paragraph
 
@@ -239,3 +239,46 @@ An independent review of the first draft (a separate reviewer with no part in wr
 Found while revising, in the same spirit: everything in `~/.portunus` before separation may already have been changed by an agent, so passkeys and the authenticator are never imported, settings need confirming, and the old log is kept as unverified history (§5). The platform corrections from the review (no IP addresses as passkey domains, `/var/run` and the socket on macOS, Windows pipe identity, Safari not verified) are folded into §7 and §12.
 
 A second review, of the code, is planned for each pull request in §13, and step 5 needs a human review before it merges.
+
+## 16. Re-review of revision 2, and the changes it makes binding
+
+Two independent re-reviews of revision 2 both said **approve with changes**: no finding is still fully open, and none blocks step 2 (the service core). Both re-reviews are posted on the PR. The rules below take priority over anything earlier in this plan that disagrees with them. Each step's PR has to show it follows the rules that apply to that step.
+
+**Before step 3 (enrolment) and step 5 (install):**
+
+- **R1. Root steps never run in the owner's own shell.** That shell is controlled by the agent: a `sudo` function in `~/.zshrc` captures the admin password and fakes "confirmed". Confirming the first passkey, `reset-passkeys`, `--undo` and the `separate` confirmation all happen on a trusted channel instead. The trusted channels are:
+  - the device page (the second-device setup);
+  - a separate admin login or console session;
+  - ssh from another machine.
+
+  §8 and §10 are read with that substitution. The installer's postinstall has no terminal, so its "yes" moves to the same channel. The root-side check also flags a cached sudo timestamp (`timestamp_timeout` > 0) as a weakening.
+- **R2. The protected setup's first passkey is enrolled on the second device.** A passkey enrolled through the local browser can be swapped by injected JS or a virtual authenticator over the debugging protocol, so it is only ever browser-trusted. A local passkey can never add the device-page passkey. That requires a root confirmation on a trusted channel (R1). That confirmation, and the device page itself, show the credential's public-key fingerprint, and the owner checks that the two match. Label, AAGUID and time count as hints only. A passkey with "none" attestation (iCloud Keychain, Google Password Manager) is shown as **unverified**. Only a security key whose attestation checks against the FIDO metadata service shows as verified.
+- **R3. Enrolment windows.** A pending enrolment can only start inside a short window that root opens through R1 (`portunus-admin enrol-window`). The window is tied to a one-time value that only the device page shows. This stops an agent from cancelling every enrolment by starting its own.
+- **R4. Root never acts inside the user's directory as root.** Re-keying, `separated.json`, the backup and undo writes and deletes in `~/.portunus` are done by a child process running as the owner's uid, using `O_NOFOLLOW`/`openat`. Root reads the directory without following links. This blocks symlink and hardlink attacks. Re-keying takes `vault.enc.lock` and `registry.lock`, the same locks the user-side CLI takes. The backup is kept in a root-only directory under `/var/db/portunus` or `/var/lib/portunus`, never in the home directory.
+- **R5. The device page (HTTPS).**
+  - The service holds the TLS key, readable only by the service user, and renews it. A cert from a `tailscale cert` run as the owner's user doesn't count.
+  - The page listens only on the tailnet or chosen interface, with its exact origin (including the port) on an allow-list.
+  - It needs a publicly trusted cert or a private CA the owner's devices trust; self-signed breaks WebAuthn.
+  - Reading requests or reviews on it needs a passkey assertion, because the names and reasons in them are private.
+  - The config keeps one rp_id per page (local and device), each with its own passkey set.
+- **R6. Release links.** The release URL and the signing Team ID are published out-of-band (README on GitHub, release notes). The owner checks the Team ID in the macOS installer. User-side `portunus separate` output is treated as a hint only.
+
+**Folded into the step where each one lands:**
+
+- **R7. Undo exposes everything again.** Undo puts gated values, passkeys and settings back where agents can read them. It says so before it runs, and it marks every gated value **exposed**.
+- **R8. What "exposed" means.**
+  - Every release of an exposed item carries a warning in the approval page and the log.
+  - The setup's status can't show **protected** while any exposed item remains.
+  - Only a `value.set` backed by a passkey proof clears the marker. Rotating on the user side doesn't, because the agent saw the new value.
+  - Provider rotation for gated items runs inside the service, with credentials stored only there. It never reads gcloud ADC, a `bw` session or the user's environment.
+- **R9. Claim tokens.** One token per request, even when requests are merged in the owner's view. An approval releases the value only to the tokens of the requests it names. Docs say what the token is: it stops one request's approval being used for another, and nothing more. A token saved between `request-approval` and `resolve` can be read by any program running as the user. Long-lived MCP clients keep it in memory.
+- **R10. Before settings are confirmed** (bootstrap, before any trusted passkey exists), the service uses the stricter of the imported settings and the defaults. The list of gated items is shown for confirmation on the trusted channel.
+- **R11. Approver clients.** A local Votum or Human Review client only counts if it is the shared root-owned client, or runs on another machine. A pipx install under the owner's user is treated like the user-side `portunus` CLI.
+- **R12. Attack test.**
+  - The attacker is the same user whose `~/.portunus` was separated.
+  - When `CI` is set, the job fails instead of skipping.
+  - The ptrace and Yama checks are listed as platform guarantees, not proof from Portunus.
+  - macOS runner support has not been tested on a real runner yet. `sysadminctl`/`dscl`, `launchctl bootstrap system` and `sudo -u` should work there, and step 2's PR proves it on a real runner.
+- **R13. Everyday steps.** Browser-trusted keeps today's step count. Protected adds the phone or security key for each approval. That is the price of protected, and D2 says so.
+
+**Before the protocol is frozen in step 2, decide** whether claim tokens have to survive between processes (R9 assumes yes, with the stated limit) and how tokens map to merged requests (R9 decides: one per request).
