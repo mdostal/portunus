@@ -6,6 +6,18 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Master pass in three parts for approvals by phone (PANT-3806, GH #351).** A new proof method
+  `master-pass`: an image in words, a number and a phrase. It is set up only at the owner's
+  terminal (hidden prompts, typed twice, weak or common parts refused, no example shown) and
+  stored only as joint scrypt hashes in the encrypted vault, never per part. Spoken and written
+  forms agree ("seven nine" is 79; case, punctuation and filler words don't matter), but a
+  different word does. A wrong answer never says which part was wrong. `proof ask` with
+  `--ask 2` asks for two parts per call and never the same pair twice in a row; `entry` must be
+  `voice` or `private-field`. `config --pass-with-code` requires a rolling code as well. Three
+  wrong answers end a challenge for every method, and `config --notify-command` alerts the owner
+  on another channel. `proof off --method <m>` switches a method off and forgets it everywhere
+  after a leak. It stays off until an independent security review (`--before-review` for
+  testing). See `docs/approval-proofs.md`.
 - **Approval proofs for chats and calls: one proof, several methods (PANT-3805, GH #350).**
   `portunus proof` checks a person's answer from a channel against one exact Human Review
   payload, by authenticator code (`totp`), hardware token code (`hardware-code`, counter or
