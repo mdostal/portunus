@@ -11,6 +11,11 @@ login Keychain under service "Chrome Safe Storage", account "Chrome"
 (TALOS-2026-2444): PBKDF2-HMAC-SHA1, salt ``b"saltysalt"``, 1003 iterations,
 128-bit key. Blobs are AES-128-CBC with Chromium's fixed static IV (16 ASCII
 spaces) and a 3-byte ``v10``/``v11`` version prefix before the ciphertext.
+The prefix picks the salt on macOS (PANT-2975): ``v10`` is the default user
+data directory, salt ``saltysalt``; ``v11`` is any other ``--user-data-dir``,
+salt ``pepper``, same Keychain password. Chromium's KeychainKeyProvider with
+``kKeychainKeyProviderUserDataDirProtection``, enabled by default in current
+Chrome stable (seen live on 158).
 
 Linux: the same blob format, but the key is derived with **1** PBKDF2
 iteration (1003 is macOS-only), and the password depends on which keyring
@@ -36,6 +41,10 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 _SALT = b"saltysalt"
 _IV = b" " * 16
 _MACOS_ITERATIONS = 1003
+_MACOS_SALTS = {b"v10": _SALT, b"v11": b"pepper"}
+# The fixed password Chrome's --use-mock-keychain fake Keychain hands out
+# (crypto/apple/fake_keychain_v2.mm). Public: only ever for throwaway profiles.
+MACOS_MOCK_KEYCHAIN_PASSWORD = b"mock_password"
 _LINUX_ITERATIONS = 1
 _LINUX_BASIC_PASSWORD = b"peanuts"
 _KEY_LENGTH = 16
@@ -47,9 +56,16 @@ class ChromeCryptoError(Exception):
     and why, so it's safe to let this propagate into a CLI error message."""
 
 
-def _derive(password: bytes, iterations: int) -> bytes:
-    kdf = PBKDF2HMAC(algorithm=hashes.SHA1(), length=_KEY_LENGTH, salt=_SALT, iterations=iterations)
+def _derive(password: bytes, iterations: int, salt: bytes = _SALT) -> bytes:
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA1(), length=_KEY_LENGTH, salt=salt, iterations=iterations)
     return kdf.derive(password)
+
+
+def _macos_salt(version: bytes) -> bytes:
+    try:
+        return _MACOS_SALTS[version]
+    except KeyError:
+        raise ChromeCryptoError(f"unrecognized Chrome password blob prefix: {version!r}") from None
 
 
 def linux_basic_key() -> bytes:
@@ -60,10 +76,12 @@ def linux_basic_key() -> bytes:
     return _derive(_LINUX_BASIC_PASSWORD, _LINUX_ITERATIONS)
 
 
-def macos_key() -> bytes:
+def macos_key(version: bytes = b"v10") -> bytes:
     """Fetch Chrome's Safe Storage password from the macOS login Keychain
     (same-user, no-privilege-escalation read -- the same trust tier as
-    Portunus's own local vault) and derive the AES key from it."""
+    Portunus's own local vault) and derive the AES key for blobs with this
+    ``version`` prefix from it (see the module docstring for v10 vs v11)."""
+    salt = _macos_salt(version)
     try:
         result = subprocess.run(
             ["security", "find-generic-password", "-w", "-s", "Chrome Safe Storage", "-a", "Chrome"],
@@ -76,7 +94,14 @@ def macos_key() -> bytes:
             "could not read the 'Chrome Safe Storage' Keychain item -- is Chrome installed "
             "and has it saved at least one login on this Mac?"
         ) from exc
-    return _derive(result.stdout.strip().encode("utf-8"), _MACOS_ITERATIONS)
+    return _derive(result.stdout.strip().encode("utf-8"), _MACOS_ITERATIONS, salt)
+
+
+def macos_mock_keychain_key(version: bytes = b"v10") -> bytes:
+    """The key Chrome uses on macOS under ``--use-mock-keychain``. Derived
+    from a public password, so anything it encrypts is unprotected; only the
+    live-proof harness uses it, on its own throwaway profile."""
+    return _derive(MACOS_MOCK_KEYCHAIN_PASSWORD, _MACOS_ITERATIONS, _macos_salt(version))
 
 
 def _linux_application_name(profile_dir: Path) -> str:

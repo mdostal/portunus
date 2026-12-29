@@ -19,7 +19,7 @@ from mcp.server.fastmcp import FastMCP
 from .backend import BackendError, SyncingBackend, load_vault_bindings
 from .broker import ApprovalRequired, Identity, NotAuthorized, NotInjectable
 from .cli import (
-    _build, _build_tree, _collision_message, _eager_sync_down, _TREE_KEY_FNS, _wif_configured,
+    _build as _build_cli, _build_tree, _collision_message, _eager_sync_down, _TREE_KEY_FNS, _wif_configured,
 )
 from .crawl import crawl_candidates
 from .impact import impact as impact_of
@@ -38,7 +38,9 @@ from .discover import DiscoverError, diff_against_registry, list_gcp_secrets, re
 from .search import search_references
 from . import bitwarden
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .registry import (
+    SUGGESTIBLE_FIELDS, AmbiguousMatch, IdentityLocked, NoMatch, Registry,
+)
 from .requests import request_states
 from .resolver import NotTotp, UnknownReference
 from .routing import reference_metadata
@@ -51,7 +53,22 @@ resolve tools. Never use raw `gcloud secrets`, `vercel env pull`, provider-dashb
 Never read a resolved tempfile into agent context. If a resolve fails, report that remediation to the human exactly as
 Portunus returns it (including GcpReauthRequired) instead of working around it with another
 provider or credential-access path.
+Search Portunus first: before asking the human for any password, token or key, call
+portunus_search with the words you would use ("system password", "admin password" and "root"
+all find a sudo password). Never ask the human for a password that is stored in Portunus; use
+it through Portunus, and if it is gated call portunus_request_approval so the human approves
+with an authenticator code. Only if nothing is found, ask them to store it with portunus_prompt,
+including a description and purpose.
 """
+
+
+def _build():
+    """The CLI's stack, for callers that are always agents, marked or not."""
+    registry, backend, broker, resolver = _build_cli()
+    if registry is not None:
+        registry.by_agent = True
+    return registry, backend, broker, resolver
+
 
 mcp = FastMCP("portunus", instructions=MCP_INSTRUCTIONS)
 
@@ -395,7 +412,7 @@ def portunus_parity_check(names: Optional[List[str]] = None, all: bool = False,
     Pass `names`, or `all=True` for every reference with that tag."""
     from .cli import run_parity
 
-    results, error = run_parity(names, all, targets)
+    results, error = run_parity(names, all, targets, _build)
     if error:
         return {"error": error}
     return {"results": [r.to_dict() for r in results]}
@@ -804,6 +821,8 @@ def portunus_drop(
         )
     except AmbiguousMatch as exc:
         return {"error": _collision_message(name, exc)}
+    except (IdentityLocked, ValueError) as exc:
+        return {"error": str(exc)}
     local_backend.store(ref.sm_name, value)
     del value
     broker.audit.append("drop", ref.sm_name, "stored")
@@ -858,7 +877,7 @@ def portunus_prompt(
          set to that path. Portunus stores the value, deletes the file and
          returns the usual metadata plus "file_removed".
     If the result has file_removed False, delete the path yourself without
-    reading it. If the human dismisses the card, make no second call.
+    reading it. If the human declines the card, make no second call.
 
     kind="card" stores a payment card (number, expiry, CVC, name, postal
     code) as ONE reference. Portunus checks it (Luhn, expiry not in the
@@ -915,15 +934,29 @@ def portunus_request_approval(
     surface: str = "auto",
     request_id: str = "",
     code_file: str = "",
+    if_refused: str = "",
+    links: Optional[list] = None,
+    action: str = "read",
+    command: Optional[List[str]] = None,
 ) -> dict:
     """Ask the HUMAN to allow ONE use of an approval-gated reference.
 
     You cannot approve yourself: `portunus approve` refuses inside an agent.
-    Instead, call this with what the value is for (`purpose`, and for a
-    payment the `amount` and `merchant`). The human sees that text and
-    approves with a code from their authenticator app, which you cannot
-    reach. An approval lets exactly one resolve through, by you, within ten
-    minutes, and the audit log records requester, approver and channel.
+    Instead, call this with:
+      - `purpose`: the task, in a short sentence a stranger understands, such
+        as "Renew the Pro plan before it lapses tonight". One word or "test"
+        is refused.
+      - `if_refused`: what happens when the human says no. Required.
+      - `links`: where this comes from, such as the ticket or pull request
+        (https, or a local address). Without one the human is told so.
+      - `amount` and `merchant` for a payment.
+      - `action="rotate"` to change the item with `portunus rotation run`,
+        `rotation roll`, `rotate zernio` or `reset`. The human then sees where the
+        value is sent. An approval to read does not cover this, or the reverse.
+    The human sees that text next to what Portunus itself knows (the card or
+    account, your program and folder) and approves with a code from their authenticator app, which you cannot
+    reach. By default an approval lets exactly one resolve through, by you,
+    within ten minutes, and the audit log records requester, approver and channel.
 
     In a T3 Code thread (surface t3) this is two calls: the first returns a
     `card` to show with mcp__t3-code__request_secret; call this tool again
@@ -931,6 +964,13 @@ def portunus_request_approval(
     not read that file. With a desktop dialog the human answers inline.
     Otherwise the result is pending with `ask_human_to_run`: tell the human
     to run that command. Never returns a secret value.
+
+    The human chooses how long: once, this session (12 hours) or a number of
+    days (`options` lists the exact command for each). Pass `command` (an
+    argv with {{secret:NAME}} where the value goes) to ask for that exact
+    command only: the human sees it, a lasting approval covers nothing else,
+    and you run it with `portunus consent exec --exec ...`. When no
+    authenticator is set up yet, `setup_authenticator` says how; pass it on.
     """
     from . import approval as approval_mod
 
@@ -938,7 +978,66 @@ def portunus_request_approval(
     return approval_mod.run_request(
         registry, broker, name, purpose=purpose, amount=amount, merchant=merchant,
         surface=surface, request_id=request_id, code_file=code_file,
+        if_refused=if_refused, links=links or [], strict=True, action=action,
+        command=command or (),
     )
+
+
+@mcp.tool()
+def portunus_access_request(name: str, purpose: str = "", duration: str = "1h",
+                            action: str = "read", request_id: str = "",
+                            code_file: str = "", if_refused: str = "",
+                            links: Optional[list] = None, amount: str = "",
+                            merchant: str = "") -> dict:
+    """Ask for access to a gated (password-manager) item you have not been
+    granted. Say the task in `purpose` ("Renew the deploy key so the release
+    can go out"; one word or "test" is refused), what happens when the owner
+    says no in `if_refused` (required), and where it comes from in `links`
+    (ticket or pull request). For a payment add `amount` and `merchant`. Records who you are, the item, `purpose` and `duration` (30m,
+    2h, up to 1d) -- never a value -- and sends it to the configured approver
+    (Votum, or the owner when none is set). The answer is `status`:
+    granted (resolve the item normally until `expires_at`), denied, or
+    escalated (call `card` and follow `then` with the returned code_file path
+    without reading it, or relay `ask_human_to_run` if no card is available). `action="rotate"` asks to rotate the item instead; a
+    granted rotation is used with portunus_access_rotate. Every step is in
+    the audit chain."""
+    from . import access as access_mod
+
+    _registry, _audit, broker, _resolver = _build()
+    if request_id or code_file:
+        return access_mod.complete_card(broker, name, request_id, code_file)
+    return access_mod.submit(broker, name, purpose, duration=duration, action=action,
+                             if_refused=if_refused, links=links or [], amount=amount,
+                             merchant=merchant, strict=True)
+
+
+@mcp.tool()
+def portunus_access_requests(open_only: bool = False) -> dict:
+    """List access requests: requester, item, purpose, action, status
+    (pending / granted / denied / escalated / expired / used), who decided
+    and why, and when a grant expires. Metadata only."""
+    from . import access as access_mod
+
+    from . import request_log
+
+    registry, *_ = _build()
+    reqs = access_mod.list_requests(include_closed=not open_only)
+    others = request_log.known()
+    return {"requests": [{**r.to_dict(), "view": request_log.view(r, registry, others=others)}
+                         for r in reqs]}
+
+
+@mcp.tool()
+def portunus_access_rotate(request_id: str) -> dict:
+    """Use a granted rotate request once: Portunus generates a new password,
+    writes it to the password manager (the old one stays in its password
+    history) and changes it at the provider; if the provider step fails the
+    password manager is put back. Only works for providers Portunus can
+    rotate. Never returns the new value."""
+    from . import access as access_mod
+
+    _registry, _audit, broker, _resolver = _build()
+    return access_mod.rotate(broker, request_id)
 
 
 @mcp.tool()
@@ -1068,7 +1167,7 @@ def portunus_drop_bulk(entries: List[dict]) -> dict:
             created.append(ref.name)
         except AmbiguousMatch as exc:
             failed.append({"name": entry_name, "error": _collision_message(entry_name, exc)})
-        except (ValueError, KeyError) as exc:
+        except (IdentityLocked, ValueError, KeyError) as exc:
             failed.append({"name": entry_name, "error": str(exc)})
     return {"created": created, "failed": failed}
 

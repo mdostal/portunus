@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -300,11 +301,11 @@ def gcp_reauth_remediation(project: str, binding: Optional[VaultBinding] = None)
     return (
         f"GCP credentials for {proj} need an interactive reauth Portunus cannot perform. "
         "Non-interactive fixes (any one, then re-run `portunus health`): "
-        f"(1) `portunus bindings set {proj} --credential-file <service-account-key-or-"
+        f"(1) `portunus bindings set {shlex.quote(proj)} --credential-file <service-account-key-or-"
         "external-account.json>`; "
-        f"(2) `portunus bindings set {proj} --account <identity-without-reauth-policy> "
+        f"(2) `portunus bindings set {shlex.quote(proj)} --account <identity-without-reauth-policy> "
         f"--impersonate-service-account {sa}`; "
-        f"(3) `portunus bindings set {proj} --wif-audience <provider> "
+        f"(3) `portunus bindings set {shlex.quote(proj)} --wif-audience <provider> "
         f"--impersonate-service-account {sa}`. "
         f"One-off interactive fallback: `gcloud auth login {account} --no-activate`."
     )
@@ -606,18 +607,17 @@ class InfisicalBackend:
     """
 
     def __init__(self, local_backend=None, http=None, config_path=None,
-                 audit: Optional[AuditChain] = None):
+                 audit: Optional[AuditChain] = None, mappings=None):
         from . import infisical  # local import keeps backend importable without urllib setup
         self._mod = infisical
-        self.config_path = config_path
+        self._mappings = mappings or (lambda: infisical.load_mappings(config_path))
         self.audit = audit
         reader = local_backend.access if local_backend is not None else None
         self.client = infisical.Client(http=http, local_reader=reader)
 
     def access(self, sm_name: str, project: str = "") -> str:
         try:
-            mappings = self._mod.load_mappings(self.config_path)
-            addr = self._mod.parse_address(sm_name, project, mappings)
+            addr = self._mod.parse_address(sm_name, project, self._mappings())
             return self.client.get_secret(addr)
         except self._mod.InfisicalError as exc:
             raise BackendError(str(exc)) from exc
@@ -840,7 +840,7 @@ class ChromeBackend:
                 # a desktop keyring is running (PANT-1427 live proof on example-host).
                 key = None
             else:
-                key = self._key(profile)
+                key = self._key(profile, blob[:3])
         except chrome_crypto.ChromeCryptoError as exc:
             # e.g. a locked login Keychain: still a BackendError, never a raw crash.
             raise BackendError(f"chrome backend: {exc}") from exc
@@ -861,9 +861,10 @@ class ChromeBackend:
             raise BackendError(f"chrome backend: {exc}") from exc
 
     @staticmethod
-    def _key(profile):
+    def _key(profile, version: bytes = b"v10"):
         if sys.platform == "darwin":
-            return chrome_crypto.macos_key()
+            # The prefix picks the salt: v11 is a non-default --user-data-dir.
+            return chrome_crypto.macos_key(version)
         if sys.platform.startswith("linux"):
             return chrome_crypto.linux_key(profile.user_data_dir / profile.dir_name)
         raise BackendError(
@@ -878,7 +879,8 @@ class BitwardenBackend:
     the official `bw` CLI (see bitwarden.py). `sm_name` encodes
     `"bitwarden:<item-id>[:<field>]"` -- field defaults to `password`;
     `username`, `totp` (current code), `notes`, or any custom field name also
-    work. Read-only: Portunus never writes to the Bitwarden vault.
+    work. Read-only: the one write is rotation write-back, which goes through
+    a granted access request (access.py, bitwarden.set_field).
 
     Needs an unlocked vault (`BW_SESSION` exported by the human); fails
     closed with a remediation message otherwise. No in-memory cache, same
@@ -892,7 +894,7 @@ class BitwardenBackend:
     def access(self, sm_name: str, project: str = "") -> str:
         try:
             item_id, fld = bitwarden.parse_sm_name(sm_name)
-            return bitwarden.get_field(item_id, fld, runner=self.runner)
+            return bitwarden.get_field(bitwarden.checked_id(item_id), fld, runner=self.runner)
         except bitwarden.BitwardenError as exc:
             raise BackendError(str(exc)) from exc
 

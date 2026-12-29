@@ -180,16 +180,23 @@ portunus state anthropic-key enabled
 List every `state=requested` reference — a secret an agent asked a human to add that nobody has fulfilled yet — with how many times agents tried to resolve it (the ask count) and its age. `fill` fulfills one by routing the human through `portunus prompt`, so the value never enters the agent's context and the reference is promoted to `enabled`.
 
 ```
-portunus requests list [--json]
+portunus requests list [--access] [--open] [--json]
+portunus requests show <id> [--json]
+portunus requests refuse <id>
 portunus requests fill <name> [--surface auto] [--gate] [--timeout N]
 ```
 
 | Flag | Description |
 |---|---|
 | `--json` | (`list`) print one JSON object per requested reference: `name`, `sm_name`, `ask_count`, `first_ts`, `last_asked_ts`, `last_actor` |
+| `--access`, `--open` | (`list`) access requests instead; `--open` keeps the waiting and granted ones |
 | `--surface` | (`fill`) the prompt surface (`auto` picks; see [`prompt`](#prompt)) |
 | `--gate` | (`fill`) require `portunus approve` before the filled reference resolves |
 | `--timeout` | (`fill`) human-prompt timeout in seconds (default `300`) |
+
+Without `--json`, `list` first shows every request that waits for your answer, in the same words as its [prompt](approval-prompts.md).
+
+`show` prints one approval or access request by the id its prompt shows: the full request, earlier requests under the same name and its audit entries. `refuse` says no to a waiting request. It needs no code and is refused inside an agent.
 
 `fill` only works on a reference still in `state=requested`. It carries the reference's own metadata (provider/project/env/tags/description) into the prompt, so the collision/`routing` guards from [`prompt`](#prompt) still apply. `portunus health` also reports stuck requested references: an advisory warning listing each one and its ask count, escalating to a degraded status once a reference has been asked for three or more times.
 
@@ -227,7 +234,7 @@ portunus find --tags provider=vercel,project=example.com
 
 ### `search`
 
-Free-text search across all registered secrets — metadata only. Matches against name, sm_name, description, purpose, tags, and group path.
+Free-text search across all registered secrets — metadata only. Matches against name, sm_name, description, purpose, tags, group path and kind. Common words find an entry too: `sudo`, `root`, `admin`, `administrator`, `system` and `superuser` are treated as the same word, as are `password`, `passwd`, `pw` and `passphrase`, so "system password", "admin password" and "root" all find a sudo password. Generic words such as "password", "secret" or "the" are optional in a multi-word query.
 
 ```
 portunus search <query> [--project <p>] [--provider <p>] [--env <e>] [--state <s>] [--json]
@@ -345,10 +352,19 @@ Manage the reference registry directly.
 
 ```
 portunus reg show
-portunus reg add <name> <sm_name> [--scope <s>] [--kind <k>] [--org <o>] [--project <p>] [--description <d>] [--purpose <p>] [--tags <k=v,...>] [--group <g>] [--related <r,...>] [--repo <repo>]
+portunus reg add <name> <sm_name> [--scope <s>] [--kind <k>] [--org <o>] [--project <p>] [--account <a>] [--description <d>] [--purpose <p>] [--tags <k=v,...>] [--group <g>] [--related <r,...>] [--repo <repo>]
 portunus reg rm <name> [--purge-value]
 portunus reg json [--with-backend]
+portunus reg missing [--json]
 ```
+
+`reg missing` lists every entry an agent would not find by search: no
+description or purpose, or a machine login (sudo, root, ssh, a login password)
+without tags. Each line ends with the `portunus retag` command that fills in
+what is missing, with suggested `host` and `user` tags. `--json` prints
+`name`, `missing`, `tags`, `suggested_tags` and `fix` per entry. At a terminal,
+`reg add` and `drop` ask for a missing description and purpose and offer the
+`host`/`user` tags (Enter skips); otherwise they print the same fix on stderr.
 
 `reg show` includes the effective backend and its source, for example
 `backend: local (global-fallback)`. The source is `ref-override`,
@@ -371,8 +387,10 @@ portunus reg add linear-api demo-linear --provider linear --project example.com 
 Update a reference's routing/metadata in place — never touches a value.
 
 ```
-portunus retag <name> [--org <o>] [--provider <p>] [--project <p>] [--env <e>] [--tags <k=v,...>] [--description <d>] [--purpose <p>] [--group <g>] [--related <r,...>] [--repo <repo>] [--source-files <f,...>] [--backend <kind>|default]
+portunus retag <name> [--org <o>] [--provider <p>] [--project <p>] [--env <e>] [--tags <k=v,...>] [--account <a>] [--description <d>] [--purpose <p>] [--group <g>] [--related <r,...>] [--repo <repo>] [--source-files <f,...>] [--backend <kind>|default]
 ```
+
+`--account` records whose the secret is: an email, a username or a business name, never a secret. Approval prompts show it. An empty value clears it. `drop`, `prompt` and `reg add` take it too. It is stored as the `account` tag, so an older Portunus can still read the registry.
 
 `--backend` pins where the reference resolves from; `default` clears the pin so it follows the project's binding again.
 
@@ -423,6 +441,8 @@ portunus vault export [--out <path>]
 
 The passphrase is read from `PORTUNUS_EXPORT_PASSPHRASE` or interactively (prompted twice).
 
+Refused inside an agent when the vault has a gated item. Backup jobs that you run yourself (cron, systemd) are not affected.
+
 **Example:**
 ```sh
 portunus vault export --out ~/backups/portunus-$(date +%Y%m%d).pvault
@@ -437,6 +457,8 @@ Restore a vault export. Refuses an existing vault unless `--force`.
 ```
 portunus vault import <archive> [--force]
 ```
+
+Refused inside an agent when the vault has a gated item.
 
 ---
 
@@ -457,6 +479,8 @@ Import a scoped access bundle from another instance.
 ```
 portunus vault access import <bundle> [--force]
 ```
+
+The whole bundle is checked first: if it is damaged, nothing is imported. An `account` from an older vault is taken as it is. Inside an agent, gated references and the bindings of their projects are kept and listed.
 
 ---
 
@@ -607,14 +631,16 @@ portunus gate <name> [--off]
 Grant a time-boxed approval for a gated reference. **Humans only:** run inside an agent (any of `DOSTAL_AGENT`, `PORTUNUS_AGENT`, `AI_AGENT`, `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `T3CODE_THREAD_ID`, `MULTICA_AGENT_ID` is set) it is refused with exit 1 and an audited `refused:agent` line.
 
 ```
-portunus approve <name> [--ttl <N | duration>] [--once] [--request <id>] [--code <code>]
+portunus approve <name> [--ttl <N | duration>] [--once] [--code <code>]
+portunus approve [<name>] --request <id> [--for once|session|<N>d] [--code <code>]
 ```
 
 | Flag | Description |
 |---|---|
 | `--ttl` | A number of audit-clock ticks (roughly accesses; default 3) or a wall-clock duration such as `90s`, `30m`, `2h` or `1d`. `portunus approve sudo-pw --ttl 2h` gives a two-hour window |
 | `--once` | The approval lets exactly one resolve through |
-| `--request` | Approve an agent's pending request (see `request-approval`): one resolve, only by that requester, within 10 minutes. The request's purpose, amount and merchant are printed first |
+| `--request` | Approve an agent's pending request (see `request-approval`): by default one resolve, only by that requester, within 10 minutes. The id is enough; the name is optional. The whole request, with the exact command when it has one, is printed first. Refused when it was already answered or the item changed |
+| `--for` | With `--request`, how long: `once` (default), `session` (12 hours) or a number of days such as `7d` (up to 90). A lasting approval of a name lets every resolve of it by that requester through; a request made with an exact command (`request-approval --exec`) stays limited to that command |
 | `--code` | The authenticator code. When an approval factor is enrolled (`portunus approval enroll`) a valid code is required and is asked for when omitted; a wrong or reused code is refused and audited. Without a factor, `approve` works as before but warns |
 
 The audit line records `approved:<approver>` plus `requester:`, `channel:`, `request:`, `factor:` and `uses:1` where they apply.
@@ -631,7 +657,11 @@ portunus approval status [--json]
 portunus approval remove [--code <code>]
 ```
 
-`enroll` prints a new TOTP secret and `otpauth://` URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each.
+`enroll` prints a new TOTP secret and `otpauth://` URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each. If the factor is damaged it says so and exits 1.
+
+**If the factor is damaged, or you lost your phone:** no command can reset it without a code, because an agent could then run that command too. At your own terminal, find out what changed the files, delete `approval-factor.json` and `approval-factor.enc.json` from `$PORTUNUS_HOME`, then run `portunus approval enroll`.
+
+**If the message names `master.key`:** the factor is not the problem. Restore `master.key` from a backup and delete nothing. Without a backup the stored values are lost; the message says how to start again.
 
 ---
 
@@ -640,14 +670,25 @@ portunus approval remove [--code <code>]
 Ask the human to allow **one** use of a gated reference. This is what an agent runs instead of `approve`. Never returns a value. Prints one JSON object.
 
 ```
-portunus request-approval <name> --purpose "<what for>" [--amount "$12.00"] [--merchant "<who is paid>"] [--surface auto|t3|cli|osascript|kdialog|zenity|pinentry]
+portunus request-approval <name> --purpose "<what for>" [--amount "$12.00"] [--merchant "<who is paid>"] [--if-refused "<what happens>"] [--link <url>]... [--action read|rotate] [--surface auto|t3|cli|osascript|kdialog|zenity|pinentry] [--exec cmd args... {{secret:NAME}}]
 portunus request-approval <name> --request <id> --code-file <path>
 ```
 
-The human sees `<requester> asks to pay <amount> to <merchant> for <purpose> (with <name>)` and approves with a code from their authenticator app:
+The human chooses how long: once, this session (12 hours) or a number of days. The pending result's `options` lists each choice with its exact `portunus approve ... --for` command; in a T3 card or dialog the human types the code, optionally followed by `s` or a number of days (`123456 7d`). `--exec` (last option) asks for one exact command: it is shown to the human, and whatever they allow covers only that command, through an exact-command consent grant; run it with `portunus consent exec --exec ...`. Until an authenticator is enrolled, the result's `setup_authenticator` explains how to add it once.
+
+| Flag | Description |
+|---|---|
+| `--purpose` | The task, in a short sentence. Inside an agent an empty, one-word or placeholder reason is refused |
+| `--if-refused` | What happens when the human says no. When left out, the prompt says "Not explained" and the result has an `improve` hint |
+| `--link` | The ticket or pull request. `https`, or `http` for a local address. Repeatable, up to 5 |
+| `--amount`, `--merchant` | For a payment |
+| `--action` | `read` (default), or `rotate` for one `rotation run`, `rotation roll`, `rotate zernio` or `reset`. One does not cover the other |
+| `--exec` | Last option: one exact command, with `{{secret:NAME}}` where the value goes |
+
+The human sees one question with what, why, who and where to check, as shown in [Approval prompts](approval-prompts.md). The same content is in the result as `view`. The human approves with a code from their authenticator app:
 
 - **t3** (picked by `auto` inside a T3 Code thread): returns `{"pending": true, "request_id", "card": {...}, "then": {...}}`. The agent raises the card; the human types the code into it; the agent finishes with `--request <id> --code-file <path>`. The file is deleted. Three wrong codes deny the request.
-- **a desktop dialog**: the human types the code (up to 3 tries) or cancels, which denies the request. Channel `dialog:<surface>`.
+- **a desktop dialog**: the human types the code and chooses Approve (up to 3 tries), or chooses Refuse, which denies the request. Channel `dialog:<surface>`.
 - **cli**, or when no factor is enrolled: returns `{"pending": true, "request_id", "ask_human_to_run": "portunus approve <name> --request <id>"}`.
 
 A request expires after 15 minutes; an approval from it must be used within 10. Exit 0 when approved or pending, 1 otherwise.
@@ -674,7 +715,7 @@ Exact-command secret consent (PANT-1792): a human approves **one exact invocatio
 
 ```
 portunus consent request --exec cmd args... {{secret:NAME}} [--scope once|task|persistent] [--task <id>] [--ttl <duration>] [--purpose "<what for>"] [--json]
-portunus consent approve <grant-id> [--code <code>]
+portunus consent approve <grant-id> [--for once|session|<N>d] [--code <code>]
 portunus consent deny <grant-id>
 portunus consent exec --exec cmd args... {{secret:NAME}}
 portunus consent list [--status <status>] [--json]
@@ -686,7 +727,7 @@ portunus consent end-task <task-id>
 | Command | Description |
 |---|---|
 | `request` | The agent's ask. Builds the binding from the ACTUAL environment (caller, PATH-resolved executable, cwd, runtime), prints a value-free preview and records a pending grant. Wildcard arguments (`*`, `?`, `[`, `]`) and opaque shell evaluation (a shell with `-c`) are refused. Unknown references are refused. Pending requests expire after 15 minutes |
-| `approve` | **Humans only** (agent markers refused, same as `approve`). Needs a valid authenticator code when a factor is enrolled. Activates the grant exactly as requested — the binding is never recomputed from the approver's environment. The use window starts at approval: `once` defaults to 10 minutes, `--ttl` overrides any scope |
+| `approve` | **Humans only** (agent markers refused, same as `approve`). Needs a valid authenticator code when a factor is enrolled. Activates the grant exactly as requested — the binding is never recomputed from the approver's environment. The use window starts at approval: `once` defaults to 10 minutes, `--ttl` overrides any scope. The value-free preview is printed before the code is asked for. `--for` lets the approver pick the length instead: `session` (12 hours; task scope when the grant has a task) or a number of days (`persistent`), still bound to the exact command |
 | `deny` | **Humans only.** Refuses a pending grant |
 | `exec` | The execution boundary. Rebuilds the binding from the actual environment, requires an exact-match live grant, rechecks vault policy (lifecycle, roles, gate) per reference, consumes the grant, then execs the canonical executable path with values substituted only into the child's argv. With no matching grant it prints the value-free preview and exit 1 |
 | `list` / `show` | Grant inventory and one grant's binding + state. Metadata only, never values |
@@ -700,6 +741,84 @@ Scopes:
 - **`persistent`** — exact matches until revoked, or **invalidated permanently** when the executable's bytes or the runtime change under the same path (restoring the old binary does not resurrect it).
 
 When several grants match, the narrowest scope wins (once before task before persistent). Audit actions: `consent_request`, `consent_approve`, `consent_deny`, `consent_exec` (`ok grant:<id> scope:<scope>` / `denied:<reason>`), `consent_revoke`, `consent_end_task`, `consent_invalidated` — actor, task, secret names and grant id only, never a value. A consent proof satisfies a gated reference's approval gate only through `consent exec`; the classic name-scoped `approve` token is neither consulted nor consumed there, and plain `resolve` still needs the classic approval.
+
+---
+
+### `access`
+
+Access requests for password-manager items (PANT-2977): an agent asks for an item, a pluggable approver (Votum, or the owner when none is configured) grants, denies or escalates, and a grant covers one item for one requester until it expires. Never prints a value. See [Access requests](access-requests.md).
+
+```
+portunus access request <name> --purpose "<what for>" [--if-refused "<what happens>"] [--link <url>]... [--merchant <m>] [--amount <a>] [--duration 1h] [--action read|rotate]
+portunus access request <name> --request <id> --code-file <private-t3-file>
+portunus access decide <id> grant|deny [--ttl 30m] [--code <code>]
+portunus access rotate <id>
+portunus access list [--open] [--json]
+```
+
+| Command | Description |
+|---|---|
+| `request` | Returns JSON with `status`, `request_id` and, when the owner must answer, the `view` they see. The reason, `--if-refused` and `--link` follow the same rules as [`request-approval`](#request-approval). Escalations use a desktop dialog, a T3 card or `ask_human_to_run`. For T3, follow `then.cli` with the card file path without reading it. |
+| `decide` | **Humans only** (agent markers refused). Answers an escalated request; needs a valid authenticator code when a factor is enrolled |
+| `rotate` | Requires a registered site rotator and a password field. No site rotators ship yet, so the command refuses before writing. |
+| `list` | Every access request (`--open`: pending and escalated only). `portunus requests list --access` is the same |
+
+Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_rotate`.
+
+---
+
+### `passkey`
+
+Prove that a person approved an exact payload. Output is always one JSON object, also after wrong arguments (`--json` is accepted and changes nothing). Only `--help` prints plain text. Needs `pip install 'pantheon-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
+
+```
+portunus passkey enroll-code --person <p> [--code <authenticator code>]
+portunus passkey register-begin                # JSON on stdin
+portunus passkey register-finish               # JSON on stdin
+portunus passkey challenge --payload-hash <64 hex> --person <p>
+portunus passkey verify --json                 # votum.verify/1 on stdin
+portunus passkey list [--person <p>]
+portunus passkey remove --person <p> --credential-id=<id> [--code <authenticator code>]
+```
+
+| Command | Description |
+|---|---|
+| `enroll-code` | **Humans only.** Prints a one-time code that registers one passkey within 10 minutes |
+| `register-begin` / `register-finish` | Browser registration. Both need the code |
+| `challenge` | A single-use, five-minute challenge for one payload and one person |
+| `verify` | Checks the browser's answer. Exit 0 only with `"verified": true` |
+| `list` | Registered passkeys. Public data only. Marks names that are not plain ASCII. Works without the extra |
+| `remove` | **Humans only.** Forgets one passkey and cancels that person's enrolment codes. Works without the extra |
+
+Audit actions: `passkey_enroll_code`, `passkey_register_begin`, `passkey_register_finish`, `passkey_challenge`, `passkey_verify`, `passkey_list`, `passkey_remove`.
+
+---
+
+### `proof`
+
+Prove who answered in a chat, a text or a call: one proof, several methods (`totp`, `hardware-code`, `key-pair`). Output is always one JSON object, and `--json` is accepted but changes nothing. See [Approval proofs](approval-proofs.md) for the JSON shapes, strengths and refusal reasons.
+
+```
+portunus proof issue                          # portunus.proof-issue/1 on stdin (codes only ever on stdin)
+portunus proof verify --json                  # human-review.proof-verify/1 on stdin
+portunus proof methods [--person <p>] [--method <name>]
+portunus proof enroll --person <p> --method totp|hardware-code|key-pair [--kind time|counter]
+                      [--new-seed] [--public-key <pem>] [--passkey] [--code <authenticator code>]
+portunus proof remove --person <p> --method <m> [--passkey] [--code <authenticator code>]
+portunus proof config [--enable <m>] [--disable <m>] [--together <n>] [--owner <p>] [--drop-owner <p>]
+portunus proof setup-hash --action enroll|remove --person <p> --method <m> [--public-key <pem>]
+```
+
+| Command | Description |
+|---|---|
+| `issue` | A channel hands over the challenge payload and what the person entered, and gets a single-use proof for that payload |
+| `verify` | Human Review checks a proof. Exit 0 only with `"verified": true` |
+| `methods` | Every method, its strength and whether it is on. With `--method`, the strength of one name such as `key-pair-and-totp` |
+| `enroll` / `remove` | **Owner only**: at their own terminal, or with `--passkey` and an owner's passkey proof on stdin (key pairs and removal only) |
+| `config` | **Owner, own terminal only.** Turns methods on, sets how many go together, names owners |
+| `setup-hash` | The payloadHash an owner's passkey signs to allow one `enroll` or `remove` |
+
+Audit actions: `proof_issue`, `proof_verify`, `proof_enroll`, `proof_remove`, `proof_config`.
 
 ---
 

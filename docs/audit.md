@@ -14,7 +14,7 @@ Every event recorded to the audit log follows this shape:
 | `ts` | Wall-clock time of the event, epoch seconds (UTC). Covered by the hash. Absent on entries written before timestamps were added; those still verify. |
 | `actor` | The identity making the request (`DOSTAL_AGENT` env var for agents, `USER` for humans) |
 | `task` | The task identifier (`DOSTAL_TASK` env var, if set) |
-| `action` | What happened: `resolve`, `drop`, `approve`, `gate`, `grant`, `retag`, `session_store`, `session_load`, etc. |
+| `action` | What happened: `resolve`, `drop`, `approve`, `gate`, `grant`, `retag`, `session_store`, `session_load`, `passkey_verify`, etc. |
 | `secret` | The **reference name or SM name** being acted on — never the secret value |
 | `result` | Outcome string, e.g. `ok:env:MY_VAR`, `denied-dropped`, `would-allow:no-policy-configured` |
 | `prev` | The hash of the immediately preceding entry (or `"genesis"` for the first entry) |
@@ -93,6 +93,8 @@ Output is one of:
 
 - `audit chain: INTACT (N entries)` — the hash chain is unbroken; exit code 0.
 - `audit chain: BROKEN at line L: <reason> (N entries verified before it)` — line `L` of `audit.log` is unparseable, is missing chain fields, or its hash/`prev` does not match; exit code 2. A corrupt line is reported this way rather than crashing the command.
+
+Every append is fsynced before it returns. A write that fails partway (a full disk) is cut back, so it leaves no half line. A half line left by a crash is kept, and the next entry starts on a new line, so `verify` reports the half line and the entries after it stay readable.
 
 Run this after a vault restore or whenever you suspect tampering. The reported line is the first point at which the chain stops verifying — everything from there forward cannot be trusted.
 

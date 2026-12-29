@@ -1,0 +1,61 @@
+{
+  "audit": {
+    "chrome_writeback_entries": 1,
+    "holds_new_value": false,
+    "holds_old_value": false
+  },
+  "blob_prefix": {
+    "after": "v11",
+    "before": "v11"
+  },
+  "browser": "Chrome/159.0.8154.112",
+  "chrome_args": [
+    "--use-mock-keychain"
+  ],
+  "ciphertext_changed": true,
+  "digests": {
+    "ciphertext_after_sha256": "a654db5c143b3c95a5645218043d7fc995b640c27ed156c3507ce8ca09ce78cd",
+    "ciphertext_before_sha256": "7dafacfc49a9718325f8d196251d7751ea7d1e46274ff58ef5b3c784431c189c",
+    "new_sha256": "c543ad618ac7527ce98008c5bcfa83eae34201cf68a52df90e1e44e5781a6be2",
+    "old_sha256": "83027530a8f62283476566355f469faedd4db6336341ca2f4d0356ef1a68e82e"
+  },
+  "in_browser": {
+    "result": "details-refused",
+    "rows_matching": 1
+  },
+  "mock_keychain_readback": {
+    "equals_new": true,
+    "equals_old": false,
+    "result": "ok",
+    "stored_sha256": "c543ad618ac7527ce98008c5bcfa83eae34201cf68a52df90e1e44e5781a6be2"
+  },
+  "origin": "http://localhost:8765/login",
+  "plan": {
+    "driver": "cdp-test-profile",
+    "stores": [
+      "profile"
+    ]
+  },
+  "platform": "darwin-arm64",
+  "proof": "portunus-chrome-credential-writeback live proof (Story 06, PANT-1427)",
+  "seed": {
+    "result": "ok",
+    "rows": 1
+  },
+  "stale_singleton_lock": {
+    "after_seed": true,
+    "after_update_present": true,
+    "seed_exit_code": -11
+  },
+  "update": {
+    "audit_result": "verify_failed:store=profile:rows=1:from=proof-new-pw:consent=yes-flag",
+    "delivery_outcome": "stored",
+    "result": "verify_failed",
+    "stored_in": "DEVICE",
+    "verify_detail": "read-back failed: chrome backend: could not read the 'Chrome Safe Storage' Keychain item -- is Chrome installed and has it saved at least one login on this Mac?",
+    "verify_matched": false,
+    "verify_rows": 1
+  },
+  "username": "portunus-proof-user",
+  "values": "dummy, random per run, never recorded; only SHA-256 digests below"
+}

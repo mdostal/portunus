@@ -52,6 +52,7 @@ const APPROVALS = [
   },
 ];
 
+const SHOWN = "c".repeat(64);
 type Posted = { url: string; body: Record<string, unknown> };
 
 async function mockApi(page: Page, approvals: unknown[] = APPROVALS): Promise<{ posts: Posted[]; registryUrls: string[] }> {
@@ -149,14 +150,15 @@ test.describe("vault UI: search, scope, gate, requests (GH #257)", () => {
   });
 
   test("an agent's approval request is shown and approved as one use", async ({ page }) => {
-    const request = { id: "0a1b2c3d", requester: "inbox", summary: "inbox asks to pay $12.00 to Acme", expires_in_seconds: 540 };
+    const request = { id: "0a1b2c3d", requester: "inbox", summary: "inbox asks to pay $12.00 to Acme",
+      view: { question: "Use your card?", item_hash: SHOWN, claims: { requester: "inbox", reason: "Pay Acme" } }, expires_in_seconds: 540 };
     const { posts } = await mockApi(page, [{ ...APPROVALS[0], request }, APPROVALS[1]]);
     await page.goto("/?tab=requests");
     const card = page.getByTestId("approval-free-reign-card-1");
-    await expect(card.getByTestId("approval-request")).toContainText("inbox asks to pay $12.00 to Acme");
+    await expect(card.getByTestId("approval-request")).toContainText("Pay Acme");
     await card.getByRole("button", { name: "Approve this request" }).click();
     await expect.poll(() => posts.find((p) => p.url === "approve")?.body).toEqual({
-      name: "free-reign-card-1", request: "0a1b2c3d",
+      name: "free-reign-card-1", request: "0a1b2c3d", shown: SHOWN,
     });
   });
 
@@ -171,14 +173,15 @@ test.describe("vault UI: search, scope, gate, requests (GH #257)", () => {
     const post = (data: unknown) => request.post("/api/approve", { data, headers });
     const marker = `e2e-appr-${Date.now()}`;
     expect((await post({ name: marker, ttl: "15m", code: "123 456" })).status()).toBe(200);
-    expect((await post({ name: marker, request: "0a1b2c3d", code: "123456" })).status()).toBe(200);
+    expect((await post({ name: marker, request: "0a1b2c3d", shown: SHOWN, code: "123456" })).status()).toBe(200);
     const log = fs.readFileSync(STUB_LOG, "utf8").split("\n").filter((l) => l.includes(marker));
     expect(log).toEqual([
       `approve ${marker} --ttl 15m --code 123456`,
-      `approve ${marker} --request 0a1b2c3d --code 123456`,
+      `approve ${marker} --request 0a1b2c3d --shown ${SHOWN} --code 123456`,
     ]);
     expect((await post({ name: marker, ttl: "15m", code: "--help" })).status()).toBe(400);
     expect((await post({ name: marker, request: "--once" })).status()).toBe(400);
+    expect((await post({ name: marker, request: "0a1b2c3d", code: "123456" })).status()).toBe(400);
     expect((await post({ name: marker })).status()).toBe(400);
   });
 

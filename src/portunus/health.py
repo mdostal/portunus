@@ -26,7 +26,6 @@ import os
 import shutil
 import stat
 import time
-from dataclasses import fields
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
@@ -37,7 +36,7 @@ from .backend import BackendError, GcloudBackend, VaultBinding
 from .requests import ESCALATION_ASK_THRESHOLD, format_age, request_states
 from . import routing
 from .paths import home_path
-from .registry import Reference
+from .registry import Reference, reference_from_dict
 
 OK, DEGRADED, DOWN = "ok", "degraded", "down"
 EXIT_CODES = {OK: 0, DEGRADED: 1, DOWN: 2}
@@ -49,6 +48,7 @@ _PRIVATE_FILES = (
     "registry.json", "audit.log", ".clock", "master.key", "vault.enc.json",
     "vault-bindings.json", "gcp-bindings.json", "rotation-bindings.json",
     "roles.json", "roles-enforce.json", "leak-status.json", "liveness-status.json",
+    "passkeys.json",
 )
 
 _STUB_BACKENDS = ("aws", "vault", "doppler", "onepassword", "azure")
@@ -140,19 +140,17 @@ def _check_registry(report: _Report, base: Path) -> List[Reference]:
     if not isinstance(raw, dict):
         report.add("registry", False, "registry.json is not a JSON object", fail_status=DOWN)
         return []
-    known = {f.name for f in fields(Reference)}
-    refs = []
+    refs, newer = [], set()
     for key, entry in raw.items():
         if not isinstance(entry, dict) or "name" not in entry or "sm_name" not in entry:
             report.add("registry", False, f"entry {key!r} is missing name/sm_name", fail_status=DOWN)
             return []
-        unknown = sorted(set(entry) - known)
-        if unknown:
-            report.add("registry", False, f"entry {key!r} has unknown fields {unknown}",
-                       fail_status=DOWN)
-            return []
-        refs.append(Reference(**entry))
-    report.add("registry", True, f"{len(refs)} references")
+        ref, unknown = reference_from_dict(entry)
+        refs.append(ref)
+        newer.update(unknown)
+    note = (f"; written by a newer Portunus, this build keeps but does not use: "
+            f"{', '.join(sorted(newer))}" if newer else "")
+    report.add("registry", True, f"{len(refs)} references{note}")
     return refs
 
 

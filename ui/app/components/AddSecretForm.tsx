@@ -32,6 +32,7 @@ export default function AddSecretForm({
     project: initial?.project || "",
     env: initial?.env || "",
     tags: initial?.tags || "",
+    account: initial?.account || "",
     description: initial?.description || "",
     purpose: initial?.purpose || "",
     injected_as: initial?.injected_as || "",
@@ -160,6 +161,10 @@ export default function AddSecretForm({
             <input className="field" {...field("env")} placeholder="prod" />
           </label>
         </div>
+        <label className="form-field">
+          <span>account</span>
+          <input className="field" {...field("account")} placeholder="whose it is: an email or a business name" />
+        </label>
         <div className="form-row">
           <label className="form-field">
             <span>description</span>

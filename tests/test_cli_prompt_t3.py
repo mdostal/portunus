@@ -253,6 +253,7 @@ def test_completion_stores_audits_and_deletes_the_file(home, card, capsys):
         capsys, "sudo-pw", "demo-sudo", "--value-file", str(path), "--enable", "--gate",
     )
     assert rc == 0
+    result.pop("describe", None)
     assert result == {"name": "sudo-pw", "state": "enabled", "stored": True,
                       "gated": True, "surface": "t3", "file_removed": True,
                       "backend": "local"}
@@ -445,6 +446,7 @@ def test_mcp_two_call_handoff(home, card, monkeypatch):
     path = card()
     arguments = dict(first["then"]["arguments"], value_file=str(path))
     second = getattr(mcp_server, first["then"]["tool"])(**arguments)
+    second.pop("describe", None)
     assert second == {"name": "sudo-pw", "state": "enabled", "stored": True,
                       "gated": True, "surface": "t3", "file_removed": True,
                       "backend": "local"}

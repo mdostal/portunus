@@ -23,14 +23,18 @@ import { WRITE_TOKEN_HEADER, checkWrite, loadWriteAuth } from "@/lib/write-auth"
 // credential is for (lib/write-auth.ts). It covers EVERY non-GET method on
 // every /api/* path, so a new mutating route is guarded without being listed.
 //
-// GET/HEAD pass through untouched: they don't mutate, and a cross-origin page
-// can't read their responses without CORS headers, which no route sets. No
+// GET/HEAD calls don't mutate, and a cross-origin page can't read their
+// responses without CORS headers, which no route sets. A page that rebinds its
+// own name to 127.0.0.1 is not cross-origin and could, so the routes that say
+// who asks for what and why (REQUEST_READS) check the Host too. The others pass
+// through untouched. No
 // GET route returns a secret value (docs/http-routes.md classifies each). The
 // deep GET /api/health still runs the Host check itself (lib/host-guard.ts)
 // and reports "down" when it would fail, so a misconfigured non-loopback
 // deployment doesn't look healthy while every write is rejected.
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
+const REQUEST_READS = new Set(["/api/request", "/api/approvals", "/api/audit"]);
 
 function reject(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -47,11 +51,14 @@ function isSameOrigin(origin: string, host: string): boolean {
 }
 
 export function proxy(req: NextRequest) {
+  const host = req.headers.get("host") ?? "";
   if (SAFE_METHODS.has(req.method)) {
+    if (REQUEST_READS.has(req.nextUrl.pathname) && !writeHostAllowed(host)) {
+      return reject(403, "non-loopback Host rejected");
+    }
     return NextResponse.next();
   }
 
-  const host = req.headers.get("host") ?? "";
   const origin = req.headers.get("origin");
   if (origin !== null && !isSameOrigin(origin, host)) {
     return reject(403, "cross-origin request rejected");

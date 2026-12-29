@@ -23,12 +23,16 @@ not covered here.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
 import subprocess
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Callable, List, Optional, Tuple
+
+from .registry import IdentityLocked
 
 SM_PREFIX = "bitwarden:"
 DEFAULT_FIELD = "password"
@@ -72,7 +76,8 @@ def _default_runner(cmd, **kwargs):
     return subprocess.run(cmd, **kwargs)
 
 
-def _run_bw(args: List[str], runner: Optional[Runner], timeout: int) -> str:
+def _run_bw(args: List[str], runner: Optional[Runner], timeout: int,
+            stdin: Optional[str] = None) -> str:
     if runner is None and shutil.which("bw") is None:
         raise BitwardenError(
             "bitwarden: `bw` CLI not found on PATH -- install it "
@@ -83,6 +88,7 @@ def _run_bw(args: List[str], runner: Optional[Runner], timeout: int) -> str:
         proc = run(
             ["bw", *args, "--nointeraction"],
             capture_output=True, text=True, timeout=timeout, env=dict(os.environ),
+            **({"input": stdin} if stdin is not None else {}),
         )
     except subprocess.TimeoutExpired as exc:
         raise BitwardenError(f"bitwarden: `bw {args[0]}` timed out") from exc
@@ -186,6 +192,103 @@ def get_field(item_id: str, fld: str = DEFAULT_FIELD, runner: Optional[Runner] =
     raise BitwardenError(f"bitwarden: item {item_id!r} has no field named {fld!r}")
 
 
+def _get_item(item_id: str, runner: Optional[Runner], timeout: int) -> dict:
+    out = _run_bw(["get", "item", item_id], runner, timeout)
+    try:
+        entry = json.loads(out or "{}")
+    except json.JSONDecodeError as exc:
+        raise BitwardenError("bitwarden: `bw get item` returned malformed JSON") from exc
+    if not isinstance(entry, dict) or not entry.get("id"):
+        raise BitwardenError("bitwarden: `bw get item` returned no item")
+    return entry
+
+
+_IDS: dict = {}     # item name -> (id, when asked), for this process
+_IDS_SECONDS = 60
+
+
+def item_id(name: str) -> str:
+    """The id of the item that `bw get` finds for `name`. Remembered for a
+    minute, because every question to `bw` takes a second or more."""
+    known, asked = _IDS.get(name, ("", 0.0))
+    if not known or time.monotonic() - asked > _IDS_SECONDS:
+        known = str(_get_item(name, None, 30)["id"])
+        _IDS[name] = (known, time.monotonic())
+    return known
+
+
+def checked_id(name: str) -> str:
+    """The id that item_id() just gave the gate for `name`, so that a renamed
+    item is not read in its place, or `name` itself when nobody asked."""
+    known, asked = _IDS.get(name, ("", 0.0))
+    return known if known and time.monotonic() - asked < 2 * _IDS_SECONDS else name
+
+
+def _edit_item(item_id: str, entry: dict, runner: Optional[Runner], timeout: int) -> None:
+    # `bw edit item <id>` reads the base64-encoded JSON from stdin when no
+    # argument follows, so the value never appears on argv.
+    encoded = base64.b64encode(json.dumps(entry).encode()).decode()
+    _run_bw(["edit", "item", item_id], runner, timeout, stdin=encoded)
+
+
+def set_field(item_id: str, fld: str, value: str, runner: Optional[Runner] = None,
+              timeout: int = 60) -> None:
+    """Write ONE field of one item (PANT-2977 rotation write-back). For the
+    login password the previous value is pushed onto the item's password
+    history first, the way Bitwarden's own clients do, so it can be put
+    back. Returns nothing and raises errors that never carry a value."""
+    entry = _get_item(item_id, runner, timeout)
+    if fld == "password":
+        login = entry.get("login")
+        if not isinstance(login, dict):
+            raise BitwardenError(f"bitwarden: item {item_id!r} is not a login")
+        old = login.get("password")
+        if old:
+            history = list(entry.get("passwordHistory") or [])
+            history.insert(0, {"lastUsedDate": time.strftime("%Y-%m-%dT%H:%M:%S.000Z",
+                                                             time.gmtime()),
+                               "password": old})
+            entry["passwordHistory"] = history[:5]
+        login["password"] = value
+        if login.get("passwordRevisionDate") is not None or old:
+            login["passwordRevisionDate"] = time.strftime("%Y-%m-%dT%H:%M:%S.000Z",
+                                                          time.gmtime())
+        del old
+    elif fld in ("username", "totp", "notes"):
+        raise BitwardenError(f"bitwarden: Portunus writes passwords and custom fields, not {fld}")
+    else:
+        for f in entry.get("fields") or []:
+            if f.get("name") == fld:
+                f["value"] = value
+                break
+        else:
+            raise BitwardenError(f"bitwarden: item {item_id!r} has no field named {fld!r}")
+    try:
+        _edit_item(item_id, entry, runner, timeout)
+    finally:
+        del entry
+
+
+def restore_previous_password(item_id: str, fld: str = DEFAULT_FIELD,
+                              runner: Optional[Runner] = None, timeout: int = 60) -> None:
+    """Undo ``set_field`` for a login password: the newest password-history
+    entry becomes the password again. Custom fields keep no history, so
+    they cannot be restored here."""
+    if fld != "password":
+        raise BitwardenError(f"bitwarden: no history to restore {fld!r} from")
+    entry = _get_item(item_id, runner, timeout)
+    history = list(entry.get("passwordHistory") or [])
+    login = entry.get("login")
+    if not history or not isinstance(login, dict):
+        raise BitwardenError(f"bitwarden: item {item_id!r} has no previous password")
+    login["password"] = history.pop(0).get("password") or ""
+    entry["passwordHistory"] = history
+    try:
+        _edit_item(item_id, entry, runner, timeout)
+    finally:
+        del entry
+
+
 def derive_local_name(item: BitwardenItem) -> str:
     """`bw-<slugified item name>-<first 8 of id>` -- the id suffix keeps two
     items with the same display name (common: several "Instagram" logins)
@@ -228,10 +331,14 @@ def register_items(registry, items: List[BitwardenItem]) -> BitwardenRegisterRep
             tags["username"] = item.username
         if item.uris:
             tags["uri"] = item.uris[0]
-        registry.add(
-            local_name, sm_name, state="requested", provider="bitwarden",
-            backend="bitwarden", kind="password",
-            description=f"Bitwarden login: {item.name}", tags=tags,
-        )
+        try:
+            registry.add(
+                local_name, sm_name, state="requested", provider="bitwarden",
+                backend="bitwarden", kind="password",
+                description=f"Bitwarden login: {item.name}", tags=tags,
+            )
+        except IdentityLocked:      # an agent, and a gated reference holds this value
+            report.conflicts.append(local_name)
+            continue
         report.registered.append(local_name)
     return report

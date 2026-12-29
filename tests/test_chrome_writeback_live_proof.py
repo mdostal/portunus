@@ -79,3 +79,33 @@ def test_the_harness_never_returns_the_value_from_the_page():
     assert "console." not in fn
     returns = [r.strip() for r in fn.split("return")[1:]]
     assert returns and all(not r.startswith(("d.password", "details", "pw")) for r in returns)
+
+
+def _mock_keychain_blob(value: str, prefix: bytes) -> bytes:
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    from portunus import chrome_crypto
+
+    padder = padding.PKCS7(algorithms.AES.block_size).padder()
+    padded = padder.update(value.encode("utf-8")) + padder.finalize()
+    enc = Cipher(algorithms.AES(chrome_crypto.macos_mock_keychain_key(prefix)), modes.CBC(b" " * 16)).encryptor()
+    return prefix + enc.update(padded) + enc.finalize()
+
+
+@pytest.mark.parametrize("prefix", [b"v10", b"v11"])
+def test_mock_keychain_readback_keeps_only_the_digest(prefix):
+    """PANT-2975: under --use-mock-keychain the stored row is decrypted with
+    the mock key for its own prefix; the result holds digests, never the value."""
+    got = proof._mock_keychain_digest(_mock_keychain_blob(NEW, prefix), NEW, OLD)
+
+    assert got == {"result": "ok", "stored_sha256": proof.sha256_hex(NEW), "equals_new": True, "equals_old": False}
+    proof.check_artifact(_artifact(mock_keychain_readback=got), [OLD, NEW])
+
+
+def test_mock_keychain_readback_reports_a_wrong_key_without_the_value():
+    blob = _mock_keychain_blob(NEW, b"v11")
+    got = proof._mock_keychain_digest(b"v10" + blob[3:], NEW, OLD)
+
+    assert got["result"].startswith("decrypt-failed")
+    assert NEW not in json.dumps(got)

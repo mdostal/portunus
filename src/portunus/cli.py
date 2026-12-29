@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import hashlib
 import json
 import os
+import shlex
 import shutil
 import socket
 import stat
@@ -31,6 +33,7 @@ from typing import Dict, List, Optional
 from . import __version__
 from . import agent_setup
 from . import card as card_mod
+from . import describe as describe_mod
 from . import diagnose as diagnose_mod
 from . import health as health_mod
 from . import prompt as prompt_mod
@@ -90,12 +93,20 @@ from .leakscan import (
     summarize,
 )
 from .discover import DiscoverError, list_gcp_secrets, register_discovered
-from .localvault import LocalEncryptedBackend, SessionExpired, written_backend_kind
+from .localvault import (LocalEncryptedBackend, MasterKeyError, SessionExpired,
+                         written_backend_kind)
 from .broker import ApprovalRequired, Broker, Identity, NotAuthorized, NotInjectable
 from .adapters import AdapterError, EnvVarAdapter, FileAdapter, describe_file
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .registry import CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .plaintext import clean, word
+from .plaintext import quote as quote_text
+from .registry import (CONSUMER_KINDS, SUGGESTIBLE_FIELDS, AmbiguousMatch, IdentityLocked, NoMatch,
+                       Reference, Registry, check_account)
 from .requests import format_age, request_states
+from . import access as access_mod
+from . import infisical as infisical_mod
+from . import places
+from . import request_log, request_view
 from .resolver import NotTotp, Resolver, UnknownReference
 from .vault_transfer import build_bundle, import_bundle, verify_access, write_bundle
 
@@ -110,7 +121,7 @@ def _err(msg: str) -> int:
     return 1
 
 
-def _make_backend_router(vault_bindings, audit, fallback_backend):
+def _make_backend_router(vault_bindings, audit, fallback_backend, mappings=None):
     """The actual per-project/per-reference router (portunus-vault-routing).
     3-level precedence: (1) ref.backend, if set, wins outright; (2) else the
     reference's project VaultBinding.backend (wrapped in a recency-aware
@@ -134,7 +145,8 @@ def _make_backend_router(vault_bindings, audit, fallback_backend):
         elif kind == "vault":
             inst = VaultServerBackend()
         elif kind == "infisical":
-            inst = InfisicalBackend(local_backend=_for_kind("local"), audit=audit)
+            inst = InfisicalBackend(local_backend=_for_kind("local"), audit=audit,
+                                    mappings=mappings)
         elif kind == "doppler":
             inst = DopplerBackend()
         elif kind == "onepassword":
@@ -203,7 +215,8 @@ def _build(project: str = ""):
         backend = MockBackend(values)
         return registry, audit, broker, Resolver(registry, backend, broker)
 
-    vault_bindings = load_vault_bindings()
+    vault_bindings = broker.bindings = load_vault_bindings()
+    broker.mappings = infisical_mod.Mappings()
     if backend_kind == "gcp":
         backend = GcloudBackend(
             project=project or os.environ.get("PORTUNUS_GCP_PROJECT", ""),
@@ -219,13 +232,13 @@ def _build(project: str = ""):
         # leaves this machine, let alone an LLM context.
         backend = LocalEncryptedBackend()
 
-    backend_for = _make_backend_router(vault_bindings, audit, backend)
+    backend_for = _make_backend_router(vault_bindings, audit, backend, broker.mappings)
     return registry, audit, broker, Resolver(registry, backend, broker, backend_for=backend_for)
 
 
 # --- subcommand handlers -------------------------------------------------
 def cmd_reg(args) -> int:
-    if args.action in ("show", "json"):
+    if args.action in ("show", "json", "missing"):
         registry = Registry()
     else:
         registry, audit, broker, resolver = _build()
@@ -241,23 +254,44 @@ def cmd_reg(args) -> int:
                   f"(scope={ref.scope}, kind={ref.kind}, state={ref.state}){gate}  "
                   f"backend: {route.display()}")
         return 0
+    if args.action == "missing":
+        refs = describe_mod.undescribed(registry)
+        if args.json:
+            print(json.dumps([describe_mod.report(r) for r in refs], indent=2))
+            return 0
+        if not refs:
+            print("every entry has a description and a purpose")
+            return 0
+        for ref in refs:
+            missing = describe_mod.missing_fields(ref) or ["tags"]
+            print(f"  {ref.name:<32} missing: {', '.join(missing)}")
+            print(f"    {describe_mod.fix_command(ref, describe_mod.suggested_tags(ref))}")
+        return 0
     if args.action == "add":
         try:
             injected_as = _parse_tags(args.injected_as) if args.injected_as else None
             related = _parse_related(args.related) if args.related else None
         except ValueError as exc:
             return _err(str(exc))
+        description, purpose, tags = _ask_describe(
+            args.name, args.sm_name, args.kind, args.description or "", args.purpose or "",
+            {}, interactive=sys.stdin.isatty(),
+        )
         try:
             ref = registry.add(args.name, args.sm_name, scope=args.scope,
                                kind=args.kind, org=args.org or "", project=args.project or "",
                                provider=args.provider,
-                               description=args.description or "", purpose=args.purpose or "",
+                               description=description, purpose=purpose, tags=tags,
                                injected_as=injected_as, group=args.group or "", related=related,
-                               repo=args.repo or "", reject_collisions=True)
+                               repo=args.repo or "", reject_collisions=True,
+                               account=args.account)
         except AmbiguousMatch as exc:
             _err(_collision_message(args.name, exc))
             return EXIT_AMBIGUOUS
+        except ValueError as exc:
+            return _err(str(exc))
         print(f"registered {{{{secret:{ref.name}}}}} -> {ref.sm_name}")
+        _warn_undescribed(ref)
         sharing = _refs_sharing_value(registry, resolver, ref)
         if sharing:
             _err(
@@ -283,6 +317,7 @@ def cmd_reg(args) -> int:
                 f"(stored value {ref.sm_name!r} kept; pass --purge-value to delete it)"
             )
             return 0
+        registry.check_agent_value(ref, "or delete its stored value")
         sharing = _refs_sharing_value(registry, resolver, ref)
         if sharing:
             return _err(
@@ -347,9 +382,54 @@ def _hint_consumer_reuse(registry, ref) -> None:
     for other in sorted(registry, key=lambda other: other.name):
         if other.name != ref.name and (other.provider, other.kind, other.project) == signature:
             _err(f"Is this the same credential as {other.name}? "
-                 f"If so, use `portunus consumers add {other.name} <consumer>` "
+                 f"If so, use `{request_view.command('consumers', 'add', other.name)} <consumer>` "
                  "to record reuse.")
             break
+
+
+def _ask_describe(name: str, sm_name: str, kind: str, description: str, purpose: str,
+                  tags: dict, interactive: bool):
+    """PANT-3856: an entry nobody can find by search gets asked for again.
+    At a terminal, ask for the description and purpose that are missing
+    and offer host/user tags for a machine login (Enter skips any of them).
+    Returns (description, purpose, tags). Never sees a value."""
+    from .registry import Reference
+
+    if not interactive:
+        return description, purpose, tags
+    draft = Reference(name=name, sm_name=sm_name, kind=kind, description=description,
+                      purpose=purpose, tags=dict(tags))
+    examples = {"description": "e.g. sudo password for this Mac",
+                "purpose": "e.g. running admin commands such as brew upgrades"}
+    answers = {}
+    try:
+        for field_name in describe_mod.missing_fields(draft):
+            answers[field_name] = input(
+                f"{field_name} -- {'what it is' if field_name == 'description' else 'what it is for'} "
+                f"({examples[field_name]}; Enter to skip): ").strip()
+        draft.description = answers.get("description", description) or description
+        draft.purpose = answers.get("purpose", purpose) or purpose
+        suggested = describe_mod.suggested_tags(draft)
+        if suggested:
+            shown = ",".join(f"{k}={v}" for k, v in suggested.items())
+            reply = input(f"add tags {shown} so agents can tell it apart? [Y/n] ").strip().lower()
+            if reply in ("", "y", "yes"):
+                tags = {**tags, **suggested}
+    except EOFError:
+        pass
+    return draft.description, draft.purpose, tags
+
+
+def _warn_undescribed(ref) -> None:
+    """Saved without a description or purpose: say how agents will miss it."""
+    if not describe_mod.needs_attention(ref):
+        return
+    missing = describe_mod.missing_fields(ref)
+    what = " and ".join(missing) if missing else "tags"
+    _err(f"note: {ref.name} has no {what}, so an agent searching Portunus may not find "
+         f"it and will ask you for it instead. Add it with:\n  "
+         f"{describe_mod.fix_command(ref, describe_mod.suggested_tags(ref))}\n"
+         "  (`portunus reg missing` lists every entry like this)")
 
 
 def _consumer_line(consumer: dict) -> str:
@@ -545,7 +625,7 @@ def _cmd_ask_add(args, registry, broker) -> int:
     broker.audit.append("semantic_op", ref.sm_name or args.name, "requested:add")
     print(
         f"requested {{{{secret:{ref.name}}}}} (state=requested) -- "
-        f"a human can fulfill it via `portunus drop {ref.name} <sm_name> --stdin`"
+        f"a human can fulfill it via `{request_view.command('drop', ref.name)} <sm_name> --stdin`"
     )
     return 0
 
@@ -587,7 +667,7 @@ def _ask_rotate_next_step(ref) -> str:
     adapter = rotation_adapter_for(provider) if provider else None
     if adapter is not None and getattr(adapter, "capability", lambda: "stub")() == "auto":
         return (
-            f"rotate it automatically with `portunus rotation run {ref.name}` "
+            f"rotate it automatically with `{request_view.command('rotation', 'run', ref.name)}` "
             f"(add --retire-old if the old value leaked)"
         )
     return "a human can rotate it via the UI or `portunus drop` a new value"
@@ -633,6 +713,8 @@ def _print_reference_list(refs) -> None:
         print(f"    backend:     {routing_mod.resolve_backend(ref, bindings).display()}")
         if ref.card:
             print(f"    card:        {card_mod.display(ref.card)}")
+        if ref.account:
+            print(f"    account:     {ref.account}")
         if ref.description:
             print(f"    description: {ref.description}")
         if ref.purpose:
@@ -807,9 +889,13 @@ def cmd_retag(args) -> int:
         # "default" clears the pin so the ref follows its project's
         # VaultBinding again -- metadata only, it never moves a value.
         kwargs["backend"] = "" if args.backend == "default" else args.backend
+    if args.account is not None:
+        kwargs["account"] = args.account
 
     try:
         ref = registry.retag(args.name, **kwargs)
+    except ValueError as exc:
+        return _err(str(exc))
     except AmbiguousMatch as exc:
         _err(f"retagging {args.name!r} would collide with: {', '.join(exc.candidates)}")
         return EXIT_AMBIGUOUS
@@ -820,7 +906,7 @@ def cmd_retag(args) -> int:
     broker.audit.append("retag", ref.sm_name, "ok")
     print(f"  {{{{secret:{ref.name}}}}}  ->  {ref.sm_name}  "
           f"(org={ref.org}, provider={ref.provider}, project={ref.project}, env={ref.env}, "
-          f"tags={ref.tags}, backend={ref.backend or '(binding)'})")
+          f"account={ref.account}, tags={ref.tags}, backend={ref.backend or '(binding)'})")
     return 0
 
 
@@ -867,6 +953,8 @@ def cmd_oauth_store(args) -> int:
     except json.JSONDecodeError as exc:
         return _err(f"invalid credential JSON: {exc}")
 
+    _registry.check_agent_store(
+        Reference(name="", sm_name=f"{args.provider}:{args.account}", backend="oauth"))
     try:
         backend.store_oauth_credential(args.provider, args.account, credential)
     except ValueError as exc:
@@ -905,6 +993,9 @@ def cmd_oauth_remove(args) -> int:
     if backend is None:
         return _err("oauth commands require the local-encrypted backend "
                      "(unset PORTUNUS_BACKEND or set it to unset/local)")
+    _registry.check_agent_value(
+        Reference(name="", sm_name=f"{args.provider}:{args.account}", backend="oauth"),
+        "or delete its stored value")
     existed = backend.remove_oauth_credential(args.provider, args.account)
     if not existed:
         return _err(f"no such oauth credential: {args.provider} / {args.account}")
@@ -966,16 +1057,10 @@ def cmd_browser_update(args) -> int:
     Chrome's own password store, verifies it by SHA-256 read-back and appends
     exactly one chrome.writeback audit entry. Neither value is ever printed.
     """
-    registry = Registry()
-    target = args.target
-    if not target.startswith("chrome:"):
-        ref = registry.get(target)
-        if ref is None:
-            return _err(f"no such reference: {target!r} (pass a registered chrome reference "
-                        "or 'chrome:<profile>:<origin>:<username>')")
-        if ref.backend != "chrome" and not ref.sm_name.startswith("chrome:"):
-            return _err(f"{target!r} is not a chrome reference (backend {ref.backend or 'default'!r})")
-        target = ref.sm_name
+    try:
+        target = _chrome_target(Registry(), args.target)
+    except ValueError as exc:
+        return _err(str(exc))
 
     user_data_dir = Path(args.user_data_dir).expanduser() if args.user_data_dir else None
     try:
@@ -1043,6 +1128,97 @@ def _browser_update_deliver(args, write_plan, user_data_dir, describe) -> int:
     if result.result == chrome_writeback_update.RESULT_DISMISSED:
         return _err("browser update: cancelled, nothing was written")
     return _err(f"browser update: {result.audit_result.split(':from=')[0]}: {result.error}")
+
+
+def _chrome_target(registry, name: str) -> str:
+    """The `chrome:<profile>:<origin>:<username>` sm_name for `name`: a raw
+    chrome ref as-is, or a registered chrome reference's sm_name."""
+    if name.startswith("chrome:"):
+        return name
+    ref = registry.get(name)
+    if ref is None:
+        raise ValueError(f"no such reference: {name!r} (pass a registered chrome reference "
+                         "or 'chrome:<profile>:<origin>:<username>')")
+    if ref.backend != "chrome" and not ref.sm_name.startswith("chrome:"):
+        raise ValueError(f"{name!r} is not a chrome reference (backend {ref.backend or 'default'!r})")
+    return ref.sm_name
+
+
+def _add_chrome_sink_args(parser) -> None:
+    """`--also-update-chrome` on rotation runs (PANT-2973, deferred Q4)."""
+    parser.add_argument("--also-update-chrome", default="", metavar="CHROME_REF",
+                        help="after the rotation stores its new value, also set this Chrome saved login "
+                             "(registered chrome reference or chrome:<profile>:<origin>:<username>) to it, "
+                             "verified by digest; a Chrome failure never fails or undoes the rotation")
+    parser.add_argument("--user-data-dir", default="",
+                        help="with --also-update-chrome: the Portunus-owned Chrome test profile root (required)")
+    parser.add_argument("--chrome", default="",
+                        help="with --also-update-chrome: Chrome binary "
+                             "(default $PORTUNUS_CHROME_BINARY, else found on PATH)")
+
+
+def _chrome_sink_plan(args, registry, source_ref: str):
+    """Preflight `--also-update-chrome` BEFORE the rotation starts, so a typo
+    or a missing test profile stops the run while nothing has changed.
+    Returns (write_plan, user_data_dir), or (None, None) without the flag.
+    Raises ValueError. Metadata only: ``source_ref`` is not resolved. A dry
+    run writes nothing, so it needs no consent."""
+    if not getattr(args, "also_update_chrome", ""):
+        return None, None
+    if not args.user_data_dir:
+        raise ValueError("--also-update-chrome needs --user-data-dir <test-profile>: write-back only "
+                         "works on Portunus-owned Chrome test profiles")
+    if not getattr(args, "yes", False) and not getattr(args, "dry_run", False) and not sys.stdin.isatty():
+        raise ValueError("--also-update-chrome: Chrome applies an update without asking, so Portunus asks "
+                         "instead -- re-run in a terminal to confirm, or pass --yes. Nothing was changed.")
+    source = registry.get(source_ref)
+    if registry.agent() and source is not None and source.approval == "required":
+        raise ValueError(f"--also-update-chrome is refused inside an agent: {source_ref!r} is gated, and "
+                         "the approval of a rotation does not show this profile. Rotate first, then "
+                         "ask for `portunus browser update`. Nothing was changed.")
+    target = _chrome_target(registry, args.also_update_chrome)
+    user_data_dir = Path(args.user_data_dir).expanduser()
+    try:
+        write_plan = chrome_writeback.plan(target, source_ref, user_data_dir=user_data_dir)
+    except chrome_writeback.WritebackError as exc:
+        raise ValueError(f"--also-update-chrome: {exc}") from exc
+    if write_plan.driver != chrome_writeback.DRIVER_CDP_TEST_PROFILE:
+        raise ValueError(f"--also-update-chrome: no write-back driver for this profile: {write_plan.driver_note}")
+    return write_plan, user_data_dir
+
+
+def _chrome_sink_push(args, write_plan, user_data_dir, resolver, audit) -> bool:
+    """After a rotation stored its new value: push it into the Chrome test
+    profile through chrome_writeback_update.update() (consent, digest verify,
+    one chrome.writeback audit entry). Reports on stderr only and never
+    raises: the rotation already happened and stays as it is. True on a
+    verified update."""
+    def confirm(plan) -> bool:
+        print(f"also update Chrome saved login {plan.username} at {plan.origin} "
+              f"(profile {plan.profile}) to the new value of {plan.source_ref}?", file=sys.stderr)
+        return input("overwrite this saved password? [y/N] ").strip().lower() in ("y", "yes")
+
+    retry = shlex.join(["portunus", "browser", "update", args.also_update_chrome,
+                        "--from", write_plan.source_ref, "--user-data-dir", args.user_data_dir]
+                       + (["--chrome", args.chrome] if args.chrome else []))
+    try:
+        result = chrome_writeback_update.update(
+            resolver, write_plan, user_data_dir, audit,
+            yes=args.yes, confirm=confirm, target_name=args.also_update_chrome, binary=args.chrome,
+        )
+    except chrome_writeback.WritebackError as exc:
+        _err(f"rotation kept; Chrome not updated: {exc}. Retry: {retry}")
+        return False
+    except Exception as exc:  # noqa: BLE001 -- the rotation must survive any Chrome failure
+        _err(f"rotation kept; Chrome not updated: {type(exc).__name__}. Retry: {retry}")
+        return False
+    if result.ok:
+        print(f"also updated Chrome saved login {result.target}: verified "
+              f"(SHA-256 of Chrome's read-back matches; neither value printed)", file=sys.stderr)
+        return True
+    _err(f"rotation kept; Chrome not updated: {result.audit_result.split(':from=')[0]}: {result.error}. "
+         f"Retry: {retry}")
+    return False
 
 
 def _fill_specs(raw_name: str, raw_fields) -> tuple:
@@ -1138,6 +1314,7 @@ def cmd_infisical_map(args) -> int:
         mappings = infisical.load_mappings()
     except infisical.InfisicalError as exc:
         return _err(str(exc))
+    Registry().check_agent_project(args.project, ("", "infisical"))
     if args.remove:
         if mappings.pop(args.project, None) is None:
             return _err(f"no Infisical mapping for {args.project!r}")
@@ -1483,44 +1660,52 @@ def cmd_drop(args) -> int:
         source_files = _parse_related(args.source_files) if args.source_files else []
     except ValueError as exc:
         return _err(str(exc))
+    description, purpose, extra_tags = _ask_describe(
+        args.name, args.sm_name, args.kind, args.description, args.purpose, extra_tags,
+        interactive=not args.stdin and sys.stdin.isatty(),
+    )
     try:
         ref = registry.add(
             args.name, args.sm_name, scope=args.scope, kind=args.kind, state="dropped",
             org=args.org, provider=args.provider, project=args.project, env=args.env,
-            tags=extra_tags, description=args.description, purpose=args.purpose,
+            tags=extra_tags, description=description, purpose=purpose,
             injected_as=injected_as, group=args.group, related=related,
             # Pin on write (#246): the value goes to the local vault, so the
             # reference says so -- never "" left to follow a remote binding.
             backend=written_backend_kind(backend, args.backend or ""), repo=args.repo,
             source_files=source_files, reject_collisions=True, secret_type=secret_type,
+            account=args.account,
         )
     except AmbiguousMatch as exc:
         _err(_collision_message(args.name, exc))
         return EXIT_AMBIGUOUS
+    except ValueError as exc:
+        return _err(f"{exc}; nothing dropped")
     backend.store(ref.sm_name, value)
     _warn_unpushed(ref)
     _hint_consumer_reuse(registry, ref)
     del value  # scrub our local reference promptly
     broker.audit.append("drop", ref.sm_name, "stored")
+    _warn_undescribed(ref)
     if secret_type == totp_mod.SECRET_TYPE_TOTP:
         who = "/".join(p for p in (typed_meta.get("issuer"), typed_meta.get("account")) if p)
         print(
             f"dropped totp {ref.name} -> {ref.sm_name} ({who or 'no label'}, "
             f"{typed_meta['digits']} digits/{typed_meta['period']}s/{typed_meta['algorithm']}; "
-            f"state=dropped; run `portunus state {ref.name} enabled`, then `portunus otp {ref.name}`)"
+            f"state=dropped; run `{request_view.command('state', ref.name, 'enabled')}`, then `{request_view.command('otp', ref.name)}`)"
         )
         return 0
     if secret_type == totp_mod.SECRET_TYPE_RECOVERY_CODE:
         broker.gate(ref.name, on=True)
         print(
             f"dropped recovery code {ref.name} -> {ref.sm_name} (gated, one-time: it moves to "
-            f"state=used after it resolves once; run `portunus state {ref.name} enabled`)"
+            f"state=used after it resolves once; run `{request_view.command('state', ref.name, 'enabled')}`)"
         )
         return 0
     print(
         f"dropped {{{{secret:{ref.name}}}}} -> {ref.sm_name} "
         f"(backend={ref.backend or 'default'}, state=dropped; "
-        f"run `portunus state {ref.name} enabled` to allow injection)"
+        f"run `{request_view.command('state', ref.name, 'enabled')}` to allow injection)"
     )
     return 0
 
@@ -1590,6 +1775,8 @@ def cmd_prompt(args) -> int:
     registry, _, broker, resolver = _build()
     try:
         tags = _parse_tags(args.tags) if args.tags else {}
+        if args.account:
+            tags["account"] = check_account(args.account)
     except ValueError as exc:
         return _err(str(exc))
     req = prompt_mod.PromptRequest(
@@ -1754,7 +1941,7 @@ def cmd_drop_bulk(args) -> int:
                 injected_as=entry.get("injected_as"), group=entry.get("group", ""),
                 related=entry.get("related"),
                 backend=written_backend_kind(backend, entry.get("backend", "")),
-                reject_collisions=True,
+                reject_collisions=True, account=entry.get("account"),
             )
             backend.store(ref.sm_name, value)
             del value
@@ -1763,6 +1950,9 @@ def cmd_drop_bulk(args) -> int:
             created.append(ref.name)
         except AmbiguousMatch as exc:
             failed.append({"name": entry_name, "error": _collision_message(entry_name, exc)})
+        except IdentityLocked as exc:
+            _audit_locked(exc)
+            failed.append({"name": entry_name, "error": str(exc)})
         except (ValueError, KeyError) as exc:
             failed.append({"name": entry_name, "error": str(exc)})
 
@@ -1816,6 +2006,9 @@ def cmd_retag_bulk(args) -> int:
             updated.append(name)
         except AmbiguousMatch as exc:
             failed.append({"name": name, "error": f"would collide with: {', '.join(exc.candidates)}"})
+        except IdentityLocked as exc:
+            _audit_locked(exc)
+            failed.append({"name": name, "error": str(exc)})
         except KeyError as exc:
             failed.append({"name": name, "error": str(exc)})
 
@@ -1890,7 +2083,7 @@ def _refuse_agent_approval(broker, name: str, what: str,
         return None
     ref = broker.registry.get(name) if name else None
     broker.audit.append(what, ref.sm_name if ref else (name or "-"),
-                        f"refused:agent requester:{approval_mod.requester_name()} "
+                        f"refused:agent requester:{word(approval_mod.requester_name())} "
                         f"marker:{marker}")
     return _err(f"refused: {what} looks like it is running inside an agent ({marker} is "
                 "set). An agent cannot approve its own access. Ask for it with "
@@ -1906,52 +2099,96 @@ def _read_factor_code(args, prompt_text: str = "authenticator code: ") -> str:
     return getpass.getpass(prompt_text).strip()
 
 
+def _check_factor(args, prompt_text: str = "authenticator code: ") -> str:
+    """"totp" after a good code, or "" when no factor is enrolled. Every
+    command that needs the code goes through here. Raises FactorError when
+    the code is wrong or cannot be checked; damaged files never read as "no
+    factor"."""
+    from . import approval as approval_mod
+
+    if not approval_mod.factor_enrolled():
+        return ""
+    if not approval_mod.verify_code(_read_factor_code(args, prompt_text)):
+        raise approval_mod.FactorError("the authenticator code did not match (pass --code or "
+                                       "type it when asked)", "bad-code")
+    return "totp"
+
+
+def _print_request(registry, req) -> str:
+    """What the owner is about to answer, in the same words as the window.
+    Returns what stands for the item as shown, to give back with the answer."""
+    from . import approval as approval_mod
+    from . import request_view
+
+    view = request_log.view(req, registry)
+    lines = [view["text"]]
+    if approval_mod.factor_entry():
+        lines += ["", request_view.entry_line(approval_mod.factor_entry())]
+    print("\n".join(lines) + "\n", file=sys.stderr)
+    return view["item_hash"]
+
+
 def cmd_approve(args) -> int:
     from . import approval as approval_mod
 
     _, _, broker, _ = _build()
-    refused = _refuse_agent_approval(broker, args.name, "approve")
-    if refused is not None:
-        return refused
-    if broker.registry.get(args.name) is None:
-        return _err(f"unknown reference: {args.name}")
     req = None
     if args.request:
         try:
             req = approval_mod.load_request(args.request)
         except approval_mod.RequestError as exc:
             return _err(str(exc))
+        args.name = args.name or req.name       # the id says which item it is
+    if not args.name:
+        _err("name a reference, or a request with --request")
+        raise SystemExit(2)     # a usage error, like argparse's own
+    refused = _refuse_agent_approval(broker, args.name, "approve")
+    if refused is not None:
+        return refused
+    if broker.registry.get(args.name) is None:
+        return _err(f"unknown reference: {args.name}")
+    shown = ""
+    if req is not None:
         if req.name != args.name:
             return _err(f"request {req.id} is for {req.name}, not {args.name}")
         if req.status != "pending":
-            return _err(f"request {req.id} is {req.status}")
-        print(f"request {req.id}: {req.summary()}", file=sys.stderr)
-    factor = ""
-    if approval_mod.factor_enrolled():
-        code = _read_factor_code(args)
-        if not code or not approval_mod.verify_code(code):
-            ref = broker.registry.get(args.name)
-            broker.audit.append("approve", ref.sm_name,
-                                "refused:bad-code channel:cli"
-                                + (f" request:{req.id}" if req else ""))
-            return _err("refused: the authenticator code did not match (pass --code or "
-                        "type it when asked)")
-        factor = "totp"
-    else:
+            return _err(str(approval_mod.already(req)))
+        shown = args.shown or _print_request(broker.registry, req)
+    elif args.for_choice:
+        return _err("--for picks how long to allow an agent's request; pass --request ID "
+                    "(or use --ttl for a direct approval)")
+    choice = args.for_choice or "once"
+    try:
+        label, _ = approval_mod.parse_choice(choice)
+    except approval_mod.RequestError as exc:
+        return _err(str(exc))
+    if req is not None:
+        print(f"allowing: {approval_mod.describe_choice(label)}"
+              + ("" if args.for_choice or req.action != "read" else
+                 " (or --for session, or --for 7d for a number of days)"),
+              file=sys.stderr)
+    try:
+        factor = _check_factor(args)
+    except approval_mod.FactorError as exc:
+        ref = broker.registry.get(args.name)
+        broker.audit.append("approve", ref.sm_name, f"refused:{exc.reason} channel:cli"
+                            + (f" request:{req.id}" if req else ""))
+        return _err(f"refused: {exc}")
+    if not factor:
         print("warning: no approval factor is enrolled, so anything that can run "
-              "`portunus` as you can approve. Run `portunus approval enroll` once.",
+              "`portunus` as you can approve.\n" + approval_mod.SETUP_AUTHENTICATOR,
               file=sys.stderr)
     approver = os.environ.get("USER") or "unknown"
     if req is not None:
-        broker.approve(args.name, ttl_seconds=approval_mod.WINDOW_SECONDS,
-                       approver=approver, once=True, requester=req.requester,
-                       channel="cli", request_id=req.id, factor=factor)
-        approval_mod.decide(req, "approved", approver, "cli")
-        print(f"approved request {req.id}: one resolve of {args.name} by {req.requester} "
-              f"within {approval_mod.WINDOW_SECONDS // 60} minutes")
+        try:
+            req = approval_mod.answer(broker, req.id, "approved", approver, "cli",
+                                      factor=factor, shown=shown, choice=choice)
+        except approval_mod.RequestError as exc:
+            return _err(str(exc))
+        print(f"approved request {req.id}: {clean(approval_mod.granted(req, 'cli')['note'], 400)}")
         return 0
     try:
-        unit, amount = _parse_ttl(str(args.ttl))
+        unit, amount = _parse_ttl(str(args.ttl or "3"))
     except ValueError as exc:
         return _err(str(exc))
     if amount <= 0:
@@ -1986,7 +2223,11 @@ def cmd_approvals(args) -> int:
     # and the factor decides whether approving needs an authenticator code.
     from . import approval as approval_mod
 
-    factor = approval_mod.factor_enrolled()
+    try:
+        factor = approval_mod.factor_enrolled()
+    except approval_mod.FactorError as exc:
+        factor = True   # a code is needed, and none can be checked
+        print(f"warning: {exc}", file=sys.stderr)
     asked = {}
     for req in approval_mod.pending_requests():
         asked[req.name] = req  # sorted by id; one open request per row is enough
@@ -1997,6 +2238,7 @@ def cmd_approvals(args) -> int:
         if req is not None and r["gated"]:
             r["request"] = {
                 "id": req.id, "requester": req.requester, "summary": req.summary(),
+                "view": request_log.view(req, registry),
                 "expires_in_seconds": max(0, int(req.expires_at - time.time())),
             }
             r["pending"] = r["pending"] or not r["approved"]
@@ -2018,76 +2260,95 @@ def cmd_approvals(args) -> int:
             if r["single_use"]:
                 box += ", one use"
             if r["approved_for"]:
-                box += f", only for {r['approved_for']}"
+                box += f", only for {clean(r['approved_for'])}"
         elif r["pending"]:
             box = "PENDING approval"
             if r["request"]:
-                box += f" (request {r['request']['id']}: {r['request']['summary']})"
+                box += f" (request {r['request']['id']}: {r['request']['view']['question']})"
         else:
             box = "gated" if r["gated"] else "not gated"
-        print(f"{r['name']:<32} {r['state']:<10} {box}")
+        print(f"{clean(r['name'], 200):<32} {r['state']:<10} {box}")
     return 0
 
 
 def cmd_approval(args) -> int:
     from . import approval as approval_mod
 
-    _, _, broker, _ = _build()
+    registry, _, broker, _ = _build()
     if args.action == "status":
         pending = approval_mod.pending_requests()
-        out = {"factor_enrolled": approval_mod.factor_enrolled(),
+        problem = ""
+        try:
+            enrolled = approval_mod.factor_enrolled()
+        except approval_mod.FactorError as exc:
+            enrolled, problem = None, str(exc)
+        out = {"factor_enrolled": enrolled, **({"factor_error": problem} if problem else {}),
                "pending": [{"request_id": r.id, "name": r.name, "requester": r.requester,
-                            "summary": r.summary(),
+                            "summary": r.summary(), "view": request_log.view(r, registry),
+                            "command": approval_mod.human_instruction(r),
                             "expires_in_seconds": max(0, int(r.expires_at - time.time()))}
                            for r in pending]}
         if args.json:
             print(json.dumps(out, indent=2))
-            return 0
-        print(f"approval factor: {'enrolled' if out['factor_enrolled'] else 'not enrolled'}")
+            return 1 if problem else 0
+        print("approval factor: "
+              + (f"DAMAGED -- {problem}" if problem else "enrolled" if enrolled
+                 else "not enrolled"))
         if not pending:
             print("no pending requests")
         for r in out["pending"]:
-            print(f"  {r['request_id']}  {r['summary']}  "
-                  f"(expires in {r['expires_in_seconds'] // 60}m) -> "
-                  f"portunus approve {r['name']} --request {r['request_id']}")
-        return 0
+            print(f"  {r['request_id']}  {r['view']['question']}  \"{r['view']['claims']['reason']}\""
+                  f"  (expires in {r['expires_in_seconds'] // 60}m) -> "
+                  f"{r['command']}")
+        return 1 if problem else 0
     refused = _refuse_agent_approval(broker, "", f"approval-{args.action}")
     if refused is not None:
         return refused
     if not sys.stdin.isatty() and not getattr(args, "code", None):
         return _err(f"`portunus approval {args.action}` needs a terminal")
+    try:
+        if args.action == "enroll" and approval_mod.factor_enrolled() and not args.replace:
+            return _err("an approval factor is already enrolled (use --replace)")
+        factor = _check_factor(args, "current authenticator code: ")
+        if args.action == "remove":
+            if not factor:
+                return _err("no approval factor is enrolled")
+            approval_mod.remove_factor()
+    except approval_mod.FactorError as exc:
+        broker.audit.append(f"approval-{args.action}", "-", f"refused:{exc.reason}")
+        return _err(f"refused: {exc}")
     if args.action == "remove":
-        if not approval_mod.factor_enrolled():
-            return _err("no approval factor is enrolled")
-        code = _read_factor_code(args, "current authenticator code: ")
-        if not approval_mod.verify_code(code):
-            return _err("refused: the authenticator code did not match")
-        approval_mod.remove_factor()
         broker.audit.append("approval-remove", "-", "removed:totp")
         print("approval factor removed")
         return 0
     # enroll
-    if approval_mod.factor_enrolled():
-        if not args.replace:
-            return _err("an approval factor is already enrolled (use --replace)")
-        code = _read_factor_code(args, "current authenticator code: ")
-        if not approval_mod.verify_code(code):
-            return _err("refused: the current authenticator code did not match")
     secret = approval_mod.new_secret()
     account = f"{os.environ.get('USER', 'user')}@{socket.gethostname()}"
+    if request_view.test_vault():
+        account += " (test vault)"  # so its entry cannot be mistaken for the real one
     print("Add this to an authenticator app on a device your agents cannot reach "
           "(your phone, not this machine):")
     print(f"  secret: {secret}")
     print(f"  uri:    {approval_mod.provisioning_uri(secret, account)}")
     confirm = getpass.getpass("type the 6-digit code it shows now: ").strip()
     try:
-        approval_mod.enroll(secret, confirm)
+        approval_mod.enroll(secret, confirm, account=account)
     except approval_mod.FactorError as exc:
         return _err(str(exc))
     broker.audit.append("approval-enroll", "-", "enrolled:totp")
     print("approval factor enrolled. Approvals from T3 Code, a dialog or "
           "`portunus approve` now need a code from that app.")
     return 0
+
+
+def _add_context_args(parser) -> None:
+    """What the owner needs to judge a request (GH #345)."""
+    parser.add_argument("--if-refused", default="",
+                        help="what happens when the owner says no, e.g. 'the release waits "
+                             "until tomorrow' (shown to the owner)")
+    parser.add_argument("--link", action="append", metavar="URL",
+                        help="where this comes from: a ticket or pull request. https, or http for "
+                             "a local address. Repeatable")
 
 
 def cmd_request_approval(args) -> int:
@@ -2097,7 +2358,8 @@ def cmd_request_approval(args) -> int:
     out = approval_mod.run_request(
         registry, broker, args.name, purpose=args.purpose or "", amount=args.amount or "",
         merchant=args.merchant or "", surface=args.surface, request_id=args.request or "",
-        code_file=args.code_file or "", cli=True,
+        code_file=args.code_file or "", cli=True, if_refused=args.if_refused or "",
+        links=args.link or [], action=args.action, command=args.exec_argv or (),
     )
     print(json.dumps(out, indent=2))
     if out.get("error"):
@@ -2149,17 +2411,35 @@ def cmd_consent(args) -> int:
         if refused is not None:
             return refused
         factor = ""
-        if action == "approve" and approval_mod.factor_enrolled():
-            code = _read_factor_code(args)
-            if not code or not approval_mod.verify_code(code):
-                audit.append("consent_approve", "-", "refused:bad-code channel:cli")
-                return _err("refused: the authenticator code did not match (pass --code "
-                            "or type it when asked)")
-            factor = "totp"
+        scope, ttl = "", None
+        if action == "approve":
+            try:
+                label, ttl = approval_mod.parse_choice(args.for_choice or "")
+            except approval_mod.RequestError as exc:
+                return _err(str(exc))
+            try:
+                pending = cc.load_grant(args.grant_id)
+            except cc.ConsentError:
+                pending = None      # decide() says so, after the factor is checked
+            if args.for_choice:
+                scope = "once" if ttl is None else (
+                    "task" if label == "session" and pending and pending.task
+                    else "persistent")
+            if pending is not None:
+                print(cc.format_preview(cc.preview(pending.binding, scope or pending.scope,
+                                                   pending.task, pending.purpose,
+                                                   pending.expires_at, status=pending.status)),
+                      file=sys.stderr)
+            try:
+                factor = _check_factor(args)
+            except approval_mod.FactorError as exc:
+                audit.append("consent_approve", "-", f"refused:{exc.reason} channel:cli")
+                return _err(f"refused: {exc}")
         approver = os.environ.get("USER") or "unknown"
         try:
             grant = cc.decide(args.grant_id, "active" if action == "approve" else "denied",
-                              approver=approver, channel="cli", factor=factor)
+                              approver=approver, channel="cli", factor=factor,
+                              scope=scope, ttl_seconds=ttl)
         except cc.ConsentError as exc:
             return _err(str(exc))
         audit.append(f"consent_{action}", cc.secret_label(grant.binding.refs, registry),
@@ -2280,11 +2560,25 @@ def cmd_requests(args) -> int:
     the refs agents have asked a human to add but nobody has fulfilled yet.
     Metadata only, never a value."""
     registry, audit, _broker, _resolver = _build()
+    if args.access:
+        return cmd_access_list(args)
     states = request_states([r for r in registry if r.state == "requested"],
                             audit.entries())
     if args.json:
         print(json.dumps(states))
         return 0
+    open_access = access_mod.list_requests(include_closed=False)
+    if open_access:
+        print("access requests (PANT-2977; all of them: portunus requests list --access):")
+        _print_access_requests(open_access, registry)
+    from . import approval as approval_mod
+
+    asked = approval_mod.pending_requests()
+    if asked:
+        print("waiting for a one-use approval:")
+        others = request_log.known()
+        for req in asked:
+            _print_waiting(req, registry, others)
     if not states:
         print("no requested references")
         return 0
@@ -2292,11 +2586,385 @@ def cmd_requests(args) -> int:
         age = ""
         if s["first_ts"] is not None:
             age = f", {format_age(s['first_ts'])} old"
-        who = f", last by {s['last_actor']}" if s["last_actor"] else ""
+        who = f", last by {clean(s['last_actor'], 60)}" if s["last_actor"] else ""
         print(f"  {{{{secret:{s['name']}}}}}  ->  {s['sm_name']}  "
               f"(asked {s['ask_count']}x{age}{who})")
-        print(f"    fill:  portunus requests fill {s['name']}")
+        print(f"    fill:  {request_view.command('requests', 'fill', s['name'])}")
     return 0
+
+
+def _find_request(request_id: str):
+    try:
+        return request_log.load(request_id)
+    except request_log.UnknownRequest:
+        return None
+
+
+def cmd_requests_show(args) -> int:
+    """One request, either kind, by the id every prompt shows. Read-only."""
+    registry, audit, _broker, _ = _build()
+    req = _find_request(args.request_id)
+    if req is None:
+        return _err("no request with that id in this vault")
+    out = request_log.details(req, registry, audit)
+    if args.json:
+        print(json.dumps(out, indent=2))
+        return 0
+    print(out["view"]["text"].rsplit("\n\n", 1)[0])
+    state = req.status + (f" by {clean(out['approver'], 60)}" if out["approver"] and not out["waiting"] else "")
+    print(f"\nStatus: {state}")
+    if out["waiting"]:
+        print(f"Approve: {out['approve_command']}\nRefuse:  {out['refuse_command']}")
+    if out["earlier"]:
+        print(f"\nEarlier requests under this name ({out['earlier_count']}):")
+        for r in out["earlier"]:
+            print(f"  {r['id']:<12}  {r['status']:<9} {r['name']}  \"{r['reason']}\"")
+    if out["audit"]:
+        print("\nAudit entries:")
+        for e in out["audit"]:
+            print(f"  #{e['seq']} {clean(e['action'], 40)}: {clean(e['result'], 400)}")
+    return 0
+
+
+def cmd_requests_refuse(args) -> int:
+    _, _, broker, _ = _build()
+    req = _find_request(args.request_id)
+    if req is None:
+        return _err("no request with that id in this vault")
+    refused = _refuse_agent_approval(broker, req.name, "refuse_request",
+                                     ask="portunus access request")
+    if refused is not None:
+        return refused
+    try:
+        request_log.refuse(broker, req)
+    except (request_log.UnknownRequest, access_mod.AccessError) as exc:
+        return _err(str(exc))
+    print(f"refused request {req.id}. Nothing was shared.")
+    return 0
+
+
+def _access_line(r) -> str:
+    until = ""
+    if r.status in ("granted", "escalated") and r.expires_at:
+        until = f", until {time.strftime('%Y-%m-%d %H:%M', time.localtime(r.expires_at))}"
+    why = f" -- {clean(r.reason)}" if r.reason else ""
+    return (f"  {r.id}  {r.status:<9} {r.action:<6} {r.name}  by {clean(r.requester, 60)}"
+            f"  for {quote_text(r.purpose)}{until}{why}")
+
+
+def _print_waiting(req, registry, others) -> None:
+    text = request_log.view(req, registry, others=others)["text"].rsplit("\n\n", 1)[0]
+    print("\n".join(f"  {line}".rstrip() for line in text.splitlines()))
+    print(f"    approve:  {request_log.approve_command(req)}")
+    print(f"    refuse:   {request_view.command('requests', 'refuse', req.id)}\n")
+
+
+def _print_access_requests(reqs, registry) -> None:
+    """A waiting request in full, the same as its window. Others on one line."""
+    if not reqs:
+        print("no access requests")
+        return
+    others = request_log.known()
+    for r in reqs:
+        if request_log.waiting(r):
+            _print_waiting(r, registry, others)
+        else:
+            print(_access_line(r))
+
+
+def cmd_access_request(args) -> int:
+    """An agent asks for a gated item it has not been granted (PANT-2977).
+    Prints the request and its decision; never a value."""
+    _, _, broker, _ = _build()
+    if args.request_id or args.code_file:
+        result = access_mod.complete_card(broker, args.name, args.request_id, args.code_file)
+    else:
+        result = access_mod.submit(broker, args.name, args.purpose, duration=args.duration,
+                                   action=args.action, amount=args.amount,
+                                   merchant=args.merchant, if_refused=args.if_refused,
+                                   links=args.link or [])
+    print(json.dumps(result, indent=2))
+    return 1 if "error" in result else 0
+
+
+def cmd_access_decide(args) -> int:
+    """The owner answers an escalated request. Refused inside an agent; needs
+    the authenticator code once a factor is enrolled (same as `approve`)."""
+    from . import approval as approval_mod
+
+    _, _, broker, _ = _build()
+    try:
+        req = access_mod.load(args.request_id)
+    except access_mod.AccessError as exc:
+        return _err(str(exc))
+    refused = _refuse_agent_approval(broker, req.name, "access_decide",
+                                     ask="portunus access request")
+    if refused is not None:
+        return refused
+    shown = args.shown or _print_request(broker.registry, req)
+    try:
+        factor = _check_factor(args)
+    except approval_mod.FactorError as exc:
+        broker.audit.append("access_decision", req.sm_name or req.name,
+                            f"refused:{exc.reason} request:{req.id} channel:cli")
+        return _err(f"refused: {exc}")
+    ttl = None
+    if args.ttl:
+        try:
+            ttl = access_mod.parse_duration(args.ttl)
+        except access_mod.AccessError as exc:
+            return _err(str(exc))
+    try:
+        req = access_mod.owner_decide(broker, req.id, args.outcome, ttl=ttl, factor=factor,
+                                      shown=shown)
+    except access_mod.AccessError as exc:
+        return _err(str(exc))
+    print(_access_line(req))
+    return 0
+
+
+def cmd_access_rotate(args) -> int:
+    """Use a granted rotate request: password-manager write-back, then the
+    provider change. Never prints the new value."""
+    _, _, broker, _ = _build()
+    result = access_mod.rotate(broker, args.request_id)
+    print(json.dumps(result, indent=2))
+    return 1 if "error" in result else 0
+
+
+def cmd_access_list(args) -> int:
+    reqs = access_mod.list_requests(include_closed=not args.open)
+    registry = Registry()
+    if args.json:
+        others = request_log.known()
+        print(json.dumps([{**r.to_dict(), "view": request_log.view(r, registry, others=others)}
+                          for r in reqs]))
+        return 0
+    _print_access_requests(reqs, registry)
+    return 0
+
+
+def _passkey_human(args, audit, action: str) -> str:
+    """The human-only rule for passkeys, the same one `approve` follows: no
+    agent markers, a terminal, and the authenticator code once one is
+    enrolled. Returns the factor used."""
+    from . import approval as approval_mod
+    from . import passkey as pk
+
+    def refuse(reason: str, message: str, detail: str = ""):
+        pk.record_refusal(audit, action, args.person, reason + detail)
+        raise pk.PasskeyError(reason, message)
+
+    marker = approval_mod.agent_marker()
+    if marker:
+        refuse("refused_agent", f"this looks like it is running inside an agent ({marker} is "
+               "set). Only a person can do this, at their own terminal.", f" marker:{marker}")
+    try:
+        if _check_factor(args):
+            return "totp"
+    except approval_mod.FactorError as exc:
+        refuse("bad_authenticator_code" if exc.reason == "bad-code"
+               else exc.reason.replace("-", "_"), str(exc))
+    if not sys.stdin.isatty():
+        refuse("needs_terminal", "a person must run this at their own terminal")
+    print("warning: no approval factor is enrolled, so anything that can run `portunus` as you "
+          "can do this. Run `portunus approval enroll` once.", file=sys.stderr)
+    return ""
+
+
+def cmd_passkey(args) -> int:
+    """Passkeys: prove a person approved an exact payload. Always one JSON
+    object on stdout; exit 0 only when the step was accepted."""
+    from . import passkey as pk
+
+    action = args.passkey_action
+    try:
+        return _run_passkey(args, action, pk, AuditChain())
+    except pk.PasskeyError as exc:
+        reason, message = exc.reason, str(exc)
+    except OSError:     # the state home or the audit log cannot be used
+        reason, message = "home_unusable", "the Portunus home cannot be read or written"
+    except Exception:   # callers parse stdout, so never a traceback instead of JSON
+        reason, message = "internal_error", "unexpected error; nothing was accepted"
+    if action == "verify":
+        print(json.dumps({"verified": False, "reason": reason, "message": message}))
+    else:
+        print(json.dumps({"error": reason, "message": message}))
+    return 1
+
+
+def _run_passkey(args, action: str, pk, audit) -> int:
+    if action == "verify":
+        try:
+            text = sys.stdin.read(pk.MAX_INPUT + 1)
+        except ValueError:      # not UTF-8
+            text = ""
+        out = pk.verify(audit, text)
+        print(json.dumps(out))
+        return 0 if out["verified"] is True else 1
+    if action == "enroll-code":
+        _passkey_human(args, audit, "passkey_enroll_code")
+        out = pk.mint_code(audit, args.person)
+    elif action == "remove":
+        _passkey_human(args, audit, "passkey_remove")
+        out = pk.remove(audit, args.person, args.credential_id)
+    elif action in ("register-begin", "register-finish"):
+        try:
+            body = pk.parse_object(sys.stdin.read(pk.MAX_INPUT + 1))
+        except (ValueError, pk.PasskeyError):
+            pk.record_refusal(audit, "passkey_" + action.replace("-", "_"), None,
+                              "malformed_request")
+            raise pk.PasskeyError("malformed_request", "stdin must be one JSON object") from None
+        out = (pk.register_begin if action == "register-begin" else pk.register_finish)(audit, body)
+    elif action == "challenge":
+        out = pk.create_challenge(audit, args.payload_hash, args.person)
+    else:
+        out = pk.list_passkeys(audit, args.person)
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+def _proof_human(args, audit, action: str) -> str:
+    """Who may set a proof method up or remove it: the owner at their own
+    terminal (the same rule as `passkey enroll-code`), or, with --passkey, a
+    passkey of a configured owner signed for exactly this step. Never a
+    channel. Returns how the owner was proven."""
+    from . import approval as approval_mod
+    from . import proof as pr
+
+    def refuse(reason: str, message: str, detail: str = ""):
+        pr.record_refusal(audit, action, getattr(args, "person", None), reason + detail)
+        raise pr.ProofError(reason, message)
+
+    if getattr(args, "passkey", False):
+        try:
+            request = pr.parse_object(sys.stdin.read(pr.MAX_INPUT + 1))
+        except (ValueError, pr.ProofError):
+            refuse("needs_owner", "a passkey proof (votum.verify/1) must come on stdin")
+        try:
+            owner = pr.check_setup_passkey(audit, request, action.split("_", 1)[1], args.person,
+                                           args.method, getattr(args, "_key_id", ""))
+        except pr.ProofError as exc:
+            refuse(exc.reason, str(exc))
+        return f"passkey:{hashlib.sha256(owner.encode('utf-8')).hexdigest()[:12]}"
+    marker = approval_mod.agent_marker()
+    if marker:
+        refuse("refused_agent", f"this looks like it is running inside an agent ({marker} is "
+               "set). Only the owner can do this, at their own terminal or with a passkey.",
+               f" marker:{marker}")
+    try:
+        if _check_factor(args):
+            return "terminal+totp"
+    except approval_mod.FactorError as exc:
+        refuse("bad_authenticator_code" if exc.reason == "bad-code"
+               else exc.reason.replace("-", "_"), str(exc))
+    if not sys.stdin.isatty():
+        refuse("needs_terminal", "the owner must run this at their own terminal, or pass "
+               "--passkey with a passkey proof on stdin")
+    return "terminal"
+
+
+def cmd_proof(args) -> int:
+    """Approval proofs for channels. Always one JSON object on stdout; exit 0
+    only when the step was accepted."""
+    from . import proof as pr
+
+    action = args.proof_action
+    try:
+        return _run_proof(args, action, pr, AuditChain())
+    except pr.ProofError as exc:
+        reason, message = exc.reason, str(exc)
+    except OSError:
+        reason, message = "home_unusable", "the Portunus home cannot be read or written"
+    except Exception:
+        reason, message = "internal_error", "unexpected error; nothing was accepted"
+    if action == "verify":
+        print(json.dumps({"verified": False, "reason": reason, "message": message}))
+    else:
+        print(json.dumps({"error": reason, "message": message}))
+    return 1
+
+
+def _proof_stdin(pr) -> str:
+    try:
+        return sys.stdin.read(pr.MAX_INPUT + 1)
+    except ValueError:      # not UTF-8
+        return ""
+
+
+def _run_proof(args, action: str, pr, audit) -> int:
+    if action == "verify":
+        out = pr.verify(audit, _proof_stdin(pr))
+        print(json.dumps(out))
+        return 0 if out["verified"] is True else 1
+    if action == "issue":
+        out = pr.issue(audit, _proof_stdin(pr))
+    elif action == "methods":
+        out = pr.strength(args.method) if args.method else pr.methods(args.person)
+    elif action == "setup-hash":
+        key_id = pr.key_id_of(_read_public_key(args, pr)) if args.public_key else ""
+        out = {"payloadHash": pr.setup_hash(args.action, args.person, args.method, key_id),
+               "person": args.person, "action": args.action, "method": args.method}
+        if key_id:
+            out["keyId"] = key_id
+    elif action == "config":
+        _proof_human_terminal_only(args, audit, pr)
+        out = pr.configure(audit, args.enable or [], args.disable or [], args.together,
+                           args.owner or [], args.drop_owner or [])
+    elif action == "remove":
+        pr._need_person(args.person)
+        by = _proof_human(args, audit, "proof_remove")
+        out = pr.remove(audit, args.person, args.method, by=by)
+    else:
+        out = _proof_enroll(args, audit, pr)
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+def _proof_human_terminal_only(args, audit, pr) -> None:
+    args.passkey = False
+    args.person = None
+    _proof_human(args, audit, "proof_config")
+
+
+def _read_public_key(args, pr) -> str:
+    try:
+        text = Path(args.public_key).read_text(encoding="ascii")
+    except (OSError, UnicodeDecodeError):
+        raise pr.ProofError("bad_key", "the public key file cannot be read") from None
+    if len(text) > 64 * 1024:
+        raise pr.ProofError("bad_key", "that is not a PEM public key")
+    return text
+
+
+def _proof_enroll(args, audit, pr):
+    pr._need_person(args.person)
+    if args.method == "key-pair":
+        if not args.public_key:
+            raise pr.ProofError("bad_key", "key-pair needs --public-key FILE (PEM)")
+        pem = _read_public_key(args, pr)
+        args._key_id = pr.key_id_of(pem)
+        by = _proof_human(args, audit, "proof_enroll")
+        return pr.enroll_key_pair(audit, args.person, pem, by=by)
+    if args.passkey:
+        # A seed has to be typed or shown at the terminal; a passkey from afar
+        # cannot carry it without a channel seeing it.
+        pr.record_refusal(audit, "proof_enroll", args.person, "needs_terminal")
+        raise pr.ProofError("needs_terminal", f"{args.method} is set up at the owner's terminal")
+    by = _proof_human(args, audit, "proof_enroll")
+    if args.new_seed:
+        if not sys.stderr.isatty():
+            raise pr.ProofError("needs_terminal", "--new-seed shows the seed on the terminal, "
+                                                  "and stderr is not one")
+        seed = pr.new_seed()
+        print("add this to the authenticator app (it is shown only here, once):\n  "
+              + pr.provisioning_uri(seed, args.person), file=sys.stderr)
+    else:
+        seed = getpass.getpass("seed (base32, from the token or app setup): ")
+    code = getpass.getpass("a current code from it, to confirm: ")
+    return pr.enroll_code_method(audit, args.person, args.method, seed, code,
+                                 kind=args.kind, digits=args.digits, period=args.period,
+                                 algorithm=args.algorithm, by=by)
 
 
 def cmd_requests_fill(args) -> int:
@@ -2405,9 +3073,9 @@ def cmd_audit(args) -> int:
     print(f"{'seq':<4} {'when (UTC)':<17} {'actor':<14} {'action':<10} {'secret':<28} result")
     for e in entries:
         print(f"{str(e.get('seq', '?')):<4} {diagnose_mod.format_ts(e.get('ts')):<17} "
-              f"{str(e.get('actor', ''))[:14]:<14} "
-              f"{str(e.get('action', '')):<10} {str(e.get('secret', ''))[:28]:<28} "
-              f"{e.get('result', '')}")
+              f"{clean(e.get('actor'), 1000)[:14]:<14} "
+              f"{clean(e.get('action')):<10} {clean(e.get('secret'), 1000)[:28]:<28} "
+              f"{clean(e.get('result'), 1000)}")
     _untimed_note(untimed)
     return 0
 
@@ -2462,12 +3130,14 @@ def cmd_diagnose(args) -> int:
             print({"project": f"\n  in {args.project}:",
                    "related": "\n  related (linked or same group):",
                    "elsewhere": "\n  elsewhere:"}[tier])
-        label = cand["reference"] or f"{cand['audit_name']} (no matching reference)"
+        label = clean(cand["reference"]
+                      or f"{cand['audit_name']} (no matching reference)", 200)
         noun = "event(s)" if args.all_actions else "change(s)"
         print(f"    {label}  provider={cand['provider'] or '-'}  {len(cand['events'])} {noun}")
         for ev in cand["events"]:
             print(f"      #{ev['seq']} {diagnose_mod.format_ts(ev['ts'])}  "
-                  f"{ev['action']}  {ev['result']}  by {ev['actor']}")
+                  f"{clean(ev['action'], 60)}  {clean(ev['result'], 400)}  "
+                  f"by {clean(ev['actor'], 60)}")
         result = checks.get(cand["reference"] or "")
         if result is not None:
             print(f"      liveness now: {result.status.upper()}  {result.detail}")
@@ -2590,9 +3260,14 @@ def cmd_doctor(args) -> int:
                 elif action == "pin-remote":
                     registry.retag(m.name, backend=m.routes_to)
                 elif action == "push":
+                    registry.check_agent_value(registry.require(m.name), "or move its stored value")
                     _push_local_value(local, gcp, m.sm_name, m.project)
                 outcome = "applied"
                 audit.append("routing-fix", m.sm_name, f"ok:{action}")
+            except IdentityLocked as exc:
+                _audit_locked(exc)
+                outcome, why = "failed", str(exc)
+                failed += 1
             except (BackendError, AuthError, KeyError, ValueError) as exc:
                 outcome, why = "failed", str(exc)[:200]
                 audit.append("routing-fix", m.sm_name, f"error:{action}")
@@ -2849,7 +3524,7 @@ def cmd_auth_status(args) -> int:
         if unpinned:
             entry["warning"] = (
                 "unpinned GCP binding -- depends on gcloud's single mutable active account; "
-                f"pin with `portunus bindings set {project} --account <acct>` "
+                f"pin with `portunus bindings set {shlex.quote(project)} --account <acct>` "
                 "(or --wif-audience / --credential-file)"
             )
         report[project] = entry
@@ -2881,11 +3556,11 @@ def cmd_auth_status(args) -> int:
             if info["mode"] == "credential-file":
                 if info["state"] == "missing":
                     print(f"  fix: credential file not found -- re-point it with "
-                          f"`portunus bindings set {project} --credential-file <path>`")
+                          f"`portunus bindings set {shlex.quote(project)} --credential-file <path>`")
                 else:
                     print("  fix: the credential file was rejected (revoked/disabled key, or a "
                           "missing impersonation grant) -- issue a new key and re-point it with "
-                          f"`portunus bindings set {project} --credential-file <path>`")
+                          f"`portunus bindings set {shlex.quote(project)} --credential-file <path>`")
             elif info["state"] == "expired":
                 print(
                     f"  fix: gcloud auth login {info['account']} --no-activate"
@@ -2919,7 +3594,7 @@ def cmd_gcp_add_version(args) -> int:
                 hint = f" -- {gcp_reauth_remediation(args.project, binding)}"
             elif mode == "credential-file":
                 hint = (" -- check the file, or re-point it with "
-                        f"`portunus bindings set {args.project} --credential-file <path>`")
+                        f"`portunus bindings set {shlex.quote(args.project)} --credential-file <path>`")
             return _err(f"credential preflight failed for {args.project}: {mode}/{state}{hint}")
     if args.stdin:
         value = _clean_value(sys.stdin.read(), args.keep_whitespace)
@@ -2930,6 +3605,8 @@ def cmd_gcp_add_version(args) -> int:
             return _err(f"cannot read --value-file: {exc.strerror or 'unreadable'}")
     if not value:
         return _err("empty secret value; nothing written")
+    Registry().check_agent_store(
+        Reference(name="", sm_name=args.secret, project=args.project, backend="gcp"))
     audit = AuditChain()
     backend = GcloudBackend(project=args.project, bindings=bindings, audit=audit)
     try:
@@ -3051,12 +3728,20 @@ def cmd_discover(args) -> int:
     return 0
 
 
+def _bindings_to_save(registry) -> dict:
+    """The bindings a command changes and saves. Not the one that
+    PORTUNUS_GCP_PROJECT stands for when an agent asks: saving it would move
+    that project for everybody."""
+    return places.file_bindings() if registry.agent() else load_vault_bindings()
+
+
 def cmd_bindings_set(args) -> int:
     """Upsert one project's vault binding -- only explicitly-passed fields
     change, preserving whichever field wasn't passed (mirrors Registry.
     retag()'s only-passed-fields-change pattern). Identity-selector/topology
     strings only (account email, WIF audience) -- never a credential."""
-    bindings = load_vault_bindings()
+    registry = Registry()
+    bindings = _bindings_to_save(registry)
     existing = bindings.get(args.project)
     account = args.account if args.account else (existing.account if existing else "")
     wif_audience = (
@@ -3090,7 +3775,8 @@ def cmd_bindings_set(args) -> int:
     # Never silently strand local values (#246): references in this project
     # that follow the binding but whose value is in the local vault would
     # start resolving from a remote store that doesn't have them.
-    registry = Registry()
+    if backend != (existing.backend if existing else "") or args.push or args.pin_local:
+        registry.check_agent_project(args.project)
     stranded = routing_mod.rerouted_by_binding(
         registry, args.project, backend, routing_mod.local_vault_keys(home()),
         previous_backend=existing.backend if existing else "local",
@@ -3114,6 +3800,8 @@ def cmd_bindings_set(args) -> int:
         audit = AuditChain()
         gcp = GcloudBackend(bindings={**bindings, args.project: new_binding}, audit=audit)
         local = LocalEncryptedBackend()
+        for ref in stranded:
+            registry.check_agent_value(ref, "or move its stored value")
         for ref in stranded:
             try:
                 _push_local_value(local, gcp, ref.sm_name, args.project)
@@ -3223,6 +3911,10 @@ def cmd_rotation_run(args) -> int:
             "check `portunus rotation-bindings show`"
         )
         return 1
+    try:
+        chrome_plan, chrome_dir = _chrome_sink_plan(args, registry, ref.name)
+    except ValueError as exc:
+        return _err(str(exc))
 
     # Blast-radius preview BEFORE anything runs (PANT-1122), on stderr so
     # the "rotated ..." stdout line scripts parse stays unchanged. A real
@@ -3236,7 +3928,7 @@ def cmd_rotation_run(args) -> int:
         if not sys.stdin.isatty():
             _err(
                 f"rotating {ref.name!r} touches other references -- review "
-                f"`portunus impact {ref.name}` and re-run with --yes"
+                f"`portunus impact {shlex.quote(ref.name)}` and re-run with --yes"
             )
             return 1
         answer = input("continue? [y/N] ").strip().lower()
@@ -3259,7 +3951,10 @@ def cmd_rotation_run(args) -> int:
         return 1
 
     try:
-        result = adapter.rotate(ref, resolver=resolver, retire_old=args.retire_old)
+        with broker.rotation(ref):
+            result = adapter.rotate(ref, resolver=resolver, retire_old=args.retire_old)
+    except (NotInjectable, ApprovalRequired, NotAuthorized) as exc:
+        return _err(str(exc))
     except RotationAdapterError as exc:
         _err(str(exc))
         audit.append("rotate", ref.sm_name, "error")
@@ -3271,6 +3966,8 @@ def cmd_rotation_run(args) -> int:
         f"retired_old={result.retired_old}"
         + (f"  key_id={result.key_id}" if result.key_id else "")
     )
+    if chrome_plan is not None:
+        _chrome_sink_push(args, chrome_plan, chrome_dir, resolver, audit)
     return 0
 
 
@@ -3296,13 +3993,23 @@ def cmd_rotation_roll(args) -> int:
         plan = rollout.build_plan(ref, registry, resolver, skip=tuple(args.skip_target or ()))
     except RotationAdapterError as exc:
         return _err(str(exc))
+    try:
+        chrome_plan, chrome_dir = _chrome_sink_plan(args, registry, ref.name)
+    except ValueError as exc:
+        return _err(str(exc))
+    chrome_line = (f"  then Chrome   {chrome_plan.target_ref} in {chrome_dir} (verified by digest; "
+                   "a Chrome failure does not undo the roll)") if chrome_plan is not None else ""
     if args.dry_run:
         for line in rollout.describe_plan(ref, plan, args.keep_old):
             print(line)
+        if chrome_line:
+            print(chrome_line)
         return 0
     if not args.yes:
         for line in rollout.describe_plan(ref, plan, args.keep_old):
             print(line, file=sys.stderr)
+        if chrome_line:
+            print(chrome_line, file=sys.stderr)
         if not sys.stdin.isatty():
             return _err(f"rolling {ref.name!r} writes to every target above -- re-run with --yes")
         if input("continue? [y/N] ").strip().lower() not in ("y", "yes"):
@@ -3311,10 +4018,11 @@ def cmd_rotation_roll(args) -> int:
     local_backend = LocalEncryptedBackend()
     adapter = factory(local_backend, audit)
     try:
-        result = rollout.roll_everywhere(
-            ref, adapter, plan, resolver, local_backend, audit=audit,
-            provider=provider, keep_old=args.keep_old,
-        )
+        with broker.rotation(ref):
+            result = rollout.roll_everywhere(
+                ref, adapter, plan, resolver, local_backend, audit=audit,
+                provider=provider, keep_old=args.keep_old,
+            )
     except (RotationAdapterError, NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
         return _err(str(exc))
     print(
@@ -3325,6 +4033,8 @@ def cmd_rotation_roll(args) -> int:
         print(f"  verified     {spec}")
     for spec in result.unverifiable:
         print(f"  not checked  {spec}  (write-only target)")
+    if chrome_plan is not None:
+        _chrome_sink_push(args, chrome_plan, chrome_dir, resolver, audit)
     if result.retire_error:
         _err(f"new key is live everywhere, but the old key was not deleted: {result.retire_error}")
         return 1
@@ -3369,6 +4079,9 @@ def cmd_rotate_zernio(args) -> int:
     try:
         ref = _zernio_ref(registry, args)
         targets = targets_for(ref, args.target)
+        if registry.held_for_owner(ref.name) and not set(targets) <= set(targets_for(ref, None)):
+            raise ValueError(f"refused: {ref.name!r} is gated, so an agent can send it only to the "
+                             "targets in its zernio_targets tag")
     except (ValueError, TargetSpecError) as exc:
         _err(str(exc))
         return 1
@@ -3411,20 +4124,21 @@ def cmd_rotate_zernio(args) -> int:
             print(f"  {step.name:<9} {step.detail}")
 
     try:
-        plan = run(dry_run=True)
-        if args.dry_run:
-            show(plan)
-            return 0
-        if not args.yes:
-            show(plan)
+        if args.dry_run or not args.yes:
+            show(run(dry_run=True))
+            if args.dry_run:
+                return 0
             if not interactive:
                 _err("not a terminal -- review the plan above and re-run with --yes")
                 return 1
             if not confirm("run it?"):
                 _err("cancelled")
                 return 1
-        show(run(dry_run=False))
-    except ZernioRotationError as exc:
+        with broker.rotation(ref):
+            if args.yes:
+                run(dry_run=True)       # the preflight
+            show(run(dry_run=False))
+    except (ZernioRotationError, NotInjectable, ApprovalRequired, NotAuthorized) as exc:
         _err(str(exc))
         return 1
     return 0
@@ -3462,21 +4176,22 @@ def cmd_reset(args) -> int:
             print(f"  person    {report.needs_person}")
 
     try:
-        plan = flow.reset(ref, dry_run=True, force=args.force)
-        if args.dry_run:
-            show(plan)
-            return 0
-        if not args.yes:
-            show(plan)
+        if args.dry_run or not args.yes:
+            show(flow.reset(ref, dry_run=True, force=args.force))
+            if args.dry_run:
+                return 0
             if not interactive:
                 return _err("not a terminal -- review the plan above and re-run with --yes")
             if input("run it? [y/N] ").strip().lower() not in ("y", "yes"):
                 return _err("cancelled")
-        show(flow.reset(ref, force=args.force))
+        with broker.rotation(ref):
+            if args.yes:
+                flow.reset(ref, dry_run=True, force=args.force)     # the preflight
+            show(flow.reset(ref, force=args.force))
     except HumanCheckRequired as exc:
         _err(f"stopped for a person: {exc}")
         return 2
-    except ResetError as exc:
+    except (ResetError, NotInjectable, ApprovalRequired, NotAuthorized) as exc:
         return _err(str(exc))
     return 0
 
@@ -3568,13 +4283,13 @@ def _parity_backend(kind: str, audit):
     raise KeyError(kind)
 
 
-def run_parity(names, all_refs: bool, targets) -> tuple:
+def run_parity(names, all_refs: bool, targets, build=None) -> tuple:
     """Shared by `portunus parity check` and the MCP tool. Returns
     (results, error) -- error is set only for an unknown reference name.
     Results carry target names only, never a value."""
     from . import liveness
 
-    registry, audit, broker, resolver = _build()
+    registry, audit, broker, resolver = (build or _build)()
     if all_refs:
         refs = liveness.parity_references(registry)
     else:
@@ -3913,6 +4628,31 @@ def cmd_vault_status(args) -> int:
     return 0
 
 
+def _refuse_agent_vault_copy(what: str) -> Optional[int]:
+    """An archive holds every value and the key to them, and a restore replaces
+    the gates themselves, so with a gated item both are for the owner (GH
+    #345). The owner's own jobs carry no agent marker and are not affected."""
+    from . import approval as approval_mod
+
+    marker = approval_mod.agent_marker()
+    if not marker:
+        return None
+    registry = Registry()
+    try:        # a registry that cannot be read may hold gated items
+        known = isinstance(json.loads(registry.path.read_text() or "{}"), dict)
+    except FileNotFoundError:
+        known = not (home() / "vault.enc.json").exists()
+    except (OSError, ValueError):
+        known = False
+    if known and not registry.gated():
+        return None
+    AuditChain().append(what, "-", f"refused:agent requester:{word(approval_mod.requester_name())} "
+                        f"marker:{marker}")
+    return _err(f"refused: this is running inside an agent ({marker} is set) and the vault has "
+                "gated items. Exporting the vault would give away their values, and importing one "
+                "would replace their gates. Ask the owner to run this at their own terminal.")
+
+
 def cmd_vault_export(args) -> int:
     """Coordinated, passphrase-locked snapshot of the vault's critical-state
     surface (registry.json, master.key, vault.enc.json, vault-bindings.json,
@@ -3921,6 +4661,9 @@ def cmd_vault_export(args) -> int:
     §6) -- an archive containing every secret in the vault should never be
     triggerable by an LLM-facing tool without a human directly initiating
     it."""
+    refused = _refuse_agent_vault_copy("vault_export")
+    if refused is not None:
+        return refused
     try:
         passphrase = _resolve_passphrase("export passphrase: ", confirm=True)
     except ValueError as exc:
@@ -3946,6 +4689,9 @@ def cmd_vault_import(args) -> int:
     """Reverse of `vault export` -- see backup.py::import_archive(). Fails
     closed on a wrong passphrase; refuses a target that already has vault
     state present unless --force (full replace, never a merge)."""
+    refused = _refuse_agent_vault_copy("vault_import")
+    if refused is not None:
+        return refused
     try:
         passphrase = _resolve_passphrase("import passphrase: ")
     except ValueError as exc:
@@ -4058,9 +4804,12 @@ def cmd_vault_access_import(args) -> int:
         return _err(f"invalid bundle JSON: {exc}")
 
     registry, audit, _, _ = _build()
-    vault_bindings = load_vault_bindings()
+    vault_bindings = _bindings_to_save(registry)
     rotation_bindings = load_rotation_bindings()
-    report = import_bundle(bundle, registry, vault_bindings, rotation_bindings, force=args.force)
+    try:
+        report = import_bundle(bundle, registry, vault_bindings, rotation_bindings, force=args.force)
+    except ValueError as exc:
+        return _err(f"{exc}; nothing was imported")
     save_vault_bindings(vault_bindings)
     # Re-apply only the bundle's providers onto a fresh locked read, so a
     # concurrent writer's binding for any other provider isn't clobbered by
@@ -4086,6 +4835,8 @@ def cmd_vault_access_import(args) -> int:
             f"vs bundle sm_name={conflict['new_sm_name']!r} backend={conflict['new_backend']!r} "
             f"(use --force to overwrite)"
         )
+    for kept in report.get("kept_bindings", []):
+        print(f"  binding kept: {kept['project']} -- {kept['error']}")
     return 0
 
 
@@ -4940,7 +5691,7 @@ def cmd_fed_status(args) -> int:
             print(f"Claude settings outrank federation: {c}")
         for t in tokens:
             if not t["present"]:
-                print(f"{t['profile']}: no token file yet ({t['token_file']}); run `portunus anthropic-federation refresh {t['profile']}`")
+                print(f"{t['profile']}: no token file yet ({t['token_file']}); run `portunus anthropic-federation refresh {shlex.quote(t['profile'])}`")
             elif "error" in t:
                 print(f"{t['profile']}: token file unreadable: {t['error']}")
             else:
@@ -4999,6 +5750,9 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--org", default="", help="organizational umbrella above project, e.g. firefly-events")
     a.add_argument("--project", default="")
     a.add_argument("--description", default="", help="what this secret is")
+    a.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret")
     a.add_argument("--purpose", default="", help="what this secret is for")
     a.add_argument("--injected-as", default="",
                     help="comma-separated env=target pairs, e.g. prod=env:STRIPE_KEY")
@@ -5011,6 +5765,10 @@ def build_parser() -> argparse.ArgumentParser:
     rm.add_argument("--purge-value", action="store_true",
                     help="also delete the stored value; refused while another reference "
                          "shares the same backend + sm_name")
+    reg_missing = rs.add_parser(
+        "missing", help="list entries an agent can't find by search (no description, "
+                        "purpose or tags) and the command that fixes each")
+    reg_missing.add_argument("--json", action="store_true", help="machine-readable output")
     reg_json = rs.add_parser("json", help="dump the registry as JSON")
     reg_json.add_argument("--with-backend", action="store_true", help="include effective routing metadata")
     r.set_defaults(func=cmd_reg)
@@ -5113,6 +5871,9 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--env", default="")
     rt.add_argument("--tags", default="", help="comma-separated k=v pairs, replaces the open tags dict")
     rt.add_argument("--description", default="", help="what this secret is")
+    rt.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret. An empty value clears it")
     rt.add_argument("--purpose", default="", help="what this secret is for")
     rt.add_argument("--injected-as", default="",
                      help="comma-separated env=target pairs, replaces the injected_as dict")
@@ -5337,6 +6098,9 @@ def build_parser() -> argparse.ArgumentParser:
     dr.add_argument("--env", default="")
     dr.add_argument("--tags", default="", help="comma-separated k=v pairs, e.g. team=platform")
     dr.add_argument("--description", default="", help="what this secret is")
+    dr.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret")
     dr.add_argument("--purpose", default="", help="what this secret is for")
     dr.add_argument("--injected-as", default="",
                      help="comma-separated env=target pairs, e.g. prod=env:STRIPE_KEY")
@@ -5394,6 +6158,9 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--env", default="")
     pr.add_argument("--tags", default="", help="comma-separated k=v pairs")
     pr.add_argument("--description", default="", help="shown to the human in the prompt")
+    pr.add_argument("--account", default=None,
+                    help="whose it is: an email, a username or a business name. Shown when access "
+                         "is asked for; never a secret")
     pr.add_argument("--purpose", default="")
     pr.add_argument("--group", default="")
     pr.add_argument("--repo", default="")
@@ -5512,9 +6279,10 @@ def build_parser() -> argparse.ArgumentParser:
     g.set_defaults(func=cmd_gate)
 
     ap = sub.add_parser("approve", help="grant a time-boxed approval for a gated reference")
-    ap.add_argument("name")
+    ap.add_argument("name", nargs="?", default="",
+                    help="the reference (not needed with --request)")
     ap.add_argument(
-        "--ttl", default="3",
+        "--ttl", default=None,
         help="a tick count (default 3: audit-clock ticks, roughly accesses) or a wall-clock "
              "duration such as 90s, 30m, 2h, 1d",
     )
@@ -5522,7 +6290,12 @@ def build_parser() -> argparse.ArgumentParser:
                     help="the approval lets exactly one resolve through")
     ap.add_argument("--request", metavar="ID",
                     help="approve an agent's pending request: one resolve, by that "
-                         "requester, within 10 minutes")
+                         "requester, within 10 minutes (see --for)")
+    ap.add_argument("--for", dest="for_choice", metavar="LENGTH", default="",
+                    help="with --request: once (default), session (12 hours), or a number "
+                         "of days such as 7d. A request for an exact command stays limited "
+                         "to that command")
+    ap.add_argument("--shown", default="", metavar="HASH", help=argparse.SUPPRESS)
     ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     ap.set_defaults(func=cmd_approve)
 
@@ -5549,12 +6322,19 @@ def build_parser() -> argparse.ArgumentParser:
                          help="ask the human to allow ONE use of a gated reference")
     rqa.add_argument("name")
     rqa.add_argument("--purpose", help="what the value is for (shown to the human)")
+    rqa.add_argument("--action", choices=("read", "rotate"), default="read",
+                     help="rotate: change the item, or send its value to its targets")
     rqa.add_argument("--amount", help="amount, e.g. '$12.00' (shown to the human)")
     rqa.add_argument("--merchant", help="who is paid (shown to the human)")
     rqa.add_argument("--surface", default="auto",
                      help="auto, t3, cli, or a dialog (osascript, kdialog, zenity, pinentry)")
     rqa.add_argument("--request", metavar="ID", help="complete a pending t3 request")
     rqa.add_argument("--code-file", help="the file the T3 Code card returned")
+    _add_context_args(rqa)
+    rqa.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER, default=None,
+                     help="ask for this exact command only (last option): --exec cmd args... "
+                          "{{secret:NAME}}. Whatever the human allows, once or for days, "
+                          "covers only it; run it with `portunus consent exec --exec ...`")
     rqa.set_defaults(func=cmd_request_approval)
 
     cs = sub.add_parser(
@@ -5581,6 +6361,9 @@ def build_parser() -> argparse.ArgumentParser:
     cs_req.set_defaults(func=cmd_consent)
     cs_ap = cs_sub.add_parser("approve", help="human: approve a pending exact-command grant")
     cs_ap.add_argument("grant_id")
+    cs_ap.add_argument("--for", dest="for_choice", metavar="LENGTH", default="",
+                       help="how long: once, session (12 hours, the task when there is "
+                            "one), or a number of days such as 7d (default: as requested)")
     cs_ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     cs_ap.set_defaults(func=cmd_consent)
     cs_dn = cs_sub.add_parser("deny", help="human: deny a pending exact-command grant")
@@ -5630,7 +6413,123 @@ def build_parser() -> argparse.ArgumentParser:
     rqsub = rq.add_subparsers(dest="requests_action", required=True)
     rq_list = rqsub.add_parser("list", help="list state=requested references with ask count and age")
     rq_list.add_argument("--json", action="store_true", help="print JSON")
+    rq_list.add_argument("--access", action="store_true",
+                         help="list access requests for gated items (who asked, decision)")
+    rq_list.add_argument("--open", action="store_true",
+                         help="with --access: only waiting or granted requests")
     rq_list.set_defaults(func=cmd_requests)
+
+    rq_show = rqsub.add_parser("show", help="one approval or access request in full: what, why, "
+                                             "who, links, earlier requests, audit entries")
+    rq_show.add_argument("request_id")
+    rq_show.add_argument("--json", action="store_true", help="print JSON")
+    rq_show.set_defaults(func=cmd_requests_show)
+    rq_ref = rqsub.add_parser("refuse", help="say no to a waiting request (a person; no code needed)")
+    rq_ref.add_argument("request_id")
+    rq_ref.set_defaults(func=cmd_requests_refuse)
+
+    ac = sub.add_parser("access", help="ask for, decide and use access to gated items "
+                                       "(external approver, escalation to the owner)")
+    acsub = ac.add_subparsers(dest="access_action", required=True)
+    ac_req = acsub.add_parser("request", help="ask for access to a gated item (agents)")
+    ac_req.add_argument("name")
+    ac_req.add_argument("--request", dest="request_id", default="", help="T3 request ID")
+    ac_req.add_argument("--code-file", default="", help="private file from the T3 card")
+    ac_req.add_argument("--purpose", default="", help="what the access is for")
+    ac_req.add_argument("--amount", default="", help="amount, e.g. '$12.00' (shown to the owner)")
+    ac_req.add_argument("--merchant", default="", help="who is paid (shown to the owner)")
+    _add_context_args(ac_req)
+    ac_req.add_argument("--duration", default="1h", help="how long: 30m, 2h, 1d (max 1d)")
+    ac_req.add_argument("--action", choices=access_mod.ACTIONS, default="read")
+    ac_req.set_defaults(func=cmd_access_request)
+    ac_dec = acsub.add_parser("decide", help="answer an escalated request (the owner)")
+    ac_dec.add_argument("request_id")
+    ac_dec.add_argument("outcome", choices=("grant", "deny"))
+    ac_dec.add_argument("--ttl", default="", help="shorter grant than asked: 30m, 2h")
+    ac_dec.add_argument("--shown", default="", metavar="HASH", help=argparse.SUPPRESS)
+    ac_dec.add_argument("--code", default=None, help="authenticator code (else asked for)")
+    ac_dec.set_defaults(func=cmd_access_decide)
+    ac_rot = acsub.add_parser("rotate", help="use a granted rotate request")
+    ac_rot.add_argument("request_id")
+    ac_rot.set_defaults(func=cmd_access_rotate)
+    ac_ls = acsub.add_parser("list", help="list access requests and their outcomes")
+    ac_ls.add_argument("--json", action="store_true")
+    ac_ls.add_argument("--open", action="store_true", help="only waiting or granted")
+    ac_ls.set_defaults(func=cmd_access_list)
+
+    pky = sub.add_parser("passkey", help="passkeys: prove a person approved an exact payload "
+                                         "(JSON output)")
+    pkysub = pky.add_subparsers(dest="passkey_action", required=True)
+    pk_code = pkysub.add_parser("enroll-code", help="mint a one-time enrolment code (humans only)")
+    pk_code.add_argument("--person", required=True)
+    pk_code.add_argument("--code", help="authenticator code (else asked for)")
+    pk_begin = pkysub.add_parser("register-begin",
+                                 help='stdin {"person","code"}: creation options for the browser')
+    pk_fin = pkysub.add_parser("register-finish",
+                               help='stdin {"person","code","registrationId","credential",'
+                                    '"label"?}: store the public key')
+    pk_ch = pkysub.add_parser("challenge", help="a single-use challenge for one payload")
+    pk_ch.add_argument("--payload-hash", required=True, help="64 lowercase hex characters")
+    pk_ch.add_argument("--person", required=True)
+    pk_ver = pkysub.add_parser("verify", help="check a votum.verify/1 request on stdin")
+    pk_ls = pkysub.add_parser("list", help="list registered passkeys")
+    pk_ls.add_argument("--person", default=None)
+    pk_rm = pkysub.add_parser("remove", help="forget a passkey (humans only)")
+    pk_rm.add_argument("--person", required=True)
+    pk_rm.add_argument("--credential-id", required=True,
+                       help="from `list`; write --credential-id=ID, since an ID can start with -")
+    pk_rm.add_argument("--code", help="authenticator code (else asked for)")
+    for sp in (pk_code, pk_begin, pk_fin, pk_ch, pk_ver, pk_ls, pk_rm):
+        sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
+        sp.set_defaults(func=cmd_passkey)
+
+    prf = sub.add_parser("proof", help="approval proofs for chats and calls: totp, hardware "
+                                       "code, key pair (JSON output)")
+    prfsub = prf.add_subparsers(dest="proof_action", required=True)
+    pr_issue = prfsub.add_parser("issue", help="stdin portunus.proof-issue/1: check what the "
+                                               "person entered, get a proof for one payload")
+    pr_ver = prfsub.add_parser("verify", help="check a human-review.proof-verify/1 request on stdin")
+    pr_meth = prfsub.add_parser("methods", help="which methods exist, how strong, which are on")
+    pr_meth.add_argument("--person", default=None, help="also say which this person has set up")
+    pr_meth.add_argument("--method", default=None, help="the strength of one method name, such "
+                                                        "as key-pair-and-totp")
+    pr_en = prfsub.add_parser("enroll", help="set a method up for a person (owner only)")
+    pr_en.add_argument("--person", required=True)
+    pr_en.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    pr_en.add_argument("--kind", default="time", choices=["time", "counter"],
+                       help="hardware-code: counter (HOTP) or time (TOTP) token")
+    pr_en.add_argument("--digits", type=int, default=6)
+    pr_en.add_argument("--period", type=int, default=30)
+    pr_en.add_argument("--algorithm", default="SHA1", choices=["SHA1", "SHA256", "SHA512"])
+    pr_en.add_argument("--new-seed", action="store_true",
+                       help="totp: make a seed and show it on this terminal")
+    pr_en.add_argument("--public-key", default=None, help="key-pair: PEM public key file")
+    pr_rm = prfsub.add_parser("remove", help="forget a person's method (owner only)")
+    pr_rm.add_argument("--person", required=True)
+    pr_rm.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    for sp in (pr_en, pr_rm):
+        sp.add_argument("--passkey", action="store_true",
+                        help="prove the owner with a passkey proof (votum.verify/1) on stdin "
+                             "instead of the terminal; see setup-hash")
+        sp.add_argument("--code", help="the approval authenticator code (else asked for)")
+    pr_cfg = prfsub.add_parser("config", help="turn methods on or off (owner, own terminal)")
+    pr_cfg.add_argument("--enable", action="append", choices=["totp", "hardware-code", "key-pair"])
+    pr_cfg.add_argument("--disable", action="append", choices=["totp", "hardware-code", "key-pair"])
+    pr_cfg.add_argument("--together", type=int, default=None,
+                        help="how many methods an answer must use together")
+    pr_cfg.add_argument("--owner", action="append", help="a person whose passkey may do setup")
+    pr_cfg.add_argument("--drop-owner", action="append")
+    pr_cfg.add_argument("--code", help="the approval authenticator code (else asked for)")
+    pr_sh = prfsub.add_parser("setup-hash", help="the payloadHash an owner's passkey signs to "
+                                                 "allow one enroll or remove")
+    pr_sh.add_argument("--action", required=True, choices=["enroll", "remove"])
+    pr_sh.add_argument("--person", required=True)
+    pr_sh.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    pr_sh.add_argument("--public-key", default=None, help="key-pair enroll: PEM public key file")
+    for sp in (pr_issue, pr_ver, pr_meth, pr_en, pr_rm, pr_cfg, pr_sh):
+        sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
+        sp.set_defaults(func=cmd_proof)
+
     rq_fill = rqsub.add_parser("fill", help="fulfill a requested reference via `portunus prompt`")
     rq_fill.add_argument("name")
     rq_fill.add_argument("--surface", default="auto",
@@ -5905,6 +6804,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="skip the confirm prompt shown when the rotation touches other references "
              "(see `portunus impact`); required when stdin is not a terminal",
     )
+    _add_chrome_sink_args(rot_run_cmd)
     rot_run_cmd.set_defaults(func=cmd_rotation_run)
     rot_roll = rot_sub.add_parser(
         "roll",
@@ -5919,6 +6819,7 @@ def build_parser() -> argparse.ArgumentParser:
                           help="leave this rotation_targets entry out (repeatable)")
     rot_roll.add_argument("--yes", action="store_true",
                           help="skip the confirm prompt; required when stdin is not a terminal")
+    _add_chrome_sink_args(rot_roll)
     rot_roll.set_defaults(func=cmd_rotation_roll)
     rot_audit = rot_sub.add_parser(
         "audit",
@@ -6412,6 +7313,40 @@ def _t3_op_argv(argv: List[str]) -> Optional[tuple]:
     return None
 
 
+def _passkey_usage_error(argv: List[str]) -> Optional[dict]:
+    """What `[--home X] passkey ...` prints on stdout after a usage error, or
+    None for another command. Its callers parse stdout. The arguments are not
+    repeated, since one of them may be a code."""
+    rest = list(argv)
+    if rest[:1] == ["--home"]:
+        rest = rest[2:]
+    elif rest and rest[0].startswith("--home="):
+        rest = rest[1:]
+    if rest[:1] != ["passkey"]:
+        return None
+    message = "wrong arguments; stderr has the details"
+    if rest[1:2] == ["verify"]:
+        return {"verified": False, "reason": "bad_usage", "message": message}
+    return {"error": "bad_usage", "message": message}
+
+
+def _audit_locked(exc: IdentityLocked) -> None:
+    from .approval import requester_name
+
+    AuditChain().append("identity_change", exc.sm_name or exc.name,
+                        f"refused:agent requester:{word(requester_name())}")
+
+
+def _run_command(args) -> int:
+    try:
+        return args.func(args)
+    except IdentityLocked as exc:   # an agent, and a gated reference
+        _audit_locked(exc)
+        return _err(str(exc))
+    except MasterKeyError as exc:   # most commands open the local vault first
+        return _err(str(exc))
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     t3_op = _t3_op_argv(raw_argv)
@@ -6430,14 +7365,21 @@ def main(argv: Optional[List[str]] = None) -> int:
             else:
                 os.environ["PORTUNUS_HOME"] = prior
     parser = build_parser()
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        usage = _passkey_usage_error(raw_argv) if exc.code else None
+        if usage is None:
+            raise
+        print(json.dumps(usage))
+        return 1
     # `mcp` is a long-running stdio server (a passive-check subprocess/stderr
     # write would be pointless at best, protocol-adjacent noise at worst);
     # `update` already does its own live check -- a stale passive notice on
     # top of it would be confusing, not helpful.
-    skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation")
+    skip_notify = args.cmd in ("mcp", "update", "health", "prompt", "_tty-entry", "identity-token", "anthropic-federation", "passkey")
     if not args.home:
-        rc = args.func(args)
+        rc = _run_command(args)
         if not skip_notify:
             update_mod.maybe_notify()
         return rc
@@ -6450,7 +7392,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     prior = os.environ.get("PORTUNUS_HOME")
     os.environ["PORTUNUS_HOME"] = args.home
     try:
-        rc = args.func(args)
+        rc = _run_command(args)
         if not skip_notify:
             update_mod.maybe_notify()
         return rc

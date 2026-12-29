@@ -6,6 +6,75 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Approval proofs for chats and calls: one proof, several methods (PANT-3805, GH #350).**
+  `portunus proof` checks a person's answer from a channel against one exact Human Review
+  payload, by authenticator code (`totp`), hardware token code (`hardware-code`, counter or
+  time) or a key-pair signature (Ed25519, ECDSA, RSA), alone or several together. `verify` is
+  Human Review's `human-review.proof-verify/1` verifier. Its answer names the person, method,
+  channel, request hash, choice, time and expiry. Proofs work once and expire. Codes come only on
+  stdin and never reach output, errors, the audit log or state. Wrong answers count per person
+  across methods and channels, with a growing wait that never touches the passkey. `methods`
+  reports each method's strength. Methods are off until the owner turns them on, and setup
+  needs the owner's terminal or passkey. See `docs/approval-proofs.md`.
+- **Agents stop asking for passwords Portunus already holds (PANT-3856, GH #352).** Search
+  matches common words: "system password", "admin password" and "root" find a sudo password.
+  `drop` and `reg add` ask for a description and purpose at a terminal and suggest `host`/`user`
+  tags for a machine login; `portunus reg missing` lists every entry without them, with the
+  `retag` fix, and `portunus prompt` results carry the same hint. An approval request offers
+  once, this session (12 hours) or a number of days (`approve --request ID --for session|7d`,
+  or a length typed after the code in the T3 card or dialog) and shows the exact command.
+  `request-approval --exec` (MCP `command`) limits any lasting approval to that exact command
+  through a consent grant; `consent approve --for` picks the length too. Until an authenticator
+  is enrolled, the first request explains how to add it once. The MCP instructions and every
+  agent skill now say: search Portunus first, never ask for a stored password.
+- **Approval prompts that explain themselves (GH #345).** Every prompt now asks a plain question about
+  the real thing ("Use your Visa ending 4242?") and says what it is, whose, for what, why, what happens
+  if you refuse, who asks and where to check. The desktop window, T3 Code card, terminal, request lists,
+  MCP results (`view`) and dashboard show the same content. The caller's words are cleaned, quoted and
+  kept apart from Portunus's own records. The program and folder that asked are shown as a hint, the
+  T3 thread as something the requester says.
+  Buttons say Approve and Refuse (kdialog cannot rename them), the authenticator entry is named, and a
+  vault other than the default `~/.portunus` says TEST VAULT and names its folder. See `docs/approval-prompts.md`.
+- `--if-refused` and `--link` on `request-approval` and `access request`; `--merchant` and `--amount` on
+  `access request`. The MCP tools take the same fields.
+- `portunus requests show <id>` and `portunus requests refuse <id>`, and a dashboard page at
+  `?request=<id>` where the owner can check a request and answer it.
+- **An `account` for each reference**: whose it is, such as an email or a business name. Set it with
+  `--account` on `retag`, `reg add`, `drop` and `prompt`, or in the dashboard.
+
+- **Passkeys: prove a person approved an exact payload (vdg-5).** `portunus passkey` enrols
+  WebAuthn passkeys and checks their answers. `verify` is a verifier command for Votum:
+  `votum.verify/1` JSON on stdin, a verdict on stdout, exit 0 only when verified. A challenge is
+  tied to one payload hash and one person, lasts five minutes and is used up by any attempt.
+  Enrolment needs a one-time code that only a person can mint (refused inside an agent; needs the
+  authenticator code once one is enrolled). Only public keys are stored and every step is audited.
+  A passkey is not enrolled if it cannot be audited, and `remove` also cancels that person's
+  enrolment codes. Names must be NFC with no invisible characters or doubled spaces. Needs the new `passkey`
+  extra (`fido2`). See `docs/passkeys.md`.
+- **PyPI publishing workflow (PANT-3582).** `.github/workflows/publish-pypi.yml` builds the
+  release tag's sdist and wheel as `pantheon-portunus`, checks the tag against pyproject's version,
+  runs `twine check --strict`, installs the wheel and runs the CLI, then publishes through PyPI
+  Trusted Publishing (OIDC, no stored token). Release tags publish only once the repo variable
+  `PYPI_PUBLISH_ENABLED=true`; `workflow_dispatch` publishes an existing release version.
+  `project.license` is now the SPDX string `MIT` with `license-files`, as setuptools 77+ expects.
+- **Access requests for password-manager items (PANT-2977, GH #291).** `portunus access request`
+  (and the MCP tool `portunus_access_request`) records requester, item, purpose and duration,
+  never a value. A pluggable approver decides: Votum through a command contract (request JSON on
+  stdin, verdict on stdout), or the owner when nothing is configured in `approver.json`. Grants
+  cover one item for one requester and expire; denied, expired and unanswered requests fail
+  closed, and so does an unreachable approver (escalated, nothing granted). Rotations, financial
+  items and a requester's first request always go to the owner through a dialog,
+  T3 card or `portunus access decide`. Rotation supports Bitwarden password history
+  for rollback and refuses custom fields. No provider rotators ship yet, so
+  `portunus access rotate` refuses before making changes. Listed by `portunus requests list --access` and `portunus_access_requests`; every step
+  is audited.
+- **`--also-update-chrome` on `rotation run` / `rotation roll` (PANT-2973).** This is the rotation
+  sink deferred by operator decision Q4. After the rotation stores its new value, Portunus pushes it
+  into a saved login in a Portunus-owned Chrome test profile (`--user-data-dir` is required) through
+  the same path as `portunus browser update`: consent (`--yes` or an interactive confirm), a SHA-256
+  read-back check and one `chrome.writeback` audit entry. Bad sink arguments stop the run before
+  anything rotates. A Chrome failure afterwards is reported on stderr with the retry command, and it
+  never fails or undoes the rotation.
 - **Exact-command secret consent (PANT-1792).** `portunus consent` binds a human-approved grant
   to one exact invocation: caller, resolved executable identity (canonical path + SHA-256 of its
   bytes), exact ordered argv with `{{secret:NAME}}` placeholders intact, canonical working
@@ -22,6 +91,72 @@ All notable changes to Portunus are documented in this file.
   is neither consulted nor consumed there, and every pre-existing path is byte-identical without
   a proof. Previews, grant records and the audit chain never hold a resolved value (AST-level
   structural test included). CLI-only: no MCP tool or UI surface yet.
+
+### Security
+
+- **One answer per request (GH #345).** A code typed in an open window could approve a request that was
+  refused or had expired meanwhile, and refusing after an approval said "denied" while the approval
+  stayed live. Every answer now reads the request again under one lock. A late answer changes nothing
+  and says so.
+- **You approve what you saw.** An approval is refused when the item changed after it was shown, also
+  in the dashboard.
+- **Agents cannot rewrite gated references.** They could change the account, card facts, provider and
+  other details that the owner is shown. `reg add`, `retag`, `reg rm`, `gate --off` and the MCP tools now
+  refuse that inside an agent. Suggestions and new values still work.
+- **The gate now belongs to the value, not only to the name.** An agent could read a gated value through
+  a second name: a cached copy (`p1:visa-sm`), a local fallback, or another spelling of the same Bitwarden
+  or GCP item. Portunus now works out where each value is read from, every time an agent reads it, and
+  asks for the approval of every gated reference with the same value. If it cannot tell, it refuses.
+  Names of cached copies count in every spelling, also when their project is no longer bound. The check
+  and the read use the same Infisical mapping and Bitwarden item, so a change in between has no effect.
+  Names like `<project>:<name>`, `session:` and `oauth:` are refused when an agent registers them.
+- **Agents cannot export or replace a vault with gated items.** `vault export` and `vault import` gave an
+  agent the gated values, or let it rewrite the gates. Backups that you run yourself are not affected.
+  `vault access import`, `bindings set`, `infisical map`, `doctor --fix-routing`, `reg rm --purge-value`
+  and `oauth remove` can no longer move or delete a gated value inside an agent, and `rotate zernio`
+  needs its approval.
+- **Agents cannot steer a rotation of a gated item.** An agent could change a tag such as `hub_url` or
+  `zernio_targets` and rotate, and the value went to an address of its choice. Agents can no longer change
+  the tags of a gated item, except `rotation_requested`, or the references that those tags name. Every
+  rotation of a gated item by an agent now needs an approval of its own:
+  `request-approval <name> --action rotate` (MCP: `action="rotate"`). The prompt shows where the value is
+  sent, and the approval ends when that changes.
+- **The store is part of what you approve.** An agent could switch a gated reference to another store after
+  you saw the prompt. It now cannot, and an approval is refused when the store changed. Requests that
+  were waiting during the upgrade must be made again.
+- Prompts to change a password or key say that the current one will be replaced and stops working. More
+  characters that look like quotes can no longer end a quoted text.
+- **The link in a prompt goes only to this vault's dashboard.** It came from the caller's environment.
+  Now the dashboard writes its address to a private `dashboard.json` and proves itself first.
+- **At most 20 wrong codes a day from files that agents hand over.** Guessing there for a year now has
+  about a 2.2% chance, down from about 10%. Your own codes have no daily limit.
+- Names from agents can no longer send control characters to a terminal or add fields to an approval.
+  Suggested commands are quoted. `GET /api/request`, `/api/approvals` and `/api/audit` refuse a
+  non-loopback `Host`.
+
+### Fixed
+
+- `vault access import` stopped halfway at an old, long `account` and dropped the rest. Old accounts are now
+  kept as they are, and a damaged bundle is refused before anything is written.
+- A reference that is moved to another secret no longer keeps the old account. An old account that is
+  not plain text no longer blocks other changes, and `"tags": null` loads as empty.
+- **The approval factor fails closed, and guessing codes is slow (vdg-5).** A damaged or unreadable
+  `approval-factor.json`, or a missing one while the encrypted secret is still there, used to read
+  as "no factor enrolled", so approvals went ahead without a code. Every command that needs a code
+  now refuses and says how the owner recovers. After three wrong authenticator codes the next try
+  waits 30 seconds, then longer each time, up to 15 minutes. Codes in a file
+  an agent hands over are counted apart from the codes the owner types, so wrong ones cannot make
+  the owner wait. A good code clears its own count. Two processes can no longer both use one code. `portunus passkey` prints its JSON
+  object on these errors too, and after wrong arguments.
+- **Refused access codes are audited (vdg-5).** A refused code from an access card or dialog is
+  logged as `refused:<reason>`, and the card's code file is always deleted once read.
+- **A damaged `master.key` is named (vdg-5).** Commands used to crash with a `ValueError`, or blame
+  the authenticator. They now say which file is damaged and how to recover.
+- **A full disk or a crash no longer damages the audit log (PANT-3756).** A failed append is cut
+  back to the log's previous size, so it leaves no half line. A half line already in the log (a
+  crash mid-write) no longer swallows the next entry: that entry starts on its own line and stays
+  readable, and `portunus verify` still reports the half line. Appends are fsynced before they
+  return, so a command that reports success (such as a passkey verify) has its entry on disk.
 
 ## [0.35.0] - 2026-12-08
 
@@ -149,6 +284,12 @@ the extension driver and the CSV import driver were not built (operator decision
   `v11`), but `ChromeBackend` asked the desktop keyring first and failed on a `--password-store=basic`
   or keyring-less profile with "invalid PKCS7 padding", so write-back verify reported
   `verify_failed` on a Linux desktop session.
+- **Chrome write-back no longer refuses its own next run on macOS (PANT-2976, #300).** Headless
+  Chrome 158 on macOS leaves `SingletonLock` behind on every exit, so the next `portunus browser
+  update` on the profile failed with `ProfileInUse`. Driver B now removes the lock after its Chrome
+  exits, and only when the lock names this host and the exact PID it launched and reaped. Any
+  other lock is left alone, and `ProfileInUse` now says whether it is held by a running Chrome,
+  stale (a dead PID on this host) or from another host. `Login Data` is never touched.
 - **Chrome write-back no longer connects to a dead DevTools port (PANT-1427, #300).** A Chrome that
   had just exited left `DevToolsActivePort` behind, and the next launch accepted it within its 1 s
   mtime tolerance, failing with `error:cdp`. The driver now accepts only a port file rewritten

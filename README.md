@@ -222,7 +222,9 @@ pip install -e ".[test]"
 Not on PyPI under this name yet — `portunus` there is an unrelated, unmaintained package
 ([`IQTLabs/portunus`](https://github.com/IQTLabs/portunus)); this project's own PyPI name is
 `pantheon-portunus` (the installed command is still just `portunus`) once a real release ships.
-The installer above pulls straight from GitHub in the meantime.
+The installer above pulls straight from GitHub in the meantime. The release workflow is ready
+(`.github/workflows/publish-pypi.yml`, PyPI Trusted Publishing); the first upload waits on the
+maintainer's one-time PyPI-side setup, listed at the top of that file.
 
 Requires Python ≥ 3.10. **The default backend is the local-encrypted ARCA tier** (`LocalEncryptedBackend`,
 `cryptography`'s Fernet recipe — AES-128-CBC + HMAC-SHA256; we never hand-roll a cipher). The master key
@@ -1377,6 +1379,8 @@ src/portunus/
   command_consent.py  exact-command secret consent (PANT-1792) -- grants bound to caller,
                  executable identity (path + SHA-256), exact argv, directory, runtime and
                  secret refs; once/task/persistent scopes, atomic single-use, value-free audit
+  passkey.py     passkeys (WebAuthn): enrolment, single-use challenges bound to one payload, and
+                 the `votum.verify/1` verifier command -- see docs/passkeys.md
   audit.py       tamper-evident hash-chain access log
   resolver.py    OSTIARIUS — boundary-only {{secret:NAME}} resolution  ← the core
   adapters.py    boundary injection adapters (env var, file) -- see Roadmap for HTTP-client

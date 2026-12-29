@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from .registry import Registry
+from .registry import IdentityLocked, Registry
 
 Runner = Callable[..., object]
 
@@ -155,10 +155,14 @@ def register_discovered(
             conflicts.append(local_name)
             continue
         description = d.labels.get("purpose", "") or d.labels.get("description", "")
-        registry.add(
-            local_name, d.sm_name, state="requested",
-            provider="gcp", project=project, description=description,
-        )
+        try:
+            registry.add(
+                local_name, d.sm_name, state="requested",
+                provider="gcp", project=project, description=description,
+            )
+        except IdentityLocked:      # an agent, and a gated reference holds this value
+            conflicts.append(local_name)
+            continue
         registered.append(local_name)
     return DiscoveryReport(
         already_registered=already, not_yet_registered=not_yet,
