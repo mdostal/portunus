@@ -590,3 +590,25 @@ def test_damaged_state_refuses_rather_than_forgets(alice):
     (proof.home() / "proofs.json").write_text("{")
     body = payload()
     refused_issue(body, [alice.answer("key-pair", phash(body))], "state_unreadable")
+
+
+def test_a_new_seed_is_shown_as_a_qr_code_on_the_other_screen(on, clock, monkeypatch, capsys):
+    """GH #362: a QR code and the key in groups, never the raw link, and gone
+    from the screen when the step ends."""
+    import portunus.cli as cli
+    from portunus import qr
+    from portunus.totp import hotp
+    seed = b32(SEEDS[ALICE])
+    monkeypatch.setattr(proof, "new_seed", lambda: seed)
+    monkeypatch.setattr(qr, "can_draw", lambda *a, **k: "")
+    monkeypatch.setattr(sys, "stdin", Tty())
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(cli.getpass, "getpass",
+                        lambda prompt="": hotp(SEEDS[ALICE], int(clock["t"]) // 30, 6, "SHA1"))
+    assert main(["proof", "enroll", "--person", ALICE, "--method", "totp", "--new-seed"]) == 0
+    cap = capsys.readouterr()
+    grouped = " ".join(seed[i:i + 4] for i in range(0, len(seed), 4))
+    on_, off = cap.err.index(cli._ALT_ON), cap.err.index(cli._ALT_OFF)
+    assert on_ < cap.err.index(grouped) < off and on_ < cap.err.index("\x1b[30;107m") < off
+    assert "otpauth://" not in cap.err and seed not in cap.out
+    assert json.loads(cap.out)["enrolled"] is True

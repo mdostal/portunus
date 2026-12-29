@@ -180,6 +180,7 @@ def test_the_owner_recovers_by_deleting_both_files(factor, home, monkeypatch):
     seen = {}
     monkeypatch.setattr(approval, "new_secret", lambda: seen.setdefault("s", factor.secret))
     monkeypatch.setattr("getpass.getpass", lambda *_: factor.at(time.time()))
+    monkeypatch.setattr("portunus.cli._private_screen", lambda: True)
     assert main(["approval", "enroll"]) == 0
     assert approval.factor_enrolled() is True
 
