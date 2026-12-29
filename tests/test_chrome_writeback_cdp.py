@@ -577,6 +577,27 @@ def _digest(s):
     return hashlib.sha256(s.encode() if isinstance(s, str) else s).hexdigest()
 
 
+def _wait_for_saved_login(udd, origin, user, timeout=15.0):
+    """Poll Login Data (via list_logins' temp copy) until Chrome has written the row.
+
+    addPassword resolves before the password store's DB thread commits, so a fixed
+    sleep before stopping Chrome sometimes lost the row (PANT-3857).
+    """
+    profile = chrome_discovery.ChromeProfile(dir_name="Default", display_name="Default",
+                                             user_data_dir=Path(udd))
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            if any(login.origin_url == origin and login.username_value == user
+                   for login in chrome_discovery.list_logins(profile)):
+                return True
+        except (sqlite3.DatabaseError, OSError):
+            pass  # copied mid-write; try again
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
+
+
 @pytest.mark.skipif(not _live_chrome(), reason="no Chrome binary (set PORTUNUS_TEST_CHROME)")
 def test_live_cdp_driver_updates_a_throwaway_profile_row(tmp_path, monkeypatch):
     from portunus.backend import ChromeBackend
@@ -602,7 +623,8 @@ def test_live_cdp_driver_updates_a_throwaway_profile_row(tmp_path, monkeypatch):
         assert page.call("""async function (u, n, p) {
             await chrome.passwordsPrivate.addPassword({url: u, username: n, password: p, note: '', useAccountStore: false});
             return 'ok'; }""", origin, user, old) == "ok"
-        time.sleep(0.5)
+        # Don't fail here: if the row only lands on close, plan() below reports it.
+        _wait_for_saved_login(udd, origin, user)
     finally:
         seed.stop(conn)
         conn.close()
