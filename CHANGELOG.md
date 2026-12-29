@@ -6,6 +6,14 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Authenticator setup that works on a computer (PANT-4157, GH #362).** `portunus approval
+  enroll` says it is optional and what it adds, and lets you `skip`. It draws a QR code (black on
+  white, so it scans in light and dark terminals) and the setup key in groups of four on the
+  terminal's other screen, so neither stays in the scrollback. It never prints the key into a pipe
+  or a file. Where a QR code can't be drawn it says why and offers a one-time page on
+  `127.0.0.1`. `proof enroll --new-seed` shows a QR code the same way. Stopping halfway switches
+  nothing on.
+
 - **Master pass in three parts for approvals by phone (PANT-3806, GH #351).** A new proof method
   `master-pass`: an image in words, a number and a phrase. It is set up only at the owner's
   terminal (hidden prompts, typed twice, weak or common parts refused, no example shown) and
@@ -105,6 +113,12 @@ All notable changes to Portunus are documented in this file.
   structural test included). CLI-only: no MCP tool or UI surface yet.
 
 ### Security
+
+- **Once a passkey exists, adding or removing one needs it (PANT-4157, GH #362).** A bare
+  terminal can mint a passkey enrolment code only while no passkey exists. After that,
+  `passkey enroll-code`, `passkey remove` and `approval enroll` need the authenticator code or
+  `--passkey` with a proof signed for exactly that step (`portunus passkey setup-hash`). Terminal
+  codes still open when the first passkey registers stop working.
 
 - **One answer per request (GH #345).** A code typed in an open window could approve a request that was
   refused or had expired meanwhile, and refusing after an approval said "denied" while the approval

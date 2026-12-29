@@ -3159,14 +3159,37 @@ def _proof_enroll(args, audit, pr):
             raise pr.ProofError("needs_terminal", "--new-seed shows the seed on the terminal, "
                                                   "and stderr is not one")
         seed = pr.new_seed()
-        print("add this to the authenticator app (it is shown only here, once):\n  "
-              + pr.provisioning_uri(seed, args.person), file=sys.stderr)
+        code = _show_seed_and_ask(pr.provisioning_uri(seed, args.person), seed)
     else:
         seed = getpass.getpass("seed (base32, from the token or app setup): ")
-    code = getpass.getpass("a current code from it, to confirm: ")
+        code = getpass.getpass("a current code from it, to confirm: ")
     return pr.enroll_code_method(audit, args.person, args.method, seed, code,
                                  kind=args.kind, digits=args.digits, period=args.period,
                                  algorithm=args.algorithm, by=by)
+
+
+def _show_seed_and_ask(uri: str, seed: str) -> str:
+    """A new seed for a proof method (GH #362): a QR code and the key in
+    groups, on stderr's other screen, so neither stays in the scrollback."""
+    from . import qr
+
+    reason = qr.can_draw(uri, sys.stderr)
+    sys.stderr.write(_ALT_ON)
+    try:
+        print("Add this to the authenticator app (it is shown only here, once).",
+              file=sys.stderr)
+        if not reason:
+            print(qr.terminal(uri), file=sys.stderr)
+        print(f"setup key: {' '.join(seed[i:i + 4] for i in range(0, len(seed), 4))}",
+              file=sys.stderr)
+        print(ENROLL_HOW, file=sys.stderr)
+        if reason:
+            print(f"(No QR code here: {reason}.)", file=sys.stderr)
+        sys.stderr.flush()
+        return getpass.getpass("a current code from it, to confirm: ")
+    finally:
+        sys.stderr.write(_ALT_OFF)
+        sys.stderr.flush()
 
 
 def cmd_requests_fill(args) -> int:

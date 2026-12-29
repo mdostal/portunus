@@ -652,12 +652,12 @@ The audit line records `approved:<approver>` plus `requester:`, `channel:`, `req
 The human's approval factor and the queue of pending requests.
 
 ```
-portunus approval enroll [--replace]
+portunus approval enroll [--replace] [--passkey]
 portunus approval status [--json]
 portunus approval remove [--code <code>]
 ```
 
-`enroll` prints a new TOTP secret and `otpauth://` URI for an authenticator app (put it on a device your agents cannot reach, such as your phone) and saves it once you type a current code. The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each. If the factor is damaged it says so and exits 1.
+`enroll` is optional. It first says what an authenticator adds (a 6-digit code on every approval, so a program running as you cannot approve alone) and that a first passkey doesn't need one; type `skip` to stop. Otherwise it shows a QR code and the setup key in groups of four, on the terminal's other screen, so neither stays in the scrollback. Scan it with an authenticator app, or type the key into a desktop authenticator or password manager (1Password, Bitwarden, KeePassXC, Authy). Where the terminal can't draw the QR code (no UTF-8, too narrow, `TERM=dumb`, or `PORTUNUS_NO_QR` set), it says why. Then you can type `page` for a one-time page on `127.0.0.1` that shows the code once and is then gone. The key is never printed into a pipe or a file. It is saved only once you type a current code, so stopping halfway (Ctrl-C, `skip`, three wrong codes) switches nothing on. Once a passkey exists, `enroll` without a factor needs `--passkey` with a proof on stdin (see [Passkeys](passkeys.md)). The secret is kept in the local encrypted vault, the state file holds no secret. `--replace` and `remove` need a current code. `enroll` and `remove` are refused inside an agent. `status` lists pending requests with the command that approves each. If the factor is damaged it says so and exits 1.
 
 **If the factor is damaged, or you lost your phone:** no command can reset it without a code, because an agent could then run that command too. At your own terminal, find out what changed the files, delete `approval-factor.json` and `approval-factor.enc.json` from `$PORTUNUS_HOME`, then run `portunus approval enroll`.
 
@@ -772,23 +772,25 @@ Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_r
 Prove that a person approved an exact payload. Output is always one JSON object, also after wrong arguments (`--json` is accepted and changes nothing). Only `--help` prints plain text. Needs `pip install 'pantheon-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
 
 ```
-portunus passkey enroll-code --person <p> [--code <authenticator code>]
+portunus passkey enroll-code --person <p> [--code <authenticator code> | --passkey]
 portunus passkey register-begin                # JSON on stdin
 portunus passkey register-finish               # JSON on stdin
 portunus passkey challenge --payload-hash <64 hex> --person <p>
 portunus passkey verify --json                 # votum.verify/1 on stdin
 portunus passkey list [--person <p>]
-portunus passkey remove --person <p> --credential-id=<id> [--code <authenticator code>]
+portunus passkey remove --person <p> --credential-id=<id> [--code <authenticator code> | --passkey]
+portunus passkey setup-hash --step enroll-code|remove|approval-enroll [--person <p>] [--credential-id=<id>]
 ```
 
 | Command | Description |
 |---|---|
-| `enroll-code` | **Humans only.** Prints a one-time code that registers one passkey within 10 minutes |
+| `enroll-code` | **Humans only.** Prints a one-time code that registers one passkey within 10 minutes. The first passkey needs only a terminal; after that, the authenticator code or `--passkey` with a proof on stdin |
+| `setup-hash` | The `payloadHash` an existing passkey signs to allow one `enroll-code`, `remove` or `approval enroll` |
 | `register-begin` / `register-finish` | Browser registration. Both need the code |
 | `challenge` | A single-use, five-minute challenge for one payload and one person |
 | `verify` | Checks the browser's answer. Exit 0 only with `"verified": true` |
 | `list` | Registered passkeys. Public data only. Marks names that are not plain ASCII. Works without the extra |
-| `remove` | **Humans only.** Forgets one passkey and cancels that person's enrolment codes. Works without the extra |
+| `remove` | **Humans only.** Forgets one passkey and cancels that person's enrolment codes. Needs the authenticator code or `--passkey`, signed for that passkey |
 
 Audit actions: `passkey_enroll_code`, `passkey_register_begin`, `passkey_register_finish`, `passkey_challenge`, `passkey_verify`, `passkey_list`, `passkey_remove`.
 

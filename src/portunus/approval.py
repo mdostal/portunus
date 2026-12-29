@@ -701,10 +701,10 @@ CHOICE_HINT = ("The code alone allows it ONCE. For this session (12 hours), type
                "a space and s; for a number of days, the code, a space and e.g. 7d.")
 SETUP_AUTHENTICATOR = (
     "One-time setup, so you can approve with a code instead of being asked for the "
-    "password: in your own terminal run `portunus approval enroll`. It prints a setup "
-    "key and an otpauth:// link; add it to an authenticator app on your phone (Google "
-    "Authenticator, 1Password, Authy: add account, enter setup key), then type the "
-    "6-digit code the app shows. From then on you approve by typing a code from the app "
+    "password: in your own terminal run `portunus approval enroll`. It shows a QR code "
+    "and a setup key: scan it with an authenticator app, or type the key into a desktop "
+    "authenticator or password manager (1Password, Bitwarden, KeePassXC, Authy), then "
+    "type the 6-digit code it shows. From then on you approve by typing a code from the app "
     "in the T3 Code card, a dialog or `portunus approve`, and no agent can approve for you."
 )
 

@@ -72,7 +72,7 @@ The code alone allows it **once**, within 10 minutes. To allow more, add a lengt
 
 A lasting approval of an item lets every use of it by that agent through. When the agent asked with an exact command (`request-approval --exec`, or the MCP `command` argument), the prompt has a **Command** row, and whatever you allow covers only that command. Anything else needs a new approval.
 
-The first prompt before an authenticator is enrolled says how to add one: run `portunus approval enroll` in your own terminal and add the setup key to an authenticator app on your phone.
+The first prompt before an authenticator is enrolled says how to add one: run `portunus approval enroll` in your own terminal and scan the QR code it shows, or type the setup key into an authenticator app or password manager.
 
 ## The details page
 

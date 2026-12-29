@@ -1085,7 +1085,10 @@ judges a proof.
 - **Signatures are the library's job.** `fido2` (the `passkey` extra) checks them. Portunus adds the
   exact-origin rule, the cross-origin refusal, the use counter and clear refusal reasons.
 - **Human-only enrolment.** `enroll-code` and `remove` follow the rule `approve` uses: no agent
-  markers, a terminal, and the TOTP factor once enrolled.
+  markers, a terminal, and the TOTP factor once enrolled. Once any passkey exists, a bare terminal
+  is not enough (GH #362): it takes the TOTP code or an existing passkey signed for that one step
+  (`owner_step_hash`). The terminal-only mint is refused under the state lock, and terminal codes
+  still open when the first passkey registers are dropped.
 - **Audit order.** A new passkey is audited before it is stored, so an unwritable log blocks it. A
   removal is the opposite: it is saved first, because a missing log line is safer than a lost
   passkey that still works. The owner is told when the entry is missing.

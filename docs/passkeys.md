@@ -33,9 +33,19 @@ If this file is missing or wrong, the commands fail and say so.
 
 ## Enrol a passkey
 
-1. At your own terminal, run `portunus passkey enroll-code --person alice@example.com`. This is refused inside an agent. If you have an authenticator app enrolled (`portunus approval enroll`), it also asks for that code. Without one, anything that can open a terminal as you could mint a code, so enrol one first.
+1. At your own terminal, run `portunus passkey enroll-code --person alice@example.com`. This is refused inside an agent. For your **first** passkey, the terminal is all it takes: you don't need an authenticator app or a phone. A passkey on this computer (Touch ID, Windows Hello, a password manager or a security key) is enough.
 2. Type the printed code into the Human Review page within 10 minutes.
 3. Confirm on your device.
+
+**Once one passkey exists, adding or removing one needs it** (or the authenticator code, if you set one up with `portunus approval enroll`). A bare terminal is no longer enough: anything that runs as you can open one. To use the passkey:
+
+1. `portunus passkey setup-hash --step enroll-code --person alice@example.com` prints a `payloadHash` (for `remove`, add `--credential-id=<id>`).
+2. Sign that hash with your passkey on the Human Review page. It gives you a `votum.verify/1` proof.
+3. `portunus passkey enroll-code --person alice@example.com --passkey < proof.json`, then delete `proof.json`.
+
+A proof covers one step, for one person (and, for `remove`, one passkey), once. A person who has passkeys can only be changed with one of their own. A code minted at a bare terminal stops working the moment the first passkey is registered, so two such codes can never bring in two passkeys. Setting up an authenticator with `portunus approval enroll` also needs the passkey once one exists (`--step approval-enroll`, then `approval enroll --passkey < proof.json`). Otherwise a program could set up its own authenticator and use its code instead.
+
+Lost your only passkey and have no authenticator? No command can let you in without one, because a program could run that command too. At your own terminal, delete `passkeys.json` from `$PORTUNUS_HOME` and enrol again. That removes every passkey.
 
 A code registers one passkey for one person. Making a new code cancels the old one. If you cancel the browser prompt you can try again with the same code, but once an answer has been sent the code is used up, even if the answer was refused.
 
