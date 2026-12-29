@@ -408,7 +408,7 @@ def _apply_escalate(broker, req: AccessRequest, approver: str, reason: str, now:
 
 def _settle(broker, request_id: str, outcome: str, *, approver: str, decided_by: str = "",
             reason: str = "", ttl: Optional[int] = None, shown: str = "", owner: bool = False,
-            now: int) -> AccessRequest:
+            now: int, check: Optional[Callable[[AccessRequest], Optional[str]]] = None) -> AccessRequest:
     """The one place where a request is granted, denied or escalated. It is read
     again under the lock that approval.answer uses too, and an answer that was
     already given stands."""
@@ -417,6 +417,12 @@ def _settle(broker, request_id: str, outcome: str, *, approver: str, decided_by:
             req = load(request_id, now)
             if req.status != "pending" and not (owner and req.status == "escalated"):
                 raise approval.already(req)
+            if check is not None:
+                # PANT-4150: judged as read again, inside the lock. What it
+                # returns says how the answer was proven (which passkey).
+                proven = check(req)
+                if proven:
+                    approver = f"{approver}:{proven}"
             if owner:
                 req.escalated = True
             if outcome == "granted":
@@ -602,7 +608,8 @@ def complete_card(broker, name: str, request_id: str, code_file: str) -> dict:
 
 def owner_decide(broker, request_id: str, outcome: str, owner: str = "",
                  ttl: Optional[int] = None, factor: str = "",
-                 now: Optional[float] = None, shown: str = "") -> AccessRequest:
+                 now: Optional[float] = None, shown: str = "",
+                 check: Optional[Callable[[AccessRequest], Optional[str]]] = None) -> AccessRequest:
     """The owner's answer to an escalated (or still pending) request. The
     caller has already refused agents and checked the factor. `shown` is the
     item_hash of the view the owner answered."""
@@ -612,7 +619,7 @@ def owner_decide(broker, request_id: str, outcome: str, owner: str = "",
     result = "granted" if outcome == "grant" else "denied"
     return _settle(broker, request_id, result, approver="owner" + (f":{factor}" if factor else ""),
                    decided_by=owner, reason=f"owner {result}", ttl=ttl, shown=shown, owner=True,
-                   now=int(time.time() if now is None else now))
+                   now=int(time.time() if now is None else now), check=check)
 
 
 # --- rotation ---------------------------------------------------------------

@@ -41,7 +41,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote
 
 from . import origin, request_view
@@ -598,19 +598,28 @@ def load_request(request_id: str, now: Optional[float] = None) -> ApprovalReques
 
 def answer(broker, request_id: str, status: str, approver: str, channel: str, *,
            factor: str = "", why: str = "refused", shown: str = "",
-           now: Optional[float] = None, choice: str = "once") -> ApprovalRequest:
+           now: Optional[float] = None, choice: str = "once",
+           check: Optional[Callable[["ApprovalRequest"], Optional[str]]] = None
+           ) -> ApprovalRequest:
     """The one place where a request is approved or denied, on every surface.
     The caller has checked the factor. Raises RequestError, and changes nothing,
     when the request was already answered, has expired or its item changed.
 
     `choice` (PANT-3856) is how long: once, session or Nd. A lasting approval
     of a name lets every resolve of it by the requester through; one of an
-    exact command covers only that command."""
+    exact command covers only that command.
+
+    `check` (PANT-4150) judges the request as it is read again here, inside
+    the lock, and raises RequestError to stop the answer: Human Review's
+    passkey answer is checked against exactly the request being decided. What
+    it returns, if anything, is the factor that proved the answer."""
     label, seconds = parse_choice(choice)
     with deciding():
         req = load_request(request_id, now)
         if req.status != "pending":
             raise already(req)
+        if check is not None:
+            factor = check(req) or factor
         if status == "approved":
             if seconds and req.action == "rotate":
                 raise RequestError("a rotation is approved once; nothing changed",
