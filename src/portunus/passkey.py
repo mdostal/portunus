@@ -378,10 +378,10 @@ def any_passkey() -> bool:
     return bool(_load()["credentials"])
 
 
-def mint_code(audit: AuditChain, person: str, by: str = "terminal") -> dict:
+def mint_code(audit: AuditChain, person: str, by: str = "terminal", signer: str = "") -> dict:
     """A one-time enrolment code. The caller has already checked that a human
-    is asking, and says how in `by`. It replaces any code still open for the
-    same person."""
+    is asking, and says how in `by`; for a passkey, `signer` is whose it was.
+    It replaces any code still open for the same person."""
     def step():
         _need_person(person)
         if by not in BY:
@@ -396,6 +396,12 @@ def mint_code(audit: AuditChain, person: str, by: str = "terminal") -> dict:
             # Checked under the lock, so a passkey registered a moment ago counts.
             if by == "terminal" and state["credentials"]:
                 raise PasskeyError("needs_passkey", NEEDS_PASSKEY)
+            # check_owner_passkey decided outside the lock: if this person got
+            # a passkey since, only one of their own may add another.
+            if by == "passkey" and signer and signer != person \
+                    and _credentials_of(state, person):
+                raise PasskeyError("needs_passkey",
+                                   "only one of this person's own passkeys can do this")
             _drop_expired(state)
             state["codes"] = {k: v for k, v in state["codes"].items() if v["person"] != person}
             state["codes"][_hash_code(code)] = {"person": person, "expires_at": expires, "by": by}

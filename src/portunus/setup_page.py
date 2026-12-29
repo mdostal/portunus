@@ -54,6 +54,12 @@ instead.</p>
 """
 
 
+class _QuietServer(HTTPServer):
+    def handle_error(self, request, client_address):
+        """A broken request is dropped silently: the default prints a
+        traceback to the terminal the key is on."""
+
+
 class SetupPage:
     """Serve the setup key once. `run()` blocks until it was shown, the page
     was closed, or time ran out, and returns which."""
@@ -82,7 +88,7 @@ class SetupPage:
             def do_POST(self):
                 page._post(self)
 
-        self._server = HTTPServer(("127.0.0.1", 0), Handler)
+        self._server = _QuietServer(("127.0.0.1", 0), Handler)
         self._server.timeout = 0.5
         self.port = self._server.server_address[1]
         self.url = f"http://127.0.0.1:{self.port}/{self._token}"

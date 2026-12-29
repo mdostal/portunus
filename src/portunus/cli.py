@@ -2311,8 +2311,11 @@ def cmd_approval(args) -> int:
         if args.action == "enroll" and approval_mod.factor_enrolled() and not args.replace:
             return _err("an approval factor is already enrolled (use --replace)")
         factor = _check_factor(args, "current authenticator code: ")
+        # Set when nothing proved the owner yet because no passkey existed:
+        # one may appear while the prompts wait, so enrolling checks again.
+        recheck = False
         if args.action == "enroll" and not factor:
-            refused = _approval_enroll_passkey(args, broker.audit)
+            refused, recheck = _approval_enroll_passkey(args, broker.audit)
             if refused is not None:
                 return refused
         if args.action == "remove":
@@ -2326,7 +2329,7 @@ def cmd_approval(args) -> int:
         broker.audit.append("approval-remove", "-", "removed:totp")
         print("approval factor removed")
         return 0
-    return _approval_enroll(broker.audit)
+    return _approval_enroll(broker.audit, recheck_passkey=recheck)
 
 
 ENROLL_INTRO = """\
@@ -2353,29 +2356,51 @@ def _private_screen() -> bool:
     return sys.stdout.isatty()
 
 
-def _approval_enroll_passkey(args, audit) -> Optional[int]:
+def _approval_enroll_passkey(args, audit) -> tuple:
     """With no authenticator but a passkey already set up, setting one up
     needs that passkey (GH #362): otherwise a program with a terminal could
-    enroll its own authenticator and use it to add passkeys."""
+    enroll its own authenticator and use it to add passkeys.
+
+    Returns (refusal exit code or None, whether no passkey existed yet)."""
     from . import passkey as pk
 
     if not pk.any_passkey():
-        return None
+        return None, True
     if not getattr(args, "passkey", False):
         audit.append("approval-enroll", "-", "refused:needs_passkey")
         return _err("refused: a passkey is already set up, so setting up an authenticator "
                     "needs it. Get the hash with `portunus passkey setup-hash --step "
                     "approval-enroll`, sign it with your passkey on the review page, and pass "
-                    "the proof on stdin: `portunus approval enroll --passkey < proof.json`.")
+                    "the proof on stdin: `portunus approval enroll --passkey < proof.json`."), False
     try:
         request = pk.parse_object(sys.stdin.read(pk.MAX_INPUT + 1))
         signer = pk.check_owner_passkey(audit, request, "approval-enroll", "")
     except (ValueError, pk.PasskeyError) as exc:
         audit.append("approval-enroll", "-", "refused:needs_passkey")
-        return _err(f"refused: {exc if isinstance(exc, pk.PasskeyError) else 'a passkey proof (votum.verify/1) must come on stdin'}")
+        return _err(f"refused: {exc if isinstance(exc, pk.PasskeyError) else 'a passkey proof (votum.verify/1) must come on stdin'}"), False
     audit.append("approval-enroll", "-",
                  f"passkey:{hashlib.sha256(signer.encode('utf-8')).hexdigest()[:12]}")
-    return None
+    return None, False
+
+
+class _PasskeyAppeared(Exception):
+    """A passkey was registered while `approval enroll` waited at its prompts."""
+
+
+def _enroll_factor(secret: str, code: str, account: str, recheck_passkey: bool) -> None:
+    """Save the factor. When no passkey existed at the start, check again
+    under the passkey lock, so a passkey registered meanwhile (which takes the
+    same lock) can't be followed by an authenticator nobody proved."""
+    from . import approval as approval_mod
+    from . import passkey as pk
+
+    if not recheck_passkey:
+        approval_mod.enroll(secret, code, account=account)
+        return
+    with pk._locked():
+        if pk.any_passkey():
+            raise _PasskeyAppeared()
+        approval_mod.enroll(secret, code, account=account)
 
 
 def _show_setup_key(uri: str, secret: str) -> None:
@@ -2407,8 +2432,9 @@ def _serve_setup_page(uri: str, secret: str) -> None:
         print("the page timed out without being opened; type page for a new one")
 
 
-def _approval_enroll(audit) -> int:
+def _approval_enroll(audit, recheck_passkey: bool = False) -> int:
     from . import approval as approval_mod
+    from . import passkey as pk
 
     print(ENROLL_INTRO)
     try:
@@ -2431,9 +2457,9 @@ def _approval_enroll(audit) -> int:
     result, problem = "", ""
     # The key is drawn on the terminal's other screen: when this ends, the
     # screen goes back to what was there, and the key is not in the scrollback.
-    sys.stdout.write(_ALT_ON)
-    sys.stdout.flush()
     try:
+        sys.stdout.write(_ALT_ON)
+        sys.stdout.flush()
         _show_setup_key(uri, secret)
         tries = 0
         while not result:
@@ -2445,8 +2471,15 @@ def _approval_enroll(audit) -> int:
                 _serve_setup_page(uri, secret)
             else:
                 try:
-                    approval_mod.enroll(secret, answer, account=account)
+                    _enroll_factor(secret, answer, account, recheck_passkey)
                     result = "enrolled"
+                except _PasskeyAppeared:
+                    result = "refused:needs_passkey"
+                    problem = ("a passkey was set up while this waited, so setting up an "
+                               "authenticator now needs it: run `portunus approval enroll "
+                               "--passkey` with a proof")
+                except pk.PasskeyError as exc:
+                    result, problem = "failed", str(exc)
                 except approval_mod.FactorError as exc:
                     tries += 1
                     if exc.reason != "bad-code" or tries >= 3:
@@ -2464,7 +2497,7 @@ def _approval_enroll(audit) -> int:
               "`portunus approve` now need a code from that app.")
         return 0
     audit.append("approval-enroll", "-", result)
-    if result == "failed":
+    if result in ("failed", "refused:needs_passkey"):
         return _err(f"{problem}; nothing was switched on")
     print(f"{result}; nothing was switched on. The key you saw is not kept: run "
           "`portunus approval enroll` again for a new one (and delete any entry you added).")
@@ -2899,8 +2932,9 @@ def _passkey_human(args, audit, action: str) -> str:
         except (ValueError, pk.PasskeyError):
             refuse("needs_passkey", "a passkey proof (votum.verify/1) must come on stdin")
         try:
-            pk.check_owner_passkey(audit, request, step, args.person,
-                                   credential_id=getattr(args, "credential_id", "") or "")
+            args.passkey_signer = pk.check_owner_passkey(
+                audit, request, step, args.person,
+                credential_id=getattr(args, "credential_id", "") or "")
         except pk.PasskeyError as exc:
             refuse(exc.reason, str(exc))
         return "passkey"
@@ -2965,7 +2999,8 @@ def _run_passkey(args, action: str, pk, audit) -> int:
         return 0
     if action == "enroll-code":
         by = _passkey_human(args, audit, "passkey_enroll_code")
-        out = pk.mint_code(audit, args.person, by=by)
+        out = pk.mint_code(audit, args.person, by=by,
+                           signer=getattr(args, "passkey_signer", "") if by == "passkey" else "")
     elif action == "remove":
         _passkey_human(args, audit, "passkey_remove")
         out = pk.remove(audit, args.person, args.credential_id)

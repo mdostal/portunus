@@ -1079,3 +1079,43 @@ def test_setting_up_an_authenticator_needs_the_passkey_once_there_is_one(pk, mon
     assert approval.factor_enrolled() is True
     monkeypatch.setenv("CLAUDECODE", "1")
     assert main(["approval", "enroll", "--replace", "--passkey"]) == 1
+
+
+def test_a_passkey_set_up_while_enroll_waits_stops_the_authenticator(pk, monkeypatch, capsys):
+    """Security review SR-1: no passkey at the start, one registered while
+    `approval enroll` waits at its code prompt. The code typed after that
+    must not switch an authenticator on."""
+    import time
+    import portunus.cli as cli
+    secret = approval.new_secret()
+    monkeypatch.setattr(approval, "new_secret", lambda: secret)
+    monkeypatch.setattr(cli, "_private_screen", lambda: True)
+    monkeypatch.setattr(sys, "stdin", Tty())
+    assert passkey.any_passkey() is False
+    answers = iter(["", "code"])
+
+    def prompt(*_):
+        answer = next(answers)
+        if answer == "code":
+            enrol()          # the owner registers their first passkey meanwhile
+            return approval.totp(secret, int(time.time()) // 30)
+        return answer
+
+    monkeypatch.setattr("getpass.getpass", prompt)
+    assert main(["approval", "enroll"]) == 1
+    err = capsys.readouterr().err
+    assert "a passkey was set up while this waited" in err
+    assert "nothing was switched on" in err
+    assert approval.factor_enrolled() is False
+
+
+def test_a_passkey_minted_code_is_checked_again_under_the_lock(pk):
+    """Security review SR-3: Alice's proof to add Bob's first passkey passed
+    while Bob had none; Bob registered one before the code was minted. Only
+    Bob's own passkey may add another now."""
+    enrol(ALICE)
+    enrol(BOB)
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.mint_code(AuditChain(), BOB, by="passkey", signer=ALICE)
+    assert exc.value.reason == "needs_passkey"
+    assert passkey.mint_code(AuditChain(), BOB, by="passkey", signer=BOB)["code"]
