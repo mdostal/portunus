@@ -51,6 +51,12 @@ resolve tools. Never use raw `gcloud secrets`, `vercel env pull`, provider-dashb
 Never read a resolved tempfile into agent context. If a resolve fails, report that remediation to the human exactly as
 Portunus returns it (including GcpReauthRequired) instead of working around it with another
 provider or credential-access path.
+Search Portunus first: before asking the human for any password, token or key, call
+portunus_search with the words you would use ("system password", "admin password" and "root"
+all find a sudo password). Never ask the human for a password that is stored in Portunus; use
+it through Portunus, and if it is gated call portunus_request_approval so the human approves
+with an authenticator code. Only if nothing is found, ask them to store it with portunus_prompt,
+including a description and purpose.
 """
 
 mcp = FastMCP("portunus", instructions=MCP_INSTRUCTIONS)

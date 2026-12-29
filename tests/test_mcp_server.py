@@ -25,6 +25,9 @@ def test_mcp_instructions_require_portunus_and_forbid_raw_secret_access():
         "whole environment files",
         "GcpReauthRequired",
         "report that remediation to the human",
+        # PANT-3856: agents kept asking for passwords Portunus already held.
+        "Search Portunus first",
+        "Never ask the human for a password that is stored in Portunus",
     ):
         assert rule in instructions
 

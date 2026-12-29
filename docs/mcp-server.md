@@ -32,6 +32,12 @@ human instead:
   the exact `gcloud auth login <account> --no-activate` human fallback. Report that text; do not
   retry with raw `gcloud secrets` or switch accounts to work around it.
 
+**Search Portunus first, and never ask for a stored password.** Before asking the human for any
+password, token or key, call `portunus_search` with the words you would use: "system password",
+"admin password" and "root" all find a sudo password. If it is stored, use it through Portunus;
+if it is gated, call `portunus_request_approval` (pass `command` to limit the approval to one
+exact command) so the human approves with an authenticator code instead of typing the password.
+
 The MCP server advertises these rules in its initialization `instructions`, and every bundled
 agent skill repeats them so CLI-only agents receive the same guidance.
 
