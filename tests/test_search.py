@@ -243,3 +243,52 @@ def test_matches_query_true_on_tag_value(home):
     reg = Registry()
     ref = _add(reg, "myref", tags={"integration": "Linear"})
     assert _matches_query(ref, "linear")
+
+
+# ---------------------------------------------------------------------------
+# Synonyms (PANT-3856): common words find a stored password
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("query", [
+    "system password", "admin password", "root", "sudo", "Root password",
+    "administrator", "the system password",
+])
+def test_common_words_find_sudo_password(home, query):
+    reg = Registry()
+    _add(reg, "sudo-pw")
+    _add(reg, "stripe-key", description="Stripe billing API key")
+    assert [r.name for r in search_references(reg, query)] == ["sudo-pw"]
+
+
+def test_generic_word_optional_in_multiword_query(home):
+    reg = Registry()
+    _add(reg, "sudo")
+    assert [r.name for r in search_references(reg, "admin password")] == ["sudo"]
+
+
+def test_password_synonyms(home):
+    reg = Registry()
+    _add(reg, "wifi-passwd")
+    assert [r.name for r in search_references(reg, "wifi password")] == ["wifi-passwd"]
+
+
+def test_synonyms_match_whole_words_only(home):
+    reg = Registry()
+    _add(reg, "supabase-key")
+    _add(reg, "passport-scan")
+    assert search_references(reg, "root") == []
+    assert search_references(reg, "pw") == []
+
+
+def test_every_meaningful_word_required(home):
+    reg = Registry()
+    _add(reg, "stripe-prod", env="prod")
+    _add(reg, "vercel-token")
+    assert [r.name for r in search_references(reg, "stripe prod")] == ["stripe-prod"]
+    assert search_references(reg, "stripe vercel") == []
+
+
+def test_matches_kind(home):
+    reg = Registry()
+    reg.add("box-login", "box-login", kind="password")
+    assert [r.name for r in search_references(reg, "password")] == ["box-login"]
