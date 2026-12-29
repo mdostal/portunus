@@ -3020,6 +3020,105 @@ def _run_passkey(args, action: str, pk, audit) -> int:
     return 0
 
 
+def cmd_review(args) -> int:
+    """Human Review approvals with a passkey (PANT-4150). Always one JSON
+    object on stdout; exit 0 only when the step was accepted. See
+    docs/human-review-approvals.md."""
+    from . import human_review as hr
+
+    action = args.review_action
+    audit = AuditChain()
+    try:
+        return _run_review(args, action, hr, audit)
+    except hr.ReviewError as exc:
+        reason, message = exc.reason, str(exc)
+    except OSError:
+        reason, message = "home_unusable", "the Portunus home cannot be read or written"
+    except Exception:
+        reason, message = "internal_error", "unexpected error; nothing was accepted"
+    if action == "config" and reason not in ("bad_config",):
+        try:
+            audit.append("review_config", "human-review", f"refused:{reason}")
+        except Exception:
+            pass
+    print(json.dumps({"accepted": False, "reason": reason, "message": message}
+                     if action == "decide" else {"error": reason, "message": message}))
+    return 1
+
+
+def _review_human(args, audit, hr, new: dict) -> str:
+    """Who may change the Human Review settings: a person at their own
+    terminal (no agent markers, the authenticator code once one is enrolled),
+    or, with --passkey, a passkey of an approver already named, signed for
+    exactly the new settings. Never Human Review itself, never an agent."""
+    from . import approval as approval_mod
+    from . import passkey as pk
+
+    if args.passkey:
+        try:
+            request = pk.parse_object(sys.stdin.read(pk.MAX_INPUT + 1))
+        except (ValueError, pk.PasskeyError):
+            raise hr.ReviewError("needs_person", "a passkey proof (votum.verify/1) must come "
+                                                 "on stdin") from None
+        return "passkey:" + word(hr.check_setup_passkey(audit, request, new))
+    marker = approval_mod.agent_marker()
+    if marker:
+        raise hr.ReviewError("refused_agent", f"this looks like it is running inside an agent "
+                             f"({marker} is set). Only a person can change this, at their own "
+                             "terminal or with a passkey.")
+    try:
+        if _check_factor(args):
+            return "terminal+totp"
+    except approval_mod.FactorError as exc:
+        raise hr.ReviewError("bad_authenticator_code" if exc.reason == "bad-code"
+                             else exc.reason.replace("-", "_"), str(exc)) from None
+    if not sys.stdin.isatty():
+        raise hr.ReviewError("needs_terminal", "a person must run this at their own terminal, "
+                                               "or pass --passkey with a passkey proof on stdin")
+    return "terminal"
+
+
+def _run_review(args, action: str, hr, audit) -> int:
+    if action == "list":
+        print(json.dumps(hr.listing(), indent=2))
+        return 0
+    if action == "show":
+        config = hr.load_config()
+        print(json.dumps({**config, "settingsHash": hr.setup_hash(config)}, indent=2))
+        return 0
+    if action == "get":
+        _, _, broker, _ = _build()
+        print(json.dumps(hr.get(broker, args.request_hash), indent=2))
+        return 0
+    if action == "decide":
+        _, _, broker, _ = _build()
+        try:
+            text = sys.stdin.read(64 * 1024 + 1)
+        except ValueError:      # not UTF-8
+            text = ""
+        out = hr.decide(broker, text)
+        print(json.dumps(out, indent=2))
+        return 0 if out.get("accepted") is True else 1
+    current = hr.load_config()
+    new = hr.config_change(
+        current, enable=True if args.enable else False if args.disable else None,
+        url=args.url, add_approvers=args.approver or [],
+        remove_approvers=args.remove_approver or [], answer_minutes=args.answer_minutes,
+        terminal_only=args.terminal_only or [], not_terminal_only=args.not_terminal_only or [],
+        allow_powerful=args.allow_powerful or [],
+        disallow_powerful=args.disallow_powerful or [])
+    if args.hash:
+        print(json.dumps({"payloadHash": hr.setup_hash(new), "settings": new}, indent=2))
+        return 0
+    if new == current:
+        print(json.dumps({**current, "changed": False}, indent=2))
+        return 0
+    by = _review_human(args, audit, hr, new)
+    hr.save_config(audit, new, by)
+    print(json.dumps({**new, "changed": True, "by": by}, indent=2))
+    return 0
+
+
 def _proof_human(args, audit, action: str) -> str:
     """Who may set a proof method up or remove it: the owner at their own
     terminal (the same rule as `passkey enroll-code`), or, with --passkey, a
@@ -6756,6 +6855,40 @@ def build_parser() -> argparse.ArgumentParser:
     for sp in (pk_code, pk_begin, pk_fin, pk_ch, pk_ver, pk_ls, pk_rm, pk_sh):
         sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
         sp.set_defaults(func=cmd_passkey)
+
+    rv = sub.add_parser("review", help="approve requests in Human Review with a passkey "
+                                       "(off by default; JSON output)")
+    rvsub = rv.add_subparsers(dest="review_action", required=True)
+    rv_cfg = rvsub.add_parser("config", help="change the settings (a person only: own "
+                                             "terminal, or --passkey)")
+    onoff = rv_cfg.add_mutually_exclusive_group()
+    onoff.add_argument("--enable", action="store_true")
+    onoff.add_argument("--disable", action="store_true")
+    rv_cfg.add_argument("--url", default=None, help="Human Review's origin, e.g. "
+                                                    "https://review.example.com")
+    rv_cfg.add_argument("--approver", action="append", help="a person who may approve there")
+    rv_cfg.add_argument("--remove-approver", action="append")
+    rv_cfg.add_argument("--answer-minutes", type=int, default=None,
+                        help="how long a request waits there for an answer (default 60)")
+    rv_cfg.add_argument("--terminal-only", action="append", metavar="NAME",
+                        help="keep this item terminal-only")
+    rv_cfg.add_argument("--not-terminal-only", action="append", metavar="NAME")
+    rv_cfg.add_argument("--allow-powerful", action="append", metavar="NAME",
+                        help="let Human Review answer for this powerful item")
+    rv_cfg.add_argument("--disallow-powerful", action="append", metavar="NAME")
+    rv_cfg.add_argument("--hash", action="store_true",
+                        help="print what a passkey signs to allow this change; change nothing")
+    rv_cfg.add_argument("--passkey", action="store_true",
+                        help="prove the person with a passkey proof (votum.verify/1) on stdin")
+    rv_cfg.add_argument("--code", help="the approval authenticator code (else asked for)")
+    rv_show = rvsub.add_parser("show", help="the current settings")
+    rv_ls = rvsub.add_parser("list", help="the requests waiting in Human Review")
+    rv_get = rvsub.add_parser("get", help="the exact request document for one hash")
+    rv_get.add_argument("request_hash")
+    rv_dec = rvsub.add_parser("decide", help="stdin portunus.human-decision/1: a passkey answer")
+    for sp in (rv_cfg, rv_show, rv_ls, rv_get, rv_dec):
+        sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
+        sp.set_defaults(func=cmd_review)
 
     _PROOF_METHODS = ["totp", "hardware-code", "key-pair", "master-pass"]
     prf = sub.add_parser("proof", help="approval proofs for chats and calls: totp, hardware "

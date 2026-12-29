@@ -169,6 +169,10 @@ A challenge lasts five minutes and works once. **Any attempt that names it uses 
 | `counter_regression` | The passkey's use counter did not go up, so it may have been copied. Passkeys that always report 0, as synced ones do, are fine |
 | `fido2_missing`, `bad_config`, `state_unreadable`, `home_unusable`, `busy`, `internal_error` | Portunus could not check. Nothing was accepted. If the library is missing, the challenge is not used up |
 
+## In Human Review
+
+The same passkeys answer Portunus's own requests in Human Review: `portunus review decide` checks the answer against the exact request. See [Human Review approvals](human-review-approvals.md).
+
 ## What is stored
 
 `$PORTUNUS_HOME/passkeys.json` (mode 0600) holds public keys, hashes of enrolment codes, and open challenges. There is no private key: that never leaves the person's device. Vault export does not include this file.

@@ -41,6 +41,8 @@ The first answer counts. If the request was already answered or has expired, a l
 
 `decide` is refused inside an agent (same rule as `portunus approve`). When an authenticator factor is enrolled it needs a valid code. Every refused code is audited as `refused:<reason>`, whichever way it came in.
 
+When [Human Review approvals](human-review-approvals.md) are on, an escalated request is also offered there, and the owner can answer it with a passkey. The approver plugin (Votum, for example) still decides first.
+
 ## The approver
 
 The approver is a plugin: any object with `name` and `decide(request, context) -> Decision`. Configure it in `$PORTUNUS_HOME/approver.json`:
