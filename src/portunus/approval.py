@@ -230,7 +230,8 @@ def enroll(secret_b32: str, code: str, now: Optional[float] = None, account: str
     now = time.time() if now is None else now
     step = _matching_step(secret_b32, code, now, after=-1)
     if step is None:
-        raise FactorError("that code does not match -- check the app's clock and try again")
+        raise FactorError("that code does not match -- check the app's clock and try again",
+                          "bad-code")
     with _factor_locked():
         _factor_vault().store(_FACTOR_KEY, secret_b32)
         _save_state({"enrolled": True, "enrolled_at": int(now), "last_step": step,

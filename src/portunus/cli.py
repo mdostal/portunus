@@ -2304,12 +2304,17 @@ def cmd_approval(args) -> int:
     refused = _refuse_agent_approval(broker, "", f"approval-{args.action}")
     if refused is not None:
         return refused
-    if not sys.stdin.isatty() and not getattr(args, "code", None):
+    with_passkey = getattr(args, "passkey", False)
+    if not sys.stdin.isatty() and not getattr(args, "code", None) and not with_passkey:
         return _err(f"`portunus approval {args.action}` needs a terminal")
     try:
         if args.action == "enroll" and approval_mod.factor_enrolled() and not args.replace:
             return _err("an approval factor is already enrolled (use --replace)")
         factor = _check_factor(args, "current authenticator code: ")
+        if args.action == "enroll" and not factor:
+            refused = _approval_enroll_passkey(args, broker.audit)
+            if refused is not None:
+                return refused
         if args.action == "remove":
             if not factor:
                 return _err("no approval factor is enrolled")
@@ -2321,24 +2326,149 @@ def cmd_approval(args) -> int:
         broker.audit.append("approval-remove", "-", "removed:totp")
         print("approval factor removed")
         return 0
-    # enroll
+    return _approval_enroll(broker.audit)
+
+
+ENROLL_INTRO = """\
+An authenticator is optional. It adds a 6-digit code to every approval, so a
+program running as you cannot approve on its own, and it lets you approve from
+T3 Code, a dialog or `portunus approve`.
+
+You don't need it to add your first passkey. If this computer has Touch ID,
+Windows Hello, a password manager or a security key, a passkey may be all you
+need (it approves in Human Review): type skip and run
+  portunus passkey enroll-code --person <you>
+"""
+
+ENROLL_HOW = ("Scan the QR code with an authenticator app, or add the key by hand to a "
+              "desktop authenticator or password manager (1Password, Bitwarden, KeePassXC, "
+              "Authy), then type the 6-digit code it shows.")
+
+_ALT_ON, _ALT_OFF = "\x1b[?1049h\x1b[H\x1b[2J", "\x1b[?1049l"
+
+
+def _private_screen() -> bool:
+    """The setup key is only ever drawn on a terminal screen, never into a
+    pipe, a file or a log that would keep it."""
+    return sys.stdout.isatty()
+
+
+def _approval_enroll_passkey(args, audit) -> Optional[int]:
+    """With no authenticator but a passkey already set up, setting one up
+    needs that passkey (GH #362): otherwise a program with a terminal could
+    enroll its own authenticator and use it to add passkeys."""
+    from . import passkey as pk
+
+    if not pk.any_passkey():
+        return None
+    if not getattr(args, "passkey", False):
+        audit.append("approval-enroll", "-", "refused:needs_passkey")
+        return _err("refused: a passkey is already set up, so setting up an authenticator "
+                    "needs it. Get the hash with `portunus passkey setup-hash --step "
+                    "approval-enroll`, sign it with your passkey on the review page, and pass "
+                    "the proof on stdin: `portunus approval enroll --passkey < proof.json`.")
+    try:
+        request = pk.parse_object(sys.stdin.read(pk.MAX_INPUT + 1))
+        signer = pk.check_owner_passkey(audit, request, "approval-enroll", "")
+    except (ValueError, pk.PasskeyError) as exc:
+        audit.append("approval-enroll", "-", "refused:needs_passkey")
+        return _err(f"refused: {exc if isinstance(exc, pk.PasskeyError) else 'a passkey proof (votum.verify/1) must come on stdin'}")
+    audit.append("approval-enroll", "-",
+                 f"passkey:{hashlib.sha256(signer.encode('utf-8')).hexdigest()[:12]}")
+    return None
+
+
+def _show_setup_key(uri: str, secret: str) -> None:
+    from . import qr
+
+    reason = qr.can_draw(uri, sys.stdout)
+    if not reason:
+        print(qr.terminal(uri))
+    print(f"setup key: {' '.join(secret[i:i + 4] for i in range(0, len(secret), 4))}")
+    print(ENROLL_HOW)
+    if reason:
+        print(f"(No QR code here: {reason}. Type page to see it in your browser on this "
+              "computer.)")
+
+
+def _serve_setup_page(uri: str, secret: str) -> None:
+    from .setup_page import PAGE_SECONDS, SetupPage
+
+    page = SetupPage(uri, secret, on_event=lambda msg: print(msg))
+    print(f"Open this on this computer, in a private window if you like (it works once, "
+          f"for {PAGE_SECONDS // 60} minutes):\n  {page.url}\nPress Ctrl-C to close it.")
+    try:
+        outcome = page.run()
+    except KeyboardInterrupt:
+        page.close()
+        print("\npage closed")
+        return
+    if outcome == "expired":
+        print("the page timed out without being opened; type page for a new one")
+
+
+def _approval_enroll(audit) -> int:
+    from . import approval as approval_mod
+
+    print(ENROLL_INTRO)
+    try:
+        go = getpass.getpass("Press Enter to set it up now, or type skip: ").strip().lower()
+    except (KeyboardInterrupt, EOFError):
+        go = "skip"
+    if go == "skip":
+        audit.append("approval-enroll", "-", "skipped")
+        print("\nskipped; nothing was switched on")
+        return 0
+    if not _private_screen():
+        audit.append("approval-enroll", "-", "refused:not_a_screen")
+        return _err("the setup key is shown only on a terminal screen; run this in a terminal "
+                    "without sending its output to a file or another program")
     secret = approval_mod.new_secret()
     account = f"{os.environ.get('USER', 'user')}@{socket.gethostname()}"
     if request_view.test_vault():
         account += " (test vault)"  # so its entry cannot be mistaken for the real one
-    print("Add this to an authenticator app on a device your agents cannot reach "
-          "(your phone, not this machine):")
-    print(f"  secret: {secret}")
-    print(f"  uri:    {approval_mod.provisioning_uri(secret, account)}")
-    confirm = getpass.getpass("type the 6-digit code it shows now: ").strip()
+    uri = approval_mod.provisioning_uri(secret, account)
+    result, problem = "", ""
+    # The key is drawn on the terminal's other screen: when this ends, the
+    # screen goes back to what was there, and the key is not in the scrollback.
+    sys.stdout.write(_ALT_ON)
+    sys.stdout.flush()
     try:
-        approval_mod.enroll(secret, confirm, account=account)
-    except approval_mod.FactorError as exc:
-        return _err(str(exc))
-    broker.audit.append("approval-enroll", "-", "enrolled:totp")
-    print("approval factor enrolled. Approvals from T3 Code, a dialog or "
-          "`portunus approve` now need a code from that app.")
-    return 0
+        _show_setup_key(uri, secret)
+        tries = 0
+        while not result:
+            answer = getpass.getpass("type the 6-digit code it shows (or page, or skip): ")
+            answer = answer.strip()
+            if answer.lower() == "skip":
+                result = "skipped"
+            elif answer.lower() == "page":
+                _serve_setup_page(uri, secret)
+            else:
+                try:
+                    approval_mod.enroll(secret, answer, account=account)
+                    result = "enrolled"
+                except approval_mod.FactorError as exc:
+                    tries += 1
+                    if exc.reason != "bad-code" or tries >= 3:
+                        result, problem = "failed", str(exc)
+                    else:
+                        print(f"{exc}")
+    except (KeyboardInterrupt, EOFError):
+        result = "stopped"
+    finally:
+        sys.stdout.write(_ALT_OFF)
+        sys.stdout.flush()
+    if result == "enrolled":
+        audit.append("approval-enroll", "-", "enrolled:totp")
+        print("approval factor enrolled. Approvals from T3 Code, a dialog or "
+              "`portunus approve` now need a code from that app.")
+        return 0
+    audit.append("approval-enroll", "-", result)
+    if result == "failed":
+        return _err(f"{problem}; nothing was switched on")
+    print(f"{result}; nothing was switched on. The key you saw is not kept: run "
+          "`portunus approval enroll` again for a new one (and delete any entry you added).")
+    return 0 if result == "skipped" else 1
 
 
 def _add_context_args(parser) -> None:
@@ -6384,6 +6514,9 @@ def build_parser() -> argparse.ArgumentParser:
     apf_en = apf_sub.add_parser("enroll", help="enroll an authenticator app (TOTP)")
     apf_en.add_argument("--replace", action="store_true")
     apf_en.add_argument("--code", help="current code, with --replace")
+    apf_en.add_argument("--passkey", action="store_true",
+                        help="when a passkey is already set up: its votum.verify/1 proof on "
+                             "stdin, signed for `passkey setup-hash --step approval-enroll`")
     apf_st = apf_sub.add_parser("status", help="factor state and pending requests")
     apf_st.add_argument("--json", action="store_true")
     apf_rm = apf_sub.add_parser("remove", help="remove the enrolled factor")
