@@ -1050,3 +1050,32 @@ def test_setup_hash(pk, monkeypatch, capsys):
               passkey.owner_step_hash("enroll-code", BOB),
               passkey.owner_step_hash("approval-enroll", "")}
     assert len(hashes) == 5
+
+
+def test_setting_up_an_authenticator_needs_the_passkey_once_there_is_one(pk, monkeypatch,
+                                                                         capsys):
+    """Otherwise a program with a terminal enrolls its own authenticator and
+    then uses that code to add passkeys."""
+    import io
+    import time
+    import portunus.cli as cli
+    auth = enrol()
+    secret = approval.new_secret()
+    monkeypatch.setattr(approval, "new_secret", lambda: secret)
+    monkeypatch.setattr(cli, "_private_screen", lambda: True)
+    monkeypatch.setattr("getpass.getpass", lambda *_: approval.totp(secret, int(time.time()) // 30))
+    monkeypatch.setattr(sys, "stdin", Tty())
+    assert main(["approval", "enroll"]) == 1
+    assert "needs it" in capsys.readouterr().err
+    assert approval.factor_enrolled() is False
+    # A proof for another step does not do.
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(_setup_proof(auth, "enroll-code"))))
+    assert main(["approval", "enroll", "--passkey"]) == 1
+    assert approval.factor_enrolled() is False
+    payload = passkey.owner_step_hash("approval-enroll", "")
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(
+        request(auth.get(ask(ALICE, payload)), ALICE, payload))))
+    assert main(["approval", "enroll", "--passkey"]) == 0
+    assert approval.factor_enrolled() is True
+    monkeypatch.setenv("CLAUDECODE", "1")
+    assert main(["approval", "enroll", "--replace", "--passkey"]) == 1
