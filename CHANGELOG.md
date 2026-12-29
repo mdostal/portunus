@@ -30,6 +30,12 @@ All notable changes to Portunus are documented in this file.
   A passkey is not enrolled if it cannot be audited, and `remove` also cancels that person's
   enrolment codes. Names must be NFC with no invisible characters or doubled spaces. Needs the new `passkey`
   extra (`fido2`). See `docs/passkeys.md`.
+- **PyPI publishing workflow (PANT-3582).** `.github/workflows/publish-pypi.yml` builds the
+  release tag's sdist and wheel as `pantheon-portunus`, checks the tag against pyproject's version,
+  runs `twine check --strict`, installs the wheel and runs the CLI, then publishes through PyPI
+  Trusted Publishing (OIDC, no stored token). Release tags publish only once the repo variable
+  `PYPI_PUBLISH_ENABLED=true`; `workflow_dispatch` publishes an existing release version.
+  `project.license` is now the SPDX string `MIT` with `license-files`, as setuptools 77+ expects.
 - **Access requests for password-manager items (PANT-2977, GH #291).** `portunus access request`
   (and the MCP tool `portunus_access_request`) records requester, item, purpose and duration,
   never a value. A pluggable approver decides: Votum through a command contract (request JSON on
@@ -125,6 +131,11 @@ All notable changes to Portunus are documented in this file.
   logged as `refused:<reason>`, and the card's code file is always deleted once read.
 - **A damaged `master.key` is named (vdg-5).** Commands used to crash with a `ValueError`, or blame
   the authenticator. They now say which file is damaged and how to recover.
+- **A full disk or a crash no longer damages the audit log (PANT-3756).** A failed append is cut
+  back to the log's previous size, so it leaves no half line. A half line already in the log (a
+  crash mid-write) no longer swallows the next entry: that entry starts on its own line and stays
+  readable, and `portunus verify` still reports the half line. Appends are fsynced before they
+  return, so a command that reports success (such as a passkey verify) has its entry on disk.
 
 ## [0.35.0] - 2026-12-08
 

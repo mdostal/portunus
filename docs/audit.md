@@ -94,6 +94,8 @@ Output is one of:
 - `audit chain: INTACT (N entries)` — the hash chain is unbroken; exit code 0.
 - `audit chain: BROKEN at line L: <reason> (N entries verified before it)` — line `L` of `audit.log` is unparseable, is missing chain fields, or its hash/`prev` does not match; exit code 2. A corrupt line is reported this way rather than crashing the command.
 
+Every append is fsynced before it returns. A write that fails partway (a full disk) is cut back, so it leaves no half line. A half line left by a crash is kept, and the next entry starts on a new line, so `verify` reports the half line and the entries after it stay readable.
+
 Run this after a vault restore or whenever you suspect tampering. The reported line is the first point at which the chain stops verifying — everything from there forward cannot be trusted.
 
 ### The sequence counter
