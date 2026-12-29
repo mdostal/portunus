@@ -442,7 +442,7 @@ def issue(audit: AuditChain, text: str) -> dict:
     Raises ProofError; every outcome is in the audit log."""
     seen: dict = {}
     try:
-        result = _issue(text, seen)
+        result = _issue(audit, text, seen)
     except ProofError as exc:
         refusal = exc
     except OSError:
@@ -461,7 +461,7 @@ def issue(audit: AuditChain, text: str) -> dict:
     raise refusal from None
 
 
-def _issue(text: str, seen: dict) -> dict:
+def _issue(audit: AuditChain, text: str, seen: dict) -> dict:
     request = parse_object(text)
     if request.get("format") != ISSUE_FORMAT or not set(request) <= {"format", "payload",
                                                                        "payloadHash", "answers"}:
