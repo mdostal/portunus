@@ -63,6 +63,7 @@ nav:
     - Approval Prompts: approval-prompts.md
     - Access Requests (password manager): access-requests.md
     - Passkeys: passkeys.md
+    - Human Review approvals: human-review-approvals.md
     - Approval Proofs (chats & calls): approval-proofs.md
     - Audit Log: audit.md
     - HTTP Routes & Write Credential: http-routes.md

@@ -6,6 +6,17 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Approve Portunus requests in Human Review, with a passkey (PANT-4150, GH #360).** Off by
+  default; only a person at their own terminal, or with a passkey, can turn it on or change it
+  (`portunus review config`). A request that waits for the owner (`request-approval`, or an
+  `access request` the approver escalated) is also offered to Human Review, and the agent is
+  told it is waiting for the owner, with a link. Human Review pulls through `portunus review
+  list|get|decide`; Portunus listens on no port. Portunus checks the passkey signature itself
+  over the exact request (id, item, requester, scope, deadline): forged answers, answers to
+  another request, replays, late answers and unknown passkeys are refused. Requests get time to
+  answer from a phone (default 60 minutes); the 10-minute window starts at approval. Rotations
+  and the most powerful items (system, sudo, master passwords, keychain, recovery codes) stay
+  terminal-only by default. See `docs/human-review-approvals.md`.
 - **Master pass in three parts for approvals by phone (PANT-3806, GH #351).** A new proof method
   `master-pass`: an image in words, a number and a phrase. It is set up only at the owner's
   terminal (hidden prompts, typed twice, weak or common parts refused, no example shown) and

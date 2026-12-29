@@ -794,6 +794,32 @@ Audit actions: `passkey_enroll_code`, `passkey_register_begin`, `passkey_registe
 
 ---
 
+### `review`
+
+Approve requests in Human Review with a passkey. Off by default. Output is always one JSON object (`--json` is accepted and changes nothing). See [Human Review approvals](human-review-approvals.md) for the document and decision formats and the refusal reasons.
+
+```
+portunus review config [--enable|--disable] [--url <origin>] [--approver <p>] [--remove-approver <p>]
+                       [--answer-minutes <5-1440>] [--terminal-only NAME] [--not-terminal-only NAME]
+                       [--allow-powerful NAME] [--disallow-powerful NAME] [--hash] [--passkey] [--code <code>]
+portunus review show
+portunus review list
+portunus review get <requestHash>
+portunus review decide                 # portunus.human-decision/1 on stdin
+```
+
+| Command | Description |
+|---|---|
+| `config` | **Humans only.** At the person's own terminal (with the authenticator code if one is enrolled), or with `--passkey` and a `votum.verify/1` proof on stdin from an existing approver. `--hash` prints the `payloadHash` to sign for that change and saves nothing |
+| `show` | The current settings |
+| `list` | Requests waiting in Human Review |
+| `get` | The exact `portunus.human-request/1` document for one request. Never a secret |
+| `decide` | Checks the passkey answer against that exact request, then approves or refuses it. Exit 0 only with `"accepted": true` |
+
+Audit actions: `review_config`, `review_offer`, `review_decide`.
+
+---
+
 ### `proof`
 
 Prove who answered in a chat, a text or a call: one proof, several methods (`totp`, `hardware-code`, `key-pair`, and `master-pass` for calls once it is reviewed). Output is always one JSON object, and `--json` is accepted but changes nothing. See [Approval proofs](approval-proofs.md) for the JSON shapes, strengths and refusal reasons.
