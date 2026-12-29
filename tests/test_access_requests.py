@@ -94,23 +94,23 @@ def test_purpose_is_required(item):
 
 
 def test_duration_is_capped(item):
-    out = access_mod.submit(item["broker"], NAME, "x", duration="3d", approver=Fixed("granted"))
+    out = access_mod.submit(item["broker"], NAME, "read the backlog", duration="3d", approver=Fixed("granted"))
     assert "capped" in out["error"]
 
 
 def test_ungated_item_needs_no_request(stack):
     stack["registry"].add("open-item", "open-sm", scope="shared")
-    out = access_mod.submit(stack["broker"], "open-item", "x", approver=Fixed("denied"))
+    out = access_mod.submit(stack["broker"], "open-item", "read the backlog", approver=Fixed("denied"))
     assert out["needed"] is False
 
 
 # --- no approver: everything goes to the owner ---------------------------------
 
 def test_no_approver_configured_escalates_to_owner(item):
-    out = access_mod.submit(item["broker"], NAME, "deploy")
+    out = access_mod.submit(item["broker"], NAME, "deploy the site")
     assert out["status"] == "escalated"
     assert out["approver"] == "owner"
-    assert "portunus access decide" in out["ask_human_to_run"]
+    assert " access decide " in out["ask_human_to_run"]
     _denied(item)
 
 
@@ -123,7 +123,7 @@ def test_no_request_resolves_nothing(item):
 def test_auto_grant_lets_this_requester_resolve_this_item(item):
     approver = Fixed("granted", ttl=600)
     _warm_up(item, approver)
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=approver)
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=approver)
     assert out["status"] == "granted"
     assert out["scope"] == f"read:{NAME}:{AGENT}"
     assert out["expires_at"] - out["decided_at"] == 600
@@ -134,7 +134,7 @@ def test_auto_grant_lets_this_requester_resolve_this_item(item):
 def test_grant_is_for_one_requester_only(item, monkeypatch):
     approver = Fixed("granted")
     _warm_up(item, approver)
-    access_mod.submit(item["broker"], NAME, "deploy", approver=approver)
+    access_mod.submit(item["broker"], NAME, "deploy the site", approver=approver)
     monkeypatch.setenv("DOSTAL_AGENT", "someone-else")
     _denied(item)
 
@@ -145,7 +145,7 @@ def test_grant_is_for_one_item_only(item):
     item["broker"].gate("bw-other", on=True)
     approver = Fixed("granted")
     _warm_up(item, approver)
-    access_mod.submit(item["broker"], NAME, "deploy", approver=approver)
+    access_mod.submit(item["broker"], NAME, "deploy the site", approver=approver)
     with pytest.raises(ApprovalRequired):
         item["resolver"].resolve_call("{{secret:bw-other}}", lambda s: None)
 
@@ -153,14 +153,14 @@ def test_grant_is_for_one_item_only(item):
 def test_grant_never_outlives_the_requested_duration(item):
     approver = Fixed("granted", ttl=10_000)
     _warm_up(item, approver)
-    out = access_mod.submit(item["broker"], NAME, "x", duration="5m", approver=approver)
+    out = access_mod.submit(item["broker"], NAME, "read the backlog", duration="5m", approver=approver)
     assert out["expires_at"] - out["decided_at"] == 300
 
 
 def test_expired_grant_fails_closed(item, monkeypatch):
     approver = Fixed("granted", ttl=60)
     _warm_up(item, approver)
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=approver)
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=approver)
     later = out["expires_at"] + 1
     monkeypatch.setattr("portunus.broker.time.time", lambda: later)
     _denied(item)
@@ -170,7 +170,7 @@ def test_expired_grant_fails_closed(item, monkeypatch):
 # --- the floor ----------------------------------------------------------------
 
 def test_first_time_requester_is_escalated_even_if_approver_grants(item):
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("granted"))
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("granted"))
     assert out["status"] == "escalated"
     assert "first request" in out["reason"]
     _denied(item)
@@ -181,7 +181,7 @@ def test_financial_item_is_escalated(item):
     item["broker"].gate("bw-visa", on=True)
     approver = Fixed("granted")
     _warm_up(item, approver)
-    out = access_mod.submit(item["broker"], "bw-visa", "pay", approver=approver)
+    out = access_mod.submit(item["broker"], "bw-visa", "pay the hosting bill", approver=approver)
     assert out["status"] == "escalated"
     assert "financial" in out["reason"]
 
@@ -196,7 +196,7 @@ def test_rotation_is_escalated(item):
 
 def test_approver_sees_metadata_only(item):
     approver = Fixed("denied")
-    access_mod.submit(item["broker"], NAME, "deploy", approver=approver)
+    access_mod.submit(item["broker"], NAME, "deploy the site", approver=approver)
     _req, context = approver.seen[0]
     assert context["item"]["name"] == NAME
     assert SECRET not in json.dumps(context)
@@ -205,7 +205,7 @@ def test_approver_sees_metadata_only(item):
 # --- deny ---------------------------------------------------------------------
 
 def test_deny(item):
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("denied"))
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("denied"))
     assert out["status"] == "denied"
     _denied(item)
 
@@ -213,7 +213,7 @@ def test_deny(item):
 # --- escalate, then the owner decides -----------------------------------------
 
 def test_escalate_then_owner_grants(item, monkeypatch):
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("escalated"))
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("escalated"))
     _denied(item)
     req = access_mod.owner_decide(item["broker"], out["request_id"], "grant", owner="tester")
     assert req.status == "granted"
@@ -223,7 +223,7 @@ def test_escalate_then_owner_grants(item, monkeypatch):
 
 
 def test_escalate_then_owner_denies(item):
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("escalated"))
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("escalated"))
     req = access_mod.owner_decide(item["broker"], out["request_id"], "deny", owner="tester")
     assert req.status == "denied"
     _denied(item)
@@ -232,7 +232,7 @@ def test_escalate_then_owner_denies(item):
 
 
 def test_unanswered_escalation_expires(item):
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("escalated"))
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("escalated"))
     later = out["expires_at"] + 1
     assert access_mod.load(out["request_id"], now=later).status == "expired"
     with pytest.raises(access_mod.AccessError):
@@ -242,7 +242,7 @@ def test_unanswered_escalation_expires(item):
 # --- an unreachable approver fails closed --------------------------------------
 
 def test_unreachable_approver_fails_closed(item):
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=Down())
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=Down())
     assert out["status"] == "escalated"
     assert out["reason"] == "approver unreachable"
     _denied(item)
@@ -263,7 +263,7 @@ def test_votum_command_failures_fail_closed(item, behaviour):
 
     approver = access_mod.CommandApprover(["votum", "decide"], runner=runner)
     _warm_up(item, approver)
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=approver)
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=approver)
     assert out["status"] == "escalated"
     _denied(item)
 
@@ -280,11 +280,11 @@ def test_votum_command_verdicts_map_and_get_request_on_stdin(item):
     approver = access_mod.load_approver({"type": "votum", "command": ["votum", "decide"]},
                                         runner=runner)
     _warm_up(item, approver)
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=approver)
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=approver)
     assert out["status"] == "granted"
     assert out["reason"] == "low-risk read"
     assert calls[-1]["kind"] == "portunus.access_request"
-    assert calls[-1]["request"]["purpose"] == "deploy"
+    assert calls[-1]["request"]["purpose"] == "deploy the site"
     assert SECRET not in json.dumps(calls)
 
 
@@ -293,7 +293,7 @@ def test_approver_config_file(item, home):
     (home / "approver.json").write_text(json.dumps({"type": "votum", "command": ["votum"]}))
     assert isinstance(access_mod.load_approver(), access_mod.CommandApprover)
     (home / "approver.json").write_text(json.dumps({"type": "nope"}))
-    out = access_mod.submit(item["broker"], NAME, "deploy")
+    out = access_mod.submit(item["broker"], NAME, "deploy the site")
     assert "unknown approver" in out["error"]
     _denied(item)
 
@@ -301,7 +301,7 @@ def test_approver_config_file(item, home):
 # --- audit + listing ------------------------------------------------------------
 
 def test_every_step_is_in_the_audit_chain(item):
-    out = access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("escalated"))
+    out = access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("escalated"))
     access_mod.owner_decide(item["broker"], out["request_id"], "grant", owner="tester")
     actions = [e["action"] for e in item["audit"].entries()
                if out["request_id"] in e.get("result", "")]
@@ -311,25 +311,26 @@ def test_every_step_is_in_the_audit_chain(item):
 
 
 def test_cli_requests_list_access_json(item, capsys):
-    access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("denied"))
+    access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("denied"))
     capsys.readouterr()
     assert main(["requests", "list", "--access", "--json"]) == 0
     rows = json.loads(capsys.readouterr().out)
-    assert rows[0]["status"] == "denied" and rows[0]["purpose"] == "deploy"
+    assert rows[0]["status"] == "denied" and rows[0]["purpose"] == "deploy the site"
 
 
 def test_cli_requests_list_shows_open_access_requests(item, capsys):
-    access_mod.submit(item["broker"], NAME, "deploy", approver=Fixed("escalated"))
+    access_mod.submit(item["broker"], NAME, "deploy the site", approver=Fixed("escalated"))
     capsys.readouterr()
     main(["requests", "list"])
     out = capsys.readouterr().out
-    assert "escalated" in out and "portunus access decide" in out
+    assert "Use your GitHub password?" in out and "deploy the site" in out
+    assert " access decide " in out and " requests refuse " in out
 
 
 def test_mcp_tools(item):
     from portunus import mcp_server
 
-    out = mcp_server.portunus_access_request(NAME, "deploy", duration="10m")
+    out = mcp_server.portunus_access_request(NAME, "deploy the site", if_refused="the site stays old", duration="10m")
     assert out["status"] == "escalated"
     listed = mcp_server.portunus_access_requests(open_only=True)
     assert listed["requests"][0]["id"] == out["request_id"]
@@ -339,7 +340,7 @@ def test_mcp_tools(item):
 # --- the owner's CLI -------------------------------------------------------------
 
 def test_cli_request_then_owner_decides(item, monkeypatch, capsys):
-    assert main(["access", "request", NAME, "--purpose", "deploy", "--duration", "15m"]) == 0
+    assert main(["access", "request", NAME, "--purpose", "deploy the site", "--duration", "15m"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["status"] == "escalated"
     # Still inside the agent: refused.
@@ -375,7 +376,7 @@ def test_rotation_writes_back_and_changes_provider_once(item):
 
 
 def test_rotation_without_a_grant_does_nothing(item):
-    out = access_mod.submit(item["broker"], NAME, "weak", action="rotate",
+    out = access_mod.submit(item["broker"], NAME, "weak password", action="rotate",
                             approver=Fixed("escalated"))
     res = access_mod.rotate(item["broker"], out["request_id"],
                             rotators={"github": lambda r, v: pytest.fail("changed")},
@@ -460,7 +461,7 @@ def test_owner_dialog(item, monkeypatch, answer):
     monkeypatch.delenv(prompt.T3_THREAD_ENV, raising=False)
     calls = []
 
-    def dialog(surface, text, *args):
+    def dialog(surface, text, *args, **kwargs):
         assert surface == "zenity" and NAME in text and AGENT in text
         assert "deploy" in text and "ONCE" not in text
         calls.append(text)
@@ -471,7 +472,7 @@ def test_owner_dialog(item, monkeypatch, answer):
         return "123456" if answer == "grant" else "999999"
 
     monkeypatch.setattr(prompt, "_ask_dialog", dialog)
-    out = access_mod.submit(item["broker"], NAME, "deploy")
+    out = access_mod.submit(item["broker"], NAME, "deploy the site")
     req = access_mod.load(out["request_id"])
     assert req.escalated and out["status"] == req.status
     assert len(calls) == (approval.MAX_BAD_CODES if answer == "invalid" else 1)
@@ -498,8 +499,8 @@ def test_owner_card(item, monkeypatch, tmp_path, valid):
     monkeypatch.setenv(prompt.T3_THREAD_ENV, "test")
     monkeypatch.delenv(prompt.SURFACE_ENV, raising=False)
     monkeypatch.setattr(approval, "factor_enrolled", lambda: True)
-    monkeypatch.setattr(approval, "verify_code", lambda code: valid and code == "123456")
-    out = mcp_server.portunus_access_request(NAME, "deploy")
+    monkeypatch.setattr(approval, "verify_code", lambda code, **_: valid and code == "123456")
+    out = mcp_server.portunus_access_request(NAME, "deploy the site", if_refused="the site stays old")
     assert out["card"]["tool"] == prompt.T3_CARD_TOOL and out["pending"]
     _denied(item)
     path = tmp_path / "code"
@@ -513,8 +514,9 @@ def test_owner_card(item, monkeypatch, tmp_path, valid):
     result = mcp_server.portunus_access_request(**args)
     assert result["status"] == ("granted" if valid else "denied")
     assert result["request_id"] == out["request_id"]
+    assert not path.exists()
     if valid:
-        assert not path.exists() and _resolve(item) == SECRET
+        assert _resolve(item) == SECRET
     else:
         _denied(item)
     assert "123456" not in json.dumps(result) + item["audit"].path.read_text()
@@ -524,7 +526,7 @@ def test_owner_card(item, monkeypatch, tmp_path, valid):
 def test_custom_field_refused_before_rotation(item):
     item["registry"].add("custom", "bitwarden:1111aaaa-2222:api:key", provider="github")
     broker = item["broker"]
-    rid = access_mod.submit(broker, "custom", "weak", action="rotate")["request_id"]
+    rid = access_mod.submit(broker, "custom", "weak password", action="rotate")["request_id"]
     access_mod.owner_decide(broker, rid, "grant")
     result = access_mod.rotate(broker, rid, rotators={"github": lambda *_: pytest.fail("site")},
                                writeback=lambda *_: pytest.fail("write"))

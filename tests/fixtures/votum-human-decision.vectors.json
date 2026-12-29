@@ -1,0 +1,168 @@
+{
+  "source": "github.com/mdostal/votum, docs/contracts/human-decision.vectors.json at commit a4c8550 (branch feat/votum-decision-gate). Copy it again when that file changes; do not edit it here.",
+  "about": "Test vectors for docs/contracts/human-decision.md. refusedJson holds JSON texts whose value has no canonical form.",
+  "canonicalJson": [
+    {
+      "value": {},
+      "text": "{}"
+    },
+    {
+      "value": {
+        "b": 1,
+        "a": {
+          "d": null,
+          "c": [
+            true,
+            false
+          ]
+        }
+      },
+      "text": "{\"a\":{\"c\":[true,false],\"d\":null},\"b\":1}"
+    },
+    {
+      "value": {
+        "\ufb33": 1,
+        "\ud83d\ude00": 2,
+        "\u00e9": 3,
+        "Z": 4
+      },
+      "text": "{\"Z\":4,\"\u00e9\":3,\"\ud83d\ude00\":2,\"\ufb33\":1}"
+    },
+    {
+      "value": {
+        "t": "q\" b\\ s/ \b\f\n\r\t \u0001\u001f\u007f \u2028\u2029"
+      },
+      "text": "{\"t\":\"q\\\" b\\\\ s/ \\b\\f\\n\\r\\t \\u0001\\u001f\u007f \u2028\u2029\"}"
+    },
+    {
+      "value": [
+        9007199254740991,
+        -9007199254740991,
+        0
+      ],
+      "text": "[9007199254740991,-9007199254740991,0]"
+    }
+  ],
+  "refusedJson": [
+    "1.5",
+    "-0.5",
+    "1e400",
+    "9007199254740992",
+    "-9007199254740992",
+    "\"\\ud800\"",
+    "{\"\\udc00\":1}",
+    "[1,{\"a\":0.1}]"
+  ],
+  "payloads": [
+    {
+      "payload": {
+        "requestHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "choice": "approve",
+        "reason": "",
+        "person": "alice"
+      },
+      "payloadHash": "5c709c3da6f4185b9b085fe8a7cccae05322041d74c8d6a35d1f3631436fc846"
+    },
+    {
+      "payload": {
+        "requestHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "choice": "reject",
+        "reason": "",
+        "person": "alice"
+      },
+      "payloadHash": "ac5974ec67ed9511a60ce7d5f7b11ab170f964827ea244a15d1ebcc5402854f3"
+    },
+    {
+      "payload": {
+        "requestHash": "1f58b9145b24d108d7ac38887338b3ea3229833b9c1e418250343f907bfd1047",
+        "choice": "reject",
+        "reason": "Needs \"tests\"\nand docs \u2014 caf\u00e9 \ud83d\ude00",
+        "person": "alice@example.com"
+      },
+      "payloadHash": "5d9a6b173d7bb96709c2a0ad95426e990e3fa8e0b830be3acc11844b1f7d08ba"
+    },
+    {
+      "payload": {
+        "requestHash": "1f58b9145b24d108d7ac38887338b3ea3229833b9c1e418250343f907bfd1047",
+        "choice": "abstain",
+        "person": "bob"
+      },
+      "payloadHash": "850961b1574cded9f8f4dd3939774df465b4bdba9116960ad7b8901843155cf6"
+    },
+    {
+      "payload": {
+        "requestHash": "1f58b9145b24d108d7ac38887338b3ea3229833b9c1e418250343f907bfd1047",
+        "choice": "approve",
+        "reason": "I checked it",
+        "person": "alice@example.com"
+      },
+      "payloadHash": "f1be4385d3f25d2db720b244ac8485d9270abf95dab42aa78ed951466299f6fd"
+    },
+    {
+      "payload": {
+        "requestHash": "1f58b9145b24d108d7ac38887338b3ea3229833b9c1e418250343f907bfd1047",
+        "choice": "overrule",
+        "reason": "I checked it",
+        "person": "alice@example.com"
+      },
+      "payloadHash": "5274b971ff02020ed4181eaf906a3bf282d9e7c463b73a8e07644eb98c619d3b"
+    },
+    {
+      "payload": {
+        "requestHash": "518e39f0c39b054975f1d1567b14b185e06a2aafbc0bdeb578e0d63ccd7f2e12",
+        "choice": "approve",
+        "reason": "",
+        "person": "alice@example.com"
+      },
+      "payloadHash": "c2d8aaef6aed2e2d9cf1acad1df4885cebaa45d431918946fccb4d521b69e688"
+    }
+  ],
+  "request": {
+    "request": {
+      "format": "votum.human-request/1",
+      "requestId": "5f0c1f0e-8f1a-4a0e-9d3b-2f6f0e6f7a11",
+      "asks": "vote",
+      "ballotId": "pr-12",
+      "seat": "human",
+      "person": "alice@example.com",
+      "subject": {
+        "action": "github.merge_pr",
+        "id": "mdostal/votum#12",
+        "revision": "0123456789abcdef0123456789abcdef01234567",
+        "title": "Add the caf\u00e9 menu",
+        "attributes": {
+          "baseRef": "dev",
+          "builders": [
+            "bob"
+          ]
+        }
+      },
+      "subjectHash": "66084e03ee21c37ec3b0e9e85f9c6ab1d1206cb90e34541315c921cb77b6d511",
+      "contentHash": "33dca832e3d000f9ba6c0193d17ffcaf0695aea03dfce57e4d5e11145d26dd60",
+      "title": "Add the caf\u00e9 menu",
+      "body": "You are asked to decide for the seat human.\n\nVotes so far:\n- security (sam): for. No new input",
+      "findings": [
+        {
+          "seat": "security",
+          "voter": "sam",
+          "title": "Slow query",
+          "score": 20,
+          "location": "src/menu.ts:12"
+        }
+      ],
+      "rules": {
+        "policy": {
+          "id": "pr-review",
+          "version": 2,
+          "hash": "823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812"
+        },
+        "mode": "shadow",
+        "round": 1,
+        "deadlineAt": "2026-01-01T02:00:00.000Z"
+      },
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "expiresAt": "2026-01-01T02:00:00.000Z"
+    },
+    "requestHash": "518e39f0c39b054975f1d1567b14b185e06a2aafbc0bdeb578e0d63ccd7f2e12"
+  }
+}

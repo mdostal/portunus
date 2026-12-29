@@ -29,7 +29,9 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["pytest>=7", "fido2>=2.2.1,<3"]
+# WebAuthn checks for `portunus passkey`.
+passkey = ["fido2>=2.2.1,<3"]
 # HTTP/2 client for the APNs liveness probe (APNs speaks only HTTP/2).
 apns = ["h2>=4,<5"]
 # MongoDB driver for the MongoDB Atlas rotation adapter's real-connection verify.

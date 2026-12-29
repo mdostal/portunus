@@ -50,13 +50,15 @@ import secrets
 import string
 import subprocess
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Protocol
 
-from . import approval, prompt
+from . import approval, prompt, request_view
+from . import origin as origin_mod
 from .approval import agent_marker, requester_name
 from .paths import home
+from .plaintext import clean, word
 
 DEFAULT_DURATION = 60 * 60          # a grant lasts an hour unless asked otherwise
 MAX_DURATION = 24 * 60 * 60         # and never more than a day
@@ -99,13 +101,20 @@ class AccessRequest:
     escalated: bool = False       # went to the owner at some point
     expires_at: int = 0           # grant expiry, or escalation expiry while waiting
     scope: str = ""               # "<action>:<item>:<requester>" once granted
+    # What the owner is shown (GH #345).
+    amount: str = ""
+    merchant: str = ""
+    if_refused: str = ""
+    links: list = field(default_factory=list)
+    origin: dict = field(default_factory=dict)
+    item_hash: str = ""           # what the item looked like when this was asked
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     def summary(self) -> str:
         verb = "rotate" if self.action == "rotate" else "read"
-        return (f"{self.requester} asks to {verb} {self.name} for {self.purpose} "
+        return (f"{clean(self.requester, 60)} asks to {verb} {self.name} for {clean(self.purpose)} "
                 f"({_human_duration(self.duration_seconds)})")
 
 
@@ -159,7 +168,7 @@ def _write(req: AccessRequest) -> None:
 
 
 def _clean(text: str, label: str) -> str:
-    flat = " ".join((text or "").split())
+    flat = clean(text, 10_000)
     if len(flat) > TEXT_MAX:
         raise AccessError(f"{label} is longer than {TEXT_MAX} characters")
     return flat
@@ -170,13 +179,13 @@ def load(request_id: str, now: Optional[float] = None) -> AccessRequest:
         raise AccessError(f"no access request {request_id!r}")
     try:
         raw = json.loads((_dir() / f"{request_id}.json").read_text())
-        req = AccessRequest(**raw)
-    except (OSError, ValueError, TypeError):
+        known = {f.name for f in fields(AccessRequest)}
+        req = AccessRequest(**{k: v for k, v in raw.items() if k in known})
+    except (OSError, ValueError, TypeError, AttributeError):
         raise AccessError(f"no access request {request_id!r}")
     now = time.time() if now is None else now
     if req.status in ("granted", "escalated", "pending") and req.expires_at and now > req.expires_at:
-        req.status = "expired"
-        _write(req)
+        req.status = "expired"      # not saved: a reader must not overwrite an answer
     return req
 
 
@@ -251,8 +260,10 @@ class CommandApprover:
         self.runner = runner or subprocess.run
 
     def decide(self, request: AccessRequest, context: dict) -> Decision:
+        # Links go out as {label, url}, the shape Votum reads.
+        links = request_view.labelled_links(request.links)
         payload = {"kind": "portunus.access_request", "version": 1,
-                   "request": request.to_dict(), "context": context}
+                   "request": {**request.to_dict(), "links": links}, "context": context}
         try:
             proc = self.runner(self.command, input=json.dumps(payload), capture_output=True,
                                text=True, timeout=self.timeout)
@@ -309,12 +320,17 @@ def load_approver(config: Optional[dict] = None, runner: Optional[Runner] = None
 # --- the floor --------------------------------------------------------------
 
 def item_context(ref, first_time: bool) -> dict:
-    """What the approver sees about the item: metadata only."""
+    """What the approver sees about the item: metadata only. Votum shows the
+    owner `description`, `kind`, `provider`, `project`, `env`, `card` and `account`."""
+    card = ref.card if isinstance(ref.card, dict) else {}
     return {
         "first_time_requester": first_time,
         "item": {"name": ref.name, "provider": ref.provider, "kind": ref.kind,
                  "backend": getattr(ref, "backend", ""), "project": ref.project,
-                 "env": ref.env, "tags": dict(ref.tags), "description": ref.description},
+                 "env": ref.env, "account": request_view.account_of(ref),
+                 "tags": dict(ref.tags),
+                 "card": {k: str(card[k]) for k in ("brand", "last4") if card.get(k)},
+                 "description": ref.description},
     }
 
 
@@ -336,7 +352,7 @@ def must_escalate(req: AccessRequest, ref, first_time: bool) -> str:
 
 def _audit(broker, action: str, req: AccessRequest, result: str) -> None:
     broker.audit.append(action, req.sm_name or req.name,
-                        f"{result} request:{req.id} requester:{req.requester} "
+                        f"{result} request:{req.id} requester:{word(req.requester)} "
                         f"action:{req.action}")
 
 
@@ -356,15 +372,15 @@ def _apply_grant(broker, req: AccessRequest, ttl: int, approver: str, decided_by
     req.reason = reason
     req.expires_at = now + ttl
     req.scope = f"{req.action}:{req.name}:{req.requester}"
+    _write(req)     # before the grant, so a crash in between leaves nothing granted
     if req.action == "read":
         # The broker's gate does the enforcing: a wall-clock approval bound to
         # this requester, which expires on its own.
         broker.approve(req.name, ttl_seconds=ttl, approver=decided_by,
                        requester=req.requester, channel=f"access:{approver}",
-                       request_id=req.id)
-    _write(req)
+                       request_id=req.id, action="read")
     _audit(broker, "access_decision", req,
-           f"granted by:{decided_by} via:{approver} ttl:{ttl}s")
+           f"granted by:{word(decided_by)} via:{approver} ttl:{ttl}s")
 
 
 def _apply_deny(broker, req: AccessRequest, approver: str, decided_by: str, reason: str,
@@ -376,7 +392,7 @@ def _apply_deny(broker, req: AccessRequest, approver: str, decided_by: str, reas
     req.reason = reason
     req.expires_at = 0
     _write(req)
-    _audit(broker, "access_decision", req, f"denied by:{decided_by} via:{approver}")
+    _audit(broker, "access_decision", req, f"denied by:{word(decided_by)} via:{approver}")
 
 
 def _apply_escalate(broker, req: AccessRequest, approver: str, reason: str, now: int) -> None:
@@ -390,13 +406,44 @@ def _apply_escalate(broker, req: AccessRequest, approver: str, reason: str, now:
            f"escalated via:{approver} why:{reason.replace(' ', '-')}")
 
 
+def _settle(broker, request_id: str, outcome: str, *, approver: str, decided_by: str = "",
+            reason: str = "", ttl: Optional[int] = None, shown: str = "", owner: bool = False,
+            now: int) -> AccessRequest:
+    """The one place where a request is granted, denied or escalated. It is read
+    again under the lock that approval.answer uses too, and an answer that was
+    already given stands."""
+    try:
+        with approval.deciding():
+            req = load(request_id, now)
+            if req.status != "pending" and not (owner and req.status == "escalated"):
+                raise approval.already(req)
+            if owner:
+                req.escalated = True
+            if outcome == "granted":
+                try:
+                    approval.check_item(broker, req, shown)
+                except approval.RequestError as exc:
+                    _audit(broker, "access_decision", req, f"refused:{exc.reason} via:{approver}")
+                    raise
+                _apply_grant(broker, req, ttl or req.duration_seconds, approver, decided_by,
+                             reason, now)
+            elif outcome == "denied":
+                _apply_deny(broker, req, approver, decided_by, reason, now)
+            else:
+                _apply_escalate(broker, req, approver, reason, now)
+            return req
+    except approval.RequestError as exc:
+        raise AccessError(str(exc)) from None
+
+
 def owner_instruction(req: AccessRequest) -> str:
-    return f"portunus access decide {req.id} grant   (or: deny)"
+    return request_view.command("access", "decide", req.id, "grant") + "   (or: deny)"
 
 
 def submit(broker, name: str, purpose: str, duration=DEFAULT_DURATION, action: str = "read",
            approver: Optional[Approver] = None, env: Optional[Mapping[str, str]] = None,
-           now: Optional[float] = None) -> dict:
+           now: Optional[float] = None, *, amount: str = "", merchant: str = "",
+           if_refused: str = "", links=(), strict: bool = False) -> dict:
     """File an access request and get it decided. Never returns a value."""
     now = int(time.time() if now is None else now)
     ref = broker.registry.get(name)
@@ -409,12 +456,18 @@ def submit(broker, name: str, purpose: str, duration=DEFAULT_DURATION, action: s
         if not purpose:
             raise AccessError("say what the access is for (--purpose)")
         seconds = parse_duration(duration)
-    except AccessError as exc:
+        amount, merchant = _clean(amount, "amount"), _clean(merchant, "merchant")
+        if_refused = _clean(if_refused, "if-refused")
+        links = request_view.check_links(links)
+    except (AccessError, request_view.LinkError) as exc:
         return {"error": str(exc)}
     if action == "read" and ref.approval != "required":
         return {"granted": True, "needed": False, "name": name,
                 "note": f"{name} is not gated, so it resolves without a request. Gate it "
-                        f"with `portunus gate {name}` to put it behind requests."}
+                        f"with `{request_view.command('gate', name)}` to put it behind requests."}
+    problem = approval.explain_problem(purpose, if_refused, env, strict)
+    if problem:
+        return {"error": problem}
     try:
         approver = approver or load_approver()
     except AccessError as exc:
@@ -422,14 +475,17 @@ def submit(broker, name: str, purpose: str, duration=DEFAULT_DURATION, action: s
     req = AccessRequest(
         id=secrets.token_hex(6), name=name, sm_name=ref.sm_name,
         requester=requester_name(env), marker=agent_marker(env), purpose=purpose,
-        action=action, duration_seconds=seconds, created_at=now,
+        action=action, duration_seconds=seconds, created_at=now, amount=amount,
+        merchant=merchant, if_refused=if_refused, links=links, origin=origin_mod.detect(env),
+        item_hash=request_view.item_hash(ref),
     )
     first_time = not _seen_requester(req.requester, exclude=req.id)
     _write(req)
     _audit(broker, "access_request", req, f"requested duration:{seconds}s")
 
     try:
-        decision = approver.decide(req, item_context(ref, first_time))
+        decision = approver.decide(req, {**item_context(ref, first_time),
+                                         "view": _request_view(broker, req)})
         if decision.outcome not in OUTCOMES:
             raise ApproverUnavailable(f"{approver.name}: unknown outcome")
     except ApproverUnavailable as exc:
@@ -442,14 +498,12 @@ def submit(broker, name: str, purpose: str, duration=DEFAULT_DURATION, action: s
         decision = Decision("escalated", f"owner must decide: {floor}",
                             decided_by=approver.name)
 
-    if decision.outcome == "granted":
-        _apply_grant(broker, req, decision.ttl_seconds or seconds, approver.name,
-                     decision.decided_by or approver.name, decision.reason, now)
-    elif decision.outcome == "denied":
-        _apply_deny(broker, req, approver.name, decision.decided_by or approver.name,
-                    decision.reason, now)
-    else:
-        _apply_escalate(broker, req, approver.name, decision.reason, now)
+    try:
+        req = _settle(broker, req.id, decision.outcome, approver=approver.name,
+                      decided_by=decision.decided_by or approver.name, reason=decision.reason,
+                      ttl=decision.ttl_seconds, now=now)
+    except AccessError as exc:
+        return {"error": str(exc), "request_id": req.id}
 
     if req.status == "escalated":
         return _prompt_owner(broker, req, env)
@@ -460,36 +514,45 @@ def _result(req: AccessRequest) -> dict:
     out = _view(req)
     out["summary"] = req.summary()
     if req.status == "granted" and req.action == "rotate":
-        out["then"] = f"portunus access rotate {req.id}"
+        out["then"] = request_view.command("access", "rotate", req.id)
     return out
 
 
-def _answer(broker, req, granted, channel):
-    # Reload after waiting for the owner to catch expiry or a concurrent decision.
+def _request_view(broker, req: AccessRequest, details_url: str = "") -> dict:
+    from . import request_log
+
+    return request_log.view(req, broker.registry, details_url)
+
+
+def _answer(broker, req, granted, channel, shown=""):
     try:
         return _result(owner_decide(broker, req.id, "grant" if granted else "deny",
-                                    factor=f"totp:{channel}"))
+                                    factor=f"totp:{channel}", shown=shown))
     except AccessError as exc:
         return {"error": str(exc), "request_id": req.id}
 
 
+def _audit_refused(broker, req, reason, channel):
+    _audit(broker, "access_decision", req, f"refused:{reason} channel:{channel}")
+
+
 def _prompt_owner(broker, req, env):
-    fallback = dict(_result(req), surface="cli", ask_human_to_run=owner_instruction(req))
-    if not approval.factor_enrolled():
-        return fallback
+    view = _request_view(broker, req, request_view.details_url(req.id))
+    shown = dict(_result(req), view=view)
+    if not req.if_refused:
+        shown["improve"] = approval.IF_REFUSED_HINT
+    fallback = dict(shown, surface="cli", ask_human_to_run=owner_instruction(req))
+    surface = "cli"
     try:
+        if not approval.factor_enrolled():
+            return fallback
         surface = prompt.choose_surface("auto", env)
         if surface == "auto":
             surface = next((s for s in prompt.available_surfaces(env=env)
                             if s in prompt.DIALOG_SURFACES), "cli")
         if surface == prompt.T3_SURFACE:
             path = "<file path returned by the card>"
-            return dict(_result(req), pending=True, surface=surface, card={
-                "tool": prompt.T3_CARD_TOOL, "arguments": {
-                    "label": prompt._one_line(req.summary(), prompt.T3_LABEL_MAX),
-                    "reason": f"{req.summary()}. Enter your 6-digit authenticator code to "
-                              "grant this request. Dismiss to leave it pending.",
-                    "delivery": "file"}},
+            return dict(shown, pending=True, surface=surface, card=approval.t3_card(view),
                 then={"tool": "portunus_access_request",
                       "arguments": {"name": req.name, "request_id": req.id, "code_file": path},
                       "cli": ["portunus", "access", "request", req.name, "--request", req.id,
@@ -497,10 +560,16 @@ def _prompt_owner(broker, req, env):
                 note="Pass the returned file path to the follow-up command without reading it.",
                 ask_human_to_run=owner_instruction(req))
         if surface in prompt.DIALOG_SURFACES:
-            decision = approval.dialog_decision(req.summary(), surface,
-                                                permission="grant this request")
-            return _answer(broker, req, decision == "grant", f"dialog:{surface}")
-    except (prompt.PromptError, approval.FactorError):
+            decision = approval.dialog_decision(view, surface)
+            if decision == "bad-code":
+                _audit_refused(broker, req, "bad-code", f"dialog:{surface}")
+            return _answer(broker, req, decision == "grant", f"dialog:{surface}",
+                           view["item_hash"])
+    except approval.FactorError as exc:
+        _audit_refused(broker, req, exc.reason,
+                       f"dialog:{surface}" if surface in prompt.DIALOG_SURFACES else surface)
+        fallback["warning"] = str(exc)
+    except prompt.PromptError:
         fallback["warning"] = "Owner prompt unavailable. Use the terminal."
     return fallback
 
@@ -511,47 +580,39 @@ def complete_card(broker, name: str, request_id: str, code_file: str) -> dict:
         req = load(request_id)
     except AccessError as exc:
         return {"error": str(exc)}
-    if (req.status != "escalated" or req.name != name or req.requester != requester_name()
-            or not approval.factor_enrolled()):
-        return {"error": "no matching escalation with an enrolled factor"}
     try:
+        if (req.status != "escalated" or req.name != name
+                or req.requester != requester_name()):
+            return {"error": "no matching escalation"}
         code = prompt.read_value_file(code_file).strip()
-        valid = approval.verify_code(code)
-    except (prompt.PromptError, approval.FactorError):
-        return {"error": "could not verify the owner code", "request_id": req.id}
-    if valid:
         try:
             os.unlink(code_file)
         except OSError:
             pass
+        valid = approval.verify_code(code, source=approval.CODE_FILE)
+    except approval.FactorError as exc:
+        _audit_refused(broker, req, exc.reason, "t3")
+        return {"error": str(exc), "request_id": req.id}
+    except prompt.PromptError:
+        return {"error": "could not verify the owner code", "request_id": req.id}
+    if not valid:
+        _audit_refused(broker, req, "bad-code", "t3")
     return _answer(broker, req, valid, "t3")
 
 
 def owner_decide(broker, request_id: str, outcome: str, owner: str = "",
                  ttl: Optional[int] = None, factor: str = "",
-                 now: Optional[float] = None) -> AccessRequest:
+                 now: Optional[float] = None, shown: str = "") -> AccessRequest:
     """The owner's answer to an escalated (or still pending) request. The
-    caller has already refused agents and checked the factor."""
-    now = int(time.time() if now is None else now)
-    req = load(request_id, now)
-    if req.status not in ("escalated", "pending"):
-        raise AccessError(f"request {req.id} is {req.status}, not waiting for a decision")
-    ref = broker.registry.get(req.name)
-    if ref is None:
-        raise AccessError(f"request {req.id} names {req.name}, which is no longer registered")
-    if ref.sm_name != req.sm_name:
-        raise AccessError("the registered item changed; request access again")
-    owner = owner or os.environ.get("USER", "unknown")
-    via = "owner" + (f":{factor}" if factor else "")
-    req.escalated = True
-    if outcome == "grant":
-        _apply_grant(broker, req, ttl or req.duration_seconds, via, owner,
-                     "owner granted", now)
-    elif outcome == "deny":
-        _apply_deny(broker, req, via, owner, "owner denied", now)
-    else:
+    caller has already refused agents and checked the factor. `shown` is the
+    item_hash of the view the owner answered."""
+    if outcome not in ("grant", "deny"):
         raise AccessError("decide with grant or deny")
-    return req
+    owner = owner or clean(os.environ.get("USER"), 60) or "unknown"
+    result = "granted" if outcome == "grant" else "denied"
+    return _settle(broker, request_id, result, approver="owner" + (f":{factor}" if factor else ""),
+                   decided_by=owner, reason=f"owner {result}", ttl=ttl, shown=shown, owner=True,
+                   now=int(time.time() if now is None else now))
 
 
 # --- rotation ---------------------------------------------------------------
@@ -617,15 +678,16 @@ def rotate(broker, request_id: str, env: Optional[Mapping[str, str]] = None,
         return {"error": f"request {req.id} is {req.status}; nothing to rotate",
                 "status": req.status}
     if req.requester != who:
-        _audit(broker, "access_rotate", req, f"refused:not-requester caller:{who}")
+        _audit(broker, "access_rotate", req, f"refused:not-requester caller:{word(who)}")
         return {"error": f"request {req.id} was granted to {req.requester}, not {who}"}
     ref = broker.registry.get(req.name)
     if ref is None:
         return {"error": f"unknown reference: {req.name}"}
     from . import bitwarden
 
-    if ref.sm_name != req.sm_name:
-        return {"error": "the registered item changed; request access again"}
+    if ref.sm_name != req.sm_name or req.item_hash not in ("", request_view.item_hash(ref)):
+        return {"error": "the registered item changed; request access again",
+                "request_id": req.id}
     if ref.sm_name.startswith(bitwarden.SM_PREFIX):
         try:
             _, field = _bitwarden_item(ref)
@@ -643,8 +705,15 @@ def rotate(broker, request_id: str, env: Optional[Mapping[str, str]] = None,
                          "will not change only the stored copy (that would lock the owner "
                          "out). The owner rotates it by hand.", "request_id": req.id}
     # Claim the grant before touching anything, so it cannot be used twice.
-    req.status = "used"
-    _write(req)
+    try:
+        with approval.deciding():
+            req = load(request_id, now)
+            if req.status != "granted":
+                raise approval.already(req)
+            req.status = "used"
+            _write(req)
+    except approval.RequestError as exc:
+        return {"error": str(exc), "request_id": req.id}
     new_value = generate_password()
     try:
         (writeback or _default_writeback)(ref, new_value)

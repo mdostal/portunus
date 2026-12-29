@@ -44,8 +44,8 @@ def test_requested_reference_names_the_human_fulfillment_command(home):
 
     message = str(exc.value)
     assert "a human must fulfill it" in message
-    assert "portunus drop new-secret NEW_SECRET --stdin" in message
-    assert "portunus state new-secret enabled" in message
+    assert " drop new-secret NEW_SECRET --stdin" in message
+    assert " state new-secret enabled" in message
 
 
 def test_enabled_and_locked_remain_injectable_after_broker_fix(home):

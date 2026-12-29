@@ -57,7 +57,7 @@ portunus vault export --out /path/to/backup.pvault
 portunus vault import /path/to/backup.pvault
 ```
 
-The export command is CLI-only — it is intentionally not exposed as an MCP tool or UI action because a single archive can contain every secret in the vault.
+The export command is CLI-only — it is intentionally not exposed as an MCP tool or UI action because a single archive can contain every secret in the vault. Export and import are refused inside an agent when the vault has a gated item. Your own scheduled backups keep working.
 
 ---
 

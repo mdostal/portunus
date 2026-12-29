@@ -14,6 +14,8 @@ from portunus.cli import main
 
 SECRET = "FAKE-CARD-JSON-do-not-leak"
 NAME = "visa-work"
+RENEW = "Renew the Pro plan before it lapses tonight"
+DEPLOY = "Deploy the release build to staging"
 
 
 class Factor:
@@ -116,13 +118,12 @@ def test_split_code_reply():
 def test_pending_request_lists_every_choice_with_its_command(gated, monkeypatch):
     _agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")
-    rid = out["request_id"]
+                                   purpose=RENEW, surface="cli")
+    base = out["ask_human_to_run"]
+    assert base.endswith(f"approve {NAME} --request {out['request_id']}")
     commands = {c["choice"]: c["command"] for c in out["options"]["choices"]}
     assert commands == {
-        "once": f"portunus approve {NAME} --request {rid}",
-        "session": f"portunus approve {NAME} --request {rid} --for session",
-        "days": f"portunus approve {NAME} --request {rid} --for 7d",
+        "once": base, "session": f"{base} --for session", "days": f"{base} --for 7d",
     }
     assert "exact commands" in out["options"]["limited_to"]
 
@@ -130,7 +131,7 @@ def test_pending_request_lists_every_choice_with_its_command(gated, monkeypatch)
 def test_first_prompt_explains_the_authenticator_setup(gated, monkeypatch):
     _agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")
+                                   purpose=RENEW, surface="cli")
     assert "portunus approval enroll" in out["setup_authenticator"]
     assert "authenticator app" in out["setup_authenticator"]
 
@@ -138,14 +139,14 @@ def test_first_prompt_explains_the_authenticator_setup(gated, monkeypatch):
 def test_no_setup_text_once_enrolled(gated, factor, monkeypatch):
     _agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")
+                                   purpose=RENEW, surface="cli")
     assert "setup_authenticator" not in out
 
 
 def test_approve_without_a_factor_explains_the_setup(gated, monkeypatch, capsys):
     _agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")["request_id"]
+                                   purpose=RENEW, surface="cli")["request_id"]
     _human(monkeypatch)
     assert main(["approve", NAME, "--request", rid]) == 0
     assert "portunus approval enroll" in capsys.readouterr().err
@@ -155,7 +156,7 @@ def test_approve_for_a_session_lets_repeated_resolves_through(gated, factor, mon
                                                               capsys):
     _agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")["request_id"]
+                                   purpose=RENEW, surface="cli")["request_id"]
     _human(monkeypatch)
     assert main(["approve", NAME, "--request", rid, "--for", "session",
                  "--code", factor.code()]) == 0
@@ -172,7 +173,7 @@ def test_approve_for_a_session_lets_repeated_resolves_through(gated, factor, mon
 def test_approve_for_days(gated, factor, monkeypatch, capsys):
     _agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")["request_id"]
+                                   purpose=RENEW, surface="cli")["request_id"]
     _human(monkeypatch)
     assert main(["approve", NAME, "--request", rid, "--for", "7d",
                  "--code", factor.code()]) == 0
@@ -187,7 +188,7 @@ def test_for_needs_a_request_and_a_valid_length(gated, monkeypatch, capsys):
     assert "--request" in capsys.readouterr().err
     _agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="cli")["request_id"]
+                                   purpose=RENEW, surface="cli")["request_id"]
     _human(monkeypatch)
     assert main(["approve", NAME, "--request", rid, "--for", "forever"]) == 1
     assert approval_mod.load_request(rid).status == "pending"
@@ -196,7 +197,7 @@ def test_for_needs_a_request_and_a_valid_length(gated, monkeypatch, capsys):
 def test_t3_card_offers_the_choices_and_reads_a_length(gated, factor, monkeypatch, tmp_path):
     _agent(monkeypatch)
     first = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                     purpose="renewal", surface="t3")
+                                     purpose=RENEW, surface="t3")
     reason = first["card"]["arguments"]["reason"]
     assert "ONCE" in reason and "this session" in reason and "7d" in reason
     assert first["options"]["choices"][1]["choice"] == "session"
@@ -213,7 +214,7 @@ def test_dialog_reads_a_session_choice(gated, factor, monkeypatch):
     _agent(monkeypatch)
     runner = FakeRunner((0, f"{factor.code()} s\n"))
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="renewal", surface="zenity", runner=runner,
+                                   purpose=RENEW, surface="zenity", runner=runner,
                                    which=lambda b: "/bin/" + b)
     assert out["approved"] is True and out["choice"] == "session"
     assert any("this session" in arg for arg in runner.calls[0])
@@ -224,7 +225,7 @@ def test_dialog_reads_a_session_choice(gated, factor, monkeypatch):
 def test_request_for_an_exact_command_shows_it(gated, exe, monkeypatch):
     _agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="deploy", surface="cli", command=_argv(exe))
+                                   purpose=DEPLOY, surface="cli", command=_argv(exe))
     assert out["command"] == f"{exe} --token '{{{{secret:{NAME}}}}}'"
     assert out["command"] in out["summary"]
     assert "only this exact command" in out["options"]["limited_to"]
@@ -234,7 +235,7 @@ def test_request_for_an_exact_command_shows_it(gated, exe, monkeypatch):
 def test_command_must_use_the_named_reference(gated, exe, monkeypatch):
     _agent(monkeypatch)
     out = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="deploy", surface="cli",
+                                   purpose=DEPLOY, surface="cli",
                                    command=[exe, "--token", "{{secret:other}}"])
     assert "error" in out
 
@@ -243,7 +244,7 @@ def test_lasting_approval_of_a_command_opens_only_that_command(gated, exe, facto
                                                                monkeypatch, capsys):
     _agent(monkeypatch)
     rid = approval_mod.run_request(gated["registry"], gated["broker"], NAME,
-                                   purpose="deploy", surface="cli",
+                                   purpose=DEPLOY, surface="cli",
                                    command=_argv(exe))["request_id"]
     _human(monkeypatch)
     assert main(["approve", NAME, "--request", rid, "--for", "7d",
@@ -266,7 +267,7 @@ def test_lasting_approval_of_a_command_opens_only_that_command(gated, exe, facto
 
 def test_cli_request_approval_with_exec(gated, exe, monkeypatch, capsys):
     _agent(monkeypatch)
-    rc = main(["request-approval", NAME, "--purpose", "deploy", "--surface", "cli",
+    rc = main(["request-approval", NAME, "--purpose", DEPLOY, "--surface", "cli",
                "--exec", *_argv(exe)])
     out = json.loads(capsys.readouterr().out)
     assert rc == 0 and out["pending"] is True

@@ -14,7 +14,7 @@ Every event recorded to the audit log follows this shape:
 | `ts` | Wall-clock time of the event, epoch seconds (UTC). Covered by the hash. Absent on entries written before timestamps were added; those still verify. |
 | `actor` | The identity making the request (`DOSTAL_AGENT` env var for agents, `USER` for humans) |
 | `task` | The task identifier (`DOSTAL_TASK` env var, if set) |
-| `action` | What happened: `resolve`, `drop`, `approve`, `gate`, `grant`, `retag`, `session_store`, `session_load`, etc. |
+| `action` | What happened: `resolve`, `drop`, `approve`, `gate`, `grant`, `retag`, `session_store`, `session_load`, `passkey_verify`, etc. |
 | `secret` | The **reference name or SM name** being acted on — never the secret value |
 | `result` | Outcome string, e.g. `ok:env:MY_VAR`, `denied-dropped`, `would-allow:no-policy-configured` |
 | `prev` | The hash of the immediately preceding entry (or `"genesis"` for the first entry) |

@@ -41,7 +41,8 @@ def _alternatives(word: str) -> FrozenSet[str]:
 
 
 def _fields(ref: Reference) -> List[str]:
-    values = [ref.name, ref.sm_name, ref.description, ref.purpose, ref.group, ref.kind]
+    values = [ref.name, ref.sm_name, ref.description, ref.purpose, ref.group, ref.kind,
+              ref.account]
     for key, val in ref.tags.items():
         values.extend((str(key), str(val)))
     return [v.lower() for v in values if v]
@@ -49,7 +50,7 @@ def _fields(ref: Reference) -> List[str]:
 
 def _matches_query(ref: Reference, query_lower: str) -> bool:
     """Case-insensitive match across name, sm_name, description, purpose,
-    tags (keys and values), group and kind.
+    account, tags (keys and values), group and kind.
 
     The whole query as a substring always matches. Otherwise every
     meaningful word of the query has to appear, either as a substring or,

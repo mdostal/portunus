@@ -21,6 +21,23 @@ if [ "$1" = "health" ]; then
   echo '{"status": "ok", "checks": [{"name": "home", "ok": true, "detail": "stub"}]}'
   exit 0
 fi
+# `requests show <id> --json` (e2e/request-details.spec.ts). The last digit picks
+# the case: 1 a one-use approval, 2 an access request, 3 no authenticator.
+if [ "$1" = "requests" ] && [ "$2" = "show" ]; then
+  kind=approval; enrolled=true
+  case "$3" in
+    *2) kind=access ;;
+    *3) enrolled=false ;;
+    *f) echo "portunus: no request with that id in this vault" >&2; exit 1 ;;
+  esac
+  echo '{"view":{"id":"'"$3"'","kind":"'"$kind"'","name":"visa-work"},"factor_enrolled":'"$enrolled"',"approve_command":"portunus approve visa-work --request '"$3"'"}'
+  exit 0
+fi
+# A wrong code: the CLI prints the request first, then why it refused.
+case "$*" in
+  "approve --request"*999999*)
+    printf 'Use your Visa ending 4242?\n\nportunus: refused: the code did not match\n' >&2; exit 1 ;;
+esac
 # `oauth store ... --stdin` records which keys the credential bundle on stdin
 # carries (names only, never a value), so e2e/oauth-store.spec.ts can tell a
 # public-client bundle (no client_secret key) from a confidential one.

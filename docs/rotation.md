@@ -65,6 +65,15 @@ new one).
 
 ---
 
+## Gated items
+
+An agent needs the owner's approval to rotate a gated item:
+`portunus request-approval <name> --action rotate --purpose "..."`. The prompt shows where the value is
+sent. The tags on this page can then be changed only by the owner. See
+[Access control](access-control.md#approval-windows).
+
+---
+
 ## OAuth refresh token rotation
 
 OAuth credentials stored via `portunus oauth store` are automatically eligible for periodic

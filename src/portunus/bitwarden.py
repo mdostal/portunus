@@ -32,6 +32,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import Callable, List, Optional, Tuple
 
+from .registry import IdentityLocked
+
 SM_PREFIX = "bitwarden:"
 DEFAULT_FIELD = "password"
 # Standard login fields addressable as `bitwarden:<id>:<field>`. Anything else
@@ -201,6 +203,27 @@ def _get_item(item_id: str, runner: Optional[Runner], timeout: int) -> dict:
     return entry
 
 
+_IDS: dict = {}     # item name -> (id, when asked), for this process
+_IDS_SECONDS = 60
+
+
+def item_id(name: str) -> str:
+    """The id of the item that `bw get` finds for `name`. Remembered for a
+    minute, because every question to `bw` takes a second or more."""
+    known, asked = _IDS.get(name, ("", 0.0))
+    if not known or time.monotonic() - asked > _IDS_SECONDS:
+        known = str(_get_item(name, None, 30)["id"])
+        _IDS[name] = (known, time.monotonic())
+    return known
+
+
+def checked_id(name: str) -> str:
+    """The id that item_id() just gave the gate for `name`, so that a renamed
+    item is not read in its place, or `name` itself when nobody asked."""
+    known, asked = _IDS.get(name, ("", 0.0))
+    return known if known and time.monotonic() - asked < 2 * _IDS_SECONDS else name
+
+
 def _edit_item(item_id: str, entry: dict, runner: Optional[Runner], timeout: int) -> None:
     # `bw edit item <id>` reads the base64-encoded JSON from stdin when no
     # argument follows, so the value never appears on argv.
@@ -308,10 +331,14 @@ def register_items(registry, items: List[BitwardenItem]) -> BitwardenRegisterRep
             tags["username"] = item.username
         if item.uris:
             tags["uri"] = item.uris[0]
-        registry.add(
-            local_name, sm_name, state="requested", provider="bitwarden",
-            backend="bitwarden", kind="password",
-            description=f"Bitwarden login: {item.name}", tags=tags,
-        )
+        try:
+            registry.add(
+                local_name, sm_name, state="requested", provider="bitwarden",
+                backend="bitwarden", kind="password",
+                description=f"Bitwarden login: {item.name}", tags=tags,
+            )
+        except IdentityLocked:      # an agent, and a gated reference holds this value
+            report.conflicts.append(local_name)
+            continue
         report.registered.append(local_name)
     return report
