@@ -34,11 +34,12 @@ import json
 import os
 import re
 import secrets
+import shlex
 import struct
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote
 
 from .paths import home
@@ -218,7 +219,19 @@ class ApprovalRequest:
             line += f" for {self.purpose}"
         if what != f"use {self.name}":
             line += f" (with {self.name})"
+        if self.command:
+            line += f", running: {self.command}"
         return line
+
+    @property
+    def command(self) -> str:
+        """The exact command the approval is for, placeholders intact
+        (PANT-3856); empty for a request on the reference name alone."""
+        return self.extra.get("command", "")
+
+    @property
+    def argv(self) -> List[str]:
+        return json.loads(self.extra["argv"]) if self.extra.get("argv") else []
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -251,15 +264,37 @@ def _write(req: ApprovalRequest) -> None:
 
 def create_request(name: str, purpose: str, amount: str = "", merchant: str = "",
                    env: Optional[Mapping[str, str]] = None,
-                   now: Optional[float] = None) -> ApprovalRequest:
+                   now: Optional[float] = None,
+                   command: Sequence[str] = ()) -> ApprovalRequest:
+    """`command` (PANT-3856) asks for one exact command instead of the
+    reference name: the human sees that command, and whatever they allow --
+    once, this session, or a number of days -- covers only it. It rides on
+    an exact-command consent grant (command_consent), so the agent then runs
+    it with `portunus consent exec --exec ...`."""
     now = int(time.time() if now is None else now)
     purpose = _clean(purpose, "purpose")
     if not purpose:
         raise RequestError("say what the approval is for (--purpose)")
+    extra: Dict[str, str] = {}
+    if command:
+        from . import command_consent as cc
+
+        try:
+            binding = cc.build_binding(list(command), env=env)
+            if name not in binding.refs:
+                raise RequestError(
+                    f"the command must use {{{{secret:{name}}}}} where the value goes")
+            grant = cc.create_request(binding, scope="once", task=cc.current_task(env),
+                                      purpose=purpose, env=env, now=now)
+        except cc.ConsentError as exc:
+            raise RequestError(str(exc))
+        extra = {"command": shlex.join(command), "argv": json.dumps(list(command)),
+                 "grant": grant.id}
     req = ApprovalRequest(
         id=secrets.token_hex(4), name=name, requester=requester_name(env),
         marker=agent_marker(env), purpose=purpose, amount=_clean(amount, "amount"),
         merchant=_clean(merchant, "merchant"), created_at=now, expires_at=now + REQUEST_TTL,
+        extra=extra,
     )
     _write(req)
     return req
@@ -307,16 +342,136 @@ def pending_requests(now: Optional[float] = None) -> List[ApprovalRequest]:
 MAX_BAD_CODES = 3
 _CODE_FILE_PLACEHOLDER = "<file path returned by the card>"
 
+# --- how long an approval lasts (PANT-3856) ----------------------------------
+# The human picks: once (the default), this session, or a number of days.
+# A lasting approval on a reference name lets every resolve of it by the
+# requester through; one on an exact command covers only that command.
 
-def _grant(broker, req: ApprovalRequest, approver: str, channel: str, factor: str) -> dict:
+SESSION_SECONDS = 12 * 3600
+MAX_DAYS = 90
+CHOICE_HINT = ("Type the 6-digit code from your authenticator app to allow this ONCE. "
+               "To allow it for this session (12 hours), type the code, a space and s; "
+               "for a number of days, the code, a space and e.g. 7d.")
+SETUP_AUTHENTICATOR = (
+    "One-time setup, so you can approve with a code instead of being asked for the "
+    "password: in your own terminal run `portunus approval enroll`. It prints a setup "
+    "key and an otpauth:// link; add it to an authenticator app on your phone (Google "
+    "Authenticator, 1Password, Authy: add account, enter setup key), then type the "
+    "6-digit code the app shows. From then on you approve by typing a code from the app "
+    "in the T3 Code card, a dialog or `portunus approve`, and no agent can approve for you."
+)
+
+
+def parse_choice(raw: str) -> Tuple[str, Optional[int]]:
+    """once / session / Nd -> (label, lasting seconds or None for once)."""
+    raw = (raw or "once").strip().lower()
+    if raw in ("once", "o", "1x"):
+        return "once", None
+    if raw in ("session", "s"):
+        return "session", SESSION_SECONDS
+    match = re.fullmatch(r"(\d+)\s*(?:d|day|days)", raw)
+    if match:
+        days = int(match.group(1))
+        if not 1 <= days <= MAX_DAYS:
+            raise RequestError(f"a lasting approval runs 1 to {MAX_DAYS} days")
+        return f"{days}d", days * 86400
+    raise RequestError(f"unknown approval length {raw!r}: use once, session, or days "
+                       "such as 7d")
+
+
+def describe_choice(label: str) -> str:
+    if label == "once":
+        return f"one use within {WINDOW_SECONDS // 60} minutes"
+    if label == "session":
+        return f"this session ({SESSION_SECONDS // 3600} hours)"
+    return f"{label[:-1]} day" + ("" if label == "1d" else "s")
+
+
+def split_code_reply(text: str) -> Tuple[str, str]:
+    """What the human typed into a card or dialog: the code, then optionally
+    how long ("123456", "123456 s", "123456 7d")."""
+    parts = (text or "").split()
+    if not parts:
+        return "", "once"
+    return parts[0], " ".join(parts[1:]) or "once"
+
+
+def approval_options(req: ApprovalRequest) -> dict:
+    """The human's choices for a pending request, each with the exact
+    terminal command (PANT-3856)."""
+    base = human_instruction(req)
+    out = {
+        "choices": [
+            {"choice": "once", "means": describe_choice("once"), "command": base},
+            {"choice": "session", "means": describe_choice("session"),
+             "command": f"{base} --for session"},
+            {"choice": "days", "means": f"a number of days, up to {MAX_DAYS}",
+             "command": f"{base} --for 7d"},
+        ],
+    }
+    if req.command:
+        out["command"] = req.command
+        out["limited_to"] = ("every choice covers only this exact command; anything else "
+                             "needs a new approval")
+    else:
+        out["limited_to"] = (f"a lasting approval lets every use of {req.name} by "
+                             f"{req.requester} through. To limit it to exact commands, "
+                             "ask with the command instead (request-approval --exec, or "
+                             "the MCP `command` argument)")
+    return out
+
+
+def _grant(broker, req: ApprovalRequest, approver: str, channel: str, factor: str,
+           choice: str = "once") -> dict:
+    label, seconds = parse_choice(choice)
+    if req.extra.get("grant"):
+        return _grant_command(broker, req, approver, channel, factor, label, seconds)
+    if seconds:
+        broker.approve(req.name, ttl_seconds=seconds, approver=approver, once=False,
+                       requester=req.requester, channel=channel, request_id=req.id,
+                       factor=factor)
+        decide(req, "approved", approver, channel)
+        return {"approved": True, "request_id": req.id, "name": req.name,
+                "channel": channel, "choice": label, "window_seconds": seconds,
+                "note": f"every resolve of {req.name} by {req.requester} for "
+                        f"{describe_choice(label)}"}
     broker.approve(req.name, ttl_seconds=WINDOW_SECONDS, approver=approver, once=True,
                    requester=req.requester, channel=channel, request_id=req.id,
                    factor=factor)
     decide(req, "approved", approver, channel)
     return {"approved": True, "request_id": req.id, "name": req.name,
-            "channel": channel, "uses": 1, "window_seconds": WINDOW_SECONDS,
+            "channel": channel, "choice": "once", "uses": 1,
+            "window_seconds": WINDOW_SECONDS,
             "note": f"one resolve of {req.name} by {req.requester} within "
                     f"{WINDOW_SECONDS // 60} minutes"}
+
+
+def _grant_command(broker, req: ApprovalRequest, approver: str, channel: str, factor: str,
+                   label: str, seconds: Optional[int]) -> dict:
+    """Approve the exact command behind `req`: its consent grant goes active
+    for the chosen length, and nothing else about the reference opens."""
+    from . import command_consent as cc
+
+    try:
+        pending = cc.load_grant(req.extra["grant"])
+        scope = "once"
+        if seconds:
+            scope = "task" if pending.task else "persistent"
+        grant = cc.decide(pending.id, "active", approver=approver, channel=channel,
+                          factor=factor, scope=scope, ttl_seconds=seconds)
+    except cc.ConsentError as exc:
+        return {"error": str(exc), "request_id": req.id, "approved": False}
+    broker.audit.append("consent_approve", cc.secret_label(grant.binding.refs, broker.registry),
+                        f"approve:{grant.id} approver:{approver} scope:{grant.scope} "
+                        f"request:{req.id} channel:{channel}"
+                        + (f" factor:{factor}" if factor else ""))
+    decide(req, "approved", approver, channel)
+    return {"approved": True, "request_id": req.id, "name": req.name, "channel": channel,
+            "choice": label, "grant_id": grant.id, "scope": grant.scope,
+            "command": req.command,
+            "run_with": ["portunus", "consent", "exec", "--exec", *req.argv],
+            "note": f"{req.command} by {req.requester}, {describe_choice(label)}; "
+                    "nothing else is approved. Run it with `portunus consent exec --exec ...`"}
 
 
 def _deny(broker, req: ApprovalRequest, approver: str, channel: str, why: str) -> None:
@@ -361,10 +516,10 @@ def _t3_handoff(req: ApprovalRequest, cli: bool) -> dict:
         "name": req.name, "summary": req.summary(),
         "card": {"tool": T3_CARD_TOOL, "arguments": {
             "label": _one_line(req.summary(), T3_LABEL_MAX),
-            "reason": "To allow this ONCE, type the 6-digit code from your authenticator "
-                      "app. Dismiss the card to refuse.",
+            "reason": (f"Command: {req.command}. " if req.command else "")
+                      + CHOICE_HINT + " Dismiss the card to refuse.",
             "delivery": "file"}},
-        "then": then,
+        "then": then, "options": approval_options(req),
         "note": "Call the card tool, then call portunus_request_approval again with "
                 "code_file set to the path it returned. Do not read that file. If the "
                 "human dismisses the card, the request stays pending and expires.",
@@ -374,9 +529,11 @@ def _t3_handoff(req: ApprovalRequest, cli: bool) -> dict:
 def _ask_by_dialog(broker, req: ApprovalRequest, surface: str, *, runner=None, which=None,
                    timeout: int = 300) -> dict:
     channel = f"dialog:{surface}"
-    result = dialog_decision(req.summary(), surface, runner=runner, which=which, timeout=timeout)
-    if result == "grant":
-        return _grant(broker, req, os.environ.get("USER", "unknown"), channel, "totp")
+    result = dialog_decision(req.summary(), surface, runner=runner, which=which,
+                             timeout=timeout, choices=True)
+    if result.startswith("grant"):
+        choice = result.partition(":")[2] or "once"
+        return _grant(broker, req, os.environ.get("USER", "unknown"), channel, "totp", choice)
     if result == "cancelled":
         _deny(broker, req, os.environ.get("USER", "unknown"), channel, "cancelled")
         return {"approved": False, "denied": True, "request_id": req.id,
@@ -387,8 +544,10 @@ def _ask_by_dialog(broker, req: ApprovalRequest, surface: str, *, runner=None, w
 
 
 def dialog_decision(summary: str, surface: str, *, permission="allow this ONCE",
-                    runner=None, which=None, timeout: int = 300) -> str:
-    """Collect an owner decision without issuing a grant or returning the code."""
+                    runner=None, which=None, timeout: int = 300, choices: bool = False) -> str:
+    """Collect an owner decision without issuing a grant or returning the code.
+    With `choices`, the human may add how long after the code (CHOICE_HINT);
+    a grant then comes back as "grant" (once) or "grant:<session|Nd>"."""
     import shutil
     import subprocess
 
@@ -398,13 +557,21 @@ def dialog_decision(summary: str, surface: str, *, permission="allow this ONCE",
     which = which or shutil.which
     text = (f"{summary}.\n\nTo {permission}, type the 6-digit code from your "
             "authenticator app. Cancel to refuse.")
+    if choices:
+        text = f"{summary}.\n\n{CHOICE_HINT} Cancel to refuse."
     for _ in range(MAX_BAD_CODES):
         try:
-            code = _ask_dialog(surface, text, "Portunus approval", runner, timeout, which)
+            reply = _ask_dialog(surface, text, "Portunus approval", runner, timeout, which)
         except PromptCancelled:
             return "cancelled"
+        code, choice = split_code_reply(reply) if choices else (reply, "once")
+        try:
+            label, _ = parse_choice(choice)
+        except RequestError as exc:
+            text = f"{summary}.\n\n{exc}. {CHOICE_HINT} Cancel to refuse."
+            continue
         if verify_code(code):
-            return "grant"
+            return "grant" if label == "once" else f"grant:{label}"
         text = (f"{summary}.\n\nThat code did not match. Type the current 6-digit "
                 "code from your authenticator app, or Cancel to refuse.")
     return "bad-code"
@@ -422,14 +589,20 @@ def complete_with_code_file(broker, req: ApprovalRequest, code_file: str) -> dic
         os.unlink(code_file)
     except OSError:
         pass
+    code, choice = split_code_reply(code)
+    try:
+        parse_choice(choice)
+    except RequestError as exc:
+        return {"error": f"{exc}; nothing approved", "request_id": req.id, "approved": False}
     if verify_code(code):
-        return _grant(broker, req, os.environ.get("USER", "unknown"), "t3", "totp")
+        return _grant(broker, req, os.environ.get("USER", "unknown"), "t3", "totp", choice)
     return _bad_code(broker, req, "t3")
 
 
 def run_request(registry, broker, name: str, purpose: str = "", amount: str = "",
                 merchant: str = "", surface: str = "auto", request_id: str = "",
-                code_file: str = "", cli: bool = False, env=None, **dialog_kwargs) -> dict:
+                code_file: str = "", cli: bool = False, env=None,
+                command: Sequence[str] = (), **dialog_kwargs) -> dict:
     """Ask the human to allow ONE use of a gated reference. Never returns a
     value. See the module docstring for the flow."""
     from .prompt import (DIALOG_SURFACES, T3_SURFACE, PromptError, available_surfaces,
@@ -454,23 +627,29 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         return complete_with_code_file(broker, req, code_file)
     if code_file:
         return {"error": "code_file completes a request; pass request_id too"}
-    if ref.approval != "required":
+    if ref.approval != "required" and not command:
         return {"approved": True, "needed": False, "name": name,
                 "note": f"{name} is not gated; no approval is needed"}
     try:
-        req = create_request(name, purpose, amount, merchant, env=env)
+        req = create_request(name, purpose, amount, merchant, env=env, command=command)
     except RequestError as exc:
         return {"error": str(exc)}
     broker.audit.append("approval_request", ref.sm_name,
                         f"requested:{req.id} requester:{req.requester}")
     pending = {"approved": False, "pending": True, "request_id": req.id, "name": name,
                "summary": req.summary(), "expires_in_seconds": REQUEST_TTL,
-               "ask_human_to_run": human_instruction(req)}
+               "ask_human_to_run": human_instruction(req), "options": approval_options(req)}
+    if req.command:
+        pending["command"] = req.command
+    enrolled = factor_enrolled()
+    if not enrolled:
+        # The first approval is where the human learns the factor exists.
+        pending["setup_authenticator"] = SETUP_AUTHENTICATOR
     try:
         surface = choose_surface(surface, env)
     except PromptError as exc:
         return {**pending, "warning": str(exc)}
-    if surface == "cli" or not factor_enrolled():
+    if surface == "cli" or not enrolled:
         if surface not in ("auto", "cli"):
             pending["warning"] = ("no approval factor is enrolled, so only the human's own "
                                   "terminal can approve: they run `portunus approval enroll` "

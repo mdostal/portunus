@@ -2077,6 +2077,21 @@ def cmd_approve(args) -> int:
         if req.status != "pending":
             return _err(f"request {req.id} is {req.status}")
         print(f"request {req.id}: {req.summary()}", file=sys.stderr)
+        if req.command:
+            print(f"  exact command: {req.command}", file=sys.stderr)
+    elif args.for_choice:
+        return _err("--for picks how long to allow an agent's request; pass --request ID "
+                    "(or use --ttl for a direct approval)")
+    choice = args.for_choice or "once"
+    try:
+        label, _ = approval_mod.parse_choice(choice)
+    except approval_mod.RequestError as exc:
+        return _err(str(exc))
+    if req is not None:
+        print(f"  allowing: {approval_mod.describe_choice(label)}"
+              + ("" if args.for_choice else
+                 " (or --for session, or --for 7d for a number of days)"),
+              file=sys.stderr)
     factor = ""
     if approval_mod.factor_enrolled():
         code = _read_factor_code(args)
@@ -2090,19 +2105,17 @@ def cmd_approve(args) -> int:
         factor = "totp"
     else:
         print("warning: no approval factor is enrolled, so anything that can run "
-              "`portunus` as you can approve. Run `portunus approval enroll` once.",
+              "`portunus` as you can approve.\n" + approval_mod.SETUP_AUTHENTICATOR,
               file=sys.stderr)
     approver = os.environ.get("USER") or "unknown"
     if req is not None:
-        broker.approve(args.name, ttl_seconds=approval_mod.WINDOW_SECONDS,
-                       approver=approver, once=True, requester=req.requester,
-                       channel="cli", request_id=req.id, factor=factor)
-        approval_mod.decide(req, "approved", approver, "cli")
-        print(f"approved request {req.id}: one resolve of {args.name} by {req.requester} "
-              f"within {approval_mod.WINDOW_SECONDS // 60} minutes")
+        out = approval_mod._grant(broker, req, approver, "cli", factor, choice)
+        if out.get("error"):
+            return _err(out["error"])
+        print(f"approved request {req.id}: {out['note']}")
         return 0
     try:
-        unit, amount = _parse_ttl(str(args.ttl))
+        unit, amount = _parse_ttl(str(args.ttl or "3"))
     except ValueError as exc:
         return _err(str(exc))
     if amount <= 0:
@@ -2248,7 +2261,7 @@ def cmd_request_approval(args) -> int:
     out = approval_mod.run_request(
         registry, broker, args.name, purpose=args.purpose or "", amount=args.amount or "",
         merchant=args.merchant or "", surface=args.surface, request_id=args.request or "",
-        code_file=args.code_file or "", cli=True,
+        code_file=args.code_file or "", cli=True, command=args.exec_argv or (),
     )
     print(json.dumps(out, indent=2))
     if out.get("error"):
@@ -2300,6 +2313,20 @@ def cmd_consent(args) -> int:
         if refused is not None:
             return refused
         factor = ""
+        scope, ttl = "", None
+        if action == "approve":
+            try:
+                pending = cc.load_grant(args.grant_id)
+                label, ttl = approval_mod.parse_choice(args.for_choice or "")
+            except (cc.ConsentError, approval_mod.RequestError) as exc:
+                return _err(str(exc))
+            if args.for_choice:
+                scope = "once" if ttl is None else (
+                    "task" if label == "session" and pending.task else "persistent")
+            print(cc.format_preview(cc.preview(pending.binding, scope or pending.scope,
+                                               pending.task, pending.purpose,
+                                               pending.expires_at, status=pending.status)),
+                  file=sys.stderr)
         if action == "approve" and approval_mod.factor_enrolled():
             code = _read_factor_code(args)
             if not code or not approval_mod.verify_code(code):
@@ -2310,7 +2337,8 @@ def cmd_consent(args) -> int:
         approver = os.environ.get("USER") or "unknown"
         try:
             grant = cc.decide(args.grant_id, "active" if action == "approve" else "denied",
-                              approver=approver, channel="cli", factor=factor)
+                              approver=approver, channel="cli", factor=factor,
+                              scope=scope, ttl_seconds=ttl)
         except cc.ConsentError as exc:
             return _err(str(exc))
         audit.append(f"consent_{action}", cc.secret_label(grant.binding.refs, registry),
@@ -5781,7 +5809,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = sub.add_parser("approve", help="grant a time-boxed approval for a gated reference")
     ap.add_argument("name")
     ap.add_argument(
-        "--ttl", default="3",
+        "--ttl", default=None,
         help="a tick count (default 3: audit-clock ticks, roughly accesses) or a wall-clock "
              "duration such as 90s, 30m, 2h, 1d",
     )
@@ -5789,7 +5817,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="the approval lets exactly one resolve through")
     ap.add_argument("--request", metavar="ID",
                     help="approve an agent's pending request: one resolve, by that "
-                         "requester, within 10 minutes")
+                         "requester, within 10 minutes (see --for)")
+    ap.add_argument("--for", dest="for_choice", metavar="LENGTH", default="",
+                    help="with --request: once (default), session (12 hours), or a number "
+                         "of days such as 7d. A request for an exact command stays limited "
+                         "to that command")
     ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     ap.set_defaults(func=cmd_approve)
 
@@ -5822,6 +5854,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="auto, t3, cli, or a dialog (osascript, kdialog, zenity, pinentry)")
     rqa.add_argument("--request", metavar="ID", help="complete a pending t3 request")
     rqa.add_argument("--code-file", help="the file the T3 Code card returned")
+    rqa.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER, default=None,
+                     help="ask for this exact command only (last option): --exec cmd args... "
+                          "{{secret:NAME}}. Whatever the human allows, once or for days, "
+                          "covers only it; run it with `portunus consent exec --exec ...`")
     rqa.set_defaults(func=cmd_request_approval)
 
     cs = sub.add_parser(
@@ -5848,6 +5884,9 @@ def build_parser() -> argparse.ArgumentParser:
     cs_req.set_defaults(func=cmd_consent)
     cs_ap = cs_sub.add_parser("approve", help="human: approve a pending exact-command grant")
     cs_ap.add_argument("grant_id")
+    cs_ap.add_argument("--for", dest="for_choice", metavar="LENGTH", default="",
+                       help="how long: once, session (12 hours, the task when there is "
+                            "one), or a number of days such as 7d (default: as requested)")
     cs_ap.add_argument("--code", help="authenticator code (asked for when omitted)")
     cs_ap.set_defaults(func=cmd_consent)
     cs_dn = cs_sub.add_parser("deny", help="human: deny a pending exact-command grant")
