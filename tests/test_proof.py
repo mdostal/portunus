@@ -426,7 +426,7 @@ def test_a_caller_can_ask_how_strong_a_method_is(on, monkeypatch, capsys):
     rows = {r["method"]: r for r in out["methods"]}
     assert [rows[m]["strength"] for m in ("totp", "hardware-code", "key-pair", "passkey")] == \
         [1, 2, 3, 3]
-    assert rows["master-pass"]["state"] == "planned" and not rows["master-pass"]["enabled"]
+    assert rows["master-pass"]["state"] == "needs-review" and not rows["master-pass"]["enabled"]
     assert rows["totp"]["enabled"] and rows["key-pair"]["phishingResistant"]
     assert main(["proof", "methods", "--method", "hardware-code-and-key-pair"]) == 0
     assert json.loads(capsys.readouterr().out)["strength"] == 4

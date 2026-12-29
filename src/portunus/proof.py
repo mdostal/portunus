@@ -4,10 +4,12 @@ A passkey (passkey.py) proves that a person approved one exact payload, but it
 needs a browser. A channel (a chat bot, a phone agent, a mobile app) that
 carries a Human Review question needs the same guarantee from other methods:
 
+    channel:       portunus proof ask      (master pass: which parts to ask for)
     channel:       portunus proof issue    (stdin: the challenge payload + what the person entered)
     Human Review:  portunus proof verify --json   (stdin: human-review.proof-verify/1)
     any caller:    portunus proof methods --json  (which methods exist, how strong, which are on)
     owner:         portunus proof enroll / remove / config   (own terminal or own passkey)
+    anyone:        portunus proof off --method M   (after a leak: off, and forgotten, everywhere)
 
 Methods are adapters, each with a strength:
 
@@ -15,7 +17,8 @@ Methods are adapters, each with a strength:
     hardware-code  code from a hardware token (HOTP counter or TOTP)      strength 2
     key-pair       signature by a key the person holds (Ed25519/ECDSA/RSA) strength 3
     passkey        WebAuthn in a browser: `portunus passkey`, not here    strength 3
-    master-pass    master pass in three parts, for calls (PANT-3806)      planned
+    master-pass    master pass in three parts, said on a call (PANT-3806)  strength 1,
+                   off until an independent security review (master_pass.py)
 
 The owner turns methods on, and may ask for several together (``together``).
 A proof is bound to one payload: Portunus recomputes payloadHash from the
@@ -29,7 +32,8 @@ file; the state file holds public keys, counters, open proofs and failure
 counts, nothing that lets a reader approve.
 
 Wrong answers count per person across every method and channel here, and each
-one past FREE_TRIES makes the person wait longer. Passkeys are a separate
+one past FREE_TRIES makes the person wait longer. Three wrong answers to one
+challenge end it, and the owner's alert command (``notify``) is told. Passkeys are a separate
 module that never reads this count, so an attacker on a channel cannot lock
 the owner out of the passkey on the page.
 """
@@ -41,6 +45,7 @@ import hmac
 import json
 import re
 import secrets
+import subprocess
 import time
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -48,6 +53,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from .atomicio import atomic_write
 from .audit import AuditChain
 from .filelock import LockTimeout, flock_path
+from . import master_pass as mp
 from .passkey import (CHOICES, MAX_INPUT, canonical_json, _is_hash, _is_id, _is_person,
                       _is_text, _unb64)
 from .paths import home
@@ -70,6 +76,15 @@ MAX_WAIT = 60 * 60
 TOTP_WINDOW = 1                 # previous and next step too (clock drift)
 HOTP_LOOKAHEAD = 10             # presses of a counter token that never reached us
 MAX_ANSWERS = 3
+TRIES_PER_CHALLENGE = 3         # wrong answers to one challenge before it is ended
+MAX_PART = 200                  # characters in one master pass part
+PASS_ENTRIES = ("voice", "private-field")   # how a master pass may reach the channel
+NOTIFY_TIMEOUT = 10
+ALERT_FORMAT = "portunus.proof-alert/1"
+# Flip only after an independent security review of master_pass.py and the
+# master-pass paths here (PANT-3806). Until then `config --enable master-pass`
+# needs --before-review, and the method says reviewed: false.
+MASTER_PASS_REVIEWED = False
 
 
 class ProofError(RuntimeError):
@@ -102,10 +117,14 @@ METHODS: Dict[str, dict] = {
         "description": "WebAuthn passkey on Human Review's page: fingerprint, face or PIN. "
                        "Needs a browser; channels cannot carry it."},
     "master-pass": {
-        "strength": 1, "phishingResistant": False, "state": "planned", "via": "PANT-3806",
-        "description": "Master pass in three parts, for a phone call. Its own issue."},
+        "strength": 1, "phishingResistant": False,
+        "state": "available" if MASTER_PASS_REVIEWED else "needs-review", "via": "proof issue",
+        "description": "Master pass in three parts (an image in words, a number, a phrase), "
+                       "said on a call. Can be overheard: ask for two parts at a time, or "
+                       "for a rolling code as well."},
 }
-CHANNEL_METHODS = ("totp", "hardware-code", "key-pair")
+CHANNEL_METHODS = ("totp", "hardware-code", "key-pair", "master-pass")
+CODE_METHODS = ("totp", "hardware-code")
 MAX_STRENGTH = 4
 
 
@@ -167,29 +186,37 @@ def parse_object(text: str) -> dict:
 
 # --- configuration (which methods are on) --------------------------------------
 
+_CONFIG_DEFAULTS = {"methods": [], "together": 1, "owners": [], "passWithCode": False,
+                    "notify": []}
+
+
 def load_config() -> dict:
-    """{"methods": [...], "together": n, "owners": [...]}; nothing is on
-    until the owner turns it on."""
+    """{"methods": [...], "together": n, "owners": [...], "passWithCode": bool,
+    "notify": [argv]}; nothing is on until the owner turns it on."""
     path = home() / CONFIG_NAME
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {"methods": [], "together": 1, "owners": []}
+        return json.loads(json.dumps(_CONFIG_DEFAULTS))
     except (OSError, ValueError, RecursionError):
         raise ProofError("bad_config", f"{path} cannot be read as JSON; nothing was accepted")
-    ok = (isinstance(raw, dict) and set(raw) <= {"methods", "together", "owners"}
+    ok = (isinstance(raw, dict) and set(raw) <= set(_CONFIG_DEFAULTS)
           and isinstance(raw.get("methods", []), list)
           and all(m in CHANNEL_METHODS for m in raw.get("methods", []))
           and isinstance(raw.get("together", 1), int) and not isinstance(raw.get("together", 1), bool)
           and 1 <= raw.get("together", 1) <= len(CHANNEL_METHODS)
           and isinstance(raw.get("owners", []), list)
-          and all(_is_person(p) for p in raw.get("owners", [])))
+          and all(_is_person(p) for p in raw.get("owners", []))
+          and isinstance(raw.get("passWithCode", False), bool)
+          and isinstance(raw.get("notify", []), list)
+          and all(isinstance(a, str) and a for a in raw.get("notify", [])))
     if not ok:
         raise ProofError("bad_config", f"{path} is not valid; expected like "
                          '{"methods": ["totp", "key-pair"], "together": 1, '
                          '"owners": ["olive@example.com"]}')
     return {"methods": list(raw.get("methods", [])), "together": raw.get("together", 1),
-            "owners": list(raw.get("owners", []))}
+            "owners": list(raw.get("owners", [])),
+            "passWithCode": raw.get("passWithCode", False), "notify": list(raw.get("notify", []))}
 
 
 def _save_config(config: dict) -> None:
@@ -199,6 +226,7 @@ def _save_config(config: dict) -> None:
 # --- state -----------------------------------------------------------------------
 
 _SECTIONS = ("enrolled", "used", "proofs", "failures")
+_NEWER_SECTIONS = ("asks", "attempts")     # absent in files from before PANT-3806
 
 
 def _load() -> dict:
@@ -206,7 +234,7 @@ def _load() -> dict:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {"version": 1, **{name: {} for name in _SECTIONS}}
+        return {"version": 1, **{name: {} for name in _SECTIONS + _NEWER_SECTIONS}}
     except (OSError, ValueError, RecursionError):
         state = None
     if (not isinstance(state, dict) or state.get("version") != 1
@@ -215,6 +243,10 @@ def _load() -> dict:
         # wipe failure counts and used payloads.
         raise ProofError("state_unreadable", f"{path} is damaged or from a newer Portunus; "
                          "nothing was accepted. The owner must look at it by hand.")
+    for name in _NEWER_SECTIONS:
+        if not isinstance(state.setdefault(name, {}), dict):
+            raise ProofError("state_unreadable", f"{path} is damaged; nothing was accepted. "
+                             "The owner must look at it by hand.")
     return state
 
 
@@ -235,6 +267,7 @@ def _drop_expired(state: dict) -> None:
     now = _now()
     state["used"] = {k: v for k, v in state["used"].items() if v > now}
     state["proofs"] = {k: v for k, v in state["proofs"].items() if v["expires_at"] / 1000 > now}
+    state["attempts"] = {k: v for k, v in state["attempts"].items() if v["until"] > now}
 
 
 def _vault():
@@ -414,6 +447,55 @@ def verify_signature(public_pem: str, signature: bytes, message: bytes) -> bool:
     return False
 
 
+def _pass_record(person: str) -> dict:
+    from .backend import BackendError
+    try:
+        record = json.loads(_vault().access(_seed_key(person, "master-pass")))
+        if not isinstance(record, dict) or record.get("kdf") != "scrypt":
+            raise ValueError
+    except (BackendError, ValueError):
+        raise ProofError("state_unreadable", "the master pass record cannot be read; nothing "
+                                             "was accepted") from None
+    return record
+
+
+def _asked_parts(state: dict, person: str, entry: dict) -> List[str]:
+    """The parts to ask for now. All three, or for a person set up with
+    --ask 2 a pair that stays the same until it is answered right: dropping
+    a call and calling again does not draw a new pair."""
+    if entry["ask"] == 3:
+        return list(mp.PARTS)
+    asked = state["asks"].get(person)
+    if not asked:
+        last = entry.get("last_parts")
+        pairs = [list(p) for p in mp.subsets(2)[1:] if list(p) != last]
+        asked = {"parts": pairs[secrets.randbelow(len(pairs))]}
+        state["asks"][person] = asked
+    return asked["parts"]
+
+
+def _check_master_pass(state: dict, person: str, entry: dict, answer: dict) -> None:
+    if answer.get("entry") not in PASS_ENTRIES:
+        raise ProofError("needs_private_entry", "a master pass may only be spoken, or typed in a "
+                         "private field that is not kept (entry: voice or private-field); in a "
+                         "written chat use another method")
+    parts = answer.get("parts")
+    if not (isinstance(parts, dict) and set(answer) <= {"method", "entry", "parts"}
+            and all(isinstance(v, str) and len(v) <= MAX_PART for v in parts.values())):
+        raise ProofError("malformed_request", "a master-pass answer is {method, entry, parts}")
+    wanted = _asked_parts(state, person, entry)
+    if sorted(parts) != sorted(wanted):
+        raise ProofError("wrong_parts", f"ask for exactly these parts: {', '.join(wanted)} "
+                                        "(`portunus proof ask`)")
+    # One yes or no for the whole pass: the answer never says which part.
+    if not mp.matches(_pass_record(person), parts):
+        raise ProofError("bad_pass", "the master pass is wrong", counts=True)
+    entry["last_parts"] = sorted(wanted)
+    state["asks"].pop(person, None)
+    if entry["ask"] == 2:
+        _asked_parts(state, person, entry)  # the next pair differs from this one
+
+
 def _check_answer(state: dict, person: str, answer: Any, payload_hash: str) -> str:
     if not isinstance(answer, dict):
         raise ProofError("malformed_request", "each answer must be an object with a method")
@@ -421,7 +503,9 @@ def _check_answer(state: dict, person: str, answer: Any, payload_hash: str) -> s
     entry = state["enrolled"].get(person, {}).get(method)
     if not entry:
         raise ProofError("not_enrolled", "that person has no such method set up", counts=True)
-    if method == "key-pair":
+    if method == "master-pass":
+        _check_master_pass(state, person, entry, answer)
+    elif method == "key-pair":
         _check_signature(entry, answer, payload_hash)
     else:
         code = _code(answer)
@@ -454,9 +538,12 @@ def issue(audit: AuditChain, text: str) -> dict:
     try:
         audit.append("proof_issue", _target(seen.get("person")), "refused:" + _detail(
             reason=refusal.reason, method=seen.get("method"), channel=seen.get("channel"),
-            payload=seen.get("payload"), failures=seen.get("failures")))
+            payload=seen.get("payload"), failures=seen.get("failures"),
+            ended="yes" if seen.get("ended") else None))
     except OSError:
         pass
+    if seen.get("alert"):
+        notify(audit, seen["alert"])
     raise refusal from None
 
 
@@ -483,6 +570,10 @@ def _issue(audit: AuditChain, text: str, seen: dict) -> dict:
     if len(methods) < config["together"]:
         raise ProofError("not_enough_methods", f"the owner asks for {config['together']} methods "
                                                "together")
+    if "master-pass" in methods and config["passWithCode"] and not set(methods) & set(
+            CODE_METHODS):
+        raise ProofError("needs_code", "the owner asks for a rolling code (totp or "
+                                       "hardware-code) with the master pass")
     with _locked():
         state = _load()
         _drop_expired(state)
@@ -490,15 +581,30 @@ def _issue(audit: AuditChain, text: str, seen: dict) -> dict:
         try:
             # One proof per payload: a second one is a replay.
             if payload_hash in state["used"]:
+                if state["attempts"].get(payload_hash, {}).get("count", 0) >= TRIES_PER_CHALLENGE:
+                    raise ProofError("attempt_ended", "too many wrong answers to this challenge; "
+                                                      "ask for a new one")
                 raise ProofError("replayed", "a proof was already given for this challenge",
                                  counts=True)
             checked = [_check_answer(state, person, a, payload_hash) for a in answers]
         except ProofError as exc:
             if exc.counts:
                 seen["failures"] = _count_failure(state, person)
+                if exc.reason != "replayed":
+                    _count_try(state, payload_hash, facts["expiresAt"], seen)
+                if seen.get("ended") or seen["failures"] >= FREE_TRIES:
+                    seen["alert"] = {
+                        "event": "attempt_ended" if seen.get("ended") else "waiting",
+                        "person": person, "channel": channel, "method": seen.get("method"),
+                        "failures": seen["failures"],
+                        "waitSeconds": _wait_for(seen["failures"]), "reason": exc.reason}
             _save(state)    # burned codes and the count stick, whatever the answer
+            if seen.get("ended"):
+                raise ProofError("attempt_ended", "the answer is wrong, and that was the third "
+                                 "wrong answer to this challenge; ask for a new one") from None
             raise
         state["failures"].pop(person, None)
+        state["attempts"].pop(payload_hash, None)
         now_ms = int(_now() * 1000)
         expires = min(facts["expiresAt"], now_ms + PROOF_TTL * 1000)
         proof_id = secrets.token_hex(16)
@@ -519,6 +625,49 @@ def _issue(audit: AuditChain, text: str, seen: dict) -> dict:
             "requestHash": facts["requestHash"], "choice": facts["choice"],
             "method": name, "factors": sorted(set(checked)),
             "strength": combined_strength(checked), "checkedAt": now_ms, "expiresAt": expires}
+
+
+def _count_try(state: dict, payload_hash: str, expires_ms: int, seen: dict) -> None:
+    """One more wrong answer to this challenge. The third ends it: the
+    payload is burned like a used one, so the channel must ask for a new
+    challenge (and the person's wait applies to that)."""
+    entry = state["attempts"].get(payload_hash) or {"count": 0, "until": expires_ms / 1000 + PROOF_TTL}
+    entry["count"] += 1
+    state["attempts"][payload_hash] = entry
+    if entry["count"] >= TRIES_PER_CHALLENGE:
+        state["used"][payload_hash] = entry["until"]
+        seen["ended"] = True
+
+
+# --- alerts: the owner is told on another channel ---------------------------------
+
+def notify(audit: AuditChain, event: dict) -> bool:
+    """Run the owner's alert command (``proof config --notify-command``) with
+    one portunus.proof-alert/1 object on stdin: who, which channel, which
+    method, how many wrong answers, never what was entered. The command should
+    reach the owner somewhere other than the channel under attack (a text to
+    their own phone, an email). Best effort: a failure is audited, and never
+    changes the answer."""
+    try:
+        command = load_config()["notify"]
+    except ProofError:
+        command = []
+    if not command:
+        return False
+    body = {"format": ALERT_FORMAT, "at": int(_now() * 1000), **event}
+    try:
+        done = subprocess.run(command, input=json.dumps(body), text=True, capture_output=True,
+                              timeout=NOTIFY_TIMEOUT)
+        ok = done.returncode == 0
+    except (OSError, subprocess.SubprocessError, ValueError):
+        ok = False
+    try:
+        audit.append("proof_notify", _target(event.get("person")),
+                     ("ok " if ok else "refused:reason:notify_failed ") + _detail(event=event.get("event"), method=event.get("method"),
+                               channel=event.get("channel")))
+    except OSError:
+        pass
+    return ok
 
 
 # --- verify: Human Review checks a proof -----------------------------------------
@@ -603,12 +752,37 @@ def methods(person: Optional[str] = None) -> dict:
     out = []
     for name, info in METHODS.items():
         row = {"method": name, **info,
-               "enabled": name in config["methods"] or name == "passkey"}
+               "enabled": name in config["methods"] or name == "passkey",
+               "reviewed": MASTER_PASS_REVIEWED if name == "master-pass" else True}
         if person is not None and name in CHANNEL_METHODS:
             row["enrolled"] = name in enrolled
         out.append(row)
     return {"checkedBy": CHECKED_BY, "together": config["together"], "maxStrength": MAX_STRENGTH,
-            "methods": out}
+            "passWithCode": config["passWithCode"], "methods": out}
+
+
+# --- ask: which master pass parts a channel asks for -------------------------------
+
+def ask(audit: AuditChain, person: str) -> dict:
+    """The parts of the master pass the channel should ask `person` for now:
+    all three, or for a person set up with --ask 2 a pair, kept until it is
+    answered right and never the pair answered last time. Nothing secret."""
+    def step():
+        _need_person(person)
+        config = load_config()
+        if "master-pass" not in config["methods"]:
+            raise ProofError("method_off", "the owner has not turned on master-pass")
+        with _locked():
+            state = _load()
+            entry = state["enrolled"].get(person, {}).get("master-pass")
+            if not entry:
+                raise ProofError("not_enrolled", "that person has no master pass set up")
+            parts = _asked_parts(state, person, entry)
+            _save(state)
+        audit.append("proof_ask", _target(person), "ok " + _detail(parts="+".join(parts)))
+        return {"person": person, "method": "master-pass", "parts": parts,
+                "entries": list(PASS_ENTRIES), "withCode": config["passWithCode"]}
+    return _audited(audit, "proof_ask", person, step)
 
 
 def strength(method: str) -> dict:
@@ -762,6 +936,8 @@ def remove(audit: AuditChain, person: str, method: str, by: str = "terminal") ->
             del mine[method]
             if not mine:
                 state["enrolled"].pop(person, None)
+            if method == "master-pass":
+                state["asks"].pop(person, None)
             _save(state)
             if method != "key-pair":
                 _vault().remove(_seed_key(person, method))
@@ -770,16 +946,96 @@ def remove(audit: AuditChain, person: str, method: str, by: str = "terminal") ->
     return _audited(audit, "proof_remove", person, step)
 
 
+def enroll_master_pass(audit: AuditChain, person: str, parts: Dict[str, str], ask: int = 3,
+                       by: str = "terminal") -> dict:
+    """Set up, or change, the master pass of `person`. Weak parts are refused
+    with a message that names the part and the rule, never the part. Only the
+    slow, salted hashes are kept, in the encrypted vault. The caller has
+    already checked that the owner is asking, at their own terminal."""
+    def step():
+        _need_person(person)
+        if ask not in (2, 3):
+            raise ProofError("bad_parameters", "ask must be 3 (every part) or 2 (two parts a call)")
+        try:
+            norm = mp.check_strength(parts)
+        except mp.WeakPart as exc:
+            raise ProofError("weak_pass", str(exc)) from None
+        record = mp.make_record(norm, ask)
+        with _locked():
+            state = _load()
+            _vault().store(_seed_key(person, "master-pass"), json.dumps(record))
+            changed = "master-pass" in state["enrolled"].get(person, {})
+            state["enrolled"].setdefault(person, {})["master-pass"] = {
+                "ask": ask, "last_parts": None, "enrolled_at": int(_now()), "last_used_at": None}
+            state["asks"].pop(person, None)
+            audit.append("proof_enroll", _target(person), "ok " + _detail(
+                method="master-pass", ask=ask, changed="yes" if changed else None, by=by))
+            _save(state)
+        return {"enrolled": True, "person": person, "method": "master-pass", "ask": ask}
+    return _audited(audit, "proof_enroll", person, step)
+
+
+def off(audit: AuditChain, method: str, reason: str = "") -> dict:
+    """The switch for a suspected leak: turn `method` off and forget it for
+    every person, with the open proofs and asks that used it. Anyone may
+    pull it (it can only make Portunus accept less) and it is audited and
+    sent to the owner's alert command. Turning the method back on and setting
+    it up again needs the owner at their terminal."""
+    def step():
+        _need_method(method)
+        config = load_config()
+        config["methods"] = sorted(set(config["methods"]) - {method})
+        _save_config(config)
+        with _locked():
+            state = _load()
+            people = [p for p, mine in state["enrolled"].items() if method in mine]
+            for person in people:
+                del state["enrolled"][person][method]
+                if not state["enrolled"][person]:
+                    del state["enrolled"][person]
+            if method == "master-pass":
+                state["asks"] = {}
+            dropped = [k for k, v in state["proofs"].items() if method in v["factors"]]
+            for k in dropped:
+                del state["proofs"][k]
+            _save(state)
+            if method != "key-pair":
+                vault = _vault()
+                for person in people:
+                    vault.remove(_seed_key(person, method))
+        return ({"off": True, "method": method, "forgotten": len(people),
+                 "proofsDropped": len(dropped)},
+                _detail(method=method, forgotten=len(people), proofs=len(dropped),
+                        why=reason if re.fullmatch(r"[a-z0-9-]{1,40}", reason or "") else None))
+    out = _audited(audit, "proof_off", None, step, detail_from_step=True)
+    notify(audit, {"event": "method_off", "method": method, "forgotten": out["forgotten"]})
+    return out
+
+
 def configure(audit: AuditChain, enable: List[str], disable: List[str],
-              together: Optional[int], owners_add: List[str], owners_remove: List[str]) -> dict:
+              together: Optional[int], owners_add: List[str], owners_remove: List[str],
+              pass_with_code: Optional[bool] = None, notify_command: Optional[List[str]] = None,
+              before_review: bool = False) -> dict:
     """Turn methods on and off, set how many go together, and name owners
-    whose passkey may do setup. Terminal only: the caller checks."""
+    whose passkey may do setup. Also: whether a master pass must come with a
+    rolling code, and the alert command. Terminal only: the caller checks."""
     def step():
         config = load_config()
         for m in enable + disable:
             _need_method(m)
         for p in owners_add + owners_remove:
             _need_person(p)
+        if "master-pass" in enable and not MASTER_PASS_REVIEWED and not before_review:
+            raise ProofError("needs_review", "master-pass has not had its independent security "
+                             "review yet; it must not approve anything real. To try it anyway, "
+                             "add --before-review")
+        if pass_with_code is not None:
+            config["passWithCode"] = pass_with_code
+        if notify_command is not None:
+            if not all(isinstance(a, str) and a for a in notify_command):
+                raise ProofError("bad_parameters", "the alert command must be a program and "
+                                                   "its arguments")
+            config["notify"] = list(notify_command)
         config["methods"] = sorted((set(config["methods"]) | set(enable)) - set(disable))
         config["owners"] = sorted((set(config["owners"]) | set(owners_add)) - set(owners_remove))
         if together is not None:
@@ -788,7 +1044,11 @@ def configure(audit: AuditChain, enable: List[str], disable: List[str],
             config["together"] = together
         _save_config(config)
         return config, _detail(methods=",".join(config["methods"]) or "none",
-                               together=config["together"], owners=len(config["owners"]))
+                               together=config["together"], owners=len(config["owners"]),
+                               passWithCode="yes" if config["passWithCode"] else "no",
+                               notify="set" if config["notify"] else "none",
+                               review="skipped" if "master-pass" in enable
+                               and not MASTER_PASS_REVIEWED else None)
     return _audited(audit, "proof_config", None, step, detail_from_step=True)
 
 
