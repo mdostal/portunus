@@ -547,6 +547,10 @@ def _prompt_owner(broker, req, env):
     shown = dict(_result(req), view=view)
     if not req.if_refused:
         shown["improve"] = approval.IF_REFUSED_HINT
+    from . import human_review
+
+    # Off by default; never raises, so the terminal still answers (PANT-4150).
+    shown.update(human_review.offer(broker, req))
     fallback = dict(shown, surface="cli", ask_human_to_run=owner_instruction(req))
     surface = "cli"
     try:

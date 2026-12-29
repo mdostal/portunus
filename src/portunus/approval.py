@@ -1029,6 +1029,11 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         pending["command"] = req.command
     if not req.if_refused:
         pending["improve"] = IF_REFUSED_HINT
+    from . import human_review
+
+    # Off by default; never raises, so the terminal path below always works.
+    review = human_review.offer(broker, req)
+    pending.update(review)
     try:
         surface = choose_surface(surface, env)
     except PromptError as exc:
@@ -1048,7 +1053,7 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         pending["surface"] = "cli"
         return pending
     if surface == T3_SURFACE:
-        return _t3_handoff(req, view, cli)
+        return {**_t3_handoff(req, view, cli), **review}
     if surface == "auto":
         options = [s for s in available_surfaces(env=env) if s in DIALOG_SURFACES]
         if not options:
@@ -1059,4 +1064,7 @@ def run_request(registry, broker, name: str, purpose: str = "", amount: str = ""
         pending["surface"] = "cli"
         pending["warning"] = f"{surface} cannot take an approval; ask the human instead"
         return pending
-    return _ask_by_dialog(broker, req, view, surface, **dialog_kwargs)
+    result = _ask_by_dialog(broker, req, view, surface, **dialog_kwargs)
+    if result.get("pending"):
+        result.update(review)
+    return result
