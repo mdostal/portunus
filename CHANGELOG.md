@@ -70,6 +70,11 @@ All notable changes to Portunus are documented in this file.
   logged as `refused:<reason>`, and the card's code file is always deleted once read.
 - **A damaged `master.key` is named (vdg-5).** Commands used to crash with a `ValueError`, or blame
   the authenticator. They now say which file is damaged and how to recover.
+- **A full disk or a crash no longer damages the audit log (PANT-3756).** A failed append is cut
+  back to the log's previous size, so it leaves no half line. A half line already in the log (a
+  crash mid-write) no longer swallows the next entry: that entry starts on its own line and stays
+  readable, and `portunus verify` still reports the half line. Appends are fsynced before they
+  return, so a command that reports success (such as a passkey verify) has its entry on disk.
 
 ## [0.35.0] - 2026-12-08
 
