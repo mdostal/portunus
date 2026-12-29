@@ -32,6 +32,7 @@ from typing import Dict, List, Optional
 from . import __version__
 from . import agent_setup
 from . import card as card_mod
+from . import describe as describe_mod
 from . import diagnose as diagnose_mod
 from . import health as health_mod
 from . import prompt as prompt_mod
@@ -227,7 +228,7 @@ def _build(project: str = ""):
 
 # --- subcommand handlers -------------------------------------------------
 def cmd_reg(args) -> int:
-    if args.action in ("show", "json"):
+    if args.action in ("show", "json", "missing"):
         registry = Registry()
     else:
         registry, audit, broker, resolver = _build()
@@ -243,23 +244,41 @@ def cmd_reg(args) -> int:
                   f"(scope={ref.scope}, kind={ref.kind}, state={ref.state}){gate}  "
                   f"backend: {route.display()}")
         return 0
+    if args.action == "missing":
+        refs = describe_mod.undescribed(registry)
+        if args.json:
+            print(json.dumps([describe_mod.report(r) for r in refs], indent=2))
+            return 0
+        if not refs:
+            print("every entry has a description and a purpose")
+            return 0
+        for ref in refs:
+            missing = describe_mod.missing_fields(ref) or ["tags"]
+            print(f"  {ref.name:<32} missing: {', '.join(missing)}")
+            print(f"    {describe_mod.fix_command(ref, describe_mod.suggested_tags(ref))}")
+        return 0
     if args.action == "add":
         try:
             injected_as = _parse_tags(args.injected_as) if args.injected_as else None
             related = _parse_related(args.related) if args.related else None
         except ValueError as exc:
             return _err(str(exc))
+        description, purpose, tags = _ask_describe(
+            args.name, args.sm_name, args.kind, args.description or "", args.purpose or "",
+            {}, interactive=sys.stdin.isatty(),
+        )
         try:
             ref = registry.add(args.name, args.sm_name, scope=args.scope,
                                kind=args.kind, org=args.org or "", project=args.project or "",
                                provider=args.provider,
-                               description=args.description or "", purpose=args.purpose or "",
+                               description=description, purpose=purpose, tags=tags,
                                injected_as=injected_as, group=args.group or "", related=related,
                                repo=args.repo or "", reject_collisions=True)
         except AmbiguousMatch as exc:
             _err(_collision_message(args.name, exc))
             return EXIT_AMBIGUOUS
         print(f"registered {{{{secret:{ref.name}}}}} -> {ref.sm_name}")
+        _warn_undescribed(ref)
         sharing = _refs_sharing_value(registry, resolver, ref)
         if sharing:
             _err(
@@ -352,6 +371,51 @@ def _hint_consumer_reuse(registry, ref) -> None:
                  f"If so, use `portunus consumers add {other.name} <consumer>` "
                  "to record reuse.")
             break
+
+
+def _ask_describe(name: str, sm_name: str, kind: str, description: str, purpose: str,
+                  tags: dict, interactive: bool):
+    """PANT-3856: an entry nobody can find by search gets asked for again.
+    At a terminal, ask for the description and purpose that are missing
+    and offer host/user tags for a machine login (Enter skips any of them).
+    Returns (description, purpose, tags). Never sees a value."""
+    from .registry import Reference
+
+    if not interactive:
+        return description, purpose, tags
+    draft = Reference(name=name, sm_name=sm_name, kind=kind, description=description,
+                      purpose=purpose, tags=dict(tags))
+    examples = {"description": "e.g. sudo password for this Mac",
+                "purpose": "e.g. running admin commands such as brew upgrades"}
+    answers = {}
+    try:
+        for field_name in describe_mod.missing_fields(draft):
+            answers[field_name] = input(
+                f"{field_name} -- {'what it is' if field_name == 'description' else 'what it is for'} "
+                f"({examples[field_name]}; Enter to skip): ").strip()
+        draft.description = answers.get("description", description) or description
+        draft.purpose = answers.get("purpose", purpose) or purpose
+        suggested = describe_mod.suggested_tags(draft)
+        if suggested:
+            shown = ",".join(f"{k}={v}" for k, v in suggested.items())
+            reply = input(f"add tags {shown} so agents can tell it apart? [Y/n] ").strip().lower()
+            if reply in ("", "y", "yes"):
+                tags = {**tags, **suggested}
+    except EOFError:
+        pass
+    return draft.description, draft.purpose, tags
+
+
+def _warn_undescribed(ref) -> None:
+    """Saved without a description or purpose: say how agents will miss it."""
+    if not describe_mod.needs_attention(ref):
+        return
+    missing = describe_mod.missing_fields(ref)
+    what = " and ".join(missing) if missing else "tags"
+    _err(f"note: {ref.name} has no {what}, so an agent searching Portunus may not find "
+         f"it and will ask you for it instead. Add it with:\n  "
+         f"{describe_mod.fix_command(ref, describe_mod.suggested_tags(ref))}\n"
+         "  (`portunus reg missing` lists every entry like this)")
 
 
 def _consumer_line(consumer: dict) -> str:
@@ -1565,11 +1629,15 @@ def cmd_drop(args) -> int:
         source_files = _parse_related(args.source_files) if args.source_files else []
     except ValueError as exc:
         return _err(str(exc))
+    description, purpose, extra_tags = _ask_describe(
+        args.name, args.sm_name, args.kind, args.description, args.purpose, extra_tags,
+        interactive=not args.stdin and sys.stdin.isatty(),
+    )
     try:
         ref = registry.add(
             args.name, args.sm_name, scope=args.scope, kind=args.kind, state="dropped",
             org=args.org, provider=args.provider, project=args.project, env=args.env,
-            tags=extra_tags, description=args.description, purpose=args.purpose,
+            tags=extra_tags, description=description, purpose=purpose,
             injected_as=injected_as, group=args.group, related=related,
             # Pin on write (#246): the value goes to the local vault, so the
             # reference says so -- never "" left to follow a remote binding.
@@ -1584,6 +1652,7 @@ def cmd_drop(args) -> int:
     _hint_consumer_reuse(registry, ref)
     del value  # scrub our local reference promptly
     broker.audit.append("drop", ref.sm_name, "stored")
+    _warn_undescribed(ref)
     if secret_type == totp_mod.SECRET_TYPE_TOTP:
         who = "/".join(p for p in (typed_meta.get("issuer"), typed_meta.get("account")) if p)
         print(
@@ -5205,6 +5274,10 @@ def build_parser() -> argparse.ArgumentParser:
     rm.add_argument("--purge-value", action="store_true",
                     help="also delete the stored value; refused while another reference "
                          "shares the same backend + sm_name")
+    reg_missing = rs.add_parser(
+        "missing", help="list entries an agent can't find by search (no description, "
+                        "purpose or tags) and the command that fixes each")
+    reg_missing.add_argument("--json", action="store_true", help="machine-readable output")
     reg_json = rs.add_parser("json", help="dump the registry as JSON")
     reg_json.add_argument("--with-backend", action="store_true", help="include effective routing metadata")
     r.set_defaults(func=cmd_reg)

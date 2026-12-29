@@ -92,6 +92,8 @@ def test_prompt_stores_value_and_returns_metadata_only(home, monkeypatch, capsys
     captured = capsys.readouterr()
     assert rc == 0
     result = json.loads(captured.out)
+    # No purpose given: the result says so, with the fix (PANT-3856).
+    assert result.pop("describe")["missing"] == ["purpose"]
     assert result == {"name": "sudo-pw", "state": "dropped", "stored": True,
                       "gated": False, "surface": "kdialog", "backend": "local"}
     # Whitespace kept: only the dialog's own newline is removed.
@@ -288,6 +290,7 @@ def test_mcp_prompt_tool(home, monkeypatch):
 
     _use_runner(monkeypatch, FakeRunner((0, SECRET + "\n")))
     result = mcp_server.portunus_prompt(name="sudo-pw", sm_name="demo-sudo", enable=True)
+    assert result.pop("describe")["missing"] == ["description", "purpose"]
     assert result == {"name": "sudo-pw", "state": "enabled", "stored": True,
                       "gated": False, "surface": "kdialog", "backend": "local"}
     assert SECRET.strip() not in json.dumps(result)
