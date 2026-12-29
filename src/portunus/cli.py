@@ -2909,8 +2909,21 @@ def _run_proof(args, action: str, pr, audit) -> int:
             out["keyId"] = key_id
     elif action == "config":
         _proof_human_terminal_only(args, audit, pr)
+        notify_command = None
+        if args.notify_command is not None:
+            try:
+                notify_command = shlex.split(args.notify_command)
+            except ValueError:
+                raise pr.ProofError("bad_parameters", "the alert command cannot be split into "
+                                                      "words") from None
         out = pr.configure(audit, args.enable or [], args.disable or [], args.together,
-                           args.owner or [], args.drop_owner or [])
+                           args.owner or [], args.drop_owner or [],
+                           pass_with_code=args.pass_with_code, notify_command=notify_command,
+                           before_review=args.before_review)
+    elif action == "ask":
+        out = pr.ask(audit, args.person)
+    elif action == "off":
+        out = pr.off(audit, args.method, args.reason)
     elif action == "remove":
         pr._need_person(args.person)
         by = _proof_human(args, audit, "proof_remove")
@@ -2937,6 +2950,29 @@ def _read_public_key(args, pr) -> str:
     return text
 
 
+_MASTER_PASS_PROMPTS = {
+    "image": "an image you can picture, described in at least three words",
+    "number": "a number of at least four digits, not a year or a simple pattern",
+    "phrase": "a phrase of at least three words that is not a well-known saying",
+}
+
+
+def _ask_master_pass(pr) -> dict:
+    """The three parts, each typed twice into a hidden prompt. No example is
+    shown: an example is what people copy. The parts never reach a log."""
+    print("Master pass: three parts you will say on a call. They need not be related; one idea "
+          "for all three is easier to remember. Capitals, punctuation and 'seven nine' versus "
+          "'79' do not matter; a different word does.", file=sys.stderr)
+    parts = {}
+    for name, rule in _MASTER_PASS_PROMPTS.items():
+        first = getpass.getpass(f"{name} ({rule}): ")
+        again = getpass.getpass(f"{name} again: ")
+        if pr.mp.normalize(first, name == "number") != pr.mp.normalize(again, name == "number"):
+            raise pr.ProofError("pass_mismatch", f"the two {name} parts differ; nothing was saved")
+        parts[name] = first
+    return parts
+
+
 def _proof_enroll(args, audit, pr):
     pr._need_person(args.person)
     if args.method == "key-pair":
@@ -2947,11 +2983,16 @@ def _proof_enroll(args, audit, pr):
         by = _proof_human(args, audit, "proof_enroll")
         return pr.enroll_key_pair(audit, args.person, pem, by=by)
     if args.passkey:
+        # A seed, or a master pass, has to be typed at the terminal; a passkey
+        # from afar cannot carry it without a channel seeing it.
         # A seed has to be typed or shown at the terminal; a passkey from afar
         # cannot carry it without a channel seeing it.
         pr.record_refusal(audit, "proof_enroll", args.person, "needs_terminal")
         raise pr.ProofError("needs_terminal", f"{args.method} is set up at the owner's terminal")
     by = _proof_human(args, audit, "proof_enroll")
+    if args.method == "master-pass":
+        return pr.enroll_master_pass(audit, args.person, _ask_master_pass(pr), ask=args.ask,
+                                     by=by)
     if args.new_seed:
         if not sys.stderr.isatty():
             raise pr.ProofError("needs_terminal", "--new-seed shows the seed on the terminal, "
@@ -6483,8 +6524,9 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
         sp.set_defaults(func=cmd_passkey)
 
+    _PROOF_METHODS = ["totp", "hardware-code", "key-pair", "master-pass"]
     prf = sub.add_parser("proof", help="approval proofs for chats and calls: totp, hardware "
-                                       "code, key pair (JSON output)")
+                                       "code, key pair, master pass (JSON output)")
     prfsub = prf.add_subparsers(dest="proof_action", required=True)
     pr_issue = prfsub.add_parser("issue", help="stdin portunus.proof-issue/1: check what the "
                                                "person entered, get a proof for one payload")
@@ -6495,7 +6537,7 @@ def build_parser() -> argparse.ArgumentParser:
                                                         "as key-pair-and-totp")
     pr_en = prfsub.add_parser("enroll", help="set a method up for a person (owner only)")
     pr_en.add_argument("--person", required=True)
-    pr_en.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    pr_en.add_argument("--method", required=True, choices=_PROOF_METHODS)
     pr_en.add_argument("--kind", default="time", choices=["time", "counter"],
                        help="hardware-code: counter (HOTP) or time (TOTP) token")
     pr_en.add_argument("--digits", type=int, default=6)
@@ -6504,29 +6546,47 @@ def build_parser() -> argparse.ArgumentParser:
     pr_en.add_argument("--new-seed", action="store_true",
                        help="totp: make a seed and show it on this terminal")
     pr_en.add_argument("--public-key", default=None, help="key-pair: PEM public key file")
+    pr_en.add_argument("--ask", type=int, default=3, choices=[2, 3],
+                       help="master-pass: ask for every part (3), or for two parts per call (2)")
     pr_rm = prfsub.add_parser("remove", help="forget a person's method (owner only)")
     pr_rm.add_argument("--person", required=True)
-    pr_rm.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    pr_rm.add_argument("--method", required=True, choices=_PROOF_METHODS)
     for sp in (pr_en, pr_rm):
         sp.add_argument("--passkey", action="store_true",
                         help="prove the owner with a passkey proof (votum.verify/1) on stdin "
                              "instead of the terminal; see setup-hash")
         sp.add_argument("--code", help="the approval authenticator code (else asked for)")
     pr_cfg = prfsub.add_parser("config", help="turn methods on or off (owner, own terminal)")
-    pr_cfg.add_argument("--enable", action="append", choices=["totp", "hardware-code", "key-pair"])
-    pr_cfg.add_argument("--disable", action="append", choices=["totp", "hardware-code", "key-pair"])
+    pr_cfg.add_argument("--enable", action="append", choices=_PROOF_METHODS)
+    pr_cfg.add_argument("--disable", action="append", choices=_PROOF_METHODS)
     pr_cfg.add_argument("--together", type=int, default=None,
                         help="how many methods an answer must use together")
     pr_cfg.add_argument("--owner", action="append", help="a person whose passkey may do setup")
     pr_cfg.add_argument("--drop-owner", action="append")
     pr_cfg.add_argument("--code", help="the approval authenticator code (else asked for)")
+    pr_cfg.add_argument("--pass-with-code", dest="pass_with_code", action="store_true",
+                        default=None, help="a master pass must come with a totp or hardware code")
+    pr_cfg.add_argument("--pass-alone", dest="pass_with_code", action="store_false",
+                        help="a master pass may be given without a rolling code")
+    pr_cfg.add_argument("--notify-command", default=None,
+                        help="alert command (shell words) told of lockouts and switch-offs; "
+                             "empty string to clear")
+    pr_cfg.add_argument("--before-review", action="store_true",
+                        help="allow --enable master-pass before its security review (testing)")
+    pr_ask = prfsub.add_parser("ask", help="which master pass parts to ask a person for now")
+    pr_ask.add_argument("--person", required=True)
+    pr_off = prfsub.add_parser("off", help="after a suspected leak: turn a method off and forget "
+                                           "it for every person")
+    pr_off.add_argument("--method", required=True, choices=_PROOF_METHODS)
+    pr_off.add_argument("--reason", default="", help="a short word for the audit log, like "
+                                                     "overheard")
     pr_sh = prfsub.add_parser("setup-hash", help="the payloadHash an owner's passkey signs to "
                                                  "allow one enroll or remove")
     pr_sh.add_argument("--action", required=True, choices=["enroll", "remove"])
     pr_sh.add_argument("--person", required=True)
-    pr_sh.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    pr_sh.add_argument("--method", required=True, choices=_PROOF_METHODS)
     pr_sh.add_argument("--public-key", default=None, help="key-pair enroll: PEM public key file")
-    for sp in (pr_issue, pr_ver, pr_meth, pr_en, pr_rm, pr_cfg, pr_sh):
+    for sp in (pr_issue, pr_ver, pr_meth, pr_en, pr_rm, pr_cfg, pr_sh, pr_ask, pr_off):
         sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
         sp.set_defaults(func=cmd_proof)
 
