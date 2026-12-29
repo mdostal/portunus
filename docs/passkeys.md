@@ -8,6 +8,8 @@ Three programs take part:
 - **Votum** runs `portunus passkey verify` to check an answer.
 - **Portunus** is the only one that decides whether an answer is good.
 
+For answers from a chat, a text or a call, where no browser is at hand, see [Approval proofs](approval-proofs.md).
+
 ## Set up
 
 Install the optional library:

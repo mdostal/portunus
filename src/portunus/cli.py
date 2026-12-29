@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import hashlib
 import json
 import os
 import shlex
@@ -2821,6 +2822,149 @@ def _run_passkey(args, action: str, pk, audit) -> int:
         out = pk.list_passkeys(audit, args.person)
     print(json.dumps(out, indent=2))
     return 0
+
+
+def _proof_human(args, audit, action: str) -> str:
+    """Who may set a proof method up or remove it: the owner at their own
+    terminal (the same rule as `passkey enroll-code`), or, with --passkey, a
+    passkey of a configured owner signed for exactly this step. Never a
+    channel. Returns how the owner was proven."""
+    from . import approval as approval_mod
+    from . import proof as pr
+
+    def refuse(reason: str, message: str, detail: str = ""):
+        pr.record_refusal(audit, action, getattr(args, "person", None), reason + detail)
+        raise pr.ProofError(reason, message)
+
+    if getattr(args, "passkey", False):
+        try:
+            request = pr.parse_object(sys.stdin.read(pr.MAX_INPUT + 1))
+        except (ValueError, pr.ProofError):
+            refuse("needs_owner", "a passkey proof (votum.verify/1) must come on stdin")
+        try:
+            owner = pr.check_setup_passkey(audit, request, action.split("_", 1)[1], args.person,
+                                           args.method, getattr(args, "_key_id", ""))
+        except pr.ProofError as exc:
+            refuse(exc.reason, str(exc))
+        return f"passkey:{hashlib.sha256(owner.encode('utf-8')).hexdigest()[:12]}"
+    marker = approval_mod.agent_marker()
+    if marker:
+        refuse("refused_agent", f"this looks like it is running inside an agent ({marker} is "
+               "set). Only the owner can do this, at their own terminal or with a passkey.",
+               f" marker:{marker}")
+    try:
+        if _check_factor(args):
+            return "terminal+totp"
+    except approval_mod.FactorError as exc:
+        refuse("bad_authenticator_code" if exc.reason == "bad-code"
+               else exc.reason.replace("-", "_"), str(exc))
+    if not sys.stdin.isatty():
+        refuse("needs_terminal", "the owner must run this at their own terminal, or pass "
+               "--passkey with a passkey proof on stdin")
+    return "terminal"
+
+
+def cmd_proof(args) -> int:
+    """Approval proofs for channels. Always one JSON object on stdout; exit 0
+    only when the step was accepted."""
+    from . import proof as pr
+
+    action = args.proof_action
+    try:
+        return _run_proof(args, action, pr, AuditChain())
+    except pr.ProofError as exc:
+        reason, message = exc.reason, str(exc)
+    except OSError:
+        reason, message = "home_unusable", "the Portunus home cannot be read or written"
+    except Exception:
+        reason, message = "internal_error", "unexpected error; nothing was accepted"
+    if action == "verify":
+        print(json.dumps({"verified": False, "reason": reason, "message": message}))
+    else:
+        print(json.dumps({"error": reason, "message": message}))
+    return 1
+
+
+def _proof_stdin(pr) -> str:
+    try:
+        return sys.stdin.read(pr.MAX_INPUT + 1)
+    except ValueError:      # not UTF-8
+        return ""
+
+
+def _run_proof(args, action: str, pr, audit) -> int:
+    if action == "verify":
+        out = pr.verify(audit, _proof_stdin(pr))
+        print(json.dumps(out))
+        return 0 if out["verified"] is True else 1
+    if action == "issue":
+        out = pr.issue(audit, _proof_stdin(pr))
+    elif action == "methods":
+        out = pr.strength(args.method) if args.method else pr.methods(args.person)
+    elif action == "setup-hash":
+        key_id = pr.key_id_of(_read_public_key(args, pr)) if args.public_key else ""
+        out = {"payloadHash": pr.setup_hash(args.action, args.person, args.method, key_id),
+               "person": args.person, "action": args.action, "method": args.method}
+        if key_id:
+            out["keyId"] = key_id
+    elif action == "config":
+        _proof_human_terminal_only(args, audit, pr)
+        out = pr.configure(audit, args.enable or [], args.disable or [], args.together,
+                           args.owner or [], args.drop_owner or [])
+    elif action == "remove":
+        pr._need_person(args.person)
+        by = _proof_human(args, audit, "proof_remove")
+        out = pr.remove(audit, args.person, args.method, by=by)
+    else:
+        out = _proof_enroll(args, audit, pr)
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+def _proof_human_terminal_only(args, audit, pr) -> None:
+    args.passkey = False
+    args.person = None
+    _proof_human(args, audit, "proof_config")
+
+
+def _read_public_key(args, pr) -> str:
+    try:
+        text = Path(args.public_key).read_text(encoding="ascii")
+    except (OSError, UnicodeDecodeError):
+        raise pr.ProofError("bad_key", "the public key file cannot be read") from None
+    if len(text) > 64 * 1024:
+        raise pr.ProofError("bad_key", "that is not a PEM public key")
+    return text
+
+
+def _proof_enroll(args, audit, pr):
+    pr._need_person(args.person)
+    if args.method == "key-pair":
+        if not args.public_key:
+            raise pr.ProofError("bad_key", "key-pair needs --public-key FILE (PEM)")
+        pem = _read_public_key(args, pr)
+        args._key_id = pr.key_id_of(pem)
+        by = _proof_human(args, audit, "proof_enroll")
+        return pr.enroll_key_pair(audit, args.person, pem, by=by)
+    if args.passkey:
+        # A seed has to be typed or shown at the terminal; a passkey from afar
+        # cannot carry it without a channel seeing it.
+        pr.record_refusal(audit, "proof_enroll", args.person, "needs_terminal")
+        raise pr.ProofError("needs_terminal", f"{args.method} is set up at the owner's terminal")
+    by = _proof_human(args, audit, "proof_enroll")
+    if args.new_seed:
+        if not sys.stderr.isatty():
+            raise pr.ProofError("needs_terminal", "--new-seed shows the seed on the terminal, "
+                                                  "and stderr is not one")
+        seed = pr.new_seed()
+        print("add this to the authenticator app (it is shown only here, once):\n  "
+              + pr.provisioning_uri(seed, args.person), file=sys.stderr)
+    else:
+        seed = getpass.getpass("seed (base32, from the token or app setup): ")
+    code = getpass.getpass("a current code from it, to confirm: ")
+    return pr.enroll_code_method(audit, args.person, args.method, seed, code,
+                                 kind=args.kind, digits=args.digits, period=args.period,
+                                 algorithm=args.algorithm, by=by)
 
 
 def cmd_requests_fill(args) -> int:
@@ -6338,6 +6482,53 @@ def build_parser() -> argparse.ArgumentParser:
     for sp in (pk_code, pk_begin, pk_fin, pk_ch, pk_ver, pk_ls, pk_rm):
         sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
         sp.set_defaults(func=cmd_passkey)
+
+    prf = sub.add_parser("proof", help="approval proofs for chats and calls: totp, hardware "
+                                       "code, key pair (JSON output)")
+    prfsub = prf.add_subparsers(dest="proof_action", required=True)
+    pr_issue = prfsub.add_parser("issue", help="stdin portunus.proof-issue/1: check what the "
+                                               "person entered, get a proof for one payload")
+    pr_ver = prfsub.add_parser("verify", help="check a human-review.proof-verify/1 request on stdin")
+    pr_meth = prfsub.add_parser("methods", help="which methods exist, how strong, which are on")
+    pr_meth.add_argument("--person", default=None, help="also say which this person has set up")
+    pr_meth.add_argument("--method", default=None, help="the strength of one method name, such "
+                                                        "as key-pair-and-totp")
+    pr_en = prfsub.add_parser("enroll", help="set a method up for a person (owner only)")
+    pr_en.add_argument("--person", required=True)
+    pr_en.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    pr_en.add_argument("--kind", default="time", choices=["time", "counter"],
+                       help="hardware-code: counter (HOTP) or time (TOTP) token")
+    pr_en.add_argument("--digits", type=int, default=6)
+    pr_en.add_argument("--period", type=int, default=30)
+    pr_en.add_argument("--algorithm", default="SHA1", choices=["SHA1", "SHA256", "SHA512"])
+    pr_en.add_argument("--new-seed", action="store_true",
+                       help="totp: make a seed and show it on this terminal")
+    pr_en.add_argument("--public-key", default=None, help="key-pair: PEM public key file")
+    pr_rm = prfsub.add_parser("remove", help="forget a person's method (owner only)")
+    pr_rm.add_argument("--person", required=True)
+    pr_rm.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    for sp in (pr_en, pr_rm):
+        sp.add_argument("--passkey", action="store_true",
+                        help="prove the owner with a passkey proof (votum.verify/1) on stdin "
+                             "instead of the terminal; see setup-hash")
+        sp.add_argument("--code", help="the approval authenticator code (else asked for)")
+    pr_cfg = prfsub.add_parser("config", help="turn methods on or off (owner, own terminal)")
+    pr_cfg.add_argument("--enable", action="append", choices=["totp", "hardware-code", "key-pair"])
+    pr_cfg.add_argument("--disable", action="append", choices=["totp", "hardware-code", "key-pair"])
+    pr_cfg.add_argument("--together", type=int, default=None,
+                        help="how many methods an answer must use together")
+    pr_cfg.add_argument("--owner", action="append", help="a person whose passkey may do setup")
+    pr_cfg.add_argument("--drop-owner", action="append")
+    pr_cfg.add_argument("--code", help="the approval authenticator code (else asked for)")
+    pr_sh = prfsub.add_parser("setup-hash", help="the payloadHash an owner's passkey signs to "
+                                                 "allow one enroll or remove")
+    pr_sh.add_argument("--action", required=True, choices=["enroll", "remove"])
+    pr_sh.add_argument("--person", required=True)
+    pr_sh.add_argument("--method", required=True, choices=["totp", "hardware-code", "key-pair"])
+    pr_sh.add_argument("--public-key", default=None, help="key-pair enroll: PEM public key file")
+    for sp in (pr_issue, pr_ver, pr_meth, pr_en, pr_rm, pr_cfg, pr_sh):
+        sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
+        sp.set_defaults(func=cmd_proof)
 
     rq_fill = rqsub.add_parser("fill", help="fulfill a requested reference via `portunus prompt`")
     rq_fill.add_argument("name")

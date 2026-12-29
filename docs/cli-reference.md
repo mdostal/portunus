@@ -794,6 +794,34 @@ Audit actions: `passkey_enroll_code`, `passkey_register_begin`, `passkey_registe
 
 ---
 
+### `proof`
+
+Prove who answered in a chat, a text or a call: one proof, several methods (`totp`, `hardware-code`, `key-pair`). Output is always one JSON object, and `--json` is accepted but changes nothing. See [Approval proofs](approval-proofs.md) for the JSON shapes, strengths and refusal reasons.
+
+```
+portunus proof issue                          # portunus.proof-issue/1 on stdin (codes only ever on stdin)
+portunus proof verify --json                  # human-review.proof-verify/1 on stdin
+portunus proof methods [--person <p>] [--method <name>]
+portunus proof enroll --person <p> --method totp|hardware-code|key-pair [--kind time|counter]
+                      [--new-seed] [--public-key <pem>] [--passkey] [--code <authenticator code>]
+portunus proof remove --person <p> --method <m> [--passkey] [--code <authenticator code>]
+portunus proof config [--enable <m>] [--disable <m>] [--together <n>] [--owner <p>] [--drop-owner <p>]
+portunus proof setup-hash --action enroll|remove --person <p> --method <m> [--public-key <pem>]
+```
+
+| Command | Description |
+|---|---|
+| `issue` | A channel hands over the challenge payload and what the person entered, and gets a single-use proof for that payload |
+| `verify` | Human Review checks a proof. Exit 0 only with `"verified": true` |
+| `methods` | Every method, its strength and whether it is on. With `--method`, the strength of one name such as `key-pair-and-totp` |
+| `enroll` / `remove` | **Owner only**: at their own terminal, or with `--passkey` and an owner's passkey proof on stdin (key pairs and removal only) |
+| `config` | **Owner, own terminal only.** Turns methods on, sets how many go together, names owners |
+| `setup-hash` | The payloadHash an owner's passkey signs to allow one `enroll` or `remove` |
+
+Audit actions: `proof_issue`, `proof_verify`, `proof_enroll`, `proof_remove`, `proof_config`.
+
+---
+
 ### `grant`
 
 Record an access widening to a named member in the audit log only. No IAM change is made; apply the real permission at the provider yourself.
