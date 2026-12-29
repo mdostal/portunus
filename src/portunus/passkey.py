@@ -364,11 +364,28 @@ def record_refusal(audit: AuditChain, action: str, person: Any, detail: str) -> 
 
 # --- enrolment ----------------------------------------------------------------
 
-def mint_code(audit: AuditChain, person: str) -> dict:
+# How the caller proved a person asked for a code (GH #362). "terminal" alone
+# is allowed only while no passkey exists at all: anything with a terminal of
+# its own can pass it. Once one passkey exists, adding another needs that
+# passkey ("passkey") or the authenticator code ("totp").
+BY = ("terminal", "totp", "passkey")
+OWNER_STEP_PURPOSE = "portunus.passkey-setup/1"
+OWNER_STEPS = ("enroll-code", "remove", "approval-enroll")
+
+
+def any_passkey() -> bool:
+    """True once any passkey is registered, for anyone. Works without fido2."""
+    return bool(_load()["credentials"])
+
+
+def mint_code(audit: AuditChain, person: str, by: str = "terminal") -> dict:
     """A one-time enrolment code. The caller has already checked that a human
-    is asking. It replaces any code still open for the same person."""
+    is asking, and says how in `by`. It replaces any code still open for the
+    same person."""
     def step():
         _need_person(person)
+        if by not in BY:
+            raise PasskeyError("bad_parameters", "unknown proof of the owner")
         _need_fido2()
         load_config()
         raw = base64.b32encode(secrets.token_bytes(10)).decode("ascii")   # 80 bits
@@ -376,12 +393,62 @@ def mint_code(audit: AuditChain, person: str) -> dict:
         expires = int(_now()) + CODE_TTL
         with _locked():
             state = _load()
+            # Checked under the lock, so a passkey registered a moment ago counts.
+            if by == "terminal" and state["credentials"]:
+                raise PasskeyError("needs_passkey", NEEDS_PASSKEY)
             _drop_expired(state)
             state["codes"] = {k: v for k, v in state["codes"].items() if v["person"] != person}
-            state["codes"][_hash_code(code)] = {"person": person, "expires_at": expires}
+            state["codes"][_hash_code(code)] = {"person": person, "expires_at": expires, "by": by}
             _save(state)
-        return {"person": person, "code": code, "expiresAt": expires}, ""
+        return {"person": person, "code": code, "expiresAt": expires}, f"by:{by}"
     return _audited(audit, "passkey_enroll_code", person, step)
+
+
+NEEDS_PASSKEY = (
+    "a passkey is already set up, so adding or removing one needs it (or the authenticator "
+    "code, if you set one up with `portunus approval enroll`). Get the hash to sign with "
+    "`portunus passkey setup-hash --step <step> --person <person>`, sign it with your "
+    "passkey on the review page, and pass the proof on stdin with --passkey.")
+
+
+def owner_step_hash(action: str, person: str, credential_id: str = "") -> str:
+    """The payloadHash a passkey signs to allow one setup step. `person` is
+    "" for a step that is not about one person (approval-enroll);
+    `credential_id` names the passkey a remove is for."""
+    if action not in OWNER_STEPS:
+        raise PasskeyError("bad_parameters", f"the step is one of {', '.join(OWNER_STEPS)}")
+    if person:
+        _need_person(person)
+    body = {"purpose": OWNER_STEP_PURPOSE, "action": action, "person": person}
+    if credential_id:
+        body["credentialId"] = credential_id
+    return hashlib.sha256(canonical_json(body)).hexdigest()
+
+
+def check_owner_passkey(audit: AuditChain, request: Any, action: str, person: str,
+                        owners: Tuple[str, ...] = (), credential_id: str = "") -> str:
+    """Allow one setup step by an existing passkey, signed for exactly this
+    step. A person who has passkeys can only be changed by one of their own;
+    anyone else (a new person, or the approval factor) by any passkey, or by
+    an owner's when `owners` names some. Returns who signed."""
+    if not isinstance(request, dict):
+        raise PasskeyError("needs_passkey", "a passkey proof (votum.verify/1) must come on stdin")
+    signer = request.get("person")
+    if request.get("payloadHash") != owner_step_hash(action, person, credential_id):
+        raise PasskeyError("needs_passkey", "that passkey proof was made for another step; get "
+                                            "the hash from `portunus passkey setup-hash`")
+    state = _load()
+    theirs = _credentials_of(state, person) if person else {}
+    if theirs and signer != person:
+        raise PasskeyError("needs_passkey", "only one of this person's own passkeys can do this")
+    if not theirs and owners and signer not in owners:
+        raise PasskeyError("needs_passkey", "only an owner's passkey can do this")
+    if not _is_person(signer) or not _credentials_of(state, signer):
+        raise PasskeyError("needs_passkey", "that person has no passkey")
+    verdict = verify(audit, json.dumps(request))
+    if verdict.get("verified") is not True or verdict.get("person") != signer:
+        raise PasskeyError("needs_passkey", "the passkey check said no")
+    return signer
 
 
 def _check_code(entry: Optional[dict], person: str) -> None:
@@ -454,6 +521,13 @@ def register_finish(audit: AuditChain, body: dict) -> dict:
             state["credentials"][cid] = {
                 "person": person, "user_handle": reg["user_handle"], "label": label,
                 "created_at": int(_now()), "last_used_at": None, **record}
+            # Codes minted at a bare terminal were only good while no passkey
+            # existed. Now one does, so none of them can bring in another
+            # (GH #362). Codes from before this rule carry no "by".
+            open_codes = {k for k, v in state["codes"].items() if v.get("by", "terminal") == "terminal"}
+            state["codes"] = {k: v for k, v in state["codes"].items() if k not in open_codes}
+            state["registrations"] = {k: v for k, v in state["registrations"].items()
+                                      if v["code_hash"] not in open_codes}
             _save(state)
         return {"registered": True, "person": person, "credentialId": cid, "label": label}, None
     return _audited(audit, "passkey_register_finish", body.get("person"), step)

@@ -2745,9 +2745,12 @@ def cmd_access_list(args) -> int:
 
 
 def _passkey_human(args, audit, action: str) -> str:
-    """The human-only rule for passkeys, the same one `approve` follows: no
-    agent markers, a terminal, and the authenticator code once one is
-    enrolled. Returns the factor used."""
+    """Who may add or remove a passkey (GH #362). Never an agent. With
+    --passkey, an existing passkey signed for exactly this step ("passkey").
+    Otherwise the authenticator code once one is enrolled ("totp"). A bare
+    terminal ("terminal") only while no passkey exists at all: anything that
+    runs as you with a terminal of its own passes that, so once there is one
+    passkey it takes that passkey, or the authenticator, to add another."""
     from . import approval as approval_mod
     from . import passkey as pk
 
@@ -2759,6 +2762,18 @@ def _passkey_human(args, audit, action: str) -> str:
     if marker:
         refuse("refused_agent", f"this looks like it is running inside an agent ({marker} is "
                "set). Only a person can do this, at their own terminal.", f" marker:{marker}")
+    step = "enroll-code" if action == "passkey_enroll_code" else "remove"
+    if getattr(args, "passkey", False):
+        try:
+            request = pk.parse_object(sys.stdin.read(pk.MAX_INPUT + 1))
+        except (ValueError, pk.PasskeyError):
+            refuse("needs_passkey", "a passkey proof (votum.verify/1) must come on stdin")
+        try:
+            pk.check_owner_passkey(audit, request, step, args.person,
+                                   credential_id=getattr(args, "credential_id", "") or "")
+        except pk.PasskeyError as exc:
+            refuse(exc.reason, str(exc))
+        return "passkey"
     try:
         if _check_factor(args):
             return "totp"
@@ -2767,9 +2782,14 @@ def _passkey_human(args, audit, action: str) -> str:
                else exc.reason.replace("-", "_"), str(exc))
     if not sys.stdin.isatty():
         refuse("needs_terminal", "a person must run this at their own terminal")
-    print("warning: no approval factor is enrolled, so anything that can run `portunus` as you "
-          "can do this. Run `portunus approval enroll` once.", file=sys.stderr)
-    return ""
+    if pk.any_passkey():
+        refuse("needs_passkey", pk.NEEDS_PASSKEY)
+    if action == "passkey_enroll_code":
+        print("note: this is your first passkey, so this terminal is all it takes. Once it is "
+              "registered, adding or removing a passkey needs that passkey (or an "
+              "authenticator code, if you set one up with `portunus approval enroll`).",
+              file=sys.stderr)
+    return "terminal"
 
 
 def cmd_passkey(args) -> int:
@@ -2802,9 +2822,20 @@ def _run_passkey(args, action: str, pk, audit) -> int:
         out = pk.verify(audit, text)
         print(json.dumps(out))
         return 0 if out["verified"] is True else 1
+    if action == "setup-hash":
+        if (args.step == "approval-enroll") == bool(args.person):
+            raise pk.PasskeyError("bad_parameters", "--person is for enroll-code and remove, "
+                                                    "not approval-enroll")
+        if bool(args.credential_id) != (args.step == "remove"):
+            raise pk.PasskeyError("bad_parameters", "--credential-id goes with remove, and "
+                                                    "only with remove")
+        print(json.dumps({"step": args.step, "person": args.person,
+                          "payloadHash": pk.owner_step_hash(args.step, args.person,
+                                                            args.credential_id)}, indent=2))
+        return 0
     if action == "enroll-code":
-        _passkey_human(args, audit, "passkey_enroll_code")
-        out = pk.mint_code(audit, args.person)
+        by = _passkey_human(args, audit, "passkey_enroll_code")
+        out = pk.mint_code(audit, args.person, by=by)
     elif action == "remove":
         _passkey_human(args, audit, "passkey_remove")
         out = pk.remove(audit, args.person, args.credential_id)
@@ -6520,7 +6551,18 @@ def build_parser() -> argparse.ArgumentParser:
     pk_rm.add_argument("--credential-id", required=True,
                        help="from `list`; write --credential-id=ID, since an ID can start with -")
     pk_rm.add_argument("--code", help="authenticator code (else asked for)")
-    for sp in (pk_code, pk_begin, pk_fin, pk_ch, pk_ver, pk_ls, pk_rm):
+    _passkey_flag = ("instead of the authenticator code, a votum.verify/1 proof on stdin from "
+                     "a passkey you already have, signed for this step (see setup-hash)")
+    pk_code.add_argument("--passkey", action="store_true", help=_passkey_flag)
+    pk_rm.add_argument("--passkey", action="store_true", help=_passkey_flag)
+    pk_sh = pkysub.add_parser("setup-hash", help="the payloadHash a passkey signs to allow "
+                                                 "enroll-code, remove or approval-enroll")
+    pk_sh.add_argument("--step", required=True, choices=["enroll-code", "remove",
+                                                         "approval-enroll"])
+    pk_sh.add_argument("--person", default="", help="who the step is about (not for "
+                                                    "approval-enroll)")
+    pk_sh.add_argument("--credential-id", default="", help="for remove: the passkey to forget")
+    for sp in (pk_code, pk_begin, pk_fin, pk_ch, pk_ver, pk_ls, pk_rm, pk_sh):
         sp.add_argument("--json", action="store_true", help="accepted; output is always JSON")
         sp.set_defaults(func=cmd_passkey)
 

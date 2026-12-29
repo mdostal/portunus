@@ -109,7 +109,7 @@ def pk(home, clock):
 
 
 def enrol(person=ALICE, counter=None, label=""):
-    code = passkey.mint_code(AuditChain(), person)["code"]
+    code = passkey.mint_code(AuditChain(), person, by="totp")["code"]
     begun = passkey.register_begin(AuditChain(), {"person": person, "code": code})
     auth = Authenticator(counter)
     passkey.register_finish(AuditChain(), {
@@ -399,14 +399,14 @@ def test_register_finish_refusals(pk, kwargs, reason):
 
 def test_register_finish_refuses_another_challenge_and_a_known_passkey(pk):
     auth = enrol()
-    code = passkey.mint_code(AuditChain(), BOB)["code"]
+    code = passkey.mint_code(AuditChain(), BOB, by="totp")["code"]
     begun = passkey.register_begin(AuditChain(), {"person": BOB, "code": code})
     body = {"person": BOB, "code": code, "registrationId": begun["registrationId"]}
     wrong = {**begun["publicKey"], "challenge": b64(os.urandom(32))}
     with pytest.raises(passkey.PasskeyError) as exc:
         passkey.register_finish(AuditChain(), {**body, "credential": Authenticator().create(wrong)})
     assert exc.value.reason == "wrong_challenge"
-    code = passkey.mint_code(AuditChain(), BOB)["code"]
+    code = passkey.mint_code(AuditChain(), BOB, by="totp")["code"]
     begun = passkey.register_begin(AuditChain(), {"person": BOB, "code": code})
     with pytest.raises(passkey.PasskeyError) as exc:
         passkey.register_finish(AuditChain(), {
@@ -417,7 +417,7 @@ def test_register_finish_refuses_another_challenge_and_a_known_passkey(pk):
 
 def test_second_passkey_reuses_the_user_and_excludes_the_first(pk):
     first = enrol()
-    code = passkey.mint_code(AuditChain(), ALICE)["code"]
+    code = passkey.mint_code(AuditChain(), ALICE, by="totp")["code"]
     options = passkey.register_begin(AuditChain(), {"person": ALICE, "code": code})["publicKey"]
     assert options["user"]["id"] == first.user_handle
     assert [c["id"] for c in options["excludeCredentials"]] == [b64(first.credential_id)]
@@ -793,12 +793,19 @@ def _break_audit(monkeypatch):
     monkeypatch.setattr(AuditChain, "append", lambda *a, **k: (_ for _ in ()).throw(OSError()))
 
 
+def _authenticator_ok(m):
+    """As if a right authenticator code was typed (a passkey exists, so a bare
+    terminal is not enough to remove one)."""
+    import portunus.cli as cli
+    m.setattr(cli, "_check_factor", lambda args, *a: "totp")
+
+
 def _state(pk):
     return json.loads((pk / "passkeys.json").read_text())
 
 
 def _finish_body(person=ALICE):
-    code = passkey.mint_code(AuditChain(), person)["code"]
+    code = passkey.mint_code(AuditChain(), person, by="totp")["code"]
     begun = passkey.register_begin(AuditChain(), {"person": person, "code": code})
     return {"person": person, "code": code, "registrationId": begun["registrationId"],
             "credential": Authenticator().create(begun["publicKey"])}
@@ -848,6 +855,7 @@ def test_removing_works_when_the_audit_log_does_not_and_says_so(pk, monkeypatch,
     with monkeypatch.context() as m:
         _break_audit(m)
         m.setattr(sys, "stdin", Tty())
+        _authenticator_ok(m)
         assert main(["passkey", "remove", "--person", ALICE,
                      "--credential-id=" + b64(auth.credential_id)]) == 1
     out = json.loads(capsys.readouterr().out)
@@ -861,6 +869,7 @@ def test_a_remove_that_fails_says_the_passkey_still_works(pk, monkeypatch, capsy
         _break_audit(m)     # a full disk breaks both files
         m.setattr(passkey, "atomic_write", lambda *a, **k: (_ for _ in ()).throw(OSError()))
         m.setattr(sys, "stdin", Tty())
+        _authenticator_ok(m)
         assert main(["passkey", "remove", "--person", ALICE,
                      "--credential-id=" + b64(auth.credential_id)]) == 1
     out = json.loads(capsys.readouterr().out)
@@ -879,3 +888,165 @@ def test_remove_drops_that_persons_codes_and_open_registrations(pk):
         passkey.register_finish(AuditChain(), pending)
     assert exc.value.reason == "bad_enrolment_code"
     assert passkey.register_finish(AuditChain(), bobs)["registered"] is True
+
+
+# --- once a passkey exists, adding another needs it (GH #362) -------------------
+
+def _setup_proof(auth, step, person=ALICE, signer=ALICE, credential_id=""):
+    payload = passkey.owner_step_hash(step, person, credential_id)
+    return request(auth.get(ask(signer, payload)), signer, payload)
+
+
+def test_the_first_passkey_needs_only_a_terminal(pk, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", Tty())
+    assert main(["passkey", "enroll-code", "--person", ALICE]) == 0
+    cap = capsys.readouterr()
+    assert json.loads(cap.out)["code"]
+    assert "first passkey" in cap.err
+    assert last_audit("passkey_enroll_code")["result"] == "ok by:terminal"
+
+
+def test_a_program_at_a_terminal_cannot_add_a_second_passkey(pk, monkeypatch, capsys):
+    """No agent marker, its own terminal, no authenticator, no passkey: refused."""
+    enrol()
+    monkeypatch.setattr(sys, "stdin", Tty())
+    for person in (ALICE, BOB):     # not for the same person, and not for someone new
+        assert main(["passkey", "enroll-code", "--person", person]) == 1
+        out = json.loads(capsys.readouterr().out)
+        assert out["error"] == "needs_passkey" and "setup-hash" in out["message"]
+    assert _state(pk)["codes"] == {}
+    assert last_audit("passkey_enroll_code")["result"] == "refused:needs_passkey"
+
+
+def test_an_agent_cannot_add_a_second_passkey_even_with_a_proof(pk, monkeypatch, capsys):
+    auth = enrol()
+    monkeypatch.setenv("CLAUDECODE", "1")
+    rc, out, _ = run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE, "--passkey"],
+                         _setup_proof(auth, "enroll-code"))
+    assert (rc, out["error"]) == (1, "refused_agent")
+    assert _state(pk)["codes"] == {}
+
+
+def test_a_terminal_mint_is_refused_by_the_library_too(pk):
+    enrol()
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.mint_code(AuditChain(), BOB)
+    assert exc.value.reason == "needs_passkey"
+    with pytest.raises(passkey.PasskeyError):
+        passkey.mint_code(AuditChain(), BOB, by="anything")
+
+
+def test_a_passkey_proof_adds_the_next_passkey(pk, monkeypatch, capsys):
+    auth = enrol()
+    rc, out, _ = run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE, "--passkey"],
+                         _setup_proof(auth, "enroll-code"))
+    assert rc == 0 and out["code"]
+    assert last_audit("passkey_enroll_code")["result"] == "ok by:passkey"
+    begun = passkey.register_begin(AuditChain(), {"person": ALICE, "code": out["code"]})
+    second = Authenticator()
+    passkey.register_finish(AuditChain(), {
+        "person": ALICE, "code": out["code"], "registrationId": begun["registrationId"],
+        "credential": second.create(begun["publicKey"])})
+    assert verify(second.get(ask()))["verified"] is True
+
+
+def test_another_persons_passkey_cannot_change_yours(pk, monkeypatch, capsys):
+    enrol(ALICE)
+    bob = enrol(BOB)
+    rc, out, _ = run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE, "--passkey"],
+                         _setup_proof(bob, "enroll-code", ALICE, BOB))
+    assert (rc, out["error"]) == (1, "needs_passkey")
+
+
+@pytest.mark.parametrize("step,person", [("remove", ALICE), ("enroll-code", BOB),
+                                         ("approval-enroll", "")])
+def test_a_proof_for_another_step_is_refused(pk, monkeypatch, capsys, step, person):
+    auth = enrol()
+    rc, out, _ = run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE, "--passkey"],
+                         _setup_proof(auth, step, person))
+    assert (rc, out["error"]) == (1, "needs_passkey")
+    assert _state(pk)["codes"] == {}
+
+
+def test_a_proof_works_once(pk, monkeypatch, capsys):
+    auth = enrol()
+    proof = _setup_proof(auth, "enroll-code")
+    assert run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE, "--passkey"],
+                   proof)[0] == 0
+    rc, out, _ = run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE, "--passkey"],
+                         proof)
+    assert (rc, out["error"]) == (1, "needs_passkey")
+
+
+def test_garbage_instead_of_a_proof_is_refused(pk, monkeypatch, capsys):
+    enrol()
+    rc, out, _ = run_cli(capsys, monkeypatch, ["enroll-code", "--person", ALICE, "--passkey"],
+                         "not json")
+    assert (rc, out["error"]) == (1, "needs_passkey")
+
+
+def test_remove_needs_the_passkey_and_a_proof_for_that_one(pk, monkeypatch, capsys):
+    first, second = enrol(), enrol()
+    first_id, second_id = b64(first.credential_id), b64(second.credential_id)
+    monkeypatch.setattr(sys, "stdin", Tty())
+    assert main(["passkey", "remove", "--person", ALICE, "--credential-id=" + first_id]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "needs_passkey"
+    # A proof to remove the second passkey cannot remove the first.
+    rc, out, _ = run_cli(capsys, monkeypatch,
+                         ["remove", "--person", ALICE, "--credential-id=" + first_id,
+                          "--passkey"], _setup_proof(second, "remove", credential_id=second_id))
+    assert (rc, out["error"]) == (1, "needs_passkey")
+    rc, out, _ = run_cli(capsys, monkeypatch,
+                         ["remove", "--person", ALICE, "--credential-id=" + first_id,
+                          "--passkey"], _setup_proof(second, "remove", credential_id=first_id))
+    assert rc == 0 and out["removed"] is True
+    assert verify(second.get(ask()))["verified"] is True
+
+
+def test_the_authenticator_code_still_adds_a_passkey(pk, monkeypatch, capsys):
+    import time
+    enrol()
+    secret = approval.new_secret()
+    now = time.time()
+    approval.enroll(secret, approval.totp(secret, int(now) // 30 - 1), now=now - 30)
+    monkeypatch.setattr(sys, "stdin", Tty())
+    good = approval.totp(secret, int(time.time()) // 30)
+    assert main(["passkey", "enroll-code", "--person", BOB, "--code", good]) == 0
+    assert json.loads(capsys.readouterr().out)["code"]
+    assert last_audit("passkey_enroll_code")["result"] == "ok by:totp"
+
+
+def test_open_terminal_codes_die_when_the_first_passkey_lands(pk):
+    """Two codes minted while there was no passkey: once one registers, the
+    other cannot bring in a second."""
+    bob_code = passkey.mint_code(AuditChain(), BOB)["code"]
+    bob_begun = passkey.register_begin(AuditChain(), {"person": BOB, "code": bob_code})
+    enrol_code = passkey.mint_code(AuditChain(), ALICE)["code"]
+    begun = passkey.register_begin(AuditChain(), {"person": ALICE, "code": enrol_code})
+    passkey.register_finish(AuditChain(), {
+        "person": ALICE, "code": enrol_code, "registrationId": begun["registrationId"],
+        "credential": Authenticator().create(begun["publicKey"])})
+    assert _state(pk)["codes"] == {} and _state(pk)["registrations"] == {}
+    with pytest.raises(passkey.PasskeyError) as exc:
+        passkey.register_finish(AuditChain(), {
+            "person": BOB, "code": bob_code, "registrationId": bob_begun["registrationId"],
+            "credential": Authenticator().create(bob_begun["publicKey"])})
+    assert exc.value.reason == "bad_enrolment_code"
+
+
+def test_setup_hash(pk, monkeypatch, capsys):
+    rc, out, _ = run_cli(capsys, monkeypatch, ["setup-hash", "--step", "enroll-code",
+                                               "--person", ALICE])
+    assert rc == 0 and out["payloadHash"] == passkey.owner_step_hash("enroll-code", ALICE)
+    for argv in (["--step", "approval-enroll", "--person", ALICE],
+                 ["--step", "enroll-code"],
+                 ["--step", "enroll-code", "--person", ALICE, "--credential-id", "AAAA"],
+                 ["--step", "remove", "--person", ALICE]):
+        rc, out, _ = run_cli(capsys, monkeypatch, ["setup-hash", *argv])
+        assert (rc, out["error"]) == (1, "bad_parameters"), argv
+    hashes = {passkey.owner_step_hash("enroll-code", ALICE),
+              passkey.owner_step_hash("remove", ALICE),
+              passkey.owner_step_hash("remove", ALICE, "AAAA"),
+              passkey.owner_step_hash("enroll-code", BOB),
+              passkey.owner_step_hash("approval-enroll", "")}
+    assert len(hashes) == 5
