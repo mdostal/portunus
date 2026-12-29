@@ -41,7 +41,6 @@ import hmac
 import json
 import re
 import secrets
-import struct
 import time
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, List, Optional, Tuple
