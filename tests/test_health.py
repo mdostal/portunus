@@ -109,12 +109,12 @@ def test_corrupt_registry_is_down(healthy, capsys):
     assert _check(result, "registry")["ok"] is False
 
 
-def test_registry_with_an_unknown_field_is_down(healthy, capsys):
+def test_registry_with_an_unknown_field_names_it_and_stays_up(healthy, capsys):
     raw = json.loads((healthy / "registry.json").read_text())
     raw["shared-anthropic"]["bogus"] = 1
     (healthy / "registry.json").write_text(json.dumps(raw))
     rc, result = _run_cli(capsys)
-    assert rc == 2
+    assert rc == 0  # a newer build's field is kept, not fatal (GH #342)
     assert "bogus" in _check(result, "registry")["detail"]
 
 

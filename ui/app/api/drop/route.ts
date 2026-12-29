@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
   if (body.env) args.push("--env", String(body.env));
   const tags = tagsToArg(body.tags);
   if (tags) args.push("--tags", tags);
+  if (body.account) args.push(`--account=${String(body.account)}`);
   if (body.description) args.push("--description", String(body.description));
   if (body.purpose) args.push("--purpose", String(body.purpose));
   const injectedAs = tagsToArg(body.injected_as);

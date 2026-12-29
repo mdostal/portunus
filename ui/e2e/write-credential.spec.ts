@@ -4,7 +4,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
-import { STUB_LOG, WRITE_TOKEN, WRITE_TOKEN_FILE } from "../playwright.config";
+import { STUB_LOG, VAULT_HOME, WRITE_TOKEN, WRITE_TOKEN_FILE } from "../playwright.config";
 import {
   MIN_TOKEN_LENGTH,
   checkWrite,
@@ -237,7 +237,8 @@ function startServer(port: number, env: Record<string, string>): Promise<{ child
     [require.resolve("next/dist/bin/next"), "start", "-p", String(port), "-H", "127.0.0.1"],
     {
       cwd: UI_DIR,
-      env: { ...base, PATH: `${STUB_BIN}${path.delimiter}${process.env.PATH}`, PORTUNUS_STUB_LOG: STUB_LOG, ...env },
+      env: { ...base, PATH: `${STUB_BIN}${path.delimiter}${process.env.PATH}`, PORTUNUS_STUB_LOG: STUB_LOG,
+        PORTUNUS_HOME: path.join(VAULT_HOME, "none"), ...env },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import shlex
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -90,7 +91,7 @@ class UpdateResult:
         return self.result == RESULT_STORED
 
     def retry_command(self) -> str:
-        return f"portunus browser update {self.target} --from {self.source_ref}"
+        return f"portunus browser update {shlex.quote(self.target)} --from {shlex.quote(self.source_ref)}"
 
     def as_dict(self) -> dict:
         return {

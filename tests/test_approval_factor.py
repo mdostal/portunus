@@ -134,7 +134,7 @@ def test_access_decide_refuses_when_the_factor_is_damaged(gated, factor, home, m
                                                           capsys, damage):
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
     monkeypatch.setattr(prompt, "available_surfaces", lambda **_: [])
-    rid = access.submit(gated["broker"], NAME, "renewal")["request_id"]
+    rid = access.submit(gated["broker"], NAME, "domain renewal")["request_id"]
     monkeypatch.delenv("DOSTAL_AGENT")
     damage(home)
     monkeypatch.setattr("getpass.getpass", lambda *_: factor.at(time.time()))
@@ -148,10 +148,10 @@ def test_asking_while_the_factor_is_damaged_never_crashes(gated, factor, home, m
                                                           damage, tmp_path):
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
     damage(home)
-    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="x",
+    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="domain renewal",
                                surface="t3")
     assert out["approved"] is False and "damaged" in out["error"]
-    out = access.submit(gated["broker"], NAME, "renewal")
+    out = access.submit(gated["broker"], NAME, "domain renewal")
     assert out["status"] == "escalated" and "damaged" in out["warning"]
     code = tmp_path / "code"
     code.write_text(factor.at(time.time()))
@@ -262,7 +262,7 @@ def test_all_owner_commands_share_one_count_and_no_code_is_stored(gated, factor,
     monkeypatch.setenv("DOSTAL_AGENT", "bot")
     for _ in range(approval.FREE_TRIES):
         assert approval.verify_code(wrong, source=approval.CODE_FILE) is False
-    rid = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="x",
+    rid = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="domain renewal",
                                surface="t3")["request_id"]
     code = tmp_path / "code"
     code.write_text(good)
@@ -280,7 +280,7 @@ def test_all_owner_commands_share_one_count_and_no_code_is_stored(gated, factor,
 def test_a_dialog_that_hits_the_wait_is_an_answer_not_a_crash(gated, factor, monkeypatch):
     _fail(factor, time.time(), approval.FREE_TRIES)
     monkeypatch.setattr(prompt, "_ask_dialog", lambda *a, **k: factor.at(time.time()))
-    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="x",
+    out = approval.run_request(gated["registry"], gated["broker"], NAME, purpose="domain renewal",
                                surface="zenity", which=lambda b: "/bin/" + b)
     assert out["approved"] is False and "too many wrong" in out["error"]
     assert approval.load_request(out["request_id"]).status == "pending"
@@ -363,16 +363,42 @@ def test_wrong_owner_codes_do_not_slow_the_card(factor):
 
 
 def test_the_guessing_odds_in_the_comment_are_right(factor):
-    """Count the guesses one path allows in a day, then both."""
+    """Count the guesses each path allows in a day."""
+    start, tries = time.time(), {}
+    for source in (approval.OWNER, approval.CODE_FILE):
+        now, tries[source] = start, 0
+        while now < start + 86_400:
+            assert approval.verify_code(factor.wrong(now), now=now, source=source) is False
+            tries[source] += 1
+            now += approval._wait(approval._load_state(), now, source)
+    assert tries == {approval.OWNER: 102, approval.CODE_FILE: 20}
+
+    def chance(guesses):
+        live = 2 * approval.TOTP_WINDOW + 1
+        return 1 - (1 - live / 10 ** approval.TOTP_DIGITS) ** guesses
+
+    assert 1 / 16_750 < chance(20) < 1 / 16_600 and 0.021 < chance(20 * 365) < 0.022
+    assert 1 / 2750 < chance(122) < 1 / 2700 and 0.12 < chance(122 * 365) < 0.13
+
+
+def test_the_agents_path_stops_after_twenty_wrong_codes_a_day(factor):
     start = now = time.time()
-    tries = 0
-    while now < start + 86_400:
-        assert approval.verify_code(factor.wrong(now), now=now) is False
-        tries += 1
-        now += approval._wait(approval._load_state(), now)
-    assert tries == 102
-    live = 2 * approval.TOTP_WINDOW + 1
-    assert 1 / 1700 < 1 - (1 - live / 10 ** approval.TOTP_DIGITS) ** (2 * tries) < 1 / 1600
+    for i in range(approval.FILE_DAILY):
+        assert approval.verify_code(factor.wrong(now), now=now, source=approval.CODE_FILE) is False
+        if i == 9:      # a good code ends the waits, not the day
+            now += approval._wait(approval._load_state(), now, approval.CODE_FILE)
+            assert approval.verify_code(factor.at(now), now=now, source=approval.CODE_FILE)
+        if i < approval.FILE_DAILY - 1:
+            now += approval._wait(approval._load_state(), now, approval.CODE_FILE)
+    now += approval.MAX_WAIT + 1
+    with pytest.raises(approval.FactorError) as exc:
+        approval.verify_code(factor.at(now), now=now, source=approval.CODE_FILE)
+    assert exc.value.reason == "too-many-codes" and "own terminal" in str(exc.value)
+    assert approval._wait(approval._load_state(), now, approval.CODE_FILE) == \
+        int(start) + 86_400 - int(now)
+    assert approval.verify_code(factor.at(now), now=now) is True       # the owner's own path
+    tomorrow = start + 86_401
+    assert approval.verify_code(factor.at(tomorrow), now=tomorrow, source=approval.CODE_FILE)
 
 
 @pytest.mark.parametrize("answer, reason, status", [

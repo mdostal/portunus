@@ -9,8 +9,10 @@ from .registry import Registry, Reference
 
 
 def _matches_query(ref: Reference, query_lower: str) -> bool:
-    """Case-insensitive substring match across name, sm_name, description, purpose, tags, group."""
-    for value in (ref.name, ref.sm_name, ref.description, ref.purpose, ref.group):
+    """Case-insensitive substring match across name, sm_name, description, purpose, account,
+    tags, group."""
+    for value in (ref.name, ref.sm_name, ref.description, ref.purpose, ref.group,
+                  ref.account):
         if query_lower in value.lower():
             return True
     for key, val in ref.tags.items():

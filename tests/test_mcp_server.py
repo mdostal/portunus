@@ -398,8 +398,8 @@ def test_resolve_to_tempfile_requested_state_names_human_action(home, monkeypatc
     result = mcp_server.portunus_resolve_to_tempfile(name="new-secret")
 
     assert "a human must fulfill it" in result["error"]
-    assert "portunus drop new-secret NEW_SECRET --stdin" in result["error"]
-    assert "portunus state new-secret enabled" in result["error"]
+    assert " drop new-secret NEW_SECRET --stdin" in result["error"]
+    assert " state new-secret enabled" in result["error"]
 
 
 def test_resolve_to_tempfile_reauth_names_human_action(home, monkeypatch):

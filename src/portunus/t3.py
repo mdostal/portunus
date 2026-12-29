@@ -68,6 +68,7 @@ from .audit import AuditChain
 from .backend import BackendError
 from .broker import ApprovalRequired, NotAuthorized, NotInjectable
 from .paths import home, home_path
+from .request_view import command
 from .resolver import UnknownReference
 
 ACCOUNT = "portunus"
@@ -572,10 +573,10 @@ def _fetch(resolver, registry, name: str, values: Dict[str, str]) -> None:
         raise _Refused("unknown-reference", "no such reference in the Portunus registry", name)
     except ApprovalRequired:
         raise _Refused("approval-required",
-                       f"the reference is gated; a human must run: portunus approve {name}", secret)
+                       f"the reference is gated; a human must run: {command('approve', name)}", secret)
     except NotInjectable:
         raise _Refused("not-injectable",
-                       f"the reference is not enabled; see: portunus status {name}", secret)
+                       f"the reference is not enabled; see: {command('status', name)}", secret)
     except NotAuthorized:
         raise _Refused("not-authorized", "role policy does not allow this read", secret)
     except BackendError:

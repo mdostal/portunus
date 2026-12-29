@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -143,7 +144,7 @@ def use_profile(provider: str, name: str, *, runner: Callable = subprocess.run, 
         raise ProfileError(f"no {provider} profile named {name!r} (have: {known})")
     if provider == "gcloud":
         if profile.account not in _credentialed_gcloud_accounts(runner):
-            raise ProfileError(f"{profile.account} is not logged in to gcloud; run `portunus auth login {profile.account}` first")
+            raise ProfileError(f"{profile.account} is not logged in to gcloud; run `portunus auth login {shlex.quote(profile.account)}` first")
         proc = runner(["gcloud", "config", "set", "account", profile.account], capture_output=True, text=True, timeout=30)
         if proc.returncode != 0:
             raise ProfileError(f"gcloud config set account failed: {(proc.stderr or '').strip()[:200]}")

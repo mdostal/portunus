@@ -19,7 +19,7 @@ from mcp.server.fastmcp import FastMCP
 from .backend import BackendError, SyncingBackend, load_vault_bindings
 from .broker import ApprovalRequired, Identity, NotAuthorized, NotInjectable
 from .cli import (
-    _build, _build_tree, _collision_message, _eager_sync_down, _TREE_KEY_FNS, _wif_configured,
+    _build as _build_cli, _build_tree, _collision_message, _eager_sync_down, _TREE_KEY_FNS, _wif_configured,
 )
 from .crawl import crawl_candidates
 from .impact import impact as impact_of
@@ -38,7 +38,9 @@ from .discover import DiscoverError, diff_against_registry, list_gcp_secrets, re
 from .search import search_references
 from . import bitwarden
 from .intent import AmbiguousIntent, classify_intent_kind, parse_intent
-from .registry import SUGGESTIBLE_FIELDS, AmbiguousMatch, NoMatch, Registry
+from .registry import (
+    SUGGESTIBLE_FIELDS, AmbiguousMatch, IdentityLocked, NoMatch, Registry,
+)
 from .requests import request_states
 from .resolver import NotTotp, UnknownReference
 from .routing import reference_metadata
@@ -52,6 +54,15 @@ Never read a resolved tempfile into agent context. If a resolve fails, report th
 Portunus returns it (including GcpReauthRequired) instead of working around it with another
 provider or credential-access path.
 """
+
+
+def _build():
+    """The CLI's stack, for callers that are always agents, marked or not."""
+    registry, backend, broker, resolver = _build_cli()
+    if registry is not None:
+        registry.by_agent = True
+    return registry, backend, broker, resolver
+
 
 mcp = FastMCP("portunus", instructions=MCP_INSTRUCTIONS)
 
@@ -395,7 +406,7 @@ def portunus_parity_check(names: Optional[List[str]] = None, all: bool = False,
     Pass `names`, or `all=True` for every reference with that tag."""
     from .cli import run_parity
 
-    results, error = run_parity(names, all, targets)
+    results, error = run_parity(names, all, targets, _build)
     if error:
         return {"error": error}
     return {"results": [r.to_dict() for r in results]}
@@ -804,6 +815,8 @@ def portunus_drop(
         )
     except AmbiguousMatch as exc:
         return {"error": _collision_message(name, exc)}
+    except (IdentityLocked, ValueError) as exc:
+        return {"error": str(exc)}
     local_backend.store(ref.sm_name, value)
     del value
     broker.audit.append("drop", ref.sm_name, "stored")
@@ -858,7 +871,7 @@ def portunus_prompt(
          set to that path. Portunus stores the value, deletes the file and
          returns the usual metadata plus "file_removed".
     If the result has file_removed False, delete the path yourself without
-    reading it. If the human dismisses the card, make no second call.
+    reading it. If the human declines the card, make no second call.
 
     kind="card" stores a payment card (number, expiry, CVC, name, postal
     code) as ONE reference. Portunus checks it (Luhn, expiry not in the
@@ -915,13 +928,26 @@ def portunus_request_approval(
     surface: str = "auto",
     request_id: str = "",
     code_file: str = "",
+    if_refused: str = "",
+    links: Optional[list] = None,
+    action: str = "read",
 ) -> dict:
     """Ask the HUMAN to allow ONE use of an approval-gated reference.
 
     You cannot approve yourself: `portunus approve` refuses inside an agent.
-    Instead, call this with what the value is for (`purpose`, and for a
-    payment the `amount` and `merchant`). The human sees that text and
-    approves with a code from their authenticator app, which you cannot
+    Instead, call this with:
+      - `purpose`: the task, in a short sentence a stranger understands, such
+        as "Renew the Pro plan before it lapses tonight". One word or "test"
+        is refused.
+      - `if_refused`: what happens when the human says no. Required.
+      - `links`: where this comes from, such as the ticket or pull request
+        (https, or a local address). Without one the human is told so.
+      - `amount` and `merchant` for a payment.
+      - `action="rotate"` to change the item with `portunus rotation run`,
+        `rotation roll`, `rotate zernio` or `reset`. The human then sees where the
+        value is sent. An approval to read does not cover this, or the reverse.
+    The human sees that text next to what Portunus itself knows (the card or
+    account, your program and folder) and approves with a code from their authenticator app, which you cannot
     reach. An approval lets exactly one resolve through, by you, within ten
     minutes, and the audit log records requester, approver and channel.
 
@@ -938,15 +964,21 @@ def portunus_request_approval(
     return approval_mod.run_request(
         registry, broker, name, purpose=purpose, amount=amount, merchant=merchant,
         surface=surface, request_id=request_id, code_file=code_file,
+        if_refused=if_refused, links=links or [], strict=True, action=action,
     )
 
 
 @mcp.tool()
 def portunus_access_request(name: str, purpose: str = "", duration: str = "1h",
                             action: str = "read", request_id: str = "",
-                            code_file: str = "") -> dict:
+                            code_file: str = "", if_refused: str = "",
+                            links: Optional[list] = None, amount: str = "",
+                            merchant: str = "") -> dict:
     """Ask for access to a gated (password-manager) item you have not been
-    granted. Records who you are, the item, `purpose` and `duration` (30m,
+    granted. Say the task in `purpose` ("Renew the deploy key so the release
+    can go out"; one word or "test" is refused), what happens when the owner
+    says no in `if_refused` (required), and where it comes from in `links`
+    (ticket or pull request). For a payment add `amount` and `merchant`. Records who you are, the item, `purpose` and `duration` (30m,
     2h, up to 1d) -- never a value -- and sends it to the configured approver
     (Votum, or the owner when none is set). The answer is `status`:
     granted (resolve the item normally until `expires_at`), denied, or
@@ -959,7 +991,9 @@ def portunus_access_request(name: str, purpose: str = "", duration: str = "1h",
     _registry, _audit, broker, _resolver = _build()
     if request_id or code_file:
         return access_mod.complete_card(broker, name, request_id, code_file)
-    return access_mod.submit(broker, name, purpose, duration=duration, action=action)
+    return access_mod.submit(broker, name, purpose, duration=duration, action=action,
+                             if_refused=if_refused, links=links or [], amount=amount,
+                             merchant=merchant, strict=True)
 
 
 @mcp.tool()
@@ -969,8 +1003,13 @@ def portunus_access_requests(open_only: bool = False) -> dict:
     and why, and when a grant expires. Metadata only."""
     from . import access as access_mod
 
+    from . import request_log
+
+    registry, *_ = _build()
     reqs = access_mod.list_requests(include_closed=not open_only)
-    return {"requests": [r.to_dict() for r in reqs]}
+    others = request_log.known()
+    return {"requests": [{**r.to_dict(), "view": request_log.view(r, registry, others=others)}
+                         for r in reqs]}
 
 
 @mcp.tool()
@@ -1113,7 +1152,7 @@ def portunus_drop_bulk(entries: List[dict]) -> dict:
             created.append(ref.name)
         except AmbiguousMatch as exc:
             failed.append({"name": entry_name, "error": _collision_message(entry_name, exc)})
-        except (ValueError, KeyError) as exc:
+        except (IdentityLocked, ValueError, KeyError) as exc:
             failed.append({"name": entry_name, "error": str(exc)})
     return {"created": created, "failed": failed}
 
