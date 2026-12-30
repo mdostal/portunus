@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+exec vulcan release-guard previous/release.json "${1:-release.json}" --extract

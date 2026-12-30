@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+home="${PORTUNUS_HOME:-${HOME:-/tmp}/.portunus}"
+if [ -n "${PORTUNUS_UPDATE_HEALTH_FAIL:-}" ]; then
+  flag="$home/.health-failed-once"
+  if [ ! -f "$flag" ]; then
+    mkdir -p "$home"
+    touch "$flag"
+    exit 1
+  fi
+fi
+exit 0

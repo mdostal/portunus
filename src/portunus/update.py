@@ -96,6 +96,22 @@ def should_check(home_dir: Optional[Path] = None) -> bool:
     return (time.time() - checked_at) >= CHECK_INTERVAL_SECONDS
 
 
+def updates_enabled(home_dir: Optional[Path] = None) -> bool:
+    """Off switch: ``updates: false`` in the install settings.json. Missing means on.
+    Unreadable settings mean off, so a broken file never starts a download."""
+    path = (home_dir if home_dir is not None else home()) / "settings.json"
+    if not path.is_file():
+        return True
+    try:
+        settings = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    if not isinstance(settings, dict):
+        return False
+    value = settings.get("updates", True)
+    return value is True or value == "on"
+
+
 def check_now(current: Optional[str] = None, home_dir: Optional[Path] = None) -> Dict[str, object]:
     """Always a LIVE check -- never trusts a stale cache for the result it
     returns (`update run` depends on this being accurate every time it's
@@ -104,6 +120,13 @@ def check_now(current: Optional[str] = None, home_dir: Optional[Path] = None) ->
     to read."""
     if current is None:
         from . import __version__ as current
+    if not updates_enabled(home_dir):
+        result = {
+            "current": current, "latest": None, "update_available": False,
+            "checked_at": time.time(), "error": None, "updates": "off",
+        }
+        atomic_write(_cache_path(home_dir), json.dumps(result), mode=0o644)
+        return result
     tag = latest_release_tag()
     if tag is None:
         result = {
@@ -141,11 +164,28 @@ def is_dev_checkout() -> bool:
     return _is_dev_checkout(Path(__file__).parent)
 
 
+def verify_signed_release(tag: str) -> bool:
+    """Refuse to install until the shared updater accepts the signed manifest
+    and every file it names. A missing verifier is a refusal, not a pass."""
+    root = Path(__file__).resolve().parents[2]
+    script = root / "scripts" / "verify-signed.mjs"
+    if not script.is_file() or shutil.which("node") is None:
+        return False
+    result = _run(["node", str(script), tag], timeout=60)
+    return result is not None and result.returncode == 0
+
+
 def apply_update(tag: str) -> bool:
     """The one mutating path. Pins to the EXACT resolved release tag (never
     a floating `main` HEAD) so what gets installed is always a specific,
     auditable commit. Prefers pipx (matches scripts/install.sh); falls back
-    to the current interpreter's pip when pipx isn't present."""
+    to the current interpreter's pip when pipx isn't present.
+
+    Signed files are checked before anything is installed."""
+    if not updates_enabled():
+        return False
+    if not verify_signed_release(tag):
+        return False
     spec = f"git+https://github.com/{REPO}.git@{tag}"
     if shutil.which("pipx"):
         argv = ["pipx", "install", "--force", spec]

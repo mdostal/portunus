@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+src="${1:?restore src}"
+home="${PORTUNUS_HOME:-$HOME/.portunus}"
+mkdir -p "$home"
+cp "$src/update-data.json" "$home/update-data.json"
+cp "$src/token" "$home/restored-token"

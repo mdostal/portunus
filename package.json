@@ -1,0 +1,8 @@
+{
+  "name": "portunus-update",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mdostal/updater": "git+ssh://git@github.com/mdostal/updater.git#c17cff742b24bf488beffd488db60232d1ee5810"
+  }
+}
