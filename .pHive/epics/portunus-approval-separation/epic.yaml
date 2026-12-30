@@ -1,0 +1,13 @@
+name: portunus-approval-separation
+title: run the approval part of Portunus as its own system user
+methodology: tdd
+version_bump: minor
+
+description: |
+  PANT-4194 / GitHub #364. Agents usually run as the owner's system user, so they can edit
+  everything in ~/.portunus (passkeys, settings, approvals, gated values, the log) and even
+  Portunus's own code. The approval part moves to a separate system user (portunusd) that
+  agents reach only through a narrow socket interface; every yes is a passkey touch.
+  Plan first: docs/plan.md. Stories follow once the owner approves the plan.
+
+stories: []
