@@ -238,6 +238,8 @@ def test_the_passive_notify_path_can_never_reach_apply_update():
 # --- apply_update() -- the one mutating path, pinned + explicit -------------
 
 def test_apply_update_pins_to_the_exact_tag_via_pipx(monkeypatch):
+    monkeypatch.setattr(update, "verify_signed_release", lambda tag: True)
+    monkeypatch.setattr(update, "updates_enabled", lambda home_dir=None: True)
     monkeypatch.setattr(update.shutil, "which", lambda name: "/usr/local/bin/pipx" if name == "pipx" else None)
     seen = {}
 
@@ -253,6 +255,8 @@ def test_apply_update_pins_to_the_exact_tag_via_pipx(monkeypatch):
 
 
 def test_apply_update_falls_back_to_pip_when_pipx_missing(monkeypatch):
+    monkeypatch.setattr(update, "verify_signed_release", lambda tag: True)
+    monkeypatch.setattr(update, "updates_enabled", lambda home_dir=None: True)
     monkeypatch.setattr(update.shutil, "which", lambda name: None)
     seen = {}
 
@@ -269,9 +273,34 @@ def test_apply_update_falls_back_to_pip_when_pipx_missing(monkeypatch):
 
 
 def test_apply_update_false_on_failed_install(monkeypatch):
+    monkeypatch.setattr(update, "verify_signed_release", lambda tag: True)
+    monkeypatch.setattr(update, "updates_enabled", lambda home_dir=None: True)
     monkeypatch.setattr(update.shutil, "which", lambda name: "/usr/local/bin/pipx")
     monkeypatch.setattr(update.subprocess, "run", lambda argv, **kwargs: subprocess.CompletedProcess(argv, 1))
     assert update.apply_update("v0.27.0") is False
+
+
+def test_apply_update_refuses_when_signature_check_fails(monkeypatch):
+    monkeypatch.setattr(update, "verify_signed_release", lambda tag: False)
+    monkeypatch.setattr(update, "updates_enabled", lambda home_dir=None: True)
+
+    def boom(argv, **kwargs):
+        raise AssertionError("install must not run")
+
+    monkeypatch.setattr(update.subprocess, "run", boom)
+    assert update.apply_update("v0.27.0") is False
+
+
+def test_off_switch_skips_the_release_lookup(monkeypatch, tmp_path):
+    (tmp_path / "settings.json").write_text('{"updates": false}\n')
+
+    def boom():
+        raise AssertionError("must not look")
+
+    monkeypatch.setattr(update, "latest_release_tag", boom)
+    result = update.check_now(current="0.26.0", home_dir=tmp_path)
+    assert result["updates"] == "off"
+    assert result["update_available"] is False
 
 
 def test_update_module_never_touches_the_secret_boundary():

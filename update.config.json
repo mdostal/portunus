@@ -1,0 +1,13 @@
+{
+  "product": "mdostal/portunus",
+  "shape": "service",
+  "release": {
+    "address": "https://github.com/mdostal/portunus/releases/latest/download/"
+  },
+  "key": "update-key.pem",
+  "health": "scripts/health",
+  "busy": "scripts/busy",
+  "snapshot": "scripts/snapshot",
+  "restore": "scripts/restore",
+  "restore_test": "tests/test_update_restore.py"
+}

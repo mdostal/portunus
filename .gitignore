@@ -38,3 +38,7 @@ dist/
 .playwright-mcp/
 test-results/
 playwright-report/
+
+# shared updater (PANT-4505)
+node_modules/
+release/

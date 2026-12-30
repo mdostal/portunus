@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+dest="${1:?snapshot dest}"
+home="${PORTUNUS_HOME:-$HOME/.portunus}"
+mkdir -p "$dest"
+if [ -f "$home/update-data.json" ]; then
+  cp "$home/update-data.json" "$dest/update-data.json"
+else
+  printf '%s\n' '{}' > "$dest/update-data.json"
+fi
+printf '%s\n' "${PORTUNUS_UPDATE_SNAPSHOT_TOKEN:-ok}" > "$dest/token"

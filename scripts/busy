@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ -n "${PORTUNUS_UPDATE_BUSY:-}" ]; then
+  exit 3
+fi
+exit 0

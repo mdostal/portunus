@@ -1,0 +1,26 @@
+{
+  "schema": "pantheon.release/v1",
+  "product": "mdostal/portunus",
+  "version": "0.35.0",
+  "kind": "easy",
+  "commit": "d711203a09cf146db93da145fd2b65c1eedb92e6",
+  "summary": "Initial update contract",
+  "changes": [
+    "Adopt the shared Pantheon self-update contract."
+  ],
+  "breaks": [],
+  "min_from": "0.35.0",
+  "data_reversible": true,
+  "checks": {
+    "gate": "passed",
+    "steps": []
+  },
+  "breaking_versions": [],
+  "files": [
+    {
+      "name": "update.config.json",
+      "size": 356,
+      "sha256": "9b62fb87202b5208fd1666bc0d2795532474052b3aa44713ef512aa5b234170e"
+    }
+  ]
+}
