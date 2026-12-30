@@ -280,6 +280,20 @@ def test_apply_update_false_on_failed_install(monkeypatch):
     assert update.apply_update("v0.27.0") is False
 
 
+def test_verify_signed_script_loads_and_checks_a_signature():
+    """F1: the verifier must actually start. A wrong import throws SyntaxError
+    before any release is fetched."""
+    script = Path(__file__).resolve().parents[1] / "tests" / "verify-signed.test.mjs"
+    result = subprocess.run(
+        ["node", "--test", "--test-concurrency=1", str(script)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert "createPublicKey" not in result.stderr
+    assert result.returncode == 0, result.stderr + result.stdout
+
+
 def test_apply_update_refuses_when_signature_check_fails(monkeypatch):
     monkeypatch.setattr(update, "verify_signed_release", lambda tag: False)
     monkeypatch.setattr(update, "updates_enabled", lambda home_dir=None: True)
