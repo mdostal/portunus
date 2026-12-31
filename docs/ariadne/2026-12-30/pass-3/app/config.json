@@ -1,0 +1,25 @@
+{
+  "target": "portunus-app",
+  "startUrl": "http://127.0.0.1:17781/",
+  "role": {
+    "name": "isolated-local"
+  },
+  "outDir": "$WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/app/runs",
+  "budget": {
+    "maxStates": 1,
+    "maxDepth": 0,
+    "timeLimitSec": 60
+  },
+  "politeness": {
+    "actionDelayMs": 250,
+    "settleTimeoutMs": 1500
+  },
+  "contrast": {
+    "maxStates": 1,
+    "uiLaws": true
+  },
+  "motion": {
+    "enabled": true,
+    "observeCrawl": true
+  }
+}

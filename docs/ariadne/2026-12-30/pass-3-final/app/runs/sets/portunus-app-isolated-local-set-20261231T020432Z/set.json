@@ -1,0 +1,42 @@
+{
+  "setVersion": 1,
+  "id": "portunus-app-isolated-local-set-20261231T020432Z",
+  "target": "portunus-app",
+  "role": "isolated-local",
+  "mode": "bounded",
+  "configPath": "$WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/config.json",
+  "configHash": "517b96475e9b2e070e17e41eb24fc900ecca7e3529a75cbaf66701bc98e2fc97",
+  "createdAt": "2026-12-31T02:04:32.437Z",
+  "viewports": [
+    {
+      "name": "390x844",
+      "width": 390,
+      "height": 844,
+      "class": "custom",
+      "source": "custom"
+    },
+    {
+      "name": "1280x900",
+      "width": 1280,
+      "height": 900,
+      "class": "custom",
+      "source": "custom"
+    }
+  ],
+  "members": [
+    {
+      "viewportName": "390x844",
+      "snapshotId": "portunus-app-isolated-local-390x844-20261231T020432Z",
+      "runDir": "$WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-390x844-20261231T020432Z",
+      "status": "complete"
+    },
+    {
+      "viewportName": "1280x900",
+      "snapshotId": "portunus-app-isolated-local-1280x900-20261231T020435Z",
+      "runDir": "$WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-1280x900-20261231T020435Z",
+      "status": "complete"
+    }
+  ],
+  "status": "complete",
+  "breakpoints": null
+}

@@ -1,0 +1,39 @@
+{
+  "featuresVersion": 1,
+  "snapshotId": "portunus-page-isolated-local-390x844-20261231T020316Z",
+  "graphHash": "af52688ac8f3cdb36504502a1df200a146e66ea655e4348912d0e6fbb2b5cf64",
+  "derivedAt": "2026-12-31T02:03:20.073Z",
+  "features": [
+    {
+      "id": "/portunus-page|preview",
+      "name": "Preview",
+      "routePrefix": "/portunus-page",
+      "navLabel": "Preview",
+      "states": [
+        "c3053bb34185d6c9"
+      ],
+      "flows": [],
+      "coverage": {
+        "complete": 0,
+        "partial": 1,
+        "unexplored": 0,
+        "ratio": 0
+      }
+    },
+    {
+      "id": "/portunus-page/docs|docs",
+      "name": "Docs",
+      "routePrefix": "/portunus-page/docs",
+      "navLabel": "Docs",
+      "states": [],
+      "flows": [],
+      "coverage": {
+        "complete": 0,
+        "partial": 0,
+        "unexplored": 0,
+        "ratio": 0
+      }
+    }
+  ],
+  "unassigned": []
+}

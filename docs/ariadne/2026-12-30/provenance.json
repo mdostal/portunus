@@ -1,0 +1,13 @@
+{
+  "issue": "PANT-4654",
+  "date": "2026-12-30 America/Chicago (raw timestamps UTC 2026-12-31)",
+  "source_base": "aee4e0594681cd6d693a80dfff37cf60b3e0b5c8",
+  "ariadne_commit": "a30376e4ac3fa78e94c61b0dfa8d765ca62f9664",
+  "plugin_hive_commit": "8be90f57179899a16e797a76ce792e1b9f7f7920",
+  "node": "v24.18.1",
+  "browser": "Playwright Chromium",
+  "role": "isolated local, no production data",
+  "crawl_scope": "Entry screen only, maxStates=1, maxDepth=0. Additional navigation screenshots are supplementary browser checks, not Ariadne crawls.",
+  "landing_source": "origin/gh-pages d0c1e91, imported into site/",
+  "backend": "Earlier captures: installed CLI 0.32.0 (registry option mismatch). Final pass-3-source-cli, navigation-source-cli, motion-interactions-source-cli: checked-out src via PYTHONPATH, isolated home, empty ariadne-demo binding; registry and approvals HTTP 200 empty lists."
+}

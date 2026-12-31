@@ -1,0 +1,219 @@
+[
+  {
+    "width": 390,
+    "colorScheme": "light",
+    "reducedMotion": "no-preference",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Inventory"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Search"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Settings"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "About"
+      }
+    ],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "colorScheme": "light",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Inventory"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Search"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Settings"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "About"
+      }
+    ],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "before": [],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Inventory"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Search"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Settings"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "About"
+      }
+    ],
+    "animations": [
+      {
+        "name": "background-color",
+        "state": "running",
+        "duration": 120,
+        "iterations": 1
+      }
+    ],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Inventory"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Search"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "Settings"
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "tab-btn ",
+        "text": "About"
+      }
+    ],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "light",
+    "reducedMotion": "no-preference",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [
+      {
+        "name": "background-color",
+        "state": "running",
+        "duration": 120,
+        "iterations": 1
+      }
+    ],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "light",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "before": [],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [
+      {
+        "name": "background-color",
+        "state": "running",
+        "duration": 120,
+        "iterations": 1
+      }
+    ],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  }
+]

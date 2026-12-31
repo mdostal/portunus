@@ -1,0 +1,268 @@
+{
+  "measuresVersion": 1,
+  "snapshotId": "portunus-page-isolated-local-390x844-20261231T015712Z",
+  "target": "portunus-page",
+  "role": "isolated-local",
+  "viewport": "390x844",
+  "contrastThemes": [
+    "light",
+    "dark"
+  ],
+  "config": {
+    "weights": {
+      "controls": 3,
+      "controlsAboveFold": 1,
+      "words": 2,
+      "sections": 1,
+      "fields": 2,
+      "requiredFields": 1,
+      "depth": 1,
+      "modals": 1,
+      "linksOut": 0.5,
+      "contrastFailures": 2
+    },
+    "scales": {
+      "controls": 60,
+      "controlsAboveFold": 25,
+      "words": 600,
+      "sections": 8,
+      "fields": 6,
+      "requiredFields": 4,
+      "depth": 3,
+      "modals": 2,
+      "linksOut": 10,
+      "contrastFailures": 5
+    },
+    "thresholds": {
+      "screen": {
+        "score": 55,
+        "controls": 100,
+        "controlsAboveFold": 40,
+        "words": 1500,
+        "fields": 12,
+        "contrastFailures": 10
+      },
+      "flow": {
+        "steps": 10,
+        "clicks": 10,
+        "typingFields": 8,
+        "screens": 6,
+        "resultMs": 3000
+      }
+    },
+    "flows": [],
+    "laws": {
+      "primaryActionsTarget": 1,
+      "primaryMinRatio": 3,
+      "accentMinChroma": 0.06,
+      "accentMaxShare": 0.15,
+      "progressMinSteps": 3
+    }
+  },
+  "screens": [
+    {
+      "stateId": "c3053bb34185d6c9",
+      "route": "/portunus-page",
+      "title": "Portunus — a secret broker that never lets an LLM see the secret",
+      "dialogs": [],
+      "controls": 36,
+      "controlsAboveFold": 12,
+      "controlsHidden": 3,
+      "words": 899,
+      "wordsEstimated": false,
+      "sections": 24,
+      "fields": 0,
+      "requiredFields": 0,
+      "optionalFields": 0,
+      "depth": 0,
+      "modals": 0,
+      "modalsOpen": 0,
+      "modalsReachable": 0,
+      "linksOut": 11,
+      "contrast": {
+        "light": 0,
+        "dark": 0
+      },
+      "contrastFailures": 0,
+      "score": 25.2,
+      "terms": [
+        {
+          "measure": "words",
+          "value": 899,
+          "weight": 2,
+          "scale": 600,
+          "normalized": 0.5997331554369579,
+          "points": 8.272181454302867
+        },
+        {
+          "measure": "controls",
+          "value": 36,
+          "weight": 3,
+          "scale": 60,
+          "normalized": 0.375,
+          "points": 7.758620689655173
+        },
+        {
+          "measure": "sections",
+          "value": 24,
+          "weight": 1,
+          "scale": 8,
+          "normalized": 0.75,
+          "points": 5.172413793103448
+        },
+        {
+          "measure": "controlsAboveFold",
+          "value": 12,
+          "weight": 1,
+          "scale": 25,
+          "normalized": 0.32432432432432434,
+          "points": 2.2367194780987885
+        },
+        {
+          "measure": "linksOut",
+          "value": 11,
+          "weight": 0.5,
+          "scale": 10,
+          "normalized": 0.5238095238095238,
+          "points": 1.8062397372742203
+        },
+        {
+          "measure": "fields",
+          "value": 0,
+          "weight": 2,
+          "scale": 6,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "requiredFields",
+          "value": 0,
+          "weight": 1,
+          "scale": 4,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "depth",
+          "value": 0,
+          "weight": 1,
+          "scale": 3,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "modals",
+          "value": 0,
+          "weight": 1,
+          "scale": 2,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "contrastFailures",
+          "value": 0,
+          "weight": 2,
+          "scale": 5,
+          "normalized": 0,
+          "points": 0
+        }
+      ],
+      "heavy": false,
+      "heavyReasons": [],
+      "deadEnd": false,
+      "edgesNotRecorded": null,
+      "uiLaws": {
+        "primaryActions": {
+          "light": {
+            "count": 1,
+            "actions": [
+              {
+                "name": "Get started",
+                "fill": "#7f5418",
+                "surround": "#f4eee0",
+                "ratio": 5.7,
+                "apca": 72.5
+              }
+            ],
+            "standout": {
+              "ratio": 5.7,
+              "nextRatio": 1.14
+            }
+          },
+          "dark": {
+            "count": 1,
+            "actions": [
+              {
+                "name": "Get started",
+                "fill": "#d7a866",
+                "surround": "#14120f",
+                "ratio": 8.62,
+                "apca": -59.1
+              }
+            ],
+            "standout": {
+              "ratio": 8.62,
+              "nextRatio": 1.07
+            }
+          }
+        },
+        "colourShare": {
+          "light": {
+            "top": [
+              {
+                "hex": "#f4eee0",
+                "share": 0.8908,
+                "chroma": 0.02
+              },
+              {
+                "hex": "#241f1a",
+                "share": 0.0226,
+                "chroma": 0.012
+              },
+              {
+                "hex": "#cbc4b8",
+                "share": 0.0195,
+                "chroma": 0.018
+              }
+            ],
+            "dominant": 0.8908,
+            "secondary": 0.0226,
+            "accent": 0.0183,
+            "accentColours": [
+              "#7f5418"
+            ]
+          },
+          "dark": {
+            "top": [
+              {
+                "hex": "#14120f",
+                "share": 0.8871,
+                "chroma": 0.007
+              },
+              {
+                "hex": "#ede8e0",
+                "share": 0.0205,
+                "chroma": 0.012
+              },
+              {
+                "hex": "#d7a866",
+                "share": 0.0183,
+                "chroma": 0.1
+              }
+            ],
+            "dominant": 0.8871,
+            "secondary": 0.0205,
+            "accent": 0.0183,
+            "accentColours": [
+              "#d7a866"
+            ]
+          }
+        },
+        "flags": []
+      }
+    }
+  ],
+  "flows": [],
+  "deadEnds": [],
+  "edgesNotRecorded": []
+}

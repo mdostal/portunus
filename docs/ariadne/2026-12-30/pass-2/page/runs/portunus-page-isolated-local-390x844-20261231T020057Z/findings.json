@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "kind": "ariadne-quality-findings",
+  "rules_version": "1.1.0",
+  "run": "portunus-page-isolated-local-390x844-20261231T020057Z",
+  "target": "portunus-page",
+  "member": {
+    "name": "390x844",
+    "width": 390,
+    "height": 844
+  },
+  "signed_in": false,
+  "facts": "stored+live",
+  "findings": [
+    {
+      "id": "q-479186fc1729",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "minor",
+      "boxes": [
+        {
+          "x": 242,
+          "y": 7386,
+          "width": 115,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        8
+      ],
+      "controls": [
+        "link|Tool reference →|0"
+      ],
+      "evidence": "inline link \"Tool reference →\" 115x17 px, under the 24 px inline link minimum for touch"
+    },
+    {
+      "id": "q-ad9dcbcdd53b",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "minor",
+      "boxes": [
+        {
+          "x": 70,
+          "y": 7698,
+          "width": 93,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        9
+      ],
+      "controls": [
+        "link|releases page|0"
+      ],
+      "evidence": "inline link \"releases page\" 93x17 px, under the 24 px inline link minimum for touch"
+    }
+  ],
+  "undecided": {
+    "dead-end": {
+      "coverage": 1
+    }
+  },
+  "excluded": [
+    {
+      "state": "c3053bb34185d6c9",
+      "check": "clipped-text",
+      "reason": "inner-scroller"
+    },
+    {
+      "state": "c3053bb34185d6c9",
+      "check": "clipped-text",
+      "reason": "inner-scroller"
+    }
+  ]
+}

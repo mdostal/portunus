@@ -1,0 +1,458 @@
+[
+  {
+    "width": 390,
+    "colorScheme": "light",
+    "reducedMotion": "no-preference",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "colorScheme": "light",
+    "reducedMotion": "reduce",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "colorScheme": "light",
+    "reducedMotion": "no-preference",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "colorScheme": "light",
+    "reducedMotion": "reduce",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": [
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "background-color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "color",
+            "state": "running",
+            "duration": 120,
+            "iterations": 1
+          },
+          {
+            "name": "transform",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          },
+          {
+            "name": "rise-in",
+            "state": "running",
+            "duration": 180,
+            "iterations": 1
+          }
+        ]
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "url": "http://127.0.0.1:17781/?tab=requests",
+    "samples": [
+      {
+        "afterWaitMs": 0,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 80,
+        "animations": []
+      },
+      {
+        "afterWaitMs": 350,
+        "animations": []
+      }
+    ]
+  }
+]

@@ -1,0 +1,42 @@
+{
+  "setVersion": 1,
+  "id": "portunus-page-isolated-local-set-20261231T015712Z",
+  "target": "portunus-page",
+  "role": "isolated-local",
+  "mode": "bounded",
+  "configPath": "$WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-1/page/config.json",
+  "configHash": "d8db18ffe441b4488731b4989431735dcd65d57e30a5f3fd265ea59bd255d188",
+  "createdAt": "2026-12-31T01:57:12.643Z",
+  "viewports": [
+    {
+      "name": "390x844",
+      "width": 390,
+      "height": 844,
+      "class": "custom",
+      "source": "custom"
+    },
+    {
+      "name": "1280x900",
+      "width": 1280,
+      "height": 900,
+      "class": "custom",
+      "source": "custom"
+    }
+  ],
+  "members": [
+    {
+      "viewportName": "390x844",
+      "snapshotId": "portunus-page-isolated-local-390x844-20261231T015712Z",
+      "runDir": "$WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-1/page/runs/portunus-page-isolated-local-390x844-20261231T015712Z",
+      "status": "complete"
+    },
+    {
+      "viewportName": "1280x900",
+      "snapshotId": "portunus-page-isolated-local-1280x900-20261231T015715Z",
+      "runDir": "$WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-1/page/runs/portunus-page-isolated-local-1280x900-20261231T015715Z",
+      "status": "complete"
+    }
+  ],
+  "status": "complete",
+  "breakpoints": null
+}

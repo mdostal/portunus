@@ -1,0 +1,254 @@
+{
+  "measuresVersion": 1,
+  "snapshotId": "portunus-app-isolated-local-1280x900-20261231T020254Z",
+  "target": "portunus-app",
+  "role": "isolated-local",
+  "viewport": "1280x900",
+  "contrastThemes": [
+    "light",
+    "dark"
+  ],
+  "config": {
+    "weights": {
+      "controls": 3,
+      "controlsAboveFold": 1,
+      "words": 2,
+      "sections": 1,
+      "fields": 2,
+      "requiredFields": 1,
+      "depth": 1,
+      "modals": 1,
+      "linksOut": 0.5,
+      "contrastFailures": 2
+    },
+    "scales": {
+      "controls": 60,
+      "controlsAboveFold": 25,
+      "words": 600,
+      "sections": 8,
+      "fields": 6,
+      "requiredFields": 4,
+      "depth": 3,
+      "modals": 2,
+      "linksOut": 10,
+      "contrastFailures": 5
+    },
+    "thresholds": {
+      "screen": {
+        "score": 55,
+        "controls": 100,
+        "controlsAboveFold": 40,
+        "words": 1500,
+        "fields": 12,
+        "contrastFailures": 10
+      },
+      "flow": {
+        "steps": 10,
+        "clicks": 10,
+        "typingFields": 8,
+        "screens": 6,
+        "resultMs": 3000
+      }
+    },
+    "flows": [],
+    "laws": {
+      "primaryActionsTarget": 1,
+      "primaryMinRatio": 3,
+      "accentMinChroma": 0.06,
+      "accentMaxShare": 0.15,
+      "progressMinSteps": 3
+    }
+  },
+  "screens": [
+    {
+      "stateId": "e89b493f92606bea",
+      "route": "/",
+      "title": "Portunus Vault",
+      "dialogs": [],
+      "controls": 13,
+      "controlsAboveFold": 13,
+      "controlsHidden": 0,
+      "words": 49,
+      "wordsEstimated": false,
+      "sections": 3,
+      "fields": 0,
+      "requiredFields": 0,
+      "optionalFields": 0,
+      "depth": 0,
+      "modals": 0,
+      "modalsOpen": 0,
+      "modalsReachable": 0,
+      "linksOut": 0,
+      "contrast": {
+        "light": 0,
+        "dark": 0
+      },
+      "contrastFailures": 0,
+      "score": 9,
+      "terms": [
+        {
+          "measure": "controls",
+          "value": 13,
+          "weight": 3,
+          "scale": 60,
+          "normalized": 0.1780821917808219,
+          "points": 3.684459140292867
+        },
+        {
+          "measure": "controlsAboveFold",
+          "value": 13,
+          "weight": 1,
+          "scale": 25,
+          "normalized": 0.34210526315789475,
+          "points": 2.3593466424682394
+        },
+        {
+          "measure": "sections",
+          "value": 3,
+          "weight": 1,
+          "scale": 8,
+          "normalized": 0.2727272727272727,
+          "points": 1.8808777429467083
+        },
+        {
+          "measure": "words",
+          "value": 49,
+          "weight": 2,
+          "scale": 600,
+          "normalized": 0.07550077041602465,
+          "points": 1.041389936772754
+        },
+        {
+          "measure": "fields",
+          "value": 0,
+          "weight": 2,
+          "scale": 6,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "requiredFields",
+          "value": 0,
+          "weight": 1,
+          "scale": 4,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "depth",
+          "value": 0,
+          "weight": 1,
+          "scale": 3,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "modals",
+          "value": 0,
+          "weight": 1,
+          "scale": 2,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "linksOut",
+          "value": 0,
+          "weight": 0.5,
+          "scale": 10,
+          "normalized": 0,
+          "points": 0
+        },
+        {
+          "measure": "contrastFailures",
+          "value": 0,
+          "weight": 2,
+          "scale": 5,
+          "normalized": 0,
+          "points": 0
+        }
+      ],
+      "heavy": false,
+      "heavyReasons": [],
+      "deadEnd": false,
+      "edgesNotRecorded": null,
+      "uiLaws": {
+        "primaryActions": {
+          "light": {
+            "count": 1,
+            "actions": [
+              {
+                "name": "+ Add secret",
+                "fill": "#7f5418",
+                "surround": "#f7f8f6",
+                "ratio": 6.19,
+                "apca": 78
+              }
+            ],
+            "standout": {
+              "ratio": 6.19,
+              "nextRatio": 1
+            }
+          },
+          "dark": {
+            "count": 1,
+            "actions": [
+              {
+                "name": "+ Add secret",
+                "fill": "#d7a866",
+                "surround": "#1a1e21",
+                "ratio": 7.74,
+                "apca": -57.9
+              }
+            ],
+            "standout": {
+              "ratio": 7.74,
+              "nextRatio": 1
+            }
+          }
+        },
+        "colourShare": {
+          "light": {
+            "top": [
+              {
+                "hex": "#e9ecea",
+                "share": 0.9463,
+                "chroma": 0.004
+              },
+              {
+                "hex": "#ccd3d3",
+                "share": 0.0433,
+                "chroma": 0.008
+              }
+            ],
+            "dominant": 0.9463,
+            "secondary": 0.0433,
+            "accent": 0,
+            "accentColours": []
+          },
+          "dark": {
+            "top": [
+              {
+                "hex": "#121518",
+                "share": 0.9449,
+                "chroma": 0.008
+              },
+              {
+                "hex": "#2d3338",
+                "share": 0.0438,
+                "chroma": 0.012
+              }
+            ],
+            "dominant": 0.9449,
+            "secondary": 0.0438,
+            "accent": 0,
+            "accentColours": []
+          }
+        },
+        "flags": []
+      }
+    }
+  ],
+  "flows": [],
+  "deadEnds": [],
+  "edgesNotRecorded": []
+}
