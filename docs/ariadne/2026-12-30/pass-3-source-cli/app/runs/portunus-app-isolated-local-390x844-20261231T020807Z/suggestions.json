@@ -1,0 +1,57 @@
+{
+  "suggestionsVersion": 1,
+  "snapshotId": "portunus-app-isolated-local-390x844-20261231T020807Z",
+  "crawlSet": "portunus-app-isolated-local-set-20261231T020807Z",
+  "suggestions": [
+    {
+      "id": "3d3fe84f8e264cda",
+      "routePrefix": "/",
+      "name": "+ Add secret",
+      "from": {
+        "route": "/"
+      },
+      "to": {
+        "control": {
+          "role": "button",
+          "name": "+ Add secret"
+        }
+      },
+      "evidence": [
+        {
+          "rule": "verb",
+          "stateId": "e89b493f92606bea",
+          "detail": "button \"+ Add secret\" (verb \"add\")"
+        }
+      ],
+      "featureId": "/|",
+      "score": 3,
+      "firstSeenAt": "2026-12-31T02:08:09.033Z",
+      "snapshotId": "portunus-app-isolated-local-390x844-20261231T020807Z"
+    },
+    {
+      "id": "1b3a412453d3465a",
+      "routePrefix": "/",
+      "name": "Add OAuth credential",
+      "from": {
+        "route": "/"
+      },
+      "to": {
+        "control": {
+          "role": "button",
+          "name": "Add OAuth credential"
+        }
+      },
+      "evidence": [
+        {
+          "rule": "verb",
+          "stateId": "e89b493f92606bea",
+          "detail": "button \"Add OAuth credential\" (verb \"add\")"
+        }
+      ],
+      "featureId": "/|",
+      "score": 3,
+      "firstSeenAt": "2026-12-31T02:08:09.033Z",
+      "snapshotId": "portunus-app-isolated-local-390x844-20261231T020807Z"
+    }
+  ]
+}

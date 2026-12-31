@@ -1,0 +1,121 @@
+[
+  {
+    "width": 390,
+    "colorScheme": "light",
+    "reducedMotion": "no-preference",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "colorScheme": "light",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "before": [
+      {
+        "name": "pop-in",
+        "state": "running",
+        "duration": 260,
+        "iterations": 1
+      }
+    ],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 390,
+    "viewport": 390,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "light",
+    "reducedMotion": "no-preference",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "light",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(233, 236, 234)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "dark",
+    "reducedMotion": "no-preference",
+    "before": [],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "colorScheme": "dark",
+    "reducedMotion": "reduce",
+    "before": [],
+    "background": "rgb(18, 21, 24)",
+    "scheme": "light dark",
+    "scrollWidth": 1280,
+    "viewport": 1280,
+    "overflow": [],
+    "animations": [],
+    "focusVisible": true,
+    "errors": []
+  }
+]

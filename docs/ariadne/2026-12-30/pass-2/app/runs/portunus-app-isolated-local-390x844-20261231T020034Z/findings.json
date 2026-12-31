@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "kind": "ariadne-quality-findings",
+  "rules_version": "1.1.0",
+  "run": "portunus-app-isolated-local-390x844-20261231T020034Z",
+  "target": "portunus-app",
+  "member": {
+    "name": "390x844",
+    "width": 390,
+    "height": 844
+  },
+  "signed_in": false,
+  "facts": "stored+live",
+  "findings": [
+    {
+      "id": "q-4385a43fbdfe",
+      "state": "e89b493f92606bea",
+      "path": "/",
+      "check": "contrast-review",
+      "class": "judge-confirms",
+      "severity": "minor",
+      "boxes": [
+        {
+          "x": 382,
+          "y": 98,
+          "width": 81,
+          "height": 44
+        },
+        {
+          "x": 468,
+          "y": 98,
+          "width": 66,
+          "height": 44
+        },
+        {
+          "x": 539,
+          "y": 98,
+          "width": 74,
+          "height": 44
+        },
+        {
+          "x": 618,
+          "y": 98,
+          "width": 60,
+          "height": 44
+        }
+      ],
+      "tiles": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "controls": [],
+      "evidence": "axe could not settle the contrast of 4 text elements (text over an image, a gradient or another element)"
+    }
+  ],
+  "undecided": {
+    "dead-end": {
+      "coverage": 1
+    }
+  },
+  "excluded": [
+    {
+      "state": "e89b493f92606bea",
+      "check": "clipped-text",
+      "reason": "inner-scroller"
+    },
+    {
+      "state": "e89b493f92606bea",
+      "check": "edge-overflow",
+      "reason": "clipped"
+    },
+    {
+      "state": "e89b493f92606bea",
+      "check": "edge-overflow",
+      "reason": "no-visible-box"
+    },
+    {
+      "state": "e89b493f92606bea",
+      "check": "edge-overflow",
+      "reason": "no-visible-box"
+    },
+    {
+      "state": "e89b493f92606bea",
+      "check": "edge-overflow",
+      "reason": "no-visible-box"
+    }
+  ]
+}

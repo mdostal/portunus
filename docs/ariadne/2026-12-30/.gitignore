@@ -1,0 +1,3 @@
+# JSON is the portable evidence; omit redundant resumable databases.
+**/graph.sqlite
+**/checkpoint.json

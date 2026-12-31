@@ -1,0 +1,576 @@
+{
+  "snapshot": {
+    "id": "portunus-app-isolated-local-1280x900-20261231T015649Z",
+    "schemaVersion": 2,
+    "target": "portunus-app",
+    "startUrl": "http://127.0.0.1:17781/",
+    "appVersion": null,
+    "role": "isolated-local",
+    "usedStorageState": false,
+    "viewport": {
+      "name": "1280x900",
+      "width": 1280,
+      "height": 900,
+      "class": "custom"
+    },
+    "crawlSet": "portunus-app-isolated-local-set-20261231T015645Z",
+    "mode": "bounded",
+    "theme": "default",
+    "configHash": "517b96475e9b2e070e17e41eb24fc900ecca7e3529a75cbaf66701bc98e2fc97",
+    "measureConfigHash": null,
+    "exemplar": null,
+    "robots": {
+      "fetched": true,
+      "status": 404,
+      "optOut": false,
+      "optOutReason": null,
+      "crawlDelaySec": null,
+      "disallowedHits": 0
+    },
+    "startedAt": "2026-12-31T01:56:49.398Z",
+    "finishedAt": "2026-12-31T01:56:52.394Z",
+    "status": "complete",
+    "stopReason": null,
+    "ariadneVersion": "0.3.1",
+    "budget": {
+      "maxStates": 1,
+      "maxDepth": 0,
+      "timeLimitSec": 60,
+      "perRouteCap": 8,
+      "maxActionsPerState": 60,
+      "maxSelectOptions": 3,
+      "replayChainLimit": 10,
+      "hardMaxStates": 5000
+    },
+    "stats": {
+      "actionsPerformed": 0,
+      "actionsFailed": 0,
+      "replays": 0,
+      "unreachableStates": 0,
+      "blockedRequests": 5,
+      "nearDuplicateMerges": 0,
+      "budgetSkips": 0,
+      "elapsedSec": 3,
+      "screenshotSec": 0.074879,
+      "auditSec": 0.096462,
+      "styleSec": 0.0014,
+      "checkpointSec": 0.001544
+    }
+  },
+  "states": [
+    {
+      "id": "e89b493f92606bea",
+      "url": "http://127.0.0.1:17781/",
+      "route": "/",
+      "title": "Portunus Vault",
+      "headings": [
+        "Portunus",
+        "Console"
+      ],
+      "dialogs": [],
+      "selectedTabs": [],
+      "depth": 0,
+      "entryUrl": "http://127.0.0.1:17781/",
+      "parent": null,
+      "via": null,
+      "textLength": 317,
+      "wordCount": 49,
+      "sectionCount": 3,
+      "pageHeight": 900,
+      "controls": [
+        {
+          "key": "link|Skip to content|0",
+          "role": "link",
+          "name": "Skip to content",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Skip to content",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > a"
+          },
+          "box": {
+            "x": 8,
+            "y": -48,
+            "width": 131,
+            "height": 41
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:17781/#panel",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": null,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Console|0",
+          "role": "button",
+          "name": "Console",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Console",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(1)"
+          },
+          "box": {
+            "x": 185,
+            "y": 18,
+            "width": 74,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|Requests|0",
+          "role": "button",
+          "name": "Requests",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Requests",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(2)"
+          },
+          "box": {
+            "x": 264,
+            "y": 18,
+            "width": 81,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|Vault Map|0",
+          "role": "button",
+          "name": "Vault Map",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Vault Map",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(3)"
+          },
+          "box": {
+            "x": 350,
+            "y": 18,
+            "width": 85,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|Project Explorer|0",
+          "role": "button",
+          "name": "Project Explorer",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Project Explorer",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(4)"
+          },
+          "box": {
+            "x": 440,
+            "y": 18,
+            "width": 124,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|Inventory|0",
+          "role": "button",
+          "name": "Inventory",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Inventory",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(5)"
+          },
+          "box": {
+            "x": 568,
+            "y": 18,
+            "width": 81,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|Search|0",
+          "role": "button",
+          "name": "Search",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Search",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(6)"
+          },
+          "box": {
+            "x": 654,
+            "y": 18,
+            "width": 66,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|Settings|0",
+          "role": "button",
+          "name": "Settings",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Settings",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(7)"
+          },
+          "box": {
+            "x": 724,
+            "y": 18,
+            "width": 74,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|About|0",
+          "role": "button",
+          "name": "About",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "About",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > nav > button:nth-of-type(8)"
+          },
+          "box": {
+            "x": 804,
+            "y": 18,
+            "width": 60,
+            "height": 30
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|+ Add secret|0",
+          "role": "button",
+          "name": "+ Add secret",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "+ Add secret",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > div:nth-of-type(2) > button:nth-of-type(1)"
+          },
+          "box": {
+            "x": 869,
+            "y": 74,
+            "width": 105,
+            "height": 31
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 0,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Add OAuth credential|0",
+          "role": "button",
+          "name": "Add OAuth credential",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Add OAuth credential",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > div:nth-of-type(2) > button:nth-of-type(2)"
+          },
+          "box": {
+            "x": 983,
+            "y": 74,
+            "width": 171,
+            "height": 31
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 0,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Ask|0",
+          "role": "button",
+          "name": "Ask",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Ask",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > div:nth-of-type(2) > button:nth-of-type(3)"
+          },
+          "box": {
+            "x": 1162,
+            "y": 74,
+            "width": 49,
+            "height": 31
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 0,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Theme: system. Change theme|0",
+          "role": "button",
+          "name": "Theme: system. Change theme",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Theme: system. Change theme",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > div:nth-of-type(2) > header > div:nth-of-type(2) > button:nth-of-type(4)"
+          },
+          "box": {
+            "x": 1219,
+            "y": 74,
+            "width": 42,
+            "height": 31
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 0,
+          "navLandmark": null
+        }
+      ],
+      "discoveredAt": "2026-12-31T01:56:50.979Z",
+      "explored": true,
+      "actionsCapped": 0,
+      "depthCapped": true,
+      "screenshot": {
+        "path": "screens/e89b493f92606bea.webp",
+        "kind": "full-page",
+        "format": "webp",
+        "width": 1280,
+        "height": 900,
+        "scrollX": 0,
+        "scrollY": 0
+      },
+      "landmarks": [
+        {
+          "role": "banner",
+          "name": null,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 1280,
+            "height": 117
+          }
+        },
+        {
+          "role": "navigation",
+          "name": "Vault sections",
+          "box": {
+            "x": 185,
+            "y": 18,
+            "width": 678,
+            "height": 30
+          }
+        },
+        {
+          "role": "main",
+          "name": "Console",
+          "box": {
+            "x": 19,
+            "y": 133,
+            "width": 1242,
+            "height": 238
+          }
+        }
+      ],
+      "stepMarkers": {
+        "ariaCurrentStep": false,
+        "text": null,
+        "current": null,
+        "total": null,
+        "progressbar": false,
+        "stepList": false
+      },
+      "styles": {
+        "sampled": 51,
+        "fontSizes": {
+          "15px": 1,
+          "16.8px": 1,
+          "11.52px": 1,
+          "13.6px": 9,
+          "12.8px": 5,
+          "20px": 1
+        },
+        "fontFamilies": {
+          "system-ui, -apple-system, \"Segoe UI\", Helvetica, Arial, sans-serif": 16,
+          "Futura, \"Century Gothic\", \"Avenir Next\", system-ui, sans-serif": 1,
+          "ui-monospace, \"SF Mono\", \"Cascadia Code\", \"Roboto Mono\", Consolas, monospace": 1
+        },
+        "textColors": {
+          "rgb(127, 84, 24)": 1,
+          "rgb(24, 40, 42)": 3,
+          "rgb(83, 95, 99)": 1,
+          "rgb(61, 74, 77)": 12,
+          "rgb(255, 250, 240)": 1
+        },
+        "spacing": {
+          "8px": 4,
+          "12.8px": 4,
+          "11.2px": 2,
+          "19.2px": 6,
+          "9.6px": 4,
+          "0.8px": 2,
+          "4.8px": 2,
+          "7.2px": 16,
+          "10.4px": 16,
+          "849.969px": 1,
+          "6.4px": 8,
+          "12px": 8,
+          "16px": 4,
+          "14.4px": 1,
+          "3.2px": 3,
+          "8.8px": 8,
+          "24px": 8
+        }
+      },
+      "contrastSamples": [],
+      "audits": {
+        "engines": {
+          "axe": {
+            "engine": "axe",
+            "version": "4.14.1",
+            "sec": 0.096462,
+            "violations": [],
+            "rawPath": null,
+            "error": null
+          },
+          "ibm": null
+        },
+        "contrast": {
+          "wcag2Failures": 0,
+          "apcaFailures": 0,
+          "failing": []
+        }
+      }
+    }
+  ],
+  "edges": []
+}

@@ -1,0 +1,41 @@
+crawl set portunus-page-isolated-local-set-20261231T020316Z: 390x844 390x844, 1280x900 1280x900
+snapshot portunus-page-isolated-local-390x844-20261231T020316Z
+robots http://127.0.0.1:18080: robots.txt answered 404: allow all
+  + state c3053bb34185d6c9 d0 /portunus-page (39 controls)
+explore c3053bb34185d6c9 d0 /portunus-page (1 states, 1 queued, 2s, wall 2s, paused 0s)
+  depth cap 0: not expanding
+  sent: 33 requests let out of the browser, 0 not GET/HEAD/OPTIONS (by method, host and path; ids as :id, no query):
+    GET 127.0.0.1:18080/portunus-page/assets/fonts/:id 12
+    GET 127.0.0.1:18080/portunus-page/ 3
+    GET 127.0.0.1:18080/portunus-page/assets/:id 3
+    GET 127.0.0.1:18080/portunus-page/assets/hero-key.webp 3
+    GET 127.0.0.1:18080/portunus-page/assets/motion-kit.css 3
+    GET 127.0.0.1:18080/portunus-page/assets/motion-kit.js 3
+    GET 127.0.0.1:18080/portunus-page/assets/motion.js 3
+    GET 127.0.0.1:18080/portunus-page/assets/vault-console-light.webp 3
+  refused: 0 this session (requests, sockets, frames; by why, method, host and path):
+suggest: 0 suggestions (0 new this session); suggester 0.2 ms: rules 0.2 ms, betweenness 0 passes 0.0 ms
+  captures: 1 state: 0 without an image, 0 with a viewport-height image only; 0 page timeouts; paused 0 s this session
+done: complete; 1 states, 11 edges -> $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/page/runs/portunus-page-isolated-local-390x844-20261231T020316Z
+graph: $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/page/runs/portunus-page-isolated-local-390x844-20261231T020316Z/graph.json, $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/page/runs/portunus-page-isolated-local-390x844-20261231T020316Z/graph.sqlite (complete)
+snapshot portunus-page-isolated-local-1280x900-20261231T020320Z
+robots http://127.0.0.1:18080: robots.txt answered 404: allow all
+  + state c3053bb34185d6c9 d0 /portunus-page (39 controls)
+explore c3053bb34185d6c9 d0 /portunus-page (1 states, 1 queued, 2s, wall 2s, paused 0s)
+  depth cap 0: not expanding
+  sent: 33 requests let out of the browser, 0 not GET/HEAD/OPTIONS (by method, host and path; ids as :id, no query):
+    GET 127.0.0.1:18080/portunus-page/assets/fonts/:id 12
+    GET 127.0.0.1:18080/portunus-page/ 3
+    GET 127.0.0.1:18080/portunus-page/assets/:id 3
+    GET 127.0.0.1:18080/portunus-page/assets/hero-key.webp 3
+    GET 127.0.0.1:18080/portunus-page/assets/motion-kit.css 3
+    GET 127.0.0.1:18080/portunus-page/assets/motion-kit.js 3
+    GET 127.0.0.1:18080/portunus-page/assets/motion.js 3
+    GET 127.0.0.1:18080/portunus-page/assets/vault-console-light.webp 3
+  refused: 0 this session (requests, sockets, frames; by why, method, host and path):
+suggest: 0 suggestions (0 new this session); suggester 0.1 ms: rules 0.1 ms, betweenness 0 passes 0.0 ms
+  captures: 1 state: 0 without an image, 0 with a viewport-height image only; 0 page timeouts; paused 0 s this session
+done: complete; 1 states, 11 edges -> $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/page/runs/portunus-page-isolated-local-1280x900-20261231T020320Z
+graph: $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/page/runs/portunus-page-isolated-local-1280x900-20261231T020320Z/graph.json, $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/page/runs/portunus-page-isolated-local-1280x900-20261231T020320Z/graph.sqlite (complete)
+crawl set portunus-page-isolated-local-set-20261231T020316Z: complete (390x844 complete, 1280x900 complete) -> $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3/page/runs/sets/portunus-page-isolated-local-set-20261231T020316Z/set.json
+set: portunus-page-isolated-local-set-20261231T020316Z (complete)

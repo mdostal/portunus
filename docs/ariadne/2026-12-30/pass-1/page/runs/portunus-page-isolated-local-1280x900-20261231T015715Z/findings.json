@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "kind": "ariadne-quality-findings",
+  "rules_version": "1.1.0",
+  "run": "portunus-page-isolated-local-1280x900-20261231T015715Z",
+  "target": "portunus-page",
+  "member": {
+    "name": "1280x900",
+    "width": 1280,
+    "height": 900
+  },
+  "signed_in": false,
+  "facts": "stored+live",
+  "findings": [
+    {
+      "id": "q-55cf966d6fdd",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "major",
+      "boxes": [
+        {
+          "x": 850,
+          "y": 4554,
+          "width": 108,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        5
+      ],
+      "controls": [
+        "link|Buy me a coffee|0"
+      ],
+      "evidence": "link \"Buy me a coffee\" 108x17 px, under 24 px"
+    },
+    {
+      "id": "q-b59e86ec00a5",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "major",
+      "boxes": [
+        {
+          "x": 540,
+          "y": 4554,
+          "width": 46,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        5
+      ],
+      "controls": [
+        "link|GitHub|1"
+      ],
+      "evidence": "link \"GitHub\" 46x17 px, under 24 px"
+    },
+    {
+      "id": "q-fff80eb185bc",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "major",
+      "boxes": [
+        {
+          "x": 850,
+          "y": 4582,
+          "width": 161,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        5
+      ],
+      "controls": [
+        "link|Hire me (fractional CTO)|0"
+      ],
+      "evidence": "link \"Hire me (fractional CTO)\" 161x17 px, under 24 px"
+    },
+    {
+      "id": "q-4b96d7f02459",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "major",
+      "boxes": [
+        {
+          "x": 540,
+          "y": 4611,
+          "width": 42,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        5
+      ],
+      "controls": [
+        "link|Issues|0"
+      ],
+      "evidence": "link \"Issues\" 42x17 px, under 24 px"
+    },
+    {
+      "id": "q-ccf4dde3b07d",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "major",
+      "boxes": [
+        {
+          "x": 850,
+          "y": 4611,
+          "width": 70,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        5
+      ],
+      "controls": [
+        "link|More tools|0"
+      ],
+      "evidence": "link \"More tools\" 70x17 px, under 24 px"
+    },
+    {
+      "id": "q-dc1472a72279",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "major",
+      "boxes": [
+        {
+          "x": 540,
+          "y": 4582,
+          "width": 59,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        5
+      ],
+      "controls": [
+        "link|Releases|0"
+      ],
+      "evidence": "link \"Releases\" 59x17 px, under 24 px"
+    },
+    {
+      "id": "q-641aac82029e",
+      "state": "c3053bb34185d6c9",
+      "path": "/portunus-page",
+      "check": "target-size",
+      "class": "decisive",
+      "severity": "major",
+      "boxes": [
+        {
+          "x": 850,
+          "y": 4639,
+          "width": 85,
+          "height": 17
+        }
+      ],
+      "tiles": [
+        5
+      ],
+      "controls": [
+        "link|mdostal.com|0"
+      ],
+      "evidence": "link \"mdostal.com\" 85x17 px, under 24 px"
+    }
+  ],
+  "undecided": {
+    "dead-end": {
+      "coverage": 1
+    }
+  },
+  "excluded": []
+}

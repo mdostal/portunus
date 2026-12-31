@@ -1,0 +1,37 @@
+crawl set portunus-app-isolated-local-set-20261231T020432Z: 390x844 390x844, 1280x900 1280x900
+snapshot portunus-app-isolated-local-390x844-20261231T020432Z
+robots http://127.0.0.1:17781: robots.txt answered 404: allow all
+  + state e89b493f92606bea d0 / (13 controls)
+  suggest 3d3fe84f8e264cda + Add secret
+  suggest 1b3a412453d3465a Add OAuth credential
+explore e89b493f92606bea d0 / (1 states, 1 queued, 2s, wall 2s, paused 0s)
+  depth cap 0: not expanding
+  sent: 57 requests let out of the browser, 0 not GET/HEAD/OPTIONS (by method, host and path; ids as :id, no query):
+    GET 127.0.0.1:17781/_next/static/chunks/:id 51
+    GET 127.0.0.1:17781/ 3
+    GET 127.0.0.1:17781/icon.png 3
+  refused: 5 this session (requests, sockets, frames; by why, method, host and path):
+    ws closed (not the crawler's page): WS 127.0.0.1:17781/_next/hmr 5
+suggest: 2 suggestions (2 new this session); suggester 1.1 ms: rules 1.1 ms, betweenness 0 passes 0.0 ms
+  captures: 1 state: 0 without an image, 0 with a viewport-height image only; 0 page timeouts; paused 0 s this session
+done: complete; 1 states, 0 edges -> $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-390x844-20261231T020432Z
+graph: $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-390x844-20261231T020432Z/graph.json, $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-390x844-20261231T020432Z/graph.sqlite (complete)
+snapshot portunus-app-isolated-local-1280x900-20261231T020435Z
+robots http://127.0.0.1:17781: robots.txt answered 404: allow all
+  + state e89b493f92606bea d0 / (13 controls)
+  suggest 3d3fe84f8e264cda + Add secret
+  suggest 1b3a412453d3465a Add OAuth credential
+explore e89b493f92606bea d0 / (1 states, 1 queued, 2s, wall 2s, paused 0s)
+  depth cap 0: not expanding
+  sent: 57 requests let out of the browser, 0 not GET/HEAD/OPTIONS (by method, host and path; ids as :id, no query):
+    GET 127.0.0.1:17781/_next/static/chunks/:id 51
+    GET 127.0.0.1:17781/ 3
+    GET 127.0.0.1:17781/icon.png 3
+  refused: 5 this session (requests, sockets, frames; by why, method, host and path):
+    ws closed (not the crawler's page): WS 127.0.0.1:17781/_next/hmr 5
+suggest: 2 suggestions (2 new this session); suggester 0.8 ms: rules 0.8 ms, betweenness 0 passes 0.0 ms
+  captures: 1 state: 0 without an image, 0 with a viewport-height image only; 0 page timeouts; paused 0 s this session
+done: complete; 1 states, 0 edges -> $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-1280x900-20261231T020435Z
+graph: $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-1280x900-20261231T020435Z/graph.json, $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/portunus-app-isolated-local-1280x900-20261231T020435Z/graph.sqlite (complete)
+crawl set portunus-app-isolated-local-set-20261231T020432Z: complete (390x844 complete, 1280x900 complete) -> $WORKSPACE/portunus/docs/ariadne/2026-12-30/pass-3-final/app/runs/sets/portunus-app-isolated-local-set-20261231T020432Z/set.json
+set: portunus-app-isolated-local-set-20261231T020432Z (complete)

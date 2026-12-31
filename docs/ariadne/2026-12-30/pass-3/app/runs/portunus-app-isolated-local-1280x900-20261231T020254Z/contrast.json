@@ -1,0 +1,462 @@
+{
+  "contrastVersion": 2,
+  "snapshotId": "portunus-app-isolated-local-1280x900-20261231T020254Z",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "rules": [
+    "color-contrast"
+  ],
+  "startedAt": "2026-12-31T02:02:59.100Z",
+  "finishedAt": "2026-12-31T02:03:04.224Z",
+  "skipped": {
+    "no-entry-url": 0,
+    "off-origin": 0,
+    "excluded-route": 0,
+    "robots": 0,
+    "blocked": 0
+  },
+  "blockedRequests": 4,
+  "states": {
+    "e89b493f92606bea": {
+      "light": {
+        "status": "ok",
+        "skip": null,
+        "match": "exact",
+        "failures": 0,
+        "needsReview": 0,
+        "nodes": [],
+        "error": null,
+        "checkedAt": "2026-12-31T02:02:59.101Z",
+        "uiLaws": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "colours": [
+            {
+              "hex": "#e9ecea",
+              "share": 0.9463,
+              "chroma": 0.004
+            },
+            {
+              "hex": "#ccd3d3",
+              "share": 0.0433,
+              "chroma": 0.008
+            }
+          ],
+          "actions": [
+            {
+              "name": "Console",
+              "tag": "button",
+              "box": {
+                "x": 185,
+                "y": 18,
+                "width": 74,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.81,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Requests",
+              "tag": "button",
+              "box": {
+                "x": 264,
+                "y": 18,
+                "width": 81,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.81,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Vault Map",
+              "tag": "button",
+              "box": {
+                "x": 350,
+                "y": 18,
+                "width": 85,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.81,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Project Explorer",
+              "tag": "button",
+              "box": {
+                "x": 440,
+                "y": 18,
+                "width": 124,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.81,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Inventory",
+              "tag": "button",
+              "box": {
+                "x": 568,
+                "y": 18,
+                "width": 81,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.82,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Search",
+              "tag": "button",
+              "box": {
+                "x": 654,
+                "y": 18,
+                "width": 66,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.83,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Settings",
+              "tag": "button",
+              "box": {
+                "x": 724,
+                "y": 18,
+                "width": 74,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.8,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "About",
+              "tag": "button",
+              "box": {
+                "x": 804,
+                "y": 18,
+                "width": 60,
+                "height": 30
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.84,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "+ Add secret",
+              "tag": "button",
+              "box": {
+                "x": 869,
+                "y": 74,
+                "width": 105,
+                "height": 31
+              },
+              "fill": "#7f5418",
+              "fillShare": 0.82,
+              "surround": "#f7f8f6",
+              "ratio": 6.19,
+              "apca": 78
+            },
+            {
+              "name": "Add OAuth credential",
+              "tag": "button",
+              "box": {
+                "x": 983,
+                "y": 74,
+                "width": 171,
+                "height": 31
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.81,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Ask",
+              "tag": "button",
+              "box": {
+                "x": 1162,
+                "y": 74,
+                "width": 49,
+                "height": 31
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.87,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Theme: system. Change theme",
+              "tag": "button",
+              "box": {
+                "x": 1219,
+                "y": 74,
+                "width": 42,
+                "height": 31
+              },
+              "fill": "#f7f8f6",
+              "fillShare": 0.86,
+              "surround": "#f7f8f6",
+              "ratio": 1,
+              "apca": 0
+            }
+          ],
+          "actionsSeen": 12
+        },
+        "uiLawsError": null
+      },
+      "dark": {
+        "status": "ok",
+        "skip": null,
+        "match": "exact",
+        "failures": 0,
+        "needsReview": 0,
+        "nodes": [],
+        "error": null,
+        "checkedAt": "2026-12-31T02:03:01.579Z",
+        "uiLaws": {
+          "viewport": {
+            "width": 1280,
+            "height": 900
+          },
+          "colours": [
+            {
+              "hex": "#121518",
+              "share": 0.9449,
+              "chroma": 0.008
+            },
+            {
+              "hex": "#2d3338",
+              "share": 0.0438,
+              "chroma": 0.012
+            }
+          ],
+          "actions": [
+            {
+              "name": "Console",
+              "tag": "button",
+              "box": {
+                "x": 185,
+                "y": 18,
+                "width": 74,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.8,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Requests",
+              "tag": "button",
+              "box": {
+                "x": 264,
+                "y": 18,
+                "width": 81,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.79,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Vault Map",
+              "tag": "button",
+              "box": {
+                "x": 350,
+                "y": 18,
+                "width": 85,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.8,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Project Explorer",
+              "tag": "button",
+              "box": {
+                "x": 440,
+                "y": 18,
+                "width": 124,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.79,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Inventory",
+              "tag": "button",
+              "box": {
+                "x": 568,
+                "y": 18,
+                "width": 81,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.8,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Search",
+              "tag": "button",
+              "box": {
+                "x": 654,
+                "y": 18,
+                "width": 66,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.81,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Settings",
+              "tag": "button",
+              "box": {
+                "x": 724,
+                "y": 18,
+                "width": 74,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.78,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "About",
+              "tag": "button",
+              "box": {
+                "x": 804,
+                "y": 18,
+                "width": 60,
+                "height": 30
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.83,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "+ Add secret",
+              "tag": "button",
+              "box": {
+                "x": 869,
+                "y": 74,
+                "width": 105,
+                "height": 31
+              },
+              "fill": "#d7a866",
+              "fillShare": 0.84,
+              "surround": "#1a1e21",
+              "ratio": 7.74,
+              "apca": -57.9
+            },
+            {
+              "name": "Add OAuth credential",
+              "tag": "button",
+              "box": {
+                "x": 983,
+                "y": 74,
+                "width": 171,
+                "height": 31
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.8,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Ask",
+              "tag": "button",
+              "box": {
+                "x": 1162,
+                "y": 74,
+                "width": 49,
+                "height": 31
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.87,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            },
+            {
+              "name": "Theme: system. Change theme",
+              "tag": "button",
+              "box": {
+                "x": 1219,
+                "y": 74,
+                "width": 42,
+                "height": 31
+              },
+              "fill": "#1a1e21",
+              "fillShare": 0.85,
+              "surround": "#1a1e21",
+              "ratio": 1,
+              "apca": 0
+            }
+          ],
+          "actionsSeen": 12
+        },
+        "uiLawsError": null
+      }
+    }
+  },
+  "coverage": {
+    "states": 1,
+    "themes": {
+      "light": {
+        "audited": 1,
+        "failures": 0
+      },
+      "dark": {
+        "audited": 1,
+        "failures": 0
+      }
+    }
+  }
+}

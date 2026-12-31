@@ -1,0 +1,8 @@
+Fonts served from this folder (latin subsets, unchanged), all under the SIL Open Font License 1.1
+(https://openfontlicense.org):
+
+  Inter            Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+  Cinzel           Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+  IBM Plex Mono    Copyright 2017 IBM Corp. (https://github.com/IBM/plex)
+
+Self-hosted so the page makes no request to a font service.

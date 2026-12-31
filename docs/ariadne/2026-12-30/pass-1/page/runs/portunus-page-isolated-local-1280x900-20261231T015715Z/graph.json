@@ -1,0 +1,1572 @@
+{
+  "snapshot": {
+    "id": "portunus-page-isolated-local-1280x900-20261231T015715Z",
+    "schemaVersion": 2,
+    "target": "portunus-page",
+    "startUrl": "http://127.0.0.1:18080/portunus-page/",
+    "appVersion": null,
+    "role": "isolated-local",
+    "usedStorageState": false,
+    "viewport": {
+      "name": "1280x900",
+      "width": 1280,
+      "height": 900,
+      "class": "custom"
+    },
+    "crawlSet": "portunus-page-isolated-local-set-20261231T015712Z",
+    "mode": "bounded",
+    "theme": "default",
+    "configHash": "d8db18ffe441b4488731b4989431735dcd65d57e30a5f3fd265ea59bd255d188",
+    "measureConfigHash": null,
+    "exemplar": null,
+    "robots": {
+      "fetched": true,
+      "status": 404,
+      "optOut": false,
+      "optOutReason": null,
+      "crawlDelaySec": null,
+      "disallowedHits": 0
+    },
+    "startedAt": "2026-12-31T01:57:15.915Z",
+    "finishedAt": "2026-12-31T01:57:19.031Z",
+    "status": "complete",
+    "stopReason": null,
+    "ariadneVersion": "0.3.1",
+    "budget": {
+      "maxStates": 1,
+      "maxDepth": 0,
+      "timeLimitSec": 60,
+      "perRouteCap": 8,
+      "maxActionsPerState": 60,
+      "maxSelectOptions": 3,
+      "replayChainLimit": 10,
+      "hardMaxStates": 5000
+    },
+    "stats": {
+      "actionsPerformed": 0,
+      "actionsFailed": 0,
+      "replays": 0,
+      "unreachableStates": 0,
+      "blockedRequests": 0,
+      "nearDuplicateMerges": 0,
+      "budgetSkips": 0,
+      "elapsedSec": 3,
+      "screenshotSec": 0.298972,
+      "auditSec": 0.104889,
+      "styleSec": 0.0039,
+      "checkpointSec": 0.002197
+    }
+  },
+  "states": [
+    {
+      "id": "c3053bb34185d6c9",
+      "url": "http://127.0.0.1:18080/portunus-page/",
+      "route": "/portunus-page",
+      "title": "Portunus — a secret broker that never lets an LLM see the secret",
+      "headings": [
+        "Your agents ask for a secret by name. They never see the value.",
+        "See it work",
+        "What it does today",
+        "How it works",
+        "Quickstart",
+        "Honest scope"
+      ],
+      "dialogs": [],
+      "selectedTabs": [
+        "The agent's view",
+        "Any supported"
+      ],
+      "depth": 0,
+      "entryUrl": "http://127.0.0.1:18080/portunus-page/",
+      "parent": null,
+      "via": null,
+      "textLength": 5800,
+      "wordCount": 901,
+      "sectionCount": 24,
+      "pageHeight": 4708,
+      "controls": [
+        {
+          "key": "link|Skip to content|0",
+          "role": "link",
+          "name": "Skip to content",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Skip to content",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > a"
+          },
+          "box": {
+            "x": 12,
+            "y": -48,
+            "width": 140,
+            "height": 44
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/#main",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": null,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Portunus home|0",
+          "role": "link",
+          "name": "Portunus home",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Portunus home",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > a"
+          },
+          "box": {
+            "x": 144,
+            "y": 20,
+            "width": 140,
+            "height": 28
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/#top",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 0,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Preview|0",
+          "role": "link",
+          "name": "Preview",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Preview",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > nav > a:nth-of-type(1)"
+          },
+          "box": {
+            "x": 415,
+            "y": 13,
+            "width": 73,
+            "height": 42
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/#preview",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "link|Features|0",
+          "role": "link",
+          "name": "Features",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Features",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > nav > a:nth-of-type(2)"
+          },
+          "box": {
+            "x": 492,
+            "y": 13,
+            "width": 77,
+            "height": 42
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/#features",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "link|How it works|0",
+          "role": "link",
+          "name": "How it works",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "How it works",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > nav > a:nth-of-type(3)"
+          },
+          "box": {
+            "x": 573,
+            "y": 13,
+            "width": 106,
+            "height": 42
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/#how-it-works",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "link|Install|0",
+          "role": "link",
+          "name": "Install",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Install",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > nav > a:nth-of-type(4)"
+          },
+          "box": {
+            "x": 683,
+            "y": 13,
+            "width": 59,
+            "height": 42
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/#install",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "link|Docs|0",
+          "role": "link",
+          "name": "Docs",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Docs",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > nav > a:nth-of-type(5)"
+          },
+          "box": {
+            "x": 746,
+            "y": 13,
+            "width": 54,
+            "height": 42
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/docs/",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "link|GitHub|0",
+          "role": "link",
+          "name": "GitHub",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "GitHub",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > nav > a:nth-of-type(6)"
+          },
+          "box": {
+            "x": 804,
+            "y": 13,
+            "width": 66,
+            "height": 42
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://github.com/mdostal/portunus",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://github.com)",
+          "required": null,
+          "groupId": null,
+          "landmark": 1,
+          "navLandmark": 1
+        },
+        {
+          "key": "button|Colour theme: auto. Change theme|0",
+          "role": "button",
+          "name": "Colour theme: auto. Change theme",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Colour theme: auto. Change theme",
+            "nth": 0,
+            "testId": null,
+            "css": "#top > div > button"
+          },
+          "box": {
+            "x": 1005,
+            "y": 12,
+            "width": 131,
+            "height": 44
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 0,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Get started|0",
+          "role": "link",
+          "name": "Get started",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Get started",
+            "nth": 0,
+            "testId": null,
+            "css": "#main > div > div > div > div:nth-of-type(2) > a:nth-of-type(1)"
+          },
+          "box": {
+            "x": 144,
+            "y": 605,
+            "width": 123,
+            "height": 46
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/#install",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 2,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Read the docs|0",
+          "role": "link",
+          "name": "Read the docs",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Read the docs",
+            "nth": 0,
+            "testId": null,
+            "css": "#main > div > div > div > div:nth-of-type(2) > a:nth-of-type(2)"
+          },
+          "box": {
+            "x": 279,
+            "y": 605,
+            "width": 145,
+            "height": 46
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/docs/",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 2,
+          "navLandmark": null
+        },
+        {
+          "key": "link|View on GitHub →|0",
+          "role": "link",
+          "name": "View on GitHub →",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "View on GitHub →",
+            "nth": 0,
+            "testId": null,
+            "css": "#main > div > div > div > div:nth-of-type(2) > a:nth-of-type(3)"
+          },
+          "box": {
+            "x": 436,
+            "y": 616,
+            "width": 131,
+            "height": 24
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://github.com/mdostal/portunus",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://github.com)",
+          "required": null,
+          "groupId": null,
+          "landmark": 2,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: curl -fsSL https://mdostal.github.io/portunus/in|0",
+          "role": "button",
+          "name": "Copy: curl -fsSL https://mdostal.github.io/portunus/in",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: curl -fsSL https://mdostal.github.io/portunus/in",
+            "nth": 0,
+            "testId": null,
+            "css": "#main > div > div > div > div:nth-of-type(3) > div > button"
+          },
+          "box": {
+            "x": 541,
+            "y": 680,
+            "width": 72,
+            "height": 44
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 2,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Read the script first|0",
+          "role": "link",
+          "name": "Read the script first",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Read the script first",
+            "nth": 0,
+            "testId": null,
+            "css": "#main > div > div > div > div:nth-of-type(3) > p > a"
+          },
+          "box": {
+            "x": 290,
+            "y": 799,
+            "width": 125,
+            "height": 16
+          },
+          "visibility": "visible",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/install.sh",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 2,
+          "navLandmark": null
+        },
+        {
+          "key": "tab|The agent's view|0",
+          "role": "tab",
+          "name": "The agent's view",
+          "tag": "button",
+          "selector": {
+            "role": "tab",
+            "name": "The agent's view",
+            "nth": 0,
+            "testId": null,
+            "css": "#t-agent"
+          },
+          "box": {
+            "x": 144,
+            "y": 1067,
+            "width": 150,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 3,
+          "navLandmark": null
+        },
+        {
+          "key": "tab|A gated secret|0",
+          "role": "tab",
+          "name": "A gated secret",
+          "tag": "button",
+          "selector": {
+            "role": "tab",
+            "name": "A gated secret",
+            "nth": 0,
+            "testId": null,
+            "css": "#t-gate"
+          },
+          "box": {
+            "x": 300,
+            "y": 1067,
+            "width": 132,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 3,
+          "navLandmark": null
+        },
+        {
+          "key": "tab|The vault console|0",
+          "role": "tab",
+          "name": "The vault console",
+          "tag": "button",
+          "selector": {
+            "role": "tab",
+            "name": "The vault console",
+            "nth": 0,
+            "testId": null,
+            "css": "#t-ui"
+          },
+          "box": {
+            "x": 438,
+            "y": 1067,
+            "width": 154,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 3,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: curl -fsSL https://mdostal.github.io/portunus/in|1",
+          "role": "button",
+          "name": "Copy: curl -fsSL https://mdostal.github.io/portunus/in",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: curl -fsSL https://mdostal.github.io/portunus/in",
+            "nth": 1,
+            "testId": null,
+            "css": "#install > div > div > div:nth-of-type(1) > ol > li:nth-of-type(1) > div > button"
+          },
+          "box": {
+            "x": 547,
+            "y": 3586,
+            "width": 72,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": "list:2",
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: portunus drop demo-api demo-api --stdin < ./toke|0",
+          "role": "button",
+          "name": "Copy: portunus drop demo-api demo-api --stdin < ./toke",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: portunus drop demo-api demo-api --stdin < ./toke",
+            "nth": 0,
+            "testId": null,
+            "css": "#install > div > div > div:nth-of-type(1) > ol > li:nth-of-type(2) > div > button"
+          },
+          "box": {
+            "x": 547,
+            "y": 3724,
+            "width": 72,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": "list:2",
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: portunus resolve --exec curl -H \"Authorization:|0",
+          "role": "button",
+          "name": "Copy: portunus resolve --exec curl -H \"Authorization:",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: portunus resolve --exec curl -H \"Authorization:",
+            "nth": 0,
+            "testId": null,
+            "css": "#install > div > div > div:nth-of-type(1) > ol > li:nth-of-type(3) > div > button"
+          },
+          "box": {
+            "x": 547,
+            "y": 3885,
+            "width": 72,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": "list:2",
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "tab|Any supported|0",
+          "role": "tab",
+          "name": "Any supported",
+          "tag": "button",
+          "selector": {
+            "role": "tab",
+            "name": "Any supported",
+            "nth": 0,
+            "testId": null,
+            "css": "#m-auto"
+          },
+          "box": {
+            "x": 654,
+            "y": 3550,
+            "width": 134,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "tab|Claude Code|0",
+          "role": "tab",
+          "name": "Claude Code",
+          "tag": "button",
+          "selector": {
+            "role": "tab",
+            "name": "Claude Code",
+            "nth": 0,
+            "testId": null,
+            "css": "#m-claude"
+          },
+          "box": {
+            "x": 794,
+            "y": 3550,
+            "width": 121,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "tab|Codex CLI|0",
+          "role": "tab",
+          "name": "Codex CLI",
+          "tag": "button",
+          "selector": {
+            "role": "tab",
+            "name": "Codex CLI",
+            "nth": 0,
+            "testId": null,
+            "css": "#m-codex"
+          },
+          "box": {
+            "x": 921,
+            "y": 3550,
+            "width": 103,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "tab|Other clients|0",
+          "role": "tab",
+          "name": "Other clients",
+          "tag": "button",
+          "selector": {
+            "role": "tab",
+            "name": "Other clients",
+            "nth": 0,
+            "testId": null,
+            "css": "#m-json"
+          },
+          "box": {
+            "x": 654,
+            "y": 3600,
+            "width": 121,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: portunus agent init # wires every harness it|0",
+          "role": "button",
+          "name": "Copy: portunus agent init # wires every harness it",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: portunus agent init # wires every harness it",
+            "nth": 0,
+            "testId": null,
+            "css": "#mp-auto > div > button"
+          },
+          "box": {
+            "x": 1057,
+            "y": 3665,
+            "width": 72,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: claude mcp add --scope user portunus -- portunus|0",
+          "role": "button",
+          "name": "Copy: claude mcp add --scope user portunus -- portunus",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: claude mcp add --scope user portunus -- portunus",
+            "nth": 0,
+            "testId": null,
+            "css": "#mp-claude > div > button"
+          },
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visibility": "hidden",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: codex mcp add portunus -- portunus mcp|0",
+          "role": "button",
+          "name": "Copy: codex mcp add portunus -- portunus mcp",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: codex mcp add portunus -- portunus mcp",
+            "nth": 0,
+            "testId": null,
+            "css": "#mp-codex > div > button"
+          },
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visibility": "hidden",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: {|0",
+          "role": "button",
+          "name": "Copy: {",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: {",
+            "nth": 0,
+            "testId": null,
+            "css": "#mp-json > div > button"
+          },
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          },
+          "visibility": "hidden",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Tool reference →|0",
+          "role": "link",
+          "name": "Tool reference →",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Tool reference →",
+            "nth": 0,
+            "testId": null,
+            "css": "#install > div > div > div:nth-of-type(2) > p:nth-of-type(1) > a"
+          },
+          "box": {
+            "x": 697,
+            "y": 3813,
+            "width": 115,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "http://127.0.0.1:18080/portunus-page/docs/",
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "button|Copy: git clone https://github.com/mdostal/portunus &&|0",
+          "role": "button",
+          "name": "Copy: git clone https://github.com/mdostal/portunus &&",
+          "tag": "button",
+          "selector": {
+            "role": "button",
+            "name": "Copy: git clone https://github.com/mdostal/portunus &&",
+            "nth": 0,
+            "testId": null,
+            "css": "#install > div > div > div:nth-of-type(2) > div:nth-of-type(6) > button"
+          },
+          "box": {
+            "x": 1057,
+            "y": 3904,
+            "width": 72,
+            "height": 44
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": null,
+          "risk": null,
+          "riskReason": null,
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "link|releases page|0",
+          "role": "link",
+          "name": "releases page",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "releases page",
+            "nth": 0,
+            "testId": null,
+            "css": "#install > div > div > div:nth-of-type(2) > p:nth-of-type(2) > a"
+          },
+          "box": {
+            "x": 654,
+            "y": 4029,
+            "width": 444,
+            "height": 39
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://github.com/mdostal/portunus/releases",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://github.com)",
+          "required": null,
+          "groupId": null,
+          "landmark": 6,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Open an issue|0",
+          "role": "link",
+          "name": "Open an issue",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Open an issue",
+            "nth": 0,
+            "testId": null,
+            "css": "#scope > div > div > div:nth-of-type(2) > p > a"
+          },
+          "box": {
+            "x": 888,
+            "y": 4393,
+            "width": 98,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://github.com/mdostal/portunus/issues",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://github.com)",
+          "required": null,
+          "groupId": null,
+          "landmark": 7,
+          "navLandmark": null
+        },
+        {
+          "key": "link|GitHub|1",
+          "role": "link",
+          "name": "GitHub",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "GitHub",
+            "nth": 1,
+            "testId": null,
+            "css": "html > body > footer > div > div:nth-of-type(2) > ul > li:nth-of-type(1) > a"
+          },
+          "box": {
+            "x": 540,
+            "y": 4554,
+            "width": 46,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://github.com/mdostal/portunus",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://github.com)",
+          "required": null,
+          "groupId": "list:3",
+          "landmark": 8,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Releases|0",
+          "role": "link",
+          "name": "Releases",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Releases",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > footer > div > div:nth-of-type(2) > ul > li:nth-of-type(2) > a"
+          },
+          "box": {
+            "x": 540,
+            "y": 4582,
+            "width": 59,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://github.com/mdostal/portunus/releases",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://github.com)",
+          "required": null,
+          "groupId": "list:3",
+          "landmark": 8,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Issues|0",
+          "role": "link",
+          "name": "Issues",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Issues",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > footer > div > div:nth-of-type(2) > ul > li:nth-of-type(3) > a"
+          },
+          "box": {
+            "x": 540,
+            "y": 4611,
+            "width": 42,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://github.com/mdostal/portunus/issues",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://github.com)",
+          "required": null,
+          "groupId": "list:3",
+          "landmark": 8,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Buy me a coffee|0",
+          "role": "link",
+          "name": "Buy me a coffee",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Buy me a coffee",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > footer > div > div:nth-of-type(3) > ul > li:nth-of-type(1) > a"
+          },
+          "box": {
+            "x": 850,
+            "y": 4554,
+            "width": 108,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://www.buymeacoffee.com/mdostal",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://www.buymeacoffee.com)",
+          "required": null,
+          "groupId": "list:4",
+          "landmark": 8,
+          "navLandmark": null
+        },
+        {
+          "key": "link|Hire me (fractional CTO)|0",
+          "role": "link",
+          "name": "Hire me (fractional CTO)",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "Hire me (fractional CTO)",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > footer > div > div:nth-of-type(3) > ul > li:nth-of-type(2) > a"
+          },
+          "box": {
+            "x": 850,
+            "y": 4582,
+            "width": 161,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://mdostal.com/contact",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://mdostal.com)",
+          "required": null,
+          "groupId": "list:4",
+          "landmark": 8,
+          "navLandmark": null
+        },
+        {
+          "key": "link|More tools|0",
+          "role": "link",
+          "name": "More tools",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "More tools",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > footer > div > div:nth-of-type(3) > ul > li:nth-of-type(3) > a"
+          },
+          "box": {
+            "x": 850,
+            "y": 4611,
+            "width": 70,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://tools.mdostal.com/",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://tools.mdostal.com)",
+          "required": null,
+          "groupId": "list:4",
+          "landmark": 8,
+          "navLandmark": null
+        },
+        {
+          "key": "link|mdostal.com|0",
+          "role": "link",
+          "name": "mdostal.com",
+          "tag": "a",
+          "selector": {
+            "role": "link",
+            "name": "mdostal.com",
+            "nth": 0,
+            "testId": null,
+            "css": "html > body > footer > div > div:nth-of-type(3) > ul > li:nth-of-type(4) > a"
+          },
+          "box": {
+            "x": 850,
+            "y": 4639,
+            "width": 85,
+            "height": 17
+          },
+          "visibility": "folded",
+          "disabled": false,
+          "inDialog": false,
+          "href": "https://mdostal.com/",
+          "risk": "outbound",
+          "riskReason": "link leaves the app (https://mdostal.com)",
+          "required": null,
+          "groupId": "list:4",
+          "landmark": 8,
+          "navLandmark": null
+        }
+      ],
+      "discoveredAt": "2026-12-31T01:57:17.647Z",
+      "explored": true,
+      "actionsCapped": 0,
+      "depthCapped": true,
+      "screenshot": {
+        "path": "screens/c3053bb34185d6c9.webp",
+        "kind": "full-page",
+        "format": "webp",
+        "width": 1280,
+        "height": 4708,
+        "scrollX": 0,
+        "scrollY": 0
+      },
+      "landmarks": [
+        {
+          "role": "banner",
+          "name": null,
+          "box": {
+            "x": 0,
+            "y": 0,
+            "width": 1280,
+            "height": 69
+          }
+        },
+        {
+          "role": "navigation",
+          "name": "Site",
+          "box": {
+            "x": 415,
+            "y": 13,
+            "width": 454,
+            "height": 42
+          }
+        },
+        {
+          "role": "main",
+          "name": null,
+          "box": {
+            "x": 0,
+            "y": 69,
+            "width": 1280,
+            "height": 4416
+          }
+        },
+        {
+          "role": "region",
+          "name": "See it work",
+          "box": {
+            "x": 0,
+            "y": 883,
+            "width": 1280,
+            "height": 637
+          }
+        },
+        {
+          "role": "region",
+          "name": "What it does today",
+          "box": {
+            "x": 0,
+            "y": 1520,
+            "width": 1280,
+            "height": 917
+          }
+        },
+        {
+          "role": "region",
+          "name": "How it works",
+          "box": {
+            "x": 0,
+            "y": 2437,
+            "width": 1280,
+            "height": 865
+          }
+        },
+        {
+          "role": "region",
+          "name": "Quickstart",
+          "box": {
+            "x": 0,
+            "y": 3302,
+            "width": 1280,
+            "height": 848
+          }
+        },
+        {
+          "role": "region",
+          "name": "Honest scope",
+          "box": {
+            "x": 0,
+            "y": 4150,
+            "width": 1280,
+            "height": 335
+          }
+        },
+        {
+          "role": "contentinfo",
+          "name": null,
+          "box": {
+            "x": 0,
+            "y": 4485,
+            "width": 1280,
+            "height": 223
+          }
+        }
+      ],
+      "stepMarkers": {
+        "ariaCurrentStep": false,
+        "text": null,
+        "current": null,
+        "total": null,
+        "progressbar": false,
+        "stepList": false
+      },
+      "styles": {
+        "sampled": 238,
+        "fontSizes": {
+          "16px": 5,
+          "17px": 18,
+          "14px": 28,
+          "13px": 14,
+          "12px": 10,
+          "15px": 6,
+          "46px": 1,
+          "18px": 2,
+          "16.56px": 1,
+          "13.5px": 28,
+          "32px": 5,
+          "12.5px": 5,
+          "14.5px": 18,
+          "12.42px": 2
+        },
+        "fontFamilies": {
+          "Inter, \"Inter Fallback\", -apple-system, \"system-ui\", \"Segoe UI\", sans-serif": 84,
+          "Cinzel, \"Cinzel Fallback\", \"Cormorant Garamond\", Georgia, serif": 7,
+          "Inter, \"Inter Fallback\", sans-serif": 1,
+          "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, monospace": 24,
+          "Inter, sans-serif": 13,
+          "Cinzel, serif": 12,
+          "\"IBM Plex Mono\", monospace": 2
+        },
+        "textColors": {
+          "rgb(127, 84, 24)": 22,
+          "rgb(36, 31, 26)": 62,
+          "rgb(87, 78, 68)": 51,
+          "rgb(255, 248, 234)": 3,
+          "rgb(33, 102, 74)": 3,
+          "rgb(154, 47, 38)": 2
+        },
+        "spacing": {
+          "8px": 31,
+          "12px": 45,
+          "120px": 16,
+          "24px": 20,
+          "16px": 25,
+          "10px": 59,
+          "4px": 15,
+          "56px": 1,
+          "64px": 11,
+          "40px": 2,
+          "-6px": 1,
+          "14px": 23,
+          "18px": 17,
+          "20px": 62,
+          "22px": 1,
+          "96px": 6,
+          "9px": 6,
+          "6px": 43,
+          "26px": 1,
+          "32px": 4,
+          "36px": 2,
+          "5px": 4,
+          "28px": 2,
+          "48px": 1
+        }
+      },
+      "contrastSamples": [],
+      "audits": {
+        "engines": {
+          "axe": {
+            "engine": "axe",
+            "version": "4.14.1",
+            "sec": 0.104889,
+            "violations": [],
+            "rawPath": null,
+            "error": null
+          },
+          "ibm": null
+        },
+        "contrast": {
+          "wcag2Failures": 0,
+          "apcaFailures": 0,
+          "failing": []
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|GitHub|0",
+        "value": "https://github.com/mdostal/portunus"
+      },
+      "label": "click link \"GitHub\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://github.com/mdostal/portunus",
+      "note": "link leaves the app (https://github.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|View on GitHub →|0",
+        "value": "https://github.com/mdostal/portunus"
+      },
+      "label": "click link \"View on GitHub →\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://github.com/mdostal/portunus",
+      "note": "link leaves the app (https://github.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|releases page|0",
+        "value": "https://github.com/mdostal/portunus/releases"
+      },
+      "label": "click link \"releases page\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://github.com/mdostal/portunus/releases",
+      "note": "link leaves the app (https://github.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|Open an issue|0",
+        "value": "https://github.com/mdostal/portunus/issues"
+      },
+      "label": "click link \"Open an issue\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://github.com/mdostal/portunus/issues",
+      "note": "link leaves the app (https://github.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|GitHub|1",
+        "value": "https://github.com/mdostal/portunus"
+      },
+      "label": "click link \"GitHub\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://github.com/mdostal/portunus",
+      "note": "link leaves the app (https://github.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|Releases|0",
+        "value": "https://github.com/mdostal/portunus/releases"
+      },
+      "label": "click link \"Releases\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://github.com/mdostal/portunus/releases",
+      "note": "link leaves the app (https://github.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|Issues|0",
+        "value": "https://github.com/mdostal/portunus/issues"
+      },
+      "label": "click link \"Issues\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://github.com/mdostal/portunus/issues",
+      "note": "link leaves the app (https://github.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|Buy me a coffee|0",
+        "value": "https://www.buymeacoffee.com/mdostal"
+      },
+      "label": "click link \"Buy me a coffee\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://www.buymeacoffee.com/mdostal",
+      "note": "link leaves the app (https://www.buymeacoffee.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|Hire me (fractional CTO)|0",
+        "value": "https://mdostal.com/contact"
+      },
+      "label": "click link \"Hire me (fractional CTO)\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://mdostal.com/contact",
+      "note": "link leaves the app (https://mdostal.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|More tools|0",
+        "value": "https://tools.mdostal.com/"
+      },
+      "label": "click link \"More tools\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://tools.mdostal.com/",
+      "note": "link leaves the app (https://tools.mdostal.com)"
+    },
+    {
+      "from": "c3053bb34185d6c9",
+      "to": null,
+      "action": {
+        "type": "click",
+        "controlKey": "link|mdostal.com|0",
+        "value": "https://mdostal.com/"
+      },
+      "label": "click link \"mdostal.com\"",
+      "activated": false,
+      "risk": "outbound",
+      "targetUrl": "https://mdostal.com/",
+      "note": "link leaves the app (https://mdostal.com)"
+    }
+  ]
+}
