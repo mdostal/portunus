@@ -6,6 +6,9 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Vesta can show and change the page's port (PANT-4024).** `vesta-settings.yaml` describes
+  `PORTUNUS_PORT` in Pantheon's `.env`. `PORTUNUS_UI_HOST` and `PORTUNUS_URL` are only shown,
+  because they decide who can reach the vault. It names no secret and no file of Portunus's.
 - **Authenticator setup that works on a computer (PANT-4157, GH #362).** `portunus approval
   enroll` says it is optional and what it adds, and lets you `skip`. It draws a QR code (black on
   white, so it scans in light and dark terminals) and the setup key in groups of four on the

@@ -1,0 +1,32 @@
+# Portunus's settings for Vesta, which shows them by name and can change them.
+# It holds no values and no secrets. Format: docs/concepts/declarations.md in mdostal/vesta.
+# Portunus's own files stay out of it: they are beside the vault, and only Portunus may write there.
+version: 1
+name: portunus
+label: Portunus
+note: Only the names that Pantheon's Compose file passes on. Which secret a service gets is described by that service.
+
+files:
+  env: {format: env, takes_effect: recreate}
+
+settings:
+  - key: portunus.port
+    label: Port of the vault's page
+    file: env
+    place: [PORTUNUS_PORT]
+    type: port
+    about: The port on this computer where the vault's page answers. The default is 7802. Services inside Pantheon don't use it.
+    after_change: In pantheon.gods.yaml, give Portunus's port and health_endpoint the new number too.
+  - key: portunus.ui_host
+    file: env
+    place: [PORTUNUS_UI_HOST]
+    type: text
+    pattern: host
+    about: The address the page listens on inside its container. If it is set, Portunus also accepts requests under names other than localhost.
+    view_only: It decides who can reach the vault.
+  - key: portunus.url
+    file: env
+    place: [PORTUNUS_URL]
+    type: address
+    about: Where core-api reaches Portunus. The default is http://portunus:7802.
+    view_only: core-api asks this address for secrets.
