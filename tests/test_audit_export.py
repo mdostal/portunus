@@ -219,3 +219,28 @@ def test_pure_ed25519_agrees_with_cryptography():
         assert offline.ed25519_verify(raw, msg + b"!", sig) is False
         bad = bytes([sig[0] ^ 1]) + sig[1:]
         assert offline.ed25519_verify(raw, msg, bad) is False
+
+
+def test_offline_chain_rules_match_portunus_audit():
+    from portunus import audit
+
+    assert offline.HASHED_ORDER == audit._HASHED_ORDER
+    assert offline.CHAIN_FIELDS == audit._CHAIN_FIELDS
+
+
+def test_keygen_and_export_never_print_key_material(home, capsys):
+    from portunus.cli import main as cli
+
+    _three(AuditChain())
+    assert cli(["audit", "keygen"]) == 0
+    assert cli(["audit", "export", "--out", str(home / "b")]) == 0
+    out = capsys.readouterr()
+    printed = out.out + out.err
+    for key_file in (home / "keys").glob("hmac-*.key"):
+        assert key_file.read_text().strip() not in printed
+    private = (home / "keys" / "audit-sign.key").read_text()
+    assert "PRIVATE KEY" not in printed and private not in printed
+    bundle_text = "".join(p.read_text() for p in (home / "b").iterdir())
+    assert "PRIVATE KEY" not in bundle_text
+    for key_file in (home / "keys").glob("hmac-*.key"):
+        assert key_file.read_text().strip() not in bundle_text

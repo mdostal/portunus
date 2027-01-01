@@ -187,7 +187,7 @@ def test_card_fields_land_in_a_cross_site_iframe_and_the_result_has_no_value(hom
     # fields that could carry a value, with the known origins taken out.
     entries = [json.loads(line) for line in log.splitlines() if line.strip()]
     for entry in entries:
-        for noise in ("h", "prev", "ts", "seq"):
+        for noise in ("h", "prev", "ts", "seq", "kid", "sig"):
             entry.pop(noise, None)
     carried = _without_noise(json.dumps(entries), site)
     for secret in ("4242424242424242", "987", "07/31"):

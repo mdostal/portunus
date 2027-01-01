@@ -83,6 +83,23 @@ LOCKED_FILES: Dict[str, str] = {
 # Read as-is, without a lock -- see module docstring.
 UNLOCKED_FILES: List[str] = ["gcp-bindings.json", "rotation-bindings.json"]
 
+# The audit keys (PANT-4943) travel with audit.log under the same lock:
+# restoring a signed log without its HMAC keys would make every restored
+# entry report "unknown key id". Archived as "keys/<name>". The archive is
+# passphrase-encrypted, the same protection master.key already gets.
+AUDIT_KEYS_DIR = "keys"
+AUDIT_KEYS_LOCK = ".clock.lock"
+
+
+def _audit_key_name(name: str) -> bool:
+    """True for an archive name this module may write under keys/: one plain
+    file name, nothing that climbs out of the directory."""
+    prefix = AUDIT_KEYS_DIR + "/"
+    if not name.startswith(prefix):
+        return False
+    leaf = name[len(prefix):]
+    return bool(leaf) and leaf not in (".", "..") and "/" not in leaf and "\\" not in leaf
+
 
 @contextmanager
 def _acquire_all(lock_paths: List[Path]):
@@ -112,6 +129,11 @@ def snapshot(base: Optional[Path] = None) -> Dict[str, bytes]:
             path = base / filename
             if path.exists():
                 result[filename] = path.read_bytes()
+        keys_dir = base / AUDIT_KEYS_DIR
+        if keys_dir.is_dir():
+            for path in sorted(keys_dir.iterdir()):
+                if path.is_file():
+                    result[f"{AUDIT_KEYS_DIR}/{path.name}"] = path.read_bytes()
     for filename in UNLOCKED_FILES:
         path = base / filename
         if path.exists():
@@ -205,8 +227,13 @@ def import_archive(
     written: List[str] = []
     with _acquire_all(lock_paths):
         for filename, b64_data in files.items():
+            if "/" in filename:
+                if not _audit_key_name(filename):
+                    raise ExportError(f"archive names an unexpected path: {filename!r}")
+                (base / AUDIT_KEYS_DIR).mkdir(mode=0o700, exist_ok=True)
+                os.chmod(base / AUDIT_KEYS_DIR, 0o700)
             target = base / filename
             target.write_bytes(base64.b64decode(b64_data))
-            os.chmod(target, 0o600)
+            os.chmod(target, 0o644 if filename.endswith(".pub") else 0o600)
             written.append(filename)
     return sorted(written)
