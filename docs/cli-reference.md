@@ -433,7 +433,7 @@ portunus vault status [--json]
 
 ### `vault export`
 
-Export a passphrase-locked snapshot of the vault (registry, master key, encrypted values, bindings, audit log). CLI-only — never triggerable via MCP.
+Export a passphrase-locked snapshot of the vault (registry, master key, encrypted values, bindings, audit log and audit keys). CLI-only — never triggerable via MCP.
 
 ```
 portunus vault export [--out <path>]
@@ -1477,6 +1477,22 @@ portunus audit 50 --secret demo-stripe-live
 portunus audit --since 2026-10-10 --until 2026-10-16 --project shop.example.com --changes
 ```
 
+#### `audit keygen`
+
+```
+portunus audit keygen [--rotate] [--json]
+```
+
+Creates any missing audit key in `<state home>/keys/` and prints the key ids: the HMAC key that signs entries and the Ed25519 key that signs exports. Never prints key material. Running it again without `--rotate` changes nothing. `--rotate` makes a new HMAC key active and keeps the old one so old entries still verify, and replaces the Ed25519 key, keeping its public key as `audit-sign-<id>.pub`. Audited as `audit_keygen`. See [audit.md](audit.md#audit-keys).
+
+#### `audit export`
+
+```
+portunus audit export [--out <dir>] [--json]
+```
+
+Writes a signed bundle (log copy, manifest, Ed25519 signature, public key, `verify-offline.py`) to `<dir>`, default `<state home>/exports/audit-<UTC time>/`. `<dir>` must be new or empty. Refuses, with exit 1, a log that fails `verify`. Check the bundle anywhere with `python3 <dir>/verify-offline.py <dir> --key-id <id>`. See [audit.md](audit.md#exporting-a-signed-bundle).
+
 ---
 
 ### `diagnose`
@@ -1506,12 +1522,15 @@ portunus diagnose --since 2026-10-10 --project shop.example.com --check
 
 ### `verify`
 
-Verify the audit hash chain. Exits `2` if broken, naming the first bad line of `audit.log`
-(a corrupt line is reported, never a crash).
+Verify the audit hash chain and, when the audit key is present, each entry's HMAC signature.
+Exits `2` if broken, naming the first bad line of `audit.log` (a corrupt line is reported,
+never a crash). A second line reports the signatures: `OK (N signed)`, or `not checked` and why.
 
 ```
-portunus verify
+portunus verify [--chain-only]
 ```
+
+`--chain-only` skips the signatures and checks the hash chain alone.
 
 ---
 

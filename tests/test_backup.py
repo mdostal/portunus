@@ -49,6 +49,41 @@ def test_snapshot_includes_clock_alongside_audit_log_once_present(home):
     assert result[".clock"] == (home / ".clock").read_bytes()
 
 
+def test_snapshot_includes_audit_keys_once_present(home):
+    """PANT-4943: the HMAC keys that sign audit entries travel with audit.log,
+    or a restored log reports every entry as signed by an unknown key."""
+    AuditChain().append("resolve", "sm-x", "ok")
+
+    result = snapshot(home)
+
+    key_files = sorted(p.name for p in (home / "keys").iterdir())
+    assert sorted(n[len("keys/"):] for n in result if n.startswith("keys/")) == key_files
+    assert "keys/hmac.json" in result
+
+
+def test_import_rejects_a_path_outside_the_keys_dir(home, tmp_path):
+    import base64
+
+    import pytest
+    from cryptography.fernet import Fernet
+
+    from portunus import backup
+
+    salt = os.urandom(16)
+    bundle = {"format_version": 1,
+              "files": {"keys/../../evil": base64.b64encode(b"x").decode()}}
+    archive = {"portunus_vault_export": 1, "kdf": "pbkdf2-sha256", "iterations": 1000,
+               "salt": base64.b64encode(salt).decode(),
+               "ciphertext": Fernet(backup._derive_key("pw", salt, 1000)).encrypt(
+                   json.dumps(bundle).encode()).decode()}
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps(archive))
+    target = tmp_path / "target"
+    with pytest.raises(backup.ExportError, match="unexpected path"):
+        backup.import_archive(path, "pw", base=target)
+    assert not (tmp_path / "evil").exists()
+
+
 def test_snapshot_includes_a_present_legacy_file_unlocked(home):
     (home / "gcp-bindings.json").write_text(json.dumps({"demo": {}}))
     Registry().add("x", "sm-x")

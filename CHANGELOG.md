@@ -6,6 +6,14 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Signed audit entries and signed exports (PANT-4943).** Ported from dostal-swarm
+  `dos-86-tamper-evident-audit-log`. Every new audit entry carries `kid` and `sig`, an
+  HMAC-SHA256 keyed with a secret in `<state home>/keys/`, so a log rewritten without the key
+  fails `portunus verify` even when its hashes were recomputed. Older unsigned entries still
+  verify. `verify --chain-only` skips the signatures. `portunus audit keygen [--rotate]`
+  creates or rotates the keys and keeps retired ones by id. `portunus audit export` writes an
+  Ed25519-signed bundle with a verifier that needs only Python 3, and refuses a broken log.
+  `vault export` now includes the audit keys. See `docs/audit.md`.
 - **Vesta can show and change the page's port (PANT-4024).** `vesta-settings.yaml` describes
   `PORTUNUS_PORT` in Pantheon's `.env`. `PORTUNUS_UI_HOST` and `PORTUNUS_URL` are only shown,
   because they decide who can reach the vault. It names no secret and no file of Portunus's.

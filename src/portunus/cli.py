@@ -3399,12 +3399,17 @@ def cmd_audit(args) -> int:
         print(f"archived old log ({info['old_entries']} entries) -> {info['archive']}")
         print(f"resealed audit chain at seq {e['seq']} (anchored to {info['old_tail']})")
         return 0
+    if args.n == "keygen":
+        return _audit_keygen(args)
+    if args.n == "export":
+        return _audit_export(args)
     n_limit = None
     if args.n is not None:
         try:
             n_limit = int(args.n)
         except ValueError:
-            return _err(f"invalid audit argument {args.n!r}: expected an integer count or 'reseal'")
+            return _err(f"invalid audit argument {args.n!r}: expected an integer count, "
+                        "'reseal', 'keygen' or 'export'")
     try:
         since, until = _window_args(args)
     except ValueError as exc:
@@ -3510,15 +3515,60 @@ def cmd_diagnose(args) -> int:
     return 2 if any(r.status == "dead" for r in checks.values()) else 0
 
 
+def _audit_keygen(args) -> int:
+    from . import audit_export
+
+    info = audit_export.keygen(AuditChain(), rotate=args.rotate)
+    if args.json:
+        print(json.dumps(info, indent=2))
+        return 0
+    verb = "rotated" if info["rotated"] else "created" if info["created"] else "existing"
+    print(f"{verb} audit keys in {info['keys_dir']}")
+    print(f"  HMAC key id (entry signatures): {info['hmac_kid']}")
+    print(f"  Ed25519 key id (export signatures): {info['sign_key_id']}")
+    if info["retired_hmac_kids"]:
+        print(f"  retired HMAC key ids kept for old entries: {', '.join(info['retired_hmac_kids'])}")
+    print("publish the Ed25519 key id out of band so bundle recipients can pin it "
+          "(verify-offline.py --key-id)")
+    return 0
+
+
+def _audit_export(args) -> int:
+    from . import audit_export
+
+    try:
+        info = audit_export.export_bundle(AuditChain(), Path(args.out) if args.out else None)
+    except audit_export.ExportRefused as exc:
+        return _err(f"audit export refused: {exc}")
+    if args.json:
+        print(json.dumps(info, indent=2))
+        return 0
+    print(f"exported audit bundle -> {info['out']}")
+    print(f"  entries: {info['entry_count']}  chain_hash: {info['chain_hash'][:16]}...  "
+          f"key id: {info['sign_key_id']}")
+    print(f"  verify offline: python3 {info['out']}/verify-offline.py {info['out']} "
+          f"--key-id {info['sign_key_id']}")
+    return 0
+
+
 def cmd_verify(args) -> int:
     audit = AuditChain()
-    result = audit.check()
-    if result["ok"]:
-        print(f"audit chain: INTACT ({result['entries']} entries)")
-        return 0
-    print(f"audit chain: BROKEN at line {result['line']}: {result['reason']} "
-          f"({result['entries']} entries verified before it)")
-    return 2
+    result = audit.check(signatures=not args.chain_only)
+    if not result["ok"]:
+        print(f"audit chain: BROKEN at line {result['line']}: {result['reason']} "
+              f"({result['entries']} entries verified before it)")
+        return 2
+    print(f"audit chain: INTACT ({result['entries']} entries)")
+    if result["signatures"] == "checked":
+        legacy = (f", {result['unsigned']} unsigned from before signing began"
+                  if result["unsigned"] else "")
+        print(f"signatures: OK ({result['signed']} signed{legacy})")
+    elif result["signatures"] == "no-key":
+        print(f"signatures: not checked (no audit key in {audit.keys_dir}; "
+              f"{result['signed']} signed entries)")
+    else:
+        print("signatures: not checked (--chain-only)")
+    return 0
 
 
 def cmd_health(args, *, command="health") -> int:
@@ -6968,10 +7018,18 @@ def build_parser() -> argparse.ArgumentParser:
     au = sub.add_parser("audit", help="view the tamper-evident access log")
     au.add_argument("n", nargs="?", default=None,
                     help="show the last n matching entries (default 25; all of them "
-                         "inside a --since/--until window), or 'reseal' to archive "
-                         "and reseal a broken chain")
+                         "inside a --since/--until window), 'reseal' to archive "
+                         "and reseal a broken chain, 'keygen' to create (or --rotate) "
+                         "the audit signing keys, or 'export' to write a signed bundle "
+                         "for offline verification")
     au.add_argument("--reason", default="",
                     help="reason recorded in the reseal entry (with 'audit reseal')")
+    au.add_argument("--rotate", action="store_true",
+                    help="with 'audit keygen': replace the HMAC and Ed25519 keys "
+                         "(retired HMAC keys are kept so old entries still verify)")
+    au.add_argument("--out", default="",
+                    help="with 'audit export': bundle directory (must be new or empty; "
+                         "default <home>/exports/audit-<UTC time>)")
     au.add_argument("--json", action="store_true", help="machine-readable output (UI consumer)")
     au.add_argument("--secret", default="", help="filter to one SM name (metadata only, never a value)")
     au.add_argument("--since", default="",
@@ -6999,7 +7057,9 @@ def build_parser() -> argparse.ArgumentParser:
     dg.add_argument("--json", action="store_true")
     dg.set_defaults(func=cmd_diagnose)
 
-    ve = sub.add_parser("verify", help="verify the audit hash chain")
+    ve = sub.add_parser("verify", help="verify the audit hash chain and entry signatures")
+    ve.add_argument("--chain-only", action="store_true",
+                    help="check the hash chain only, not the HMAC entry signatures")
     ve.set_defaults(func=cmd_verify)
 
     hl = sub.add_parser(
