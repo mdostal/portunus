@@ -71,7 +71,9 @@ def test_malformed_entry_is_reported_not_raised(home, bad):
     with a.path.open("a") as fh:
         fh.write(bad + "\n")
     result = a.check()
-    assert result == {"ok": False, "entries": 1, "line": 2, "reason": result["reason"]}
+    # PANT-4943 added signature counts; the chain verdict keys are unchanged.
+    core = {k: result[k] for k in ("ok", "entries", "line", "reason")}
+    assert core == {"ok": False, "entries": 1, "line": 2, "reason": result["reason"]}
     assert result["reason"]
 
 
