@@ -61,6 +61,8 @@ AGENT_MARKERS = (
     "AI_AGENT",
     "CLAUDECODE",             # Claude Code
     "CLAUDE_CODE_ENTRYPOINT",
+    "CODEX_THREAD_ID",        # Codex: every command it starts
+    "CODEX_CI",               # Codex: its long-running shells
     "T3CODE_THREAD_ID",       # T3 Code
     "MULTICA_AGENT_ID",       # Multica agent runtime
 )
