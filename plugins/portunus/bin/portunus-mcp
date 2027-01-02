@@ -1,0 +1,15 @@
+#!/bin/sh
+# Starts the Portunus MCP server for the plug-in. When the portunus command
+# is missing, starts a small stand-in server whose only tool tells the agent
+# how to install it, so the user hears why nothing works instead of seeing a
+# failed server.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+. "$root/bin/find-portunus.sh"
+if [ -n "$PORTUNUS_FOUND" ]; then
+  exec "$PORTUNUS_FOUND" mcp
+fi
+if command -v python3 >/dev/null 2>&1; then
+  exec python3 -I "$root/bin/install-help-server.py" "$root/install-hint.txt"
+fi
+cat "$root/install-hint.txt" >&2
+exit 1

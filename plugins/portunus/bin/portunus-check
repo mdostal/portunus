@@ -1,0 +1,8 @@
+#!/bin/sh
+# Claude Code SessionStart hook: silent when the portunus command is found,
+# otherwise tells both the user and the agent how to install it.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+. "$root/bin/find-portunus.sh"
+[ -n "$PORTUNUS_FOUND" ] && exit 0
+hint="$(awk '{ gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "\\t"); printf "%s\\n", $0 }' "$root/install-hint.txt")"
+printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$hint" "$hint"

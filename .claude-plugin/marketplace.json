@@ -1,0 +1,15 @@
+{
+  "name": "portunus-plugins",
+  "owner": { "name": "Portunus contributors" },
+  "metadata": {
+    "description": "Portunus for Claude Code: use API keys by name without the agent seeing them."
+  },
+  "plugins": [
+    {
+      "name": "portunus",
+      "source": "./plugins/portunus",
+      "description": "MCP server and five skills for Portunus. Needs the portunus command; tells you how to install it if missing.",
+      "category": "security"
+    }
+  ]
+}

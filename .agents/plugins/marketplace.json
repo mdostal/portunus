@@ -1,0 +1,20 @@
+{
+  "name": "portunus-plugins",
+  "interface": {
+    "displayName": "Portunus"
+  },
+  "plugins": [
+    {
+      "name": "portunus",
+      "source": {
+        "source": "local",
+        "path": "./plugins/portunus"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

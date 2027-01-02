@@ -1,0 +1,10 @@
+{
+  "name": "portunus",
+  "displayName": "Portunus",
+  "version": "0.35.0",
+  "description": "Use API keys by name without the agent seeing them. Portunus puts the real value into the command and gives the agent only the output.",
+  "author": { "name": "Portunus contributors" },
+  "license": "MIT",
+  "keywords": ["secrets", "api-keys", "mcp", "security"],
+  "hooks": "./hooks/claude-hooks.json"
+}
