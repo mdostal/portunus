@@ -18,34 +18,63 @@
 # just `portunus`).
 set -euo pipefail
 
-REPO="git+https://github.com/mdostal/portunus.git"
+# Until the owner publishes the first PyPI release, keep the working source
+# install. Set PORTUNUS_PACKAGE=pantheon-portunus after publication, or use a
+# local wheel to validate a release without publishing it.
+PACKAGE="${PORTUNUS_PACKAGE:-git+https://github.com/mdostal/portunus.git@dev}"
 
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "error: python3 (>=3.10) is required and wasn't found on PATH." >&2
+if command -v uv >/dev/null 2>&1; then
+  echo "-- installing portunus with uv (Python >=3.10)"
+  uv tool install --force --python '>=3.10' "$PACKAGE"
+  BIN_DIR="$(uv tool dir --bin)"
+elif command -v pipx >/dev/null 2>&1; then
+  if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+    echo "error: pipx needs Python >=3.10. Install uv to supply a supported Python:" >&2
+    echo "  curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+    echo "Then restart your shell and re-run this installer." >&2
+    exit 1
+  fi
+  echo "-- installing portunus with pipx (Python >=3.10)"
+  pipx install --force --python "$(command -v python3)" "$PACKAGE"
+  BIN_DIR="$(pipx environment --value PIPX_BIN_DIR)"
+else
+  echo "error: install a tool manager with the command below, then re-run this installer:" >&2
+  case "$(uname -s)" in
+    Darwin)
+      if command -v brew >/dev/null 2>&1; then
+        echo "  brew install pipx" >&2
+      else
+        echo "Install uv (no Homebrew or Python required):" >&2
+        echo "  curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+        echo "Then restart your shell before re-running this installer." >&2
+      fi
+      ;;
+    Linux)
+      if command -v apt-get >/dev/null 2>&1; then
+        if [ "$(id -u)" = 0 ]; then
+          echo "  apt-get update && apt-get install -y pipx" >&2
+        else
+          echo "  sudo apt-get update && sudo apt-get install -y pipx" >&2
+        fi
+      elif command -v dnf >/dev/null 2>&1; then
+        echo "  sudo dnf install pipx" >&2
+      else
+        echo "  Install the pipx package using your system package manager." >&2
+      fi
+      ;;
+    *) echo "  Install the pipx package using your system package manager." >&2 ;;
+  esac
   exit 1
 fi
 
-if ! command -v pipx >/dev/null 2>&1; then
-  echo "-- pipx not found, installing it via pip --user"
-  python3 -m pip install --user --quiet pipx
-  python3 -m pipx ensurepath >/dev/null 2>&1 || true
-  # pipx's shims may not be on PATH yet in this shell -- fall back to the
-  # standard location rather than requiring the user to restart their shell
-  # mid-install.
-  export PATH="$HOME/.local/bin:$PATH"
-fi
-
-echo "-- installing portunus from GitHub"
-pipx install --force "$REPO"
-
+export PATH="$BIN_DIR:$PATH"
 if ! command -v portunus >/dev/null 2>&1; then
-  export PATH="$HOME/.local/bin:$PATH"
-fi
-
-if ! command -v portunus >/dev/null 2>&1; then
-  echo "error: portunus installed but isn't on PATH. Add \$HOME/.local/bin to your PATH and re-run." >&2
+  echo "error: portunus installed but its command was not found in the tool bin directory." >&2
   exit 1
 fi
+
+# This process cannot update the calling shell's PATH.
+echo "For future shells, add your tool bin directory to PATH (uv tool update-shell or pipx ensurepath)."
 
 echo "-- wiring up any agent CLIs already on this machine"
 portunus agent init

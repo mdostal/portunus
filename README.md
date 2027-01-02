@@ -1,5 +1,7 @@
 # Portunus
 
+<!-- mcp-name: io.github.mdostal/portunus -->
+
 <!-- shared:tagline -->
 > A secret broker that finds secrets by metadata and injects them — without them ever touching your LLM. Free & open source.
 <!-- /shared:tagline -->
@@ -26,7 +28,7 @@ Needs Python 3.10 or later.
 curl -fsSL https://mdostal.github.io/portunus/install.sh | bash
 ```
 
-[The script](scripts/install.sh) installs the newest code from GitHub with `pipx`. If `pipx` is missing, it tries to install it and adds it to your PATH. It then adds Portunus to Claude Code and Codex CLI if you have them. For Claude Code it also copies five skills to `~/.claude/skills/`.
+[The script](scripts/install.sh) installs the current `dev` code from GitHub using `uv` if available, otherwise `pipx`. If neither is installed, it prints a command to install the `pipx` system package (Debian 12 / Ubuntu 24.04: `sudo apt-get update && sudo apt-get install -y pipx`; macOS with Homebrew: `brew install pipx`). On macOS without Homebrew it prints the [standalone uv install command](https://docs.astral.sh/uv/getting-started/installation/) instead. It does not require pip or modify system Python. `uv` can supply Python 3.10 or later; the `pipx` path requires a supported `python3`. It then adds Portunus to Claude Code and Codex CLI if you have them. For Claude Code it also copies five skills to `~/.claude/skills/`.
 
 To choose the version and do each step yourself:
 
@@ -51,7 +53,25 @@ Your stored secrets stay in `~/.portunus`. Save anything you need before you del
 
 </details>
 
-Portunus isn't on PyPI yet. The `portunus` package there is a different project.
+### PyPI (prepared; publication pending owner approval)
+
+The distribution name is `pantheon-portunus`; the installed command remains `portunus`.
+The `portunus` package on PyPI is a different project. After the owner publishes the
+first release, install with `uv tool install pantheon-portunus` or
+`pipx install pantheon-portunus`. To run the MCP server without a permanent install:
+
+```bash
+uvx --from pantheon-portunus portunus mcp
+```
+
+For an MCP client, use command `uvx` and arguments
+`["--from", "pantheon-portunus", "portunus", "mcp"]` (stdio transport).
+These PyPI commands require the first release to be published. Until then the
+installer uses GitHub. `PORTUNUS_PACKAGE` can select a local wheel for validation
+or `pantheon-portunus` after publication. Run `uv tool update-shell` or
+`pipx ensurepath` after installation to make the CLI available in future shells.
+For a uv installation, uninstall with `uv tool uninstall pantheon-portunus`.
+
 
 ## Try it
 
