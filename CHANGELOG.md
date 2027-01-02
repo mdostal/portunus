@@ -15,6 +15,15 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Git credential helper for Gas City, Gas Town and plain git (PANT-5002).**
+  `portunus git-credential` answers git's credential requests from the vault, for the https
+  remotes the owner has bound (`portunus git-credential bind github.com/acme <reference>`). Gas
+  City uses it through a `credentials.toml` rule (`--helper 'portunus git-credential token ...'`)
+  or `GC_GIT_CREDENTIAL_COMMAND='portunus git-credential get'`. Gas Town and plain git use it
+  through git config. It answers only git, `gc` or `gt` (never an agent's own shell), never over
+  http or to a terminal, and gated references still need approval. Tested on a new Gas City
+  1.6.2 install: it fetched a private repository, and the token was in no file or log. See
+  `docs/gascity.md`, including what it does not stop.
 - **Paperclip plug-in (PANT-5001).** `integrations/paperclip/` gives Paperclip agents two tools:
   `search_keys` finds a key by what it is for and returns only its details, and `run_with_key`
   runs an allowed program with the key filled in and returns its output with the key removed. No

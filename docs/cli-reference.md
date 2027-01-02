@@ -1,6 +1,6 @@
 # CLI Reference
 
-Full reference for the `portunus` CLI. Every command is metadata-only by design — no command ever prints a secret value to stdout; `resolve` either execs a command with the value in argv or writes a 0600 temp file and prints its *path*. The one exception is [`t3 op`](#t3-op), which the T3 Code server runs to read a value over a pipe; it is off until `portunus t3 enable`.
+Full reference for the `portunus` CLI. Every command is metadata-only by design — no command ever prints a secret value to stdout; `resolve` either execs a command with the value in argv or writes a 0600 temp file and prints its *path*. There are two exceptions. [`t3 op`](#t3-op) is what the T3 Code server runs to read a value over a pipe; it is off until `portunus t3 enable`. [`git-credential`](#git-credentials) is what git, Gas City and Gas Town run to get a token for an https remote; it answers nothing until a remote is bound.
 
 **Global flags** (any command):
 
@@ -1098,6 +1098,46 @@ This is the only command that writes a value to stdout. It refuses unless all of
 | `0` | Value (or filled template) on stdout |
 | `1` | Refused. One line on stderr, nothing on stdout, and a `t3_provider_read` audit entry with `denied:<reason>` |
 | `2` | Not one of the two calls above |
+
+---
+
+## Git credentials
+
+A git credential helper over the vault, for plain git, Gas Town and Gas City. Setup, guard rails and what it does not stop: [Git credentials](gascity.md).
+
+### `git-credential get | store | erase`
+
+```
+printf 'protocol=https\nhost=github.com\npath=acme/widgets.git\n\n' | portunus git-credential get
+```
+
+Git runs this; you configure it with `credential.helper`, and Gas City with `GC_GIT_CREDENTIAL_COMMAND='portunus git-credential get'`. It reads a git-credential request on stdin. For a bound https remote it prints `username=<name>` and `password=<token>`. A remote that isn't bound, or a request for another username, gets an empty answer and exit 0, so git tries its next helper. A refusal (plain http, a terminal on stdout, a caller that is not git/`gc`/`gt`, a gated, disabled or missing reference, a value with a line break) prints nothing on stdout and exits 1 with one line on stderr. `store`, `erase` and any operation Portunus does not know read the request and do nothing.
+
+### `git-credential token`
+
+```
+portunus git-credential token <host[/path-prefix]>
+```
+
+Prints the bare token and a newline, for a Gas City `credentials.toml` `helper` rule (`gc import credential add github.com/acme --helper 'portunus git-credential token github.com/acme'`). It has the same guard rails as `get`. A pattern with no binding is a refusal here (exit 1), because gc has no next helper to try. Wrong arguments exit 2.
+
+### `git-credential bind`
+
+```
+portunus git-credential bind <host[/path-prefix]> <reference> [--username x-access-token]
+```
+
+Answers git for the https remotes under the pattern with the reference's value. The longest prefix wins, on `/` boundaries. The pattern is lowercased, and a port, trailing `/`, `/*` and `.git` are dropped. Plain http, other schemes and a pattern with `user@` in it are rejected. The reference must exist. This is for the owner only: it refuses to run when an agent marker is set (`CLAUDECODE`, `CODEX_THREAD_ID`, `MULTICA_AGENT_ID` and the others). It then prints the three setup lines (plain git / Gas Town, Gas City for every host, Gas City for this remote). Bindings are kept in `git-credentials.json` (0600) in the Portunus home.
+
+### `git-credential unbind | list | status`
+
+```
+portunus git-credential unbind <host[/path-prefix]>
+portunus git-credential list [--json]
+portunus git-credential status [--json]
+```
+
+`list --json` prints `[{"match", "reference", "username"}]`. `status --json` prints `{"bindings", "bindings_file", "allowed_parents", "git_config", "gascity_command_layer", "gascity_rule"}`. None of them prints a value.
 
 ---
 
