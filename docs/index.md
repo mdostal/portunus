@@ -5,6 +5,7 @@
 ## Documentation
 
 - **[Quickstart](quickstart.md)** — Install, store your first secret, and run your first `resolve --exec` in a few minutes.
+- **[Full Guide](guide.md)** — Every command and option, with examples: storing, finding, approvals, rotation, leak scans, the console, containers and the Python library.
 - **[Core Concepts](concepts.md)** — Reference, ARCA, OSTIARIUS, Petitio, injection modes, the audit chain, and the fail-closed default.
 - **[Architecture](architecture.md)** — Component diagrams, ARCA backend-selection precedence, the full request/resolve sequence, and opt-in access control.
 - **[Rotation Guide](rotation.md)** — What rotates automatically, what doesn't, and what you need to do by hand.

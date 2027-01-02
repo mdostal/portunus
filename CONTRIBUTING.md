@@ -10,7 +10,7 @@ by participating you agree to abide by its terms.
 ## Submitting pull requests
 
 1. Fork the repo and create your branch from `dev` (not `main` — see the Development section
-   in README.md for this repo's git flow).
+   in docs/guide.md for this repo's git flow).
 2. If you've added code, add tests. This project follows TDD throughout — see `tests/` for the
    existing style and coverage.
 3. Ensure the full test suite passes (`pytest`) and, for UI changes, `cd ui && npm run build`
@@ -28,7 +28,7 @@ Feel free to submit issues and enhancement requests.
 ## Architecture
 
 See `docs/architecture.md` for how Portunus's components (OSTIARIUS, ARCA, Petitio) fit
-together, and `README.md`'s "Architecture, vision & design decisions" section for the reasoning
+together, and `docs/guide.md`'s "Architecture, vision & design decisions" section for the reasoning
 behind them.
 
 ## Docs site

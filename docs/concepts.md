@@ -38,12 +38,12 @@ Real backends today: `local` (local-encrypted vault, the default), `gcp` (GCP Se
 
 Portunus injects a secret at the **execution boundary** — the actual outbound call — never earlier. Four modes:
 
-- **Subprocess argv** (`resolve --exec <cmd> {{secret:ref}}`): the value is substituted into the child process's argument vector only. It never appears in this shell's history, `ps` output, or any log.
+- **Subprocess argv** (`resolve --exec <cmd> {{secret:ref}}`): the value is substituted into the child process's argument vector only. It never appears in this shell's history or in Portunus's audit log. While the child runs, its arguments hold the value, so `ps` can show it. On a shared machine, use the temp file mode instead.
 - **Environment variable** (`inject --target env --var VAR_NAME`): set in the subprocess's own environment, never exported to the parent shell.
 - **File** (`inject --target file --format env|json|yaml`): written as a `0600` file in the specified format; caller is responsible for deleting it after use.
 - **0600 temp file** (`resolve <template>` / `portunus_resolve_to_tempfile`): Portunus writes a temp file, prints only the **path**, and returns. The caller reads the path, uses the content, and deletes the file. The value never travels through the tool return value or stdout.
 
-These modes exist to cover different execution shapes — a CLI command, a subprocess environment, a config file — while keeping the invariant consistent: the value never enters the model's context, a log line, or a return value.
+These modes exist to cover different execution shapes — a CLI command, a subprocess environment, a config file — while keeping the invariant consistent: Portunus itself never puts the value in the model's context, a log line or a return value. It can't control what the command does with the value, or stop an agent with file access from opening a file you injected into.
 
 There is one more sink, off unless a human turns it on: the [T3 Code reader](t3-code.md). T3 Code's secret-provider slot can only take a value from the stdout of a command it runs, so `portunus t3 op` writes one there, to a pipe and never a terminal, and only when the T3 Code server is the caller. It goes through the same `check_injectable()` gate as the four modes above.
 
@@ -51,7 +51,7 @@ There is one more sink, off unless a human turns it on: the [T3 Code reader](t3-
 
 ## Audit chain
 
-Every resolve decision — allowed or denied — is appended to a tamper-evident hash chain (`audit.py`). Each entry carries the reference name, the SM name, and the outcome; it never carries the value. The chain is keyed by reference name so the audit record is meaningful and inspectable without ever storing what was actually fetched. `portunus verify` walks the entire chain and confirms each entry's hash matches the previous one — proving the log has not been modified since it was written. The chain also records policy decisions (`would-allow:<reason>`, `would-deny:<reason>`) even when enforcement is off, so the audit trail reflects what access control *would have done* before it's ever activated.
+Every resolve decision — allowed or denied — is appended to a tamper-evident hash chain (`audit.py`). Each entry carries the reference name, the SM name, and the outcome; it never carries the value. The chain is keyed by reference name so the audit record is meaningful and inspectable without ever storing what was actually fetched. `portunus verify` walks the entire chain and confirms each entry's hash matches the previous one — and checks each signed entry's HMAC. An edit by someone without the signing key shows up. Someone who can read the key and write the log as your user could still forge both. The chain also records policy decisions (`would-allow:<reason>`, `would-deny:<reason>`) even when enforcement is off, so the audit trail reflects what access control *would have done* before it's ever activated.
 
 ---
 
