@@ -828,7 +828,7 @@ def _apns_default_transport(host: str, path: str, headers: Mapping[str, str], bo
         import h2.exceptions
     except ImportError:
         raise LivenessError("the APNs probe needs the h2 package: "
-                            "pip install 'pantheon-portunus[apns]'") from None
+                            "pip install 'mdostal-portunus[apns]'") from None
     import socket
     import ssl
 
@@ -947,7 +947,7 @@ class ApnsLivenessAdapter:
     Without both the key reads unknown with no request, and sweeps skip it.
     Optional tags: `apns_topic` (the app's bundle id) and `apns_env`
     (`sandbox`, the default, or `production`). Needs the optional `h2`
-    package (`pantheon-portunus[apns]`); without it every check is unknown."""
+    package (`mdostal-portunus[apns]`); without it every check is unknown."""
 
     provider = "apns"
     HOSTS = {"sandbox": "api.sandbox.push.apple.com", "production": "api.push.apple.com"}

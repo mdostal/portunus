@@ -63,7 +63,7 @@ portunus retag shindig-apns-authkey-p8 \
 portunus liveness check apns-authkey-B9FVCQ4GB4
 ```
 
-The probe needs the optional `h2` package (`pip install 'pantheon-portunus[apns]'`), because
+The probe needs the optional `h2` package (`pip install 'mdostal-portunus[apns]'`), because
 APNs only speaks HTTP/2. How it works and why it's safe: [liveness.md](liveness.md#apns-auth-keys).
 
 - `live`: APNs accepted the key.

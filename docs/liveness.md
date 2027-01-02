@@ -183,7 +183,7 @@ wrong team ID or key ID reads `dead`, just like a revoked key, so check the tags
 re-issuing.
 
 APNs speaks only HTTP/2, which the standard library can't do, so the probe needs the optional
-`h2` package: `pip install 'pantheon-portunus[apns]'`. Without it every APNs check reads
+`h2` package: `pip install 'mdostal-portunus[apns]'`. Without it every APNs check reads
 `unknown` with that instruction. Each check opens its own connection and makes one request.
 Apple disconnects connections that pile up errors such as `BadDeviceToken`, and limits token
 changes to one every 20 minutes *per connection*, so neither touches the production push

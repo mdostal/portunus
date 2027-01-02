@@ -408,6 +408,6 @@ def test_missing_pymongo_refuses_before_any_call(local, monkeypatch):
     monkeypatch.setattr(mongo_atlas, "pymongo_available", lambda: False)
     t = _Transport()
     adapter = MongoDBAtlasRotationAdapter(transport=t, local_backend=local)
-    with pytest.raises(RotationAdapterError, match=r"pantheon-portunus\[mongodb\]"):
+    with pytest.raises(RotationAdapterError, match=r"mdostal-portunus\[mongodb\]"):
         adapter.rotate(_FakeRef(), _FakeResolver())
     assert t.calls == []

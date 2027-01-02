@@ -43,7 +43,7 @@ PATCH the user's password, STORE FIRST (the old password is gone the moment
 Atlas applies it), then wait and verify. Same posture as Neon.
 
 Verification needs a MongoDB driver: the optional ``pymongo`` dependency
-(``pip install 'pantheon-portunus[mongodb]'``). Without it the adapter
+(``pip install 'mdostal-portunus[mongodb]'``). Without it the adapter
 refuses BEFORE changing anything rather than rotating blind.
 
 Boundary rules: the admin credential, the passwords and the URIs never go
@@ -320,7 +320,7 @@ class MongoDBAtlasRotationAdapter:
                 raise RotationAdapterError(
                     f"MongoDB Atlas rotation for {ref_name!r} verifies the new credential with a "
                     "real connection, which needs pymongo -- install it with "
-                    "`pip install 'pantheon-portunus[mongodb]'`. Nothing was changed."
+                    "`pip install 'mdostal-portunus[mongodb]'`. Nothing was changed."
                 )
             connector = _pymongo_connect
 

@@ -649,7 +649,7 @@ def test_without_fido2_the_commands_say_how_to_install(pk, monkeypatch, capsys):
     rc, out, _ = run_cli(capsys, monkeypatch, ["verify", "--json"], request(proof))
     assert rc == 1
     refused(out, "fido2_missing")
-    assert "pantheon-portunus[passkey]" in out["message"]
+    assert "mdostal-portunus[passkey]" in out["message"]
     rc, out, _ = run_cli(capsys, monkeypatch,
                          ["challenge", "--payload-hash", HASH, "--person", ALICE])
     assert (rc, out["error"]) == (1, "fido2_missing")

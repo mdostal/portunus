@@ -12,10 +12,11 @@ One command installs the CLI, wires the MCP server into any AI agent CLIs alread
 curl -fsSL https://mdostal.github.io/portunus/install.sh | bash
 ```
 
-Or, if you prefer pip:
+Or install the package yourself:
 
 ```bash
-pip install git+https://github.com/mdostal/portunus.git
+uv tool install mdostal-portunus     # or: pipx install mdostal-portunus
+portunus agent init                  # optional: adds it to Claude Code and Codex
 ```
 
 Or from a clone (includes the test suite):

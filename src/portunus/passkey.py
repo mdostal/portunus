@@ -46,8 +46,8 @@ VERIFY_FORMAT = "votum.verify/1"
 CHOICES = ("approve", "reject", "abstain", "overrule")
 ALGORITHMS = (-7, -8, -257)     # ES256, EdDSA, RS256 (Windows Hello)
 INSTALL_HINT = ("passkeys need the optional `fido2` library: "
-                "pip install 'pantheon-portunus[passkey]' "
-                "(with pipx: pipx inject pantheon-portunus 'fido2>=2.2.1,<3')")
+                "pip install 'mdostal-portunus[passkey]' "
+                "(with pipx: pipx inject mdostal-portunus 'fido2>=2.2.1,<3')")
 
 _PROOF_REQUIRED = ("type", "challengeId", "credentialId", "clientDataJSON",
                    "authenticatorData", "signature")

@@ -116,12 +116,8 @@ curl -fsSL https://mdostal.github.io/portunus/install.sh | bash   # CLI + MCP + 
 pip install -e ".[test]"
 ```
 
-Not on PyPI under this name yet — `portunus` there is an unrelated, unmaintained package
-([`IQTLabs/portunus`](https://github.com/IQTLabs/portunus)); this project's own PyPI name is
-`pantheon-portunus` (the installed command is still just `portunus`) once a real release ships.
-The installer above pulls straight from GitHub in the meantime. The release workflow is ready
-(`.github/workflows/publish-pypi.yml`, PyPI Trusted Publishing); the first upload waits on the
-maintainer's one-time PyPI-side setup, listed at the top of that file.
+The PyPI package is `mdostal-portunus` and the command is `portunus`. The `portunus` package on PyPI
+is an unrelated, unmaintained project ([`IQTLabs/portunus`](https://github.com/IQTLabs/portunus)).
 
 Requires Python ≥ 3.10. **The default backend is the local-encrypted ARCA tier** (`LocalEncryptedBackend`,
 `cryptography`'s Fernet recipe — AES-128-CBC + HMAC-SHA256; we never hand-roll a cipher). The master key
