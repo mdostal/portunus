@@ -14,7 +14,9 @@ async function postJson(url: string, body: unknown): Promise<string> {
   return String(data.message || "ok");
 }
 
-export const setGate = (name: string, on: boolean) => postJson("/api/gate", { name, on });
+/** Turning a gate off needs the authenticator code once one is enrolled. */
+export const setGate = (name: string, on: boolean, code = "") =>
+  postJson("/api/gate", !on && code ? { name, on, code } : { name, on });
 export const approve = (name: string, ttl: string, code = "") =>
   postJson("/api/approve", code ? { name, ttl, code } : { name, ttl });
 /** Approve an agent's pending request: one use, by that requester. `shown` is

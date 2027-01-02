@@ -149,6 +149,20 @@ test.describe("vault UI: search, scope, gate, requests (GH #257)", () => {
     await expect(controls.getByLabel("authenticator code")).toHaveValue("");
   });
 
+  test("with an authenticator enrolled, removing the gate sends its code", async ({ page }) => {
+    const { posts } = await mockApi(page, APPROVALS.map((a) => ({ ...a, factor_required: true })));
+    await page.goto("/");
+    await rows(page).filter({ hasText: "free-reign-card-1" }).click();
+    const controls = page.locator(".drawer").getByTestId("gate-controls");
+    const removeBtn = controls.getByRole("button", { name: "Remove gate" });
+    await expect(removeBtn).toBeDisabled();
+    await controls.getByLabel("authenticator code").fill("123456");
+    await removeBtn.click();
+    await expect.poll(() => posts.find((p) => p.url === "gate")?.body).toEqual({
+      name: "free-reign-card-1", on: false, code: "123456",
+    });
+  });
+
   test("an agent's approval request is shown and approved as one use", async ({ page }) => {
     const request = { id: "0a1b2c3d", requester: "inbox", summary: "inbox asks to pay $12.00 to Acme",
       view: { question: "Use your card?", item_hash: SHOWN, claims: { requester: "inbox", reason: "Pay Acme" } }, expires_in_seconds: 540 };

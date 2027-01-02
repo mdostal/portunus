@@ -621,14 +621,16 @@ portunus bindings show
 Require an explicit approval before a reference can be resolved.
 
 ```
-portunus gate <name> [--off]
+portunus gate <name> [--off [--code 123456]]
 ```
+
+`--off` is for humans: inside an agent it is refused. Once an authenticator is enrolled it needs the current code, like `approve`, because a key with no gate is a standing approval.
 
 ---
 
 ### `approve`
 
-Grant a time-boxed approval for a gated reference. **Humans only:** run inside an agent (any of `DOSTAL_AGENT`, `PORTUNUS_AGENT`, `AI_AGENT`, `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `T3CODE_THREAD_ID`, `MULTICA_AGENT_ID` is set) it is refused with exit 1 and an audited `refused:agent` line.
+Grant a time-boxed approval for a gated reference. **Humans only:** run inside an agent (any of `DOSTAL_AGENT`, `PORTUNUS_AGENT`, `AI_AGENT`, `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CODEX_THREAD_ID`, `CODEX_CI`, `T3CODE_THREAD_ID`, `MULTICA_AGENT_ID` is set) it is refused with exit 1 and an audited `refused:agent` line.
 
 ```
 portunus approve <name> [--ttl <N | duration>] [--once] [--code <code>]

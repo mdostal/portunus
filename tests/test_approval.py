@@ -73,7 +73,7 @@ def _as_human(monkeypatch):
 
 # --- self-approval is refused -----------------------------------------------
 
-@pytest.mark.parametrize("marker", ["DOSTAL_AGENT", "CLAUDECODE", "T3CODE_THREAD_ID",
+@pytest.mark.parametrize("marker", ["DOSTAL_AGENT", "CLAUDECODE", "CODEX_THREAD_ID", "CODEX_CI", "T3CODE_THREAD_ID",
                                     "MULTICA_AGENT_ID"])
 def test_agent_cannot_approve_itself(gated, monkeypatch, capsys, marker):
     monkeypatch.setenv(marker, "1")
@@ -233,6 +233,56 @@ def test_approve_once_without_a_request(gated, factor, monkeypatch):
     assert _resolve(gated) == SECRET
     with pytest.raises(ApprovalRequired):
         _resolve(gated)
+
+
+def _gate_state():
+    from portunus.registry import Registry
+    return Registry().get(NAME).approval
+
+
+def test_gate_off_needs_the_code_once_a_factor_is_enrolled(gated, factor, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    assert main(["gate", NAME, "--off"]) == 1
+    assert main(["gate", NAME, "--off", "--code", factor.wrong()]) == 1
+    assert _gate_state() == "required"
+    assert "refused:bad-code channel:cli" in gated["audit"].path.read_text()
+    assert main(["gate", NAME, "--off", "--code", factor.code()]) == 0
+    assert _gate_state() != "required"
+    capsys.readouterr()
+
+
+def test_turning_a_gate_on_or_an_ungated_one_off_needs_no_code(stack, factor, monkeypatch):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    stack["registry"].add(NAME, "demo-visa-work")
+    assert main(["gate", NAME, "--off"]) == 0
+    assert main(["gate", NAME]) == 0
+    assert _gate_state() == "required"
+
+
+def test_gate_off_without_a_factor_still_works(gated):
+    assert main(["gate", NAME, "--off"]) == 0
+
+
+def test_an_agent_is_refused_before_its_code_is_used(gated, factor, monkeypatch):
+    code = factor.code()
+    monkeypatch.setenv("CODEX_CI", "1")
+    assert main(["gate", NAME, "--off", "--code", code]) == 1
+    assert _gate_state() == "required"
+    monkeypatch.delenv("CODEX_CI")
+    assert main(["gate", NAME, "--off", "--code", code]) == 0
+
+
+def test_gate_off_refuses_when_the_factor_file_is_damaged(gated, factor, home):
+    (home / "approval-factor.json").write_text("not json")
+    assert main(["gate", NAME, "--off", "--code", factor.code()]) == 1
+    assert _gate_state() == "required"
+
+
+@pytest.mark.parametrize("marker", ["CODEX_THREAD_ID", "CODEX_CI"])
+def test_codex_cannot_turn_a_gate_off(gated, monkeypatch, marker):
+    monkeypatch.setenv(marker, "1")
+    assert main(["gate", NAME, "--off"]) == 1
+    assert _gate_state() == "required"
 
 
 def test_approve_without_a_factor_still_works_but_warns(gated, capsys):

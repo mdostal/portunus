@@ -27,8 +27,8 @@ export default function GateControls({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const gated = reference.approval === "required";
-  // Once an authenticator is enrolled, `portunus approve` refuses without
-  // its current code (GH #251), so ask for it here.
+  // Once an authenticator is enrolled, `portunus approve` and `gate --off`
+  // refuse without its current code (GH #251), so ask for it here.
   const needsCode = !!status?.factor_required;
   const codeReady = !needsCode || /^\d{6}$/.test(code);
   const request = status?.request || null;
@@ -73,8 +73,8 @@ export default function GateControls({
           </span>
           <button
             className="btn quiet"
-            disabled={busy}
-            onClick={() => run(() => setGate(reference.name, !gated))}
+            disabled={busy || (gated && !codeReady)}
+            onClick={() => run(() => setGate(reference.name, !gated, code))}
           >
             {gated ? "Remove gate" : "Require approval"}
           </button>
@@ -123,7 +123,7 @@ export default function GateControls({
                 // No maxLength: a pasted "123 456" must keep all six digits.
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               />
-              <span className="gate-note">Approving needs the 6-digit code from your authenticator.</span>
+              <span className="gate-note">Approving or removing the gate needs the 6-digit code from your authenticator.</span>
             </div>
           )}
           <div className="gate-row">
