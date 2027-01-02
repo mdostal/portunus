@@ -157,7 +157,12 @@ describe("runWithKey", () => {
 describe("public package", () => {
   // The package carries no personal account names, emails or host names.
   it("names no person, account or host", () => {
-    const files = ["package.json", "README.md", ...readdirSync(join(HERE, "src")).map((f) => `src/${f}`)];
+    const files = [
+      "package.json",
+      "README.md",
+      ...readdirSync(join(HERE, "src")).map((f) => `src/${f}`),
+      ...readdirSync(join(HERE, "e2e")).filter((f) => !f.startsWith(".")).map((f) => `e2e/${f}`),
+    ];
     const text = files.map((f) => readFileSync(join(HERE, f), "utf8")).join("\n");
     expect(text).not.toMatch(/mdostal|dostal|@gmail|@[a-z0-9-]+\.(com|net|org)\b|\.lan\b|\bhive\b/i);
   });
