@@ -269,7 +269,7 @@ def test_binding_to_a_missing_reference_is_refused(home):
     _assert_refused(run_get(), "unknown-reference", secret="gone")
 
 
-@pytest.mark.parametrize("value", [f"{SECRET}\npassword=evil", f"a\rb", "a\0b"])
+@pytest.mark.parametrize("value", [f"{SECRET}\npassword=evil", "a\rb", "a\0b"])
 def test_values_that_break_the_wire_are_refused(home, value):
     _add("gh-acme", "demo-gh-acme", value)
     gitcred.bind("github.com/acme", "gh-acme")
