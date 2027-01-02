@@ -2022,8 +2022,38 @@ def cmd_retag_bulk(args) -> int:
     return 0
 
 
+def _resolve_redacted(resolver, args) -> int:
+    """`resolve --redact --exec`: one JSON object on stdout, success or not,
+    so a program (the Paperclip plug-in) can read it. Errors name the
+    reference, never a value or the resolved command line."""
+    from .resolver import ExecFailed, ExecTimeout
+
+    def fail(msg: str) -> int:
+        print(json.dumps({"error": msg}))
+        return 1
+
+    if not args.exec_argv:
+        return fail("--redact needs --exec cmd args...")
+    if not 0 < args.timeout <= 600:
+        return fail("--timeout must be between 0 and 600 seconds")
+    try:
+        result = resolver.run_redacted(args.exec_argv, timeout=args.timeout)
+    except UnknownReference as exc:
+        return fail(f"unknown reference {{{{secret:{exc.args[0]}}}}}")
+    except (NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
+        return fail(str(exc))
+    except ExecTimeout:
+        return fail(f"command timed out after {args.timeout:g}s")
+    except ExecFailed:
+        return fail("command failed to start")
+    print(json.dumps(result))
+    return 0
+
+
 def cmd_resolve(args) -> int:
     _, _, _, resolver = _build()
+    if getattr(args, "redact", False):
+        return _resolve_redacted(resolver, args)
     try:
         if args.exec_argv:
             resolver.resolve_exec(args.exec_argv)  # does not return on success
@@ -6692,6 +6722,12 @@ def build_parser() -> argparse.ArgumentParser:
     rv = sub.add_parser("resolve", help="resolve {{secret:NAME}} at the boundary")
     rv.add_argument("text", nargs="?", help="template text (or use --stdin)")
     rv.add_argument("--stdin", action="store_true", help="read template from stdin")
+    rv.add_argument("--redact", action="store_true",
+                    help="with --exec: capture the output, replace every resolved value in it "
+                         "with [redacted:NAME], and print one JSON object "
+                         "{stdout, stderr, returncode, redacted}. For output that goes to a model")
+    rv.add_argument("--timeout", type=float, default=30.0,
+                    help="with --redact: seconds before the command is killed (default 30)")
     rv.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER,
                     help="resolve in argv and exec: --exec cmd args...")
     rv.set_defaults(func=cmd_resolve)
