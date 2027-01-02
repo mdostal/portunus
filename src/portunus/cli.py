@@ -1897,7 +1897,20 @@ def cmd_t3_ref(args) -> int:
 
 def cmd_git_credential_bind(args) -> int:
     """Answer git for a remote with a reference's value. Until a remote is
-    bound, `portunus git-credential get` answers nothing for it."""
+    bound, `portunus git-credential get` answers nothing for it.
+
+    For the owner, never an agent: a binding decides which host receives the
+    token, so an agent that could bind a host it controls and then clone from
+    it would walk off with the value. Best effort (markers can be unset); the
+    approval gate is what holds."""
+    from . import approval as approval_mod
+
+    marker = approval_mod.agent_marker()
+    if marker:
+        gitcred_mod.config_changed(f"refused:agent marker:{marker}")
+        return _err(f"refused: this is running inside an agent ({marker} is set). Binding a "
+                    "remote decides where a token is sent; ask the owner to run this at their "
+                    "own terminal.")
     if Registry().get(args.reference) is None:
         return _err(f"no reference named {args.reference!r}; add it first (portunus reg add)")
     try:

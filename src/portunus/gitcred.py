@@ -26,6 +26,9 @@ Nothing is served until a human binds a remote to a reference::
 
     portunus git-credential bind github.com/acme gh-acme-token
 
+``bind`` refuses to run inside an agent (the approval module's agent
+markers): a binding decides which host receives the token.
+
 This is the second code path in Portunus that writes a value to stdout
 (the first is ``t3 op``). It is fenced in the same way:
 
