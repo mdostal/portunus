@@ -4,7 +4,7 @@
 
 ## Checklist
 
-- [ ] Branched from `dev` (not `main`) — see README's Development section for this repo's git flow
+- [ ] Branched from `dev` (not `main`) — see the Development section of docs/guide.md for this repo's git flow
 - [ ] Tests added/updated (`pytest`), full suite passes
 - [ ] `cd ui && npm run build` is clean, if this touches `ui/`
 - [ ] Secret-boundary invariant intact: if this touches a path that could see a decrypted value,

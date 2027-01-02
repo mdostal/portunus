@@ -40,7 +40,7 @@ with a description and purpose so the next search finds it.
   `portunus resolve` directly; `ask` exists for when you don't.
 - You're not running as this Claude Code session — a different agent or harness that needs
   Portunus secrets should use the MCP server (`portunus mcp`, registered as `portunus`) instead
-  of shelling out to this CLI. Same gating, same boundary-only guarantee; see README.md's "MCP
+  of shelling out to this CLI. Same gating, same boundary-only guarantee; see docs/guide.md's "MCP
   server — for other agents/harnesses" section for the tool list (`portunus_resolve_to_tempfile`,
   `portunus_resolve_exec`, etc).
 - You need to *create* a new secret, not fetch an existing one — this skill only wraps `ask`'s

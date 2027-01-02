@@ -50,7 +50,7 @@ RUN useradd --create-home --uid 10001 portunus
 # design-discussion.md §3: for the local-encrypted backend specifically,
 # an unmounted/removed volume means every stored secret becomes
 # permanently unrecoverable -- always bind-mount a real volume in
-# production. See README.md "Running in a container".
+# production. See docs/guide.md "Running in a container".
 #
 # The directory is created and chowned BEFORE the VOLUME instruction and
 # BEFORE switching to the non-root user: Docker initializes a fresh named

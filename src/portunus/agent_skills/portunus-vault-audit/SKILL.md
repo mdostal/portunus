@@ -100,7 +100,7 @@ gating, same never-a-value guarantee as the CLI above.
 ## Scheduling a scan (cron/CI)
 
 `portunus leak-scan` is already cron/CI-ready: it exits `1` when new findings exist and `0`
-otherwise, and never prompts. A simple periodic check (see README.md's "Scheduling leak-scan"
+otherwise, and never prompts. A simple periodic check (see docs/guide.md's "Scheduling leak-scan"
 section for a full cron/launchd example):
 
 ```bash

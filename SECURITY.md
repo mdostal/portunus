@@ -35,7 +35,7 @@ anything that weakens the audit chain's tamper-evidence, and anything in the key
 **Out of scope, by design — not a vulnerability report:** a command *you* wrap with
 `resolve --exec`/`resolve_exec` echoing its own argument (`echo {{secret}}` will print the
 secret, because that's the wrapped command's own behavior, not Portunus's — see README's
-"Honest scope" section). Also out of scope: the several backends that are documented, honest
+"What it protects, and what it doesn't" section). Also out of scope: the several backends that are documented, honest
 stubs (they unconditionally fail closed, by design, until someone implements them for real).
 
 ## Supported versions

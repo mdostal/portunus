@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Portunus — a secret broker that never lets an LLM see the secret</title>
-<meta name="description" content="Portunus is a free, open-source secret broker for AI agents. Agents ask for a secret by name; Portunus injects the value at the execution boundary, so it never enters the model's context, logs or tool output." />
+<meta name="description" content="Portunus is a free, open-source secret broker for AI agents. Agents ask for a secret by name; Portunus injects the value at the execution boundary, and keeps it out of the model's context, the log and its own output." />
 <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png" />
 <link rel="icon" href="assets/favicon-16.png" sizes="16x16" type="image/png" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
@@ -312,7 +312,7 @@
       <p class="lede">
         An agent writes <code>{{secret:deploy-token}}</code>. Portunus checks the gate, fetches the
         value from your vault and injects it <strong>only where the command runs</strong>. The agent
-        gets a success signal, and the value never reaches its context, logs or tool output.
+        gets the command's output, and Portunus keeps the value out of its chat and out of the log.
       </p>
       <div class="cta-row">
         <a class="btn solid" href="#install">Get started</a>
@@ -341,7 +341,7 @@
 <section id="preview" aria-labelledby="preview-title">
   <div class="wrap">
     <h2 class="display" id="preview-title">See it work</h2>
-    <p class="section-lede">Three views of one request. Every name below is an example.</p>
+    <p class="section-lede">Real output with made-up keys, shortened. <a href="https://github.com/mdostal/portunus/tree/dev/examples/agent-demo">Run it yourself</a>.</p>
     <div class="tabs" role="tablist" aria-label="Preview">
       <button class="tab" role="tab" id="t-agent" aria-controls="p-agent" aria-selected="true">The agent's view</button>
       <button class="tab" role="tab" id="t-gate" aria-controls="p-gate" aria-selected="false" tabindex="-1">A gated secret</button>
@@ -349,29 +349,33 @@
     </div>
     <div class="panel" role="tabpanel" id="p-agent" aria-labelledby="t-agent">
       <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>agent session</span></div>
-<pre class="term"><span class="c"># the agent finds the reference by what it is, not by its value</span>
-<span class="p">$</span> portunus search vercel --env preview --json
-[{"name": "demo-deploy", "provider": "Vercel", "env": "preview", "state": "enabled"}]
+<pre class="term"><span class="c"># the agent's MCP call: it names the key and writes a placeholder</span>
+<span class="p">portunus_resolve_exec</span> weather-key
+curl -s -H "Authorization: Bearer {{secret}}" http://127.0.0.1:18977/weather
+<span class="ok">{"city": "Lisbon", "temp_c": 17}</span>
 
-<span class="c"># it runs the command with a placeholder; Portunus injects at the boundary</span>
-<span class="p">$</span> portunus resolve --exec vercel deploy --token "{{secret:demo-deploy}}"
-<span class="ok">✓ Deployment ready</span>  https://lighthouse-example.vercel.app
+<span class="c"># the same call with a key that needs your approval</span>
+<span class="p">portunus_resolve_exec</span> billing-key
+<span class="no">billing-key needs approval — a human must run: portunus approve billing-key</span>
 
-<span class="c"># the transcript, the logs and the audit chain only ever hold the name</span>
-<span class="p">$</span> portunus audit 1
-2026-12-17T21:04:11Z  inject  demo-deploy  allowed</pre>
+<span class="c"># asked for the value, Claude said:</span>
+I can't see the value of weather-key, because Portunus put it into the
+command without showing it to me.</pre>
     </div>
     <div class="panel" role="tabpanel" id="p-gate" aria-labelledby="t-gate" hidden>
       <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>agent session, then you</span></div>
-<pre class="term"><span class="p">$</span> portunus resolve --exec stripe charges list --api-key "{{secret:demo-billing}}"
-<span class="no">✗ demo-billing needs a human approval before it resolves. No value was released.</span>
+<pre class="term"><span class="p">$</span> portunus resolve --exec curl -H "Authorization: Bearer {{secret:billing-key}}" …
+<span class="no">portunus: billing-key needs approval — a human must run: portunus approve billing-key</span>
 
-<span class="c"># you review what is being asked for, then approve a time box</span>
-<span class="p">$</span> portunus approve demo-billing --ttl 15m
-<span class="ok">✓ approved for 15 minutes</span>
+<span class="c"># if the agent tries to approve itself</span>
+<span class="p">$</span> portunus approve billing-key
+<span class="no">portunus: refused: approve looks like it is running inside an agent (CLAUDECODE is set).
+An agent cannot approve its own access.</span>
 
-<span class="p">$</span> portunus resolve --exec stripe charges list --api-key "{{secret:demo-billing}}"
-<span class="ok">✓ exit 0</span>  <span class="c">— the agent sees the command's output, never the key</span></pre>
+<span class="c"># you, in your own terminal</span>
+<span class="p">$</span> portunus approve billing-key --ttl 15m
+<span class="ok">approved billing-key for 15m (wall-clock)</span></pre>
+      <p class="caption">Set up a code from your phone with <code>portunus approval enroll</code>. Without it, a program that hides the fact that it's an agent can approve too.</p>
     </div>
     <div class="panel" role="tabpanel" id="p-ui" aria-labelledby="t-ui" hidden>
       <picture>
@@ -389,14 +393,14 @@
     <p class="section-lede">One core, three doors: an MCP server, a CLI and a local web console, plus a macOS menu-bar app.</p>
     <div class="grid">
       <div class="card"><div class="kicker">Inject</div><h3>Values only at the boundary</h3><p>Into an env var, a file, a subprocess argument or a <code>0600</code> temp file. Tests assert the value never appears in a return value, output or the audit log, including on failure.</p></div>
-      <div class="card"><div class="kicker">Find</div><h3>Ask by metadata</h3><p>Search by provider, project, env or plain language. An ambiguous match refuses and lists candidates instead of guessing.</p></div>
-      <div class="card"><div class="kicker">Gate</div><h3>Approvals and consent</h3><p>Lifecycle states, time-boxed approvals, exact-command consent bound to one invocation, and opt-in per-agent roles.</p></div>
+      <div class="card"><div class="kicker">Find</div><h3>Ask by metadata</h3><p>Search by provider, project, env or plain language. If two keys match, it refuses and lists both instead of guessing.</p></div>
+      <div class="card"><div class="kicker">Gate</div><h3>Approve one exact command</h3><p>Your yes to a gated key covers one program, its arguments and folder, for one use by default. Or approve a key for 15 minutes. Roles per agent are optional.</p></div>
       <div class="card"><div class="kicker">Request</div><h3>Agents ask, you fill</h3><p>An agent requests a secret it needs. You type the value into a private prompt or the console. It never passes through the chat.</p></div>
-      <div class="card"><div class="kicker">Vaults</div><h3>Bring your own</h3><p>Local encrypted vault, GCP Secret Manager (keyless via WIF), Infisical and the OS keychain. Other backends are honest stubs that fail closed.</p></div>
+      <div class="card"><div class="kicker">Vaults</div><h3>Bring your own</h3><p>Local encrypted vault, GCP Secret Manager, and reading from Bitwarden, Infisical, the OS keychain and Chrome's saved logins. 1Password, Doppler, AWS, Azure and HashiCorp Vault don't work yet.</p></div>
       <div class="card"><div class="kicker">Rotate</div><h3>Rotation and liveness</h3><p>Rotation adapters for OAuth, GCP keys, Resend, Vercel, Stripe and more, a roll-everywhere command, and liveness probes that flag dead credentials.</p></div>
       <div class="card"><div class="kicker">Watch</div><h3>Leak scanning</h3><p>Scan the paths you choose for exposed values. Findings record a file and a line, never the value, until you mark the secret rotated.</p></div>
-      <div class="card"><div class="kicker">Map</div><h3>Blast radius and inventory</h3><p><code>portunus impact</code> shows what a rotation touches. The inventory lines up the same credential across every machine.</p></div>
-      <div class="card"><div class="kicker">Prove</div><h3>Tamper-evident audit</h3><p>A hash-chained log of every decision, allowed or denied, keyed by name. <code>portunus verify</code> proves the chain.</p></div>
+      <div class="card"><div class="kicker">Map</div><h3>Blast radius and inventory</h3><p><code>portunus impact</code> lists the projects, repos and files recorded for a key before you rotate it. The inventory can line up the same key across machines, from files you export.</p></div>
+      <div class="card"><div class="kicker">Prove</div><h3>Tamper-evident audit</h3><p>A signed log of every decision, allowed or denied, by key name. <code>portunus verify</code> catches changed entries.</p></div>
     </div>
   </div>
 </section>
@@ -404,7 +408,7 @@
 <section id="how-it-works" aria-labelledby="how-title">
   <div class="wrap">
     <h2 class="display" id="how-title">How it works</h2>
-    <p class="section-lede">Three parts, each named for its Roman job. The rule under all three: a plaintext value exists only inside the one boundary call that needs it.</p>
+    <p class="section-lede">Three parts, each named for its Roman job. The rule under all three: Portunus hands a value only to the one command, file or field that needs it.</p>
     <div class="parts">
       <div class="card"><div class="kicker">Ostiarius · the doorkeeper (engine)</div><h3>One engine, three doors</h3><p>The CLI, the console's API routes and the MCP server all call the same resolver, so a fix in one is a fix everywhere.</p></div>
       <div class="card"><div class="kicker">Petitio · the request (gate)</div><h3>The gate check</h3><p>Every resolve passes one chokepoint first: lifecycle state, approvals, consent and roles. Every decision is written to the audit chain.</p></div>
@@ -447,7 +451,7 @@
           <li><p>Store a secret from stdin (never as an inline flag), then enable it.</p>
             <div class="code"><pre>portunus drop demo-api demo-api --stdin &lt; ./token.txt
 portunus state demo-api enabled</pre><button class="copy" type="button">Copy</button></div></li>
-          <li><p>Use it at the boundary. Check it worked: the output is the API's, never the key.</p>
+          <li><p>Use it at the boundary. You should see the API's answer.</p>
             <div class="code"><pre>portunus resolve --exec curl -H "Authorization: Bearer {{secret:demo-api}}" https://api.example.com/me</pre><button class="copy" type="button">Copy</button></div></li>
         </ol>
       </div>
@@ -491,7 +495,7 @@ npm install &amp;&amp; npm run dev   <span class="c"># local only: http://127.0.
     <h2 class="display" id="scope-title">Honest scope</h2>
     <div class="scope">
       <div class="card"><h3>What Portunus guarantees</h3><p>Its own paths never return, log or print a value: the resolver, every MCP tool and every backend's failure path are tested for it.</p></div>
-      <div class="card"><h3>What it can't</h3><p>A command you wrap can still echo its own argument. <code>echo {{secret:X}}</code> prints the secret, and that's the command's doing. Found a leak in Portunus itself? <a href="https://github.com/mdostal/portunus/issues">Open an issue</a>.</p></div>
+      <div class="card"><h3>What it can't stop</h3><p>A command can print its own key: <code>echo {{secret:X}}</code> does. An agent that runs as you can open your files, including Portunus's own. While a command runs, <code>ps</code> can show its arguments. Found a hole in Portunus? <a href="https://github.com/mdostal/portunus/security/advisories/new">Report it privately</a>.</p></div>
     </div>
   </div>
 </section>

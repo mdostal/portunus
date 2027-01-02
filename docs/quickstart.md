@@ -68,7 +68,7 @@ portunus resolve --exec curl \
   -d '{"model":"claude-sonnet-5","max_tokens":10,"messages":[{"role":"user","content":"hi"}]}'
 ```
 
-Portunus substitutes `{{secret:my-anthropic}}` with the real value in the child process's argv only. It never appears in this shell, in any log, or in the curl command as seen by `ps`.
+Portunus substitutes `{{secret:my-anthropic}}` with the real value in the child process's arguments only. It never appears in this shell, its history or Portunus's audit log. While `curl` runs, the value is in `curl`'s own arguments, so `ps` can show it to others on the machine.
 
 ---
 

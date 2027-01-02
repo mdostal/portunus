@@ -1,6 +1,6 @@
 ## Audit log and chain verification
 
-Every access decision Portunus makes is recorded in a tamper-evident hash chain. The log is append-only; any deletion or modification breaks the chain in a way `portunus verify` detects.
+Every access decision Portunus makes is recorded in a tamper-evident hash chain. The log is append-only; `portunus verify` detects a changed entry, or one removed from the middle. It can't tell if the newest entries were cut off or the whole log was emptied.
 
 ---
 
