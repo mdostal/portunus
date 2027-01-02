@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stand-in for a configured Portunus: its own state home and a mock vault whose
+# one value is read from a 0600 file. Point the plug-in's portunusPath here.
+WORK="${PORTUNUS_E2E_DIR:-$(cd "$(dirname "$0")" && pwd)/.work}"
+export PORTUNUS_HOME="$WORK/pt-home"
+export PORTUNUS_BACKEND=mock
+export PORTUNUS_MOCK_SM_E2E_ECHO_API="$(cat "$WORK/secret/value")"
+exec "${PORTUNUS_BIN:-portunus}" "$@"

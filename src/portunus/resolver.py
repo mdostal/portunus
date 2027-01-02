@@ -47,6 +47,14 @@ class TotpNotResolvable(NotInjectable):
     already catches it."""
 
 
+class ExecTimeout(Exception):
+    """run_redacted: the command ran past its timeout and was killed."""
+
+
+class ExecFailed(Exception):
+    """run_redacted: the command could not be started (not found, not executable)."""
+
+
 class NotTotp(ValueError):
     """`otp` was asked for a reference that is not a totp secret."""
 
@@ -135,13 +143,16 @@ class Resolver:
         self.broker.audit.append("otp", ref.sm_name, "issued")
         return result
 
-    def _substitute(self, text: str, consent_proof=None) -> str:
+    def _substitute(self, text: str, consent_proof=None, cache: Optional[dict] = None) -> str:
         """Return `text` with every placeholder replaced by its live value.
 
         Private on purpose: the plaintext result must only flow into a boundary
-        sink, never be handed back to arbitrary caller code.
+        sink, never be handed back to arbitrary caller code. A caller-owned
+        `cache` shares fetched values across several texts (one fetch, one
+        audit line per reference) and lets `run_redacted` scrub them later.
         """
-        cache: dict[str, str] = {}
+        if cache is None:
+            cache = {}
 
         def repl(match: "re.Match[str]") -> str:
             name = match.group(1)
@@ -186,6 +197,44 @@ class Resolver:
         if runner is not None:
             return runner(resolved)
         os.execvp(resolved[0], resolved)  # noqa: does not return
+
+    def run_redacted(self, argv: Sequence[str], timeout: float = 30.0) -> dict:
+        """Resolve placeholders inside argv, run the command with its output
+        captured, and return {"stdout", "stderr", "returncode", "redacted"}.
+
+        For callers that hand the output to a model (the Paperclip plug-in):
+        every resolved value, and its common encodings, is replaced with
+        ``[redacted:NAME]`` in stdout and stderr before it is returned.
+        `redacted` counts the replacements. That catches a command that
+        echoes its key; it cannot catch one that transforms it first (see
+        redact.py). A timeout or a failure to start raises ExecTimeout or
+        ExecFailed with no argv attached, because the subprocess errors
+        carry the resolved command line."""
+        import subprocess
+
+        from .redact import redact
+
+        if not argv:
+            raise ValueError("run_redacted requires a non-empty argv")
+        cache: dict[str, str] = {}
+        resolved = [self._substitute(arg, cache=cache) for arg in argv]
+        try:
+            proc = subprocess.run(
+                resolved, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            raise ExecTimeout(timeout) from None
+        except OSError:
+            raise ExecFailed() from None
+        finally:
+            del resolved
+        stdout = proc.stdout.decode("utf-8", errors="replace")
+        stderr = proc.stderr.decode("utf-8", errors="replace")
+        stdout, n_out = redact(stdout, cache)
+        stderr, n_err = redact(stderr, cache)
+        cache.clear()
+        return {"stdout": stdout, "stderr": stderr,
+                "returncode": proc.returncode, "redacted": n_out + n_err}
 
     def resolve_to_tempfile(self, text: str) -> str:
         """Resolve `text` into a fresh 0600 temp file; return its path.

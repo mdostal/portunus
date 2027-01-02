@@ -15,6 +15,14 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Paperclip plug-in (PANT-5001).** `integrations/paperclip/` gives Paperclip agents two tools:
+  `search_keys` finds a key by what it is for and returns only its details, and `run_with_key`
+  runs an allowed program with the key filled in and returns its output with the key removed. No
+  tool returns a key. Tested on a new self-hosted Paperclip: an agent called an API with a Portunus
+  key, and no copy of the key was found in the database, its backup, the run logs or transcripts.
+  Not published yet. See `docs/paperclip.md`, including what it does not stop.
+- **`resolve --redact --exec`** runs the command, removes the value and its base64, URL, hex and
+  JSON forms from the output, and prints one JSON object. `--timeout` bounds the run.
 - **A short README, a full guide and a demo you can repeat.** The README now covers the install,
   the first key, which vaults work, and what Portunus does not protect. Everything else moved to
   `docs/guide.md`. `examples/agent-demo/run.sh` shows Claude Code using a made-up key it can't see.

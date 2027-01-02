@@ -21,6 +21,7 @@ Resolve a `{{secret:NAME}}` template at the boundary. The value is never printed
 portunus resolve [text]
 portunus resolve --stdin
 portunus resolve --exec <cmd> [args...]
+portunus resolve --redact [--timeout SECONDS] --exec <cmd> [args...]
 ```
 
 | Flag | Description |
@@ -28,12 +29,17 @@ portunus resolve --exec <cmd> [args...]
 | `text` | Inline template text (e.g. `{{secret:my-token}}`) |
 | `--stdin` | Read template from stdin |
 | `--exec` | Resolve in argv and exec — `--exec curl -H "x-key: {{secret:my-token}}" https://api.example.com` |
+| `--redact` | With `--exec`: run the command instead of replacing Portunus with it, capture its output, remove the value and its encoded forms (base64, URL, hex, JSON), and print one JSON object `{stdout, stderr, returncode, redacted}`. On error prints `{"error": ...}` and exits 1. For callers that hand the output to a model, such as the [Paperclip plug-in](paperclip.md). Put it before `--exec` |
+| `--timeout` | With `--redact`: seconds the command may run (default 30, at most 600) |
 
 `resolve [text]` and `resolve --stdin` print the **path** of the temp file, not the value, and
 the file keeps the template text as given, including the trailing newline `echo` adds. Piping
 that output into another command (`... | portunus resolve --stdin | vercel env add`) hands it
 the path. When stdout is not a terminal, `resolve` says so on stderr. To give a value to a
 command, use `--exec`.
+
+`--redact` removes only the forms listed above. A part of the value, a hash of it, or base64 of
+`user:value` still gets through, so don't rely on it with a program that transforms the key.
 
 **Example:**
 ```sh
