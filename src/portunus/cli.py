@@ -5178,6 +5178,18 @@ def _refuse_agent_vault_copy(what: str) -> Optional[int]:
                 "would replace their gates. Ask the owner to run this at their own terminal.")
 
 
+def cmd_vault_copy(args) -> int:
+    from .vault_copy import copy_references
+
+    try:
+        result = copy_references(Path(args.source_home), args.source,
+                                 getattr(args, "names", ()), sync=args.action == "sync")
+    except (ValueError, OSError, BackendError) as exc:
+        return _err(str(exc))
+    print(json.dumps(result))
+    return 0
+
+
 def cmd_vault_export(args) -> int:
     """Coordinated, passphrase-locked snapshot of the vault's critical-state
     surface (registry.json, master.key, vault.enc.json, vault-bindings.json,
@@ -7629,6 +7641,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     vault_status.add_argument("--json", action="store_true")
     vault_status.set_defaults(func=cmd_vault_status)
+
+    for action in ("copy", "sync"):
+        selective = vault_sub.add_parser(
+            action, help="owner-only named local-reference copy" if action == "copy"
+            else "refresh local values tagged with this source vault",
+        )
+        selective.add_argument("--source", required=True, help="vault label recorded as source=vault:<label>")
+        selective.add_argument("--source-home", required=True, help="locally accessible source PORTUNUS_HOME")
+        if action == "copy":
+            selective.add_argument("names", nargs="+", help="exact reference names to copy")
+        selective.set_defaults(func=cmd_vault_copy)
 
     vault_export = vault_sub.add_parser(
         "export",
