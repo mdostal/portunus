@@ -263,6 +263,21 @@ def test_gate_off_without_a_factor_still_works(gated):
     assert main(["gate", NAME, "--off"]) == 0
 
 
+def test_an_agent_is_refused_before_its_code_is_used(gated, factor, monkeypatch):
+    code = factor.code()
+    monkeypatch.setenv("CODEX_CI", "1")
+    assert main(["gate", NAME, "--off", "--code", code]) == 1
+    assert _gate_state() == "required"
+    monkeypatch.delenv("CODEX_CI")
+    assert main(["gate", NAME, "--off", "--code", code]) == 0
+
+
+def test_gate_off_refuses_when_the_factor_file_is_damaged(gated, factor, home):
+    (home / "approval-factor.json").write_text("not json")
+    assert main(["gate", NAME, "--off", "--code", factor.code()]) == 1
+    assert _gate_state() == "required"
+
+
 @pytest.mark.parametrize("marker", ["CODEX_THREAD_ID", "CODEX_CI"])
 def test_codex_cannot_turn_a_gate_off(gated, monkeypatch, marker):
     monkeypatch.setenv(marker, "1")
