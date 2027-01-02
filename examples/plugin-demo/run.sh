@@ -33,12 +33,11 @@ failed=0
 
 if [ "$hosts" = claude ] || [ "$hosts" = both ]; then
   echo "== Claude Code"
-  export CLAUDE_CONFIG_DIR="$dir/claude"
-  claude plugin install portunus --marketplace "$marketplace"
-  plugin_dir="$(ls -d "$CLAUDE_CONFIG_DIR"/plugins/cache/*/portunus/* | head -1)"
-  unset CLAUDE_CONFIG_DIR
-  # The fresh settings folder has no login, so the session uses your own login and loads
-  # only the copy that was just installed: no other settings, plug-ins or built-in tools.
+  CLAUDE_CONFIG_DIR="$dir/claude" claude plugin install portunus --marketplace "$marketplace"
+  plugin_dir="$(ls -d "$dir"/claude/plugins/cache/*/portunus/* | head -1)"
+  # The fresh settings folder has no login, so the session runs with your own settings folder
+  # and login, and loads only the copy that was just installed: no other settings, plug-ins
+  # or built-in tools.
   tools="mcp__plugin_portunus_portunus__portunus_search,mcp__plugin_portunus_portunus__portunus_resolve_exec"
   (cd "$dir" && PORTUNUS_HOME="$fake_home/.portunus" claude -p "$prompt" --plugin-dir "$plugin_dir" \
     --setting-sources "" --tools "" --allowedTools "$tools" \
