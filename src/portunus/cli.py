@@ -5,9 +5,11 @@ boundary-only resolver. No subcommand ever prints a secret value to stdout;
 ``resolve`` either execs a command with the value in argv, or writes a 0600
 temp file and prints its *path*.
 
-The one exception is ``t3 op``, the 1Password-CLI-compatible reader the T3
-Code server spawns: it writes a value to a pipe, never a terminal, and only
-after a human has turned it on. Its guard rails are in ``t3.py``.
+The two exceptions are ``t3 op``, the 1Password-CLI-compatible reader the T3
+Code server spawns, and ``git-credential``, the git credential helper git,
+Gas City and Gas Town call. Each writes a value to a pipe, never a terminal,
+and only after a human has turned it on. Their guard rails are in ``t3.py``
+and ``gitcred.py``.
 """
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ from . import describe as describe_mod
 from . import diagnose as diagnose_mod
 from . import health as health_mod
 from . import prompt as prompt_mod
+from . import gitcred as gitcred_mod
 from . import t3 as t3_mod
 from . import totp as totp_mod
 from . import update as update_mod
@@ -1892,6 +1895,75 @@ def cmd_t3_ref(args) -> int:
     return 0
 
 
+def cmd_git_credential_bind(args) -> int:
+    """Answer git for a remote with a reference's value. Until a remote is
+    bound, `portunus git-credential get` answers nothing for it.
+
+    For the owner, never an agent: a binding decides which host receives the
+    token, so an agent that could bind a host it controls and then clone from
+    it would walk off with the value. Best effort (markers can be unset); the
+    approval gate is what holds."""
+    from . import approval as approval_mod
+
+    marker = approval_mod.agent_marker()
+    if marker:
+        gitcred_mod.config_changed(f"refused:agent marker:{marker}")
+        return _err(f"refused: this is running inside an agent ({marker} is set). Binding a "
+                    "remote decides where a token is sent; ask the owner to run this at their "
+                    "own terminal.")
+    if Registry().get(args.reference) is None:
+        return _err(f"no reference named {args.reference!r}; add it first (portunus reg add)")
+    try:
+        binding = gitcred_mod.bind(args.match, args.reference, args.username)
+    except gitcred_mod.BadMatch as exc:
+        return _err(str(exc))
+    gitcred_mod.config_changed(f"bind {binding.match} -> {binding.reference}")
+    print(f"bound https://{binding.match} -> {binding.reference} (username {binding.username})")
+    print("plain git / Gas Town:  git config --global "
+          f"credential.https://{binding.match.split('/')[0]}.helper '!portunus git-credential'")
+    print("Gas City, all hosts:   export GC_GIT_CREDENTIAL_COMMAND='portunus git-credential get'")
+    print(f"Gas City, this remote: gc import credential add {binding.match} "
+          f"--helper 'portunus git-credential token {binding.match}'")
+    return 0
+
+
+def cmd_git_credential_unbind(args) -> int:
+    try:
+        removed = gitcred_mod.unbind(args.match)
+    except gitcred_mod.BadMatch as exc:
+        return _err(str(exc))
+    if not removed:
+        return _err("no binding for that remote")
+    gitcred_mod.config_changed(f"unbind {gitcred_mod.normalize_match(args.match)}")
+    print("unbound")
+    return 0
+
+
+def cmd_git_credential_list(args) -> int:
+    bindings = gitcred_mod.load_bindings()
+    if args.json:
+        print(json.dumps([b.to_dict() for b in bindings], indent=2))
+        return 0
+    if not bindings:
+        print("no remotes bound (portunus git-credential bind <host[/path]> <reference>)")
+    for b in bindings:
+        print(f"https://{b.match}  ->  {b.reference}  (username {b.username})")
+    return 0
+
+
+def cmd_git_credential_status(args) -> int:
+    report = gitcred_mod.status()
+    if args.json:
+        print(json.dumps(report, indent=2))
+        return 0
+    print(f"bound remotes: {len(report['bindings'])} ({report['bindings_file']})")
+    print(f"allowed callers: {', '.join(report['allowed_parents'])}")
+    print(f"plain git / Gas Town:  {report['git_config']}")
+    print(f"Gas City, all hosts:   {report['gascity_command_layer']}")
+    print(f"Gas City, one remote:  {report['gascity_rule']}")
+    return 0
+
+
 def cmd_t3_op(args) -> int:
     """The 1Password-CLI-compatible entry point. main() normally routes
     `t3 op` here before argparse sees op's own flags."""
@@ -2022,8 +2094,38 @@ def cmd_retag_bulk(args) -> int:
     return 0
 
 
+def _resolve_redacted(resolver, args) -> int:
+    """`resolve --redact --exec`: one JSON object on stdout, success or not,
+    so a program (the Paperclip plug-in) can read it. Errors name the
+    reference, never a value or the resolved command line."""
+    from .resolver import ExecFailed, ExecTimeout
+
+    def fail(msg: str) -> int:
+        print(json.dumps({"error": msg}))
+        return 1
+
+    if not args.exec_argv:
+        return fail("--redact needs --exec cmd args...")
+    if not 0 < args.timeout <= 600:
+        return fail("--timeout must be between 0 and 600 seconds")
+    try:
+        result = resolver.run_redacted(args.exec_argv, timeout=args.timeout)
+    except UnknownReference as exc:
+        return fail(f"unknown reference {{{{secret:{exc.args[0]}}}}}")
+    except (NotInjectable, ApprovalRequired, NotAuthorized, BackendError) as exc:
+        return fail(str(exc))
+    except ExecTimeout:
+        return fail(f"command timed out after {args.timeout:g}s")
+    except ExecFailed:
+        return fail("command failed to start")
+    print(json.dumps(result))
+    return 0
+
+
 def cmd_resolve(args) -> int:
     _, _, _, resolver = _build()
+    if getattr(args, "redact", False):
+        return _resolve_redacted(resolver, args)
     try:
         if args.exec_argv:
             resolver.resolve_exec(args.exec_argv)  # does not return on success
@@ -5076,6 +5178,18 @@ def _refuse_agent_vault_copy(what: str) -> Optional[int]:
                 "would replace their gates. Ask the owner to run this at their own terminal.")
 
 
+def cmd_vault_copy(args) -> int:
+    from .vault_copy import copy_references
+
+    try:
+        result = copy_references(Path(args.source_home), args.source,
+                                 getattr(args, "names", ()), sync=args.action == "sync")
+    except (ValueError, OSError, BackendError) as exc:
+        return _err(str(exc))
+    print(json.dumps(result))
+    return 0
+
+
 def cmd_vault_export(args) -> int:
     """Coordinated, passphrase-locked snapshot of the vault's critical-state
     surface (registry.json, master.key, vault.enc.json, vault-bindings.json,
@@ -6681,6 +6795,29 @@ def build_parser() -> argparse.ArgumentParser:
     t3_op.add_argument("argv", nargs=argparse.REMAINDER)
     t3_op.set_defaults(func=cmd_t3_op)
 
+    gcr = sub.add_parser(
+        "git-credential",
+        help="git credential helper over the vault, for plain git, Gas Town and Gas City "
+             "(git calls `git-credential get|store|erase`; humans bind remotes)",
+    )
+    gcr_sub = gcr.add_subparsers(dest="action", required=True)
+    gcr_bind = gcr_sub.add_parser("bind", help="answer git for an https remote with a reference")
+    gcr_bind.add_argument("match", help="host or host/path-prefix, e.g. github.com/acme")
+    gcr_bind.add_argument("reference", help="the reference whose value is the token")
+    gcr_bind.add_argument("--username", default="",
+                          help=f"username sent with the token (default {gitcred_mod.DEFAULT_USERNAME})")
+    gcr_bind.set_defaults(func=cmd_git_credential_bind)
+    gcr_unbind = gcr_sub.add_parser("unbind", help="stop answering git for a remote")
+    gcr_unbind.add_argument("match")
+    gcr_unbind.set_defaults(func=cmd_git_credential_unbind)
+    gcr_list = gcr_sub.add_parser("list", help="bound remotes (metadata only, never a value)")
+    gcr_list.add_argument("--json", action="store_true")
+    gcr_list.set_defaults(func=cmd_git_credential_list)
+    gcr_status = gcr_sub.add_parser("status", help="bound remotes, allowed callers, setup lines")
+    gcr_status.add_argument("--json", action="store_true")
+    gcr_status.set_defaults(func=cmd_git_credential_status)
+    # get / store / erase / token are routed around argparse in main().
+
     drb = sub.add_parser(
         "drop-bulk",
         help="put many secrets INTO Arca at once from a JSON file (local-encrypted); lands state=dropped",
@@ -6692,6 +6829,12 @@ def build_parser() -> argparse.ArgumentParser:
     rv = sub.add_parser("resolve", help="resolve {{secret:NAME}} at the boundary")
     rv.add_argument("text", nargs="?", help="template text (or use --stdin)")
     rv.add_argument("--stdin", action="store_true", help="read template from stdin")
+    rv.add_argument("--redact", action="store_true",
+                    help="with --exec: capture the output, replace every resolved value in it "
+                         "with [redacted:NAME], and print one JSON object "
+                         "{stdout, stderr, returncode, redacted}. For output that goes to a model")
+    rv.add_argument("--timeout", type=float, default=30.0,
+                    help="with --redact: seconds before the command is killed (default 30)")
     rv.add_argument("--exec", dest="exec_argv", nargs=argparse.REMAINDER,
                     help="resolve in argv and exec: --exec cmd args...")
     rv.set_defaults(func=cmd_resolve)
@@ -7499,6 +7642,17 @@ def build_parser() -> argparse.ArgumentParser:
     vault_status.add_argument("--json", action="store_true")
     vault_status.set_defaults(func=cmd_vault_status)
 
+    for action in ("copy", "sync"):
+        selective = vault_sub.add_parser(
+            action, help="owner-only named local-reference copy" if action == "copy"
+            else "refresh local values tagged with this source vault",
+        )
+        selective.add_argument("--source", required=True, help="vault label recorded as source=vault:<label>")
+        selective.add_argument("--source-home", required=True, help="locally accessible source PORTUNUS_HOME")
+        if action == "copy":
+            selective.add_argument("names", nargs="+", help="exact reference names to copy")
+        selective.set_defaults(func=cmd_vault_copy)
+
     vault_export = vault_sub.add_parser(
         "export",
         help="export a coordinated, passphrase-locked snapshot of the vault's critical state",
@@ -7815,6 +7969,39 @@ def _t3_op_argv(argv: List[str]) -> Optional[tuple]:
     return None
 
 
+def _git_credential_argv(argv: List[str]) -> Optional[tuple]:
+    """(home, verb, rest) when `argv` is `[--home X] git-credential <op> ...`
+    for a git operation or `token`, else None. Those calls are routed around
+    argparse: git may send an operation Portunus does not know, which the
+    protocol says to ignore, and stdout must carry nothing but the answer."""
+    rest = list(argv)
+    home_override = ""
+    if rest[:1] == ["--home"] and len(rest) >= 2:
+        home_override, rest = rest[1], rest[2:]
+    elif rest and rest[0].startswith("--home="):
+        home_override, rest = rest[0].split("=", 1)[1], rest[1:]
+    if rest[:1] != ["git-credential"] or len(rest) < 2:
+        return None
+    verb = rest[1]
+    if verb in gitcred_mod.MANAGE_VERBS or verb.startswith("-"):
+        return None
+    return home_override, verb, rest[2:]
+
+
+def _with_home(home_override: str, fn):
+    if not home_override:
+        return fn()
+    prior = os.environ.get("PORTUNUS_HOME")
+    os.environ["PORTUNUS_HOME"] = home_override
+    try:
+        return fn()
+    finally:
+        if prior is None:
+            os.environ.pop("PORTUNUS_HOME", None)
+        else:
+            os.environ["PORTUNUS_HOME"] = prior
+
+
 def _passkey_usage_error(argv: List[str]) -> Optional[dict]:
     """What `[--home X] passkey ...` prints on stdout after a usage error, or
     None for another command. Its callers parse stdout. The arguments are not
@@ -7866,6 +8053,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                 os.environ.pop("PORTUNUS_HOME", None)
             else:
                 os.environ["PORTUNUS_HOME"] = prior
+    git_cred = _git_credential_argv(raw_argv)
+    if git_cred is not None:
+        home_override, verb, rest = git_cred
+        if verb == gitcred_mod.TOKEN_VERB:
+            return _with_home(home_override, lambda: gitcred_mod.token_main(rest, _build))
+        return _with_home(home_override, lambda: gitcred_mod.helper_main(verb, _build))
     parser = build_parser()
     try:
         args = parser.parse_args(argv)

@@ -1,0 +1,35 @@
+{
+  "name": "portunus-paperclip-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Paperclip plug-in: agents find a key by what it is for and run a command with it, without seeing the key.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["paperclip", "paperclip-plugin", "secrets", "agents", "portunus"],
+  "files": ["dist", "README.md"],
+  "paperclipPlugin": {
+    "manifest": "./dist/manifest.js",
+    "worker": "./dist/worker.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@paperclipai/plugin-sdk": "2026.1221.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

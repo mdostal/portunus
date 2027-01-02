@@ -1,6 +1,6 @@
 # CLI Reference
 
-Full reference for the `portunus` CLI. Every command is metadata-only by design — no command ever prints a secret value to stdout; `resolve` either execs a command with the value in argv or writes a 0600 temp file and prints its *path*. The one exception is [`t3 op`](#t3-op), which the T3 Code server runs to read a value over a pipe; it is off until `portunus t3 enable`.
+Full reference for the `portunus` CLI. Every command is metadata-only by design — no command ever prints a secret value to stdout; `resolve` either execs a command with the value in argv or writes a 0600 temp file and prints its *path*. There are two exceptions. [`t3 op`](#t3-op) is what the T3 Code server runs to read a value over a pipe; it is off until `portunus t3 enable`. [`git-credential`](#git-credentials) is what git, Gas City and Gas Town run to get a token for an https remote; it answers nothing until a remote is bound.
 
 **Global flags** (any command):
 
@@ -21,6 +21,7 @@ Resolve a `{{secret:NAME}}` template at the boundary. The value is never printed
 portunus resolve [text]
 portunus resolve --stdin
 portunus resolve --exec <cmd> [args...]
+portunus resolve --redact [--timeout SECONDS] --exec <cmd> [args...]
 ```
 
 | Flag | Description |
@@ -28,12 +29,17 @@ portunus resolve --exec <cmd> [args...]
 | `text` | Inline template text (e.g. `{{secret:my-token}}`) |
 | `--stdin` | Read template from stdin |
 | `--exec` | Resolve in argv and exec — `--exec curl -H "x-key: {{secret:my-token}}" https://api.example.com` |
+| `--redact` | With `--exec`: run the command instead of replacing Portunus with it, capture its output, remove the value and its encoded forms (base64, URL, hex, JSON), and print one JSON object `{stdout, stderr, returncode, redacted}`. On error prints `{"error": ...}` and exits 1. For callers that hand the output to a model, such as the [Paperclip plug-in](paperclip.md). Put it before `--exec` |
+| `--timeout` | With `--redact`: seconds the command may run (default 30, at most 600) |
 
 `resolve [text]` and `resolve --stdin` print the **path** of the temp file, not the value, and
 the file keeps the template text as given, including the trailing newline `echo` adds. Piping
 that output into another command (`... | portunus resolve --stdin | vercel env add`) hands it
 the path. When stdout is not a terminal, `resolve` says so on stderr. To give a value to a
 command, use `--exec`.
+
+`--redact` removes only the forms listed above. A part of the value, a hash of it, or base64 of
+`user:value` still gets through, so don't rely on it with a program that transforms the key.
 
 **Example:**
 ```sh
@@ -1095,6 +1101,46 @@ This is the only command that writes a value to stdout. It refuses unless all of
 
 ---
 
+## Git credentials
+
+A git credential helper over the vault, for plain git, Gas Town and Gas City. Setup, guard rails and what it does not stop: [Git credentials](gascity.md).
+
+### `git-credential get | store | erase`
+
+```
+printf 'protocol=https\nhost=github.com\npath=acme/widgets.git\n\n' | portunus git-credential get
+```
+
+Git runs this; you configure it with `credential.helper`, and Gas City with `GC_GIT_CREDENTIAL_COMMAND='portunus git-credential get'`. It reads a git-credential request on stdin. For a bound https remote it prints `username=<name>` and `password=<token>`. A remote that isn't bound, or a request for another username, gets an empty answer and exit 0, so git tries its next helper. A refusal (plain http, a terminal on stdout, a caller that is not git/`gc`/`gt`, a gated, disabled or missing reference, a value with a line break) prints nothing on stdout and exits 1 with one line on stderr. `store`, `erase` and any operation Portunus does not know read the request and do nothing.
+
+### `git-credential token`
+
+```
+portunus git-credential token <host[/path-prefix]>
+```
+
+Prints the bare token and a newline, for a Gas City `credentials.toml` `helper` rule (`gc import credential add github.com/acme --helper 'portunus git-credential token github.com/acme'`). It has the same guard rails as `get`. A pattern with no binding is a refusal here (exit 1), because gc has no next helper to try. Wrong arguments exit 2.
+
+### `git-credential bind`
+
+```
+portunus git-credential bind <host[/path-prefix]> <reference> [--username x-access-token]
+```
+
+Answers git for the https remotes under the pattern with the reference's value. The longest prefix wins, on `/` boundaries. The pattern is lowercased, and a port, trailing `/`, `/*` and `.git` are dropped. Plain http, other schemes and a pattern with `user@` in it are rejected. The reference must exist. This is for the owner only: it refuses to run when an agent marker is set (`CLAUDECODE`, `CODEX_THREAD_ID`, `MULTICA_AGENT_ID` and the others). It then prints the three setup lines (plain git / Gas Town, Gas City for every host, Gas City for this remote). Bindings are kept in `git-credentials.json` (0600) in the Portunus home.
+
+### `git-credential unbind | list | status`
+
+```
+portunus git-credential unbind <host[/path-prefix]>
+portunus git-credential list [--json]
+portunus git-credential status [--json]
+```
+
+`list --json` prints `[{"match", "reference", "username"}]`. `status --json` prints `{"bindings", "bindings_file", "allowed_parents", "git_config", "gascity_command_layer", "gascity_rule"}`. None of them prints a value.
+
+---
+
 ## Rotation
 
 ### `rotation run`
@@ -1730,3 +1776,43 @@ and injection metadata. Pass a reviewed proposal to MCP
 `portunus_suggest_metadata` as `consumers` to save it for review. Promote it
 with `portunus metadata confirm <ref> consumers` or the reference detail's
 suggestion control. Confirmation adds new entries and keeps existing entries.
+
+### Copy selected local references between vault homes
+
+Run these commands from the owner's terminal. They are CLI-only and refuse
+agent runtimes. Both homes must be locally accessible; the owner chooses how
+to make a source available on another machine. No transport is configured,
+no plaintext bundle is written, and no master keys or approval factors are copied.
+
+```sh
+PORTUNUS_HOME=/srv/cardea/install-a portunus vault copy \
+  --source dragon --source-home /mnt/owner-vault cardea-api cardea-voice
+PORTUNUS_HOME=/srv/cardea/install-a portunus vault sync \
+  --source dragon --source-home /mnt/owner-vault
+```
+
+`copy` requires exact reference names and copies only those values and their
+reference metadata. Each copy gets `source=vault:dragon` and an independent,
+locally encrypted storage slot. Source references must be enabled and route
+to local storage; remote backend references and cached remote values are not
+supported. Source approval requirements are preserved; configure the destination's
+own approval factor separately when needed.
+
+`sync` selects only destination references with the matching source tag and
+pulls changed values by the same reference name. Supply the correct source home
+for that label each time. Unchanged values are not rewritten. Local metadata,
+gates and tags are retained. If the source newly requires approval, gate the
+destination before syncing. Missing, inactive or unsupported selected references
+fail validation before any values are written; sync never deletes references.
+
+References tagged `source=here` are never overwritten, even by an explicit copy.
+Use `portunus retag NAME --tags source=here` to keep a local override (include
+any other tags you want to retain, since `retag --tags` replaces the tag map).
+Copy refuses other existing names; use sync for previously copied references.
+Sync also leaves references belonging to other source labels untouched.
+
+Output is a JSON summary of names copied, updated, unchanged or skipped, with
+no values. Updates use new storage slots so a local alias cannot be overwritten;
+old encrypted slots are retained. Values are persisted before registry pointers,
+so an interrupted write can leave an unused slot; rerunning is safe. This is
+separate from `vault export`/`import`, which remain full-vault backup/restore.

@@ -104,7 +104,7 @@ Delete `key.txt` once it's stored. To skip the file, run `portunus prompt weathe
 - **Look for leaked values** in the folders you choose. Findings give the file and line, never the value.
 - **Check the log.** `portunus verify` catches changed entries and ones removed from the middle. It can't tell if the newest entries were cut off.
 
-Use it from the command line, as an MCP server, or in a [local web console](docs/guide.md#standalone-ui).
+Use it from the command line, as an MCP server, as a [Paperclip plug-in](docs/paperclip.md), as a [git credential helper](docs/gascity.md) for git, Gas City and Gas Town, or in a [local web console](docs/guide.md#standalone-ui).
 
 ## Where your keys can live
 
