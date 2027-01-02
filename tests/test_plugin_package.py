@@ -28,7 +28,7 @@ def _json(path: Path) -> dict:
 
 
 def _pyproject_version() -> str:
-    match = re.search(r'^version = "([^"]+)"', (REPO_ROOT / "pyproject.toml").read_text(), re.M)
+    match = re.search(r'^version = "([^"]+)"', (REPO_ROOT / "pyproject.toml").read_text(), re.MULTILINE)
     assert match
     return match.group(1)
 
@@ -77,7 +77,7 @@ def test_mcp_configs_start_the_launcher():
 def test_no_owner_names_outside_the_install_hint():
     """The repository address lives in install-hint.txt only, so the owner
     can change it in one place once the package scope is chosen."""
-    banned = re.compile(r"dostal|@[a-z0-9.-]+\.[a-z]{2,}|\.lan\b|\bhive\b|dragon", re.I)
+    banned = re.compile(r"dostal|@[a-z0-9.-]+\.[a-z]{2,}|\.lan\b|\bhive\b|dragon", re.IGNORECASE)
     for path in PLUGIN.rglob("*"):
         if path.is_dir() or path == HINT or path.parent.parent.name == "skills":
             continue
@@ -100,7 +100,7 @@ def test_launcher_runs_portunus_mcp_when_found(tmp_path):
     fake.write_text('#!/bin/sh\necho "fake portunus $*"\n')
     fake.chmod(0o755)
     env = _bare_env(tmp_path) | {"PORTUNUS_BIN": str(fake)}
-    out = subprocess.run([str(PLUGIN / "bin" / "portunus-mcp")], env=env, capture_output=True, text=True, timeout=10)
+    out = subprocess.run(check=False, args=[str(PLUGIN / "bin" / "portunus-mcp")], env=env, capture_output=True, text=True, timeout=10)
     assert out.stdout.strip() == "fake portunus mcp"
 
 
@@ -120,7 +120,7 @@ def test_launcher_stands_in_with_install_help_when_missing(tmp_path):
     (pybin / "python3").symlink_to(sys.executable)
     env = _bare_env(tmp_path)
     env["PATH"] = f"{pybin}:{env['PATH']}"
-    out = subprocess.run([str(PLUGIN / "bin" / "portunus-mcp")], input=stdin, env=env,
+    out = subprocess.run(check=False, args=[str(PLUGIN / "bin" / "portunus-mcp")], input=stdin, env=env,
                          capture_output=True, text=True, timeout=10)
     replies = [json.loads(line) for line in out.stdout.splitlines()]
     assert [r["id"] for r in replies] == [1, 2, 3]  # the notification gets no reply
@@ -135,10 +135,10 @@ def test_session_hook_is_silent_when_found_and_explains_when_missing(tmp_path):
     fake.write_text("#!/bin/sh\n")
     fake.chmod(0o755)
     hook = str(PLUGIN / "bin" / "portunus-check")
-    found = subprocess.run([hook], env=_bare_env(tmp_path) | {"PORTUNUS_BIN": str(fake)},
+    found = subprocess.run(check=False, args=[hook], env=_bare_env(tmp_path) | {"PORTUNUS_BIN": str(fake)},
                            capture_output=True, text=True, timeout=10)
     assert found.returncode == 0 and found.stdout == ""
-    missing = subprocess.run([hook], env=_bare_env(tmp_path / "empty"), capture_output=True, text=True, timeout=10)
+    missing = subprocess.run(check=False, args=[hook], env=_bare_env(tmp_path / "empty"), capture_output=True, text=True, timeout=10)
     assert missing.returncode == 0
     payload = json.loads(missing.stdout)
     hint = HINT.read_text(encoding="utf-8")

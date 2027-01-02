@@ -5,9 +5,10 @@ tries Portunus can tell the user what to do. Standard library only; it
 never reads a secret or a vault.
 """
 import json
+import pathlib
 import sys
 
-HINT = open(sys.argv[1], encoding="utf-8").read()
+HINT = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 TOOL = "portunus_install_help"
 
 

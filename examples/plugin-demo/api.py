@@ -1,9 +1,10 @@
 """A tiny local API that answers only when it gets the key in the file named by argv[2]. Used by run.sh."""
 import http.server
 import json
+import pathlib
 import sys
 
-KEY = open(sys.argv[2], encoding="utf-8").read().strip()
+KEY = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").strip()
 
 
 class Weather(http.server.BaseHTTPRequestHandler):
