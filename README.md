@@ -26,7 +26,7 @@ Needs Python 3.10 or later.
 curl -fsSL https://mdostal.github.io/portunus/install.sh | bash
 ```
 
-[The script](scripts/install.sh) installs the newest code from GitHub with `pipx` (and `pipx` itself, if it's missing). It then adds Portunus to Claude Code and Codex CLI if you have them, and copies four skills to `~/.claude/skills/`.
+[The script](scripts/install.sh) installs the newest code from GitHub with `pipx`. If `pipx` is missing, it tries to install it and adds it to your PATH. It then adds Portunus to Claude Code and Codex CLI if you have them. For Claude Code it also copies five skills to `~/.claude/skills/`.
 
 To choose the version and do each step yourself:
 
@@ -35,7 +35,7 @@ pipx install "git+https://github.com/mdostal/portunus.git@v0.34.0"
 portunus agent init      # the Claude Code, Codex and skills part; optional
 ```
 
-v0.34.0 is the newest release. Exact-command approval, described below, is newer than that, so it needs the script above.
+v0.34.0 is the newest release, and it's much older than this page. It has no exact-command approval, phone codes, `prompt`, `impact` or `--ttl 15m`, doesn't stop an agent approving itself, and can't read Bitwarden, Infisical or your system keychain. For those, use the script.
 
 <details>
 <summary>Uninstall</summary>
@@ -43,7 +43,7 @@ v0.34.0 is the newest release. Exact-command approval, described below, is newer
 ```bash
 claude mcp remove --scope user portunus
 codex mcp remove portunus
-rm -r ~/.claude/skills/portunus-{ask,drop,vault-audit,vault-setup}
+rm -r ~/.claude/skills/portunus-{ask,drop,prompt,vault-audit,vault-setup}
 pipx uninstall pantheon-portunus
 ```
 
@@ -71,16 +71,18 @@ portunus approve weather-key --ttl 15m
 portunus audit
 ```
 
-A new key can't be used until you enable it. Delete `key.txt` once it's stored. To skip the file, run `portunus prompt weather-key weather-key`: it opens a private box for you to type the key into. Your agent can open that box too, and the key never passes through the chat.
+A new key can't be used until it's enabled. Your agent can enable it too, so put a gate on any key you want to be asked about.
+
+Delete `key.txt` once it's stored. To skip the file, run `portunus prompt weather-key weather-key` on a computer with a desktop: a private box opens for you to type the key into. Your agent can open that box too, and the key never passes through the chat. Then enable the key as above.
 
 ## What you can do with it
 
-- **Approve one exact command.** `portunus consent` ties your yes to the program, its arguments, the folder and the secrets, for one use by default. Change any of them and it needs a new yes.
-- **Find a key without knowing its name.** Agents search by provider, project or plain words, and see names and notes only. If two keys match, Portunus refuses instead of guessing.
+- **Approve one exact command.** `portunus consent` ties your yes to the program, its arguments, the folder and the keys, for one use by default. Change any of them and it needs a new yes. Gate the key first. It doesn't check what's inside a script the program runs.
+- **Find a key without knowing its name.** Agents search by provider, project or plain words. They see details such as the name, notes and account, never the value. If two keys match, Portunus refuses instead of guessing.
 - **See what a change would touch.** `portunus impact` lists the projects, repos and files recorded for a key before you rotate it.
 - **Rotate keys.** There are adapters for Stripe, Vercel, Resend, Neon, GCP and more. [See what's automatic and what's manual](docs/rotation.md).
 - **Look for leaked values** in the folders you choose. Findings give the file and line, never the value.
-- **Check the log.** `portunus verify` tells you if the record of who used what was edited.
+- **Check the log.** `portunus verify` catches changed entries and ones removed from the middle. It can't tell if the newest entries were cut off.
 
 Use it from the command line, as an MCP server, or in a [local web console](docs/guide.md#standalone-ui).
 
@@ -90,7 +92,7 @@ Use it from the command line, as an MCP server, or in a [local web console](docs
 |---|---|
 | Local encrypted file (the default, no account needed) | Yes |
 | Google Cloud Secret Manager | Yes |
-| Bitwarden, through its `bw` command | Read only |
+| Bitwarden, through its `bw` command | Read only, except a password change you approved |
 | Infisical | Read only |
 | macOS Keychain, Linux Secret Service, Windows Credential Manager | Read only |
 | Chrome's saved logins, on macOS and Linux | Read only |
@@ -105,7 +107,7 @@ Portunus keeps a value out of the agent's chat, out of its own output and out of
 - **A command can print its own key.** `echo {{secret:weather-key}}` shows it, and the agent reads the output.
 - **An agent that runs as you can open your files.** That includes Portunus's own folder and any temp file it writes for a tool. To keep them apart, run the agent as another user or in a container.
 - **Other programs can see a running command's arguments.** While the command runs, `ps` can show the key. On a shared machine, use a [temp file](docs/concepts.md#injection-modes) instead.
-- **Approving needs a second factor to count.** Portunus refuses `approve` when it notices it's inside an agent, but a program can hide that. Run `portunus approval enroll` so each approval needs a code from your phone. Moving approval fully out of an agent's reach is [still open](https://github.com/mdostal/portunus/issues/364).
+- **Approving needs a second factor to count.** Portunus refuses `approve` when it notices it's inside an agent such as Claude Code or Codex, but a program can hide that. Run `portunus approval enroll` so that approving, or taking a gate off, needs a code from your phone. Moving approval fully out of an agent's reach is [still open](https://github.com/mdostal/portunus/issues/364).
 - **A key you paste into the chat has already been seen.** Use `portunus prompt` instead.
 
 It's made mostly by one person and nobody outside has audited it. Start with a key you can replace. If you find a hole, [report it privately](https://github.com/mdostal/portunus/security/advisories/new).
@@ -114,8 +116,8 @@ It's made mostly by one person and nobody outside has audited it. Start with a k
 
 | | What the agent works with | Good when |
 |---|---|---|
-| `op run`, `doppler run` | The real values, as environment variables of the program you start | You trust the program, and your keys already live there |
-| A credential proxy, such as [OneCLI](https://github.com/onecli/onecli) or [Infisical Agent Vault](https://infisical.com/docs/documentation/platform/agent-vault/overview) | Web requests, with the key added on the way out | Everything you call is a web API |
+| `op run`, `doppler run` | The real values, as environment variables of the program you start. `op run` hides them in the output | You trust the program, and your keys already live there |
+| A credential proxy, such as [OneCLI](https://github.com/onecli/onecli) or [Infisical Agent Vault](https://infisical.com/docs/documentation/platform/agent-vault/overview) | Network requests, with the key added on the way out | Everything you call is an API, database or server it supports |
 | Portunus | A name in a command, with the value filled in when it runs | You run command-line tools, and want to approve exact commands |
 
 From their public docs, read in January 2027. We haven't tested them side by side.

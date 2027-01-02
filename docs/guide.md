@@ -2,6 +2,15 @@
 
 Everything the [README](https://github.com/mdostal/portunus#readme) leaves out: the parts, every way to store, find and use a secret, the MCP tools, the console, scheduled scans, containers, the Python library and development. New here? Start with the [quickstart](quickstart.md).
 
+## Updates
+
+`portunus update check` (read-only) / `portunus update run` (installs,
+with either an interactive confirm or `--yes`) walk the same "your own already-authenticated `gh`
+CLI, pinned to an exact release tag, never a silent unattended swap" posture as the desktop app's
+updater. A one-line stderr heads-up ("portunus vX.Y.Z is available…") shows up on its own,
+throttled to once a day, never installs anything by itself — opt out any time with
+`PORTUNUS_NO_UPDATE_CHECK=1`.
+
 ## Roadmap (help wanted)
 
 - [ ] More vault backends — HashiCorp Vault, AWS, Azure, 1Password, Doppler *(fail-closed
@@ -96,8 +105,8 @@ links its Vault tab; agents call the `portunus` tool.
 - **Every fetch is policy-gated.** `dropped`/`revoked` references fail closed; gated references need a
   time-boxed human approval before they resolve.
 - **Every resolution is hash-chain audited** — the log records the reference/SM name and result, never
-  the value; `portunus verify` checks the chain and its signatures.
-  Someone who can read the signing key and write the log as your user can still forge both.
+  the value; `portunus verify` catches changed entries
+  and ones removed from the middle. It can't tell if the newest were cut off, or stop someone who can open Portunus's folder.
 
 ## Install
 
@@ -604,8 +613,8 @@ via `gcloud auth login`), so neither is masked in the UI.
 A rotation binding's `account` (the free-text context hint `portunus rotation-bindings set
 <provider> --account ...` already accepted, e.g. a Vercel team slug) is likewise editable inline
 in a reference's detail view, next to the Auto-rotate button. `status` (`stub`/`real`) stays
-code-driven and is never reachable from the UI — only the OAuth, GCP service-account, Resend,
-Grafana Cloud, YouTrack, Vercel, GitHub (OAuth App token) and Multica (workspace PAT) adapters are real today (Stripe too, through the v2 IAM preview API), and a UI control that could flip a stub to real
+code-driven and is never reachable from the UI — the working adapters are listed in
+[the rotation guide](rotation.md), and a UI control that could flip a stub to real
 would misrepresent what actually happens on click.
 
 Bulk-import many secrets at once — e.g. importing a batch of candidate passwords/keys before
@@ -759,7 +768,7 @@ portunus consent exec --exec vercel deploy --token {{secret:vercel-token}}
 
 ```bash
 portunus audit 25     # last 25 access decisions (names + results, never values)
-portunus verify       # prove the hash chain is intact
+portunus verify       # catch changed entries
 ```
 
 ## MCP server — for other agents/harnesses
@@ -781,8 +790,8 @@ and wires each one — idempotent, so re-running after installing a new harness 
 `portunus agent status` reports what's currently registered without changing anything;
 `--harness claude`/`--harness codex` (repeatable) narrows `init` to just one.
 
-**Usage skills, not just tools.** `portunus agent init` also installs four Claude Code skills
-(`portunus-ask`, `portunus-drop`, `portunus-vault-setup`, `portunus-vault-audit`) to
+**Usage skills, not just tools.** `portunus agent init` also installs five Claude Code skills
+(`portunus-ask`, `portunus-drop`, `portunus-prompt`, `portunus-vault-setup`, `portunus-vault-audit`) to
 `~/.claude/skills/` — the same ones this repo's own `.claude/skills/` ships for working *in* this
 codebase, now available to any Claude Code session on the machine, in any project. They carry
 the actual usage conventions (when to use `ask` vs. `drop`, the fail-closed-means-don't-guess
@@ -853,7 +862,7 @@ portunus_resolve_exec(
     name="my-project-12345-google_generative_ai_api_key",
 )
 # -> {"stdout": "{...real model list JSON...}", "stderr": "", "returncode": 0}
-# the key itself never appears in the tool's return value, this call's own output, or any log.
+# the key isn't in the result unless the command or the server prints it back.
 ```
 
 ### Auth lifecycle through Portunus
@@ -1050,8 +1059,7 @@ any layer (CLI, MCP, UI). CLI: `portunus leak-scan [--json]`, `portunus leak-sca
 add-path/remove-path/show`, `portunus leak status [name]`, `portunus leak mark-rotated
 <name>`. MCP: `portunus_run_leak_scan`, `portunus_leak_status`, `portunus_leak_scan_config_
 show/add_path/remove_path`, `portunus_leak_mark_rotated` — an MCP-connected agent can trigger
-a scan (explicit user decision), but only over paths a human already configured; it can never
-scan anything outside that set.
+a scan (explicit user decision), and it can add paths to scan. Findings never contain the value.
 
 **A leak flag follows the reference everywhere, not just in Settings.** A small `⚠ leak:
 <severity>` badge (hover: "leaked in N conversations" — distinct files, not raw finding count,

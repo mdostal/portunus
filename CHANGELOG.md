@@ -10,7 +10,7 @@ All notable changes to Portunus are documented in this file.
   the first key, which vaults work, and what Portunus does not protect. Everything else moved to
   `docs/guide.md`. `examples/agent-demo/run.sh` shows Claude Code using a made-up key it can't see.
   Corrected on the README, docs and site: a running command's arguments can be seen with `ps`,
-  Infisical works (read-only), and security holes are reported privately, not as a public issue.
+  Infisical works (read-only), `verify` cannot see a cut-off end, and security holes are reported privately, not as a public issue.
 - **Signed audit entries and signed exports (PANT-4943).** Ported from dostal-swarm
   `dos-86-tamper-evident-audit-log`. Every new audit entry carries `kid` and `sig`, an
   HMAC-SHA256 keyed with a secret in `<state home>/keys/`, so a log rewritten without the key

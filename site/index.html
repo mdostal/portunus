@@ -375,7 +375,7 @@ An agent cannot approve its own access.</span>
 <span class="c"># you, in your own terminal</span>
 <span class="p">$</span> portunus approve billing-key --ttl 15m
 <span class="ok">approved billing-key for 15m (wall-clock)</span></pre>
-      <p class="caption">Set up a code from your phone with <code>portunus approval enroll</code>. Without it, a program that hides the fact it's an agent can approve too.</p>
+      <p class="caption">Set up a code from your phone with <code>portunus approval enroll</code>. Without it, a program that hides the fact that it's an agent can approve too.</p>
     </div>
     <div class="panel" role="tabpanel" id="p-ui" aria-labelledby="t-ui" hidden>
       <picture>
@@ -394,13 +394,13 @@ An agent cannot approve its own access.</span>
     <div class="grid">
       <div class="card"><div class="kicker">Inject</div><h3>Values only at the boundary</h3><p>Into an env var, a file, a subprocess argument or a <code>0600</code> temp file. Tests assert the value never appears in a return value, output or the audit log, including on failure.</p></div>
       <div class="card"><div class="kicker">Find</div><h3>Ask by metadata</h3><p>Search by provider, project, env or plain language. If two keys match, it refuses and lists both instead of guessing.</p></div>
-      <div class="card"><div class="kicker">Gate</div><h3>Approve one exact command</h3><p>Your yes covers one program, its arguments, folder and secrets, for one use by default. Or approve a key for 15 minutes. Roles per agent are optional.</p></div>
+      <div class="card"><div class="kicker">Gate</div><h3>Approve one exact command</h3><p>Your yes to a gated key covers one program, its arguments and folder, for one use by default. Or approve a key for 15 minutes. Roles per agent are optional.</p></div>
       <div class="card"><div class="kicker">Request</div><h3>Agents ask, you fill</h3><p>An agent requests a secret it needs. You type the value into a private prompt or the console. It never passes through the chat.</p></div>
-      <div class="card"><div class="kicker">Vaults</div><h3>Bring your own</h3><p>Local encrypted vault, GCP Secret Manager, and read-only access to Bitwarden, Infisical, the OS keychain and Chrome's saved logins. 1Password, Doppler, AWS, Azure and HashiCorp Vault don't work yet.</p></div>
+      <div class="card"><div class="kicker">Vaults</div><h3>Bring your own</h3><p>Local encrypted vault, GCP Secret Manager, and reading from Bitwarden, Infisical, the OS keychain and Chrome's saved logins. 1Password, Doppler, AWS, Azure and HashiCorp Vault don't work yet.</p></div>
       <div class="card"><div class="kicker">Rotate</div><h3>Rotation and liveness</h3><p>Rotation adapters for OAuth, GCP keys, Resend, Vercel, Stripe and more, a roll-everywhere command, and liveness probes that flag dead credentials.</p></div>
       <div class="card"><div class="kicker">Watch</div><h3>Leak scanning</h3><p>Scan the paths you choose for exposed values. Findings record a file and a line, never the value, until you mark the secret rotated.</p></div>
-      <div class="card"><div class="kicker">Map</div><h3>Blast radius and inventory</h3><p><code>portunus impact</code> lists the projects, repos and files recorded for a key before you rotate it. The inventory lines up the same credential across every machine.</p></div>
-      <div class="card"><div class="kicker">Prove</div><h3>Tamper-evident audit</h3><p>A signed log of every decision, allowed or denied, by key name. <code>portunus verify</code> tells you if an entry was edited.</p></div>
+      <div class="card"><div class="kicker">Map</div><h3>Blast radius and inventory</h3><p><code>portunus impact</code> lists the projects, repos and files recorded for a key before you rotate it. The inventory can line up the same key across machines, from files you export.</p></div>
+      <div class="card"><div class="kicker">Prove</div><h3>Tamper-evident audit</h3><p>A signed log of every decision, allowed or denied, by key name. <code>portunus verify</code> catches changed entries.</p></div>
     </div>
   </div>
 </section>
