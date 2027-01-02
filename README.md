@@ -53,6 +53,21 @@ Your stored secrets stay in `~/.portunus`. Save anything you need before you del
 
 Portunus isn't on PyPI yet. The `portunus` package there is a different project.
 
+### As a Claude Code or Codex plug-in
+
+The plug-in adds the MCP server and the five skills, and updates with `claude plugin update`. It still needs the `portunus` command: install that with `pipx` as above, but skip `portunus agent init`, or every tool shows up twice. Without the command, the plug-in tells you and your agent how to install it.
+
+```bash
+# Claude Code 2.1.292 or later
+claude plugin install portunus --marketplace mdostal/portunus
+
+# Codex CLI
+codex plugin marketplace add mdostal/portunus
+codex plugin add portunus --marketplace portunus-plugins
+```
+
+In Codex, approve the Portunus tools when asked. [`examples/plugin-demo/`](examples/plugin-demo/) installs it into fresh settings and checks that an agent can use a made-up key that never shows up in the session.
+
 ## Try it
 
 ```bash

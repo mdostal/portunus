@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "portunus": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/portunus-mcp",
+      "args": []
+    }
+  }
+}

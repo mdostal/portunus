@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "portunus",
+  "version": "0.35.0",
+  "description": "Use API keys by name without the agent seeing them. Portunus puts the real value into the command and gives the agent only the output.",
+  "author": { "name": "Portunus contributors" },
+  "license": "MIT",
+  "keywords": ["secrets", "api-keys", "mcp", "security"],
+  "extensions": {
+    "com.openai": {
+      "hooks": [],
+      "interface": {
+        "displayName": "Portunus",
+        "shortDescription": "Use API keys without the agent seeing them",
+        "longDescription": "Your agent writes {{secret:name}}. Portunus checks the key may be used, puts the value into the command, and returns only the command's output.",
+        "developerName": "Portunus contributors",
+        "category": "Developer Tools",
+        "capabilities": ["Read", "Write"]
+      }
+    }
+  }
+}

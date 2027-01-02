@@ -1,0 +1,9 @@
+The Portunus plug-in needs the `portunus` command, and it is not installed on this computer (or not on PATH).
+
+Install it (needs Python 3.10 or later and pipx):
+
+    pipx install "git+https://github.com/mdostal/portunus.git"
+
+Then restart this session. Don't run `portunus agent init` as well: the plug-in already adds the MCP server and the skills, and doing both shows every tool twice.
+
+If `portunus` is installed somewhere unusual, set PORTUNUS_BIN to its full path.

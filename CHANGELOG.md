@@ -15,6 +15,13 @@ All notable changes to Portunus are documented in this file.
 
 ### Added
 
+- **Claude Code and Codex plug-in (PANT-5022).** `plugins/portunus/` packages the MCP server and
+  the five skills that `portunus agent init` sets up, so both hosts can install Portunus by name and
+  get updates. This repository is its marketplace for both (`.claude-plugin/marketplace.json`,
+  `.agents/plugins/marketplace.json`). When the `portunus` command is missing, the plug-in says how
+  to install it instead of failing. Tested from a fresh install in both hosts; in Codex an agent
+  called an API with a made-up key that never appeared in the session. Not submitted to any
+  directory. See `examples/plugin-demo/`.
 - **Paperclip plug-in (PANT-5001).** `integrations/paperclip/` gives Paperclip agents two tools:
   `search_keys` finds a key by what it is for and returns only its details, and `run_with_key`
   runs an allowed program with the key filled in and returns its output with the key removed. No
