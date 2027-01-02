@@ -80,6 +80,7 @@ nav:
     - MCP Server & Agent Integration: mcp-server.md
     - Paperclip Plug-in: paperclip.md
     - Portunus with T3 Code: t3-code.md
+    - Git credentials (Gas City, Gas Town): gascity.md
   # Expanded at build time by scripts/mkdocs_process_hook.py into the curated
   # .pHive design story (foundations + one design record per epic).
   - Process & Design: process/index.md

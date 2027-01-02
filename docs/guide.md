@@ -805,6 +805,11 @@ Portunus stores the value and deletes the card's file. In the other direction,
 reference such as `op://portunus/sudo-pw/value` from the vault. Setup, guard rails and
 troubleshooting are in [docs/t3-code.md](t3-code.md).
 
+**Git, Gas City and Gas Town.** `portunus git-credential` is a git credential helper: once the owner
+binds a remote (`portunus git-credential bind github.com/acme <reference>`), git, Gas City and Gas
+Town fetch private https repositories with a token from the vault, and no file or environment
+variable holds the token. See [docs/gascity.md](gascity.md).
+
 **Tools.** The most used ones are below. The full list is in [the MCP reference](mcp-server.md).
 
 | Tool | Returns |
