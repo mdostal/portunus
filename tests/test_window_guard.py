@@ -34,7 +34,7 @@ def test_a_child_process_only_finds_stand_ins():
 
 def test_no_display_and_no_browser():
     assert "DISPLAY" not in os.environ and "WAYLAND_DISPLAY" not in os.environ
-    assert prompt.available_surfaces(platform="linux") == []
+    assert prompt.available_surfaces() == []  # on a Mac too, where DISPLAY means nothing
     with pytest.raises(window_guard.RealWindowBlocked):
         webbrowser.open("http://127.0.0.1/")
 
