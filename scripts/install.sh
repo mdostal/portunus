@@ -11,17 +11,12 @@
 # CLIs are already on this machine (Claude Code, Codex CLI today) --
 # `portunus agent init` owns that part and is idempotent, safe to re-run.
 #
-# Not yet on PyPI under this name -- "portunus" there is an unrelated,
-# unmaintained package (github.com/IQTLabs/portunus). This installs straight
-# from GitHub until a real PyPI release ships under `pantheon-portunus`
-# (pyproject.toml's actual distribution name; the installed command is still
-# just `portunus`).
+# The PyPI name is `mdostal-portunus`; the command is `portunus`. The package
+# called "portunus" on PyPI is unrelated (github.com/IQTLabs/portunus).
 set -euo pipefail
 
-# Until the owner publishes the first PyPI release, keep the working source
-# install. Set PORTUNUS_PACKAGE=pantheon-portunus after publication, or use a
-# local wheel to validate a release without publishing it.
-PACKAGE="${PORTUNUS_PACKAGE:-git+https://github.com/mdostal/portunus.git@dev}"
+# PORTUNUS_PACKAGE can name a local wheel or a git+https:// source instead.
+PACKAGE="${PORTUNUS_PACKAGE:-mdostal-portunus}"
 
 if command -v uv >/dev/null 2>&1; then
   echo "-- installing portunus with uv (Python >=3.10)"

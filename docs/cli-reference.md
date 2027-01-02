@@ -777,7 +777,7 @@ Audit actions: `access_request`, `access_decision`, `access_escalate`, `access_r
 
 ### `passkey`
 
-Prove that a person approved an exact payload. Output is always one JSON object, also after wrong arguments (`--json` is accepted and changes nothing). Only `--help` prints plain text. Needs `pip install 'pantheon-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
+Prove that a person approved an exact payload. Output is always one JSON object, also after wrong arguments (`--json` is accepted and changes nothing). Only `--help` prints plain text. Needs `pip install 'mdostal-portunus[passkey]'` and `$PORTUNUS_HOME/passkey-config.json`. See [Passkeys](passkeys.md) for the JSON shapes and the refusal reasons.
 
 ```
 portunus passkey enroll-code --person <p> [--code <authenticator code> | --passkey]

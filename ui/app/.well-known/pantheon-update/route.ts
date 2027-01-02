@@ -12,7 +12,7 @@ export async function GET() {
       {
         schema: "pantheon.update-status/v1",
         updates: "on",
-        installed: "0.35.0",
+        installed: "0.36.0",
         latest: null,
         last_result: null,
         notice: null,

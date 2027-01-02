@@ -1,12 +1,12 @@
 name: Publish to PyPI
-# Publishes the `pantheon-portunus` sdist + wheel to PyPI with Trusted
+# Publishes the `mdostal-portunus` sdist + wheel to PyPI with Trusted
 # Publishing (GitHub OIDC -- no stored API token). The PyPI name is
-# `pantheon-portunus` because `portunus` on PyPI is an unrelated project
+# `mdostal-portunus` because `portunus` on PyPI is an unrelated project
 # (docs/architecture.md, "PyPI naming"); the installed command is still
 # `portunus`.
 #
 # One-time setup (maintainer, on pypi.org): add a pending trusted publisher
-# for project `pantheon-portunus`: owner mdostal, repo portunus, workflow
+# for project `mdostal-portunus`: owner mdostal, repo portunus, workflow
 # publish-pypi.yml, environment `pypi`. Then set the repo variable
 # PYPI_PUBLISH_ENABLED=true so release tags publish automatically.
 #
@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/pantheon-portunus/
+      url: https://pypi.org/project/mdostal-portunus/
     permissions:
       id-token: write
     steps:

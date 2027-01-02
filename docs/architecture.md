@@ -641,10 +641,8 @@ that via AST inspection of the actual imports, not just by the module's own desc
 unrelated, unmaintained package ([`IQTLabs/portunus`](https://github.com/IQTLabs/portunus)) —
 the README previously said `pipx install portunus # once published`, which would have silently
 installed the wrong tool the day that line was ever acted on. `pyproject.toml`'s `name` is now
-`pantheon-portunus` (confirmed unclaimed on PyPI); `[project.scripts]` keeps the installed
-command as plain `portunus`, unaffected. Not yet actually published under either name —
-`scripts/install.sh` installs straight from GitHub (`pipx install git+https://...`) until a real
-release ships.
+`mdostal-portunus`; `[project.scripts]` keeps the installed command as plain `portunus`,
+unaffected. `scripts/install.sh` installs that package with `uv` or `pipx`.
 
 ## 16. CLI self-update (`portunus update`), and the security posture behind it
 

@@ -189,5 +189,5 @@ def test_missing_h2_is_a_liveness_error(monkeypatch):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", fake_import)
-    with pytest.raises(liveness.LivenessError, match=r"pantheon-portunus\[apns\]"):
+    with pytest.raises(liveness.LivenessError, match=r"mdostal-portunus\[apns\]"):
         liveness._apns_default_transport("api.sandbox.push.apple.com", "/", {}, b"", 1.0)

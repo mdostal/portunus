@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pantheon-portunus"
-version = "0.35.0"
+name = "mdostal-portunus"
+version = "0.36.0"
 description = "A standalone, boundary-only secret broker — reference a secret by name, the value is injected only at the execution boundary, never inside an LLM or agent context."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -42,7 +42,8 @@ docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.7,<10"]
 portunus = "portunus.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/mdostal/portunus"
+Homepage = "https://tools.mdostal.com/portunus/"
+Documentation = "https://mdostal.github.io/portunus/docs/"
 Repository = "https://github.com/mdostal/portunus"
 Issues = "https://github.com/mdostal/portunus/issues"
 Changelog = "https://github.com/mdostal/portunus/blob/main/CHANGELOG.md"

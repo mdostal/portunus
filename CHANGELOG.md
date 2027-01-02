@@ -4,6 +4,8 @@ All notable changes to Portunus are documented in this file.
 
 ## [Unreleased]
 
+## [0.36.0] - 2027-01-02
+
 ### Security
 
 - **Codex can no longer approve its own access.** `approve`, `gate --off` and the other
@@ -12,6 +14,14 @@ All notable changes to Portunus are documented in this file.
 - **Turning a gate off needs the authenticator code** once one is enrolled, on the command line
   (`portunus gate NAME --off`, `--code`) and in the vault console. Before, the code protected
   `approve` but not the gate itself.
+
+### Changed
+
+- **The package is now `mdostal-portunus` on PyPI.** The command is still `portunus`. If you installed
+  it from GitHub before, remove the old one first: `pipx uninstall pantheon-portunus`
+  (or `uv tool uninstall pantheon-portunus`). Your vault in `~/.portunus` is not touched.
+- **The installer no longer needs pip.** It uses `uv` or `pipx`, whichever you have, and otherwise
+  prints the one command to install what's missing. Portunus needs Python 3.10 or later.
 
 ### Added
 
@@ -124,7 +134,7 @@ All notable changes to Portunus are documented in this file.
   enrolment codes. Names must be NFC with no invisible characters or doubled spaces. Needs the new `passkey`
   extra (`fido2`). See `docs/passkeys.md`.
 - **PyPI publishing workflow (PANT-3582).** `.github/workflows/publish-pypi.yml` builds the
-  release tag's sdist and wheel as `pantheon-portunus`, checks the tag against pyproject's version,
+  release tag's sdist and wheel as `mdostal-portunus`, checks the tag against pyproject's version,
   runs `twine check --strict`, installs the wheel and runs the CLI, then publishes through PyPI
   Trusted Publishing (OIDC, no stored token). Release tags publish only once the repo variable
   `PYPI_PUBLISH_ENABLED=true`; `workflow_dispatch` publishes an existing release version.

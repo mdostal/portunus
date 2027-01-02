@@ -15,9 +15,9 @@ For answers from a chat, a text or a call, where no browser is at hand, see [App
 Install the optional library:
 
 ```sh
-pip install 'pantheon-portunus[passkey]'
+pip install 'mdostal-portunus[passkey]'
 # or, with pipx:
-pipx inject pantheon-portunus 'fido2>=2.2.1,<3'
+pipx inject mdostal-portunus 'fido2>=2.2.1,<3'
 ```
 
 Then create `$PORTUNUS_HOME/passkey-config.json`:
