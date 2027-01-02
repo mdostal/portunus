@@ -3,7 +3,9 @@
 The owner once got an "agent:alice asks to read card for x" window that a test
 run had opened. This makes that impossible in three layers:
 
-  1. DISPLAY and WAYLAND_DISPLAY are unset, so nothing picks a desktop dialog.
+  1. DISPLAY and WAYLAND_DISPLAY are unset, and surface detection is told the
+     host is Linux, so nothing picks a desktop dialog. macOS ignores DISPLAY,
+     so without the second half a Mac picked osascript.
   2. In this process, starting a dialog tool, a terminal window or a browser
      raises RealWindowBlocked. The patch goes on when conftest is imported, so
      it also covers fixtures and code that ignores layer 1.
@@ -15,6 +17,7 @@ and is skipped unless PORTUNUS_TEST_REAL_WINDOWS=1 is set as well.
 import os
 import shlex
 import subprocess
+import sys
 import webbrowser
 from pathlib import Path
 
@@ -55,6 +58,14 @@ class GuardedPopen(_RealPopen):
         super().__init__(*args, **kwargs)
 
 
+class _HeadlessSys:
+    """sys as seen by portunus.prompt: the same, except the platform is Linux."""
+    platform = "linux"
+
+    def __getattr__(self, name):
+        return getattr(sys, name)
+
+
 def _blocked_browser(url="", *_args, **_kwargs):
     raise RealWindowBlocked("a test tried to open a browser; monkeypatch webbrowser.open")
 
@@ -63,6 +74,8 @@ def install(stub_dir: Path) -> None:
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
         os.environ.pop(name, None)
     subprocess.Popen = GuardedPopen
+    from portunus import prompt
+    prompt.sys = _HeadlessSys()
     for name in ("open", "open_new", "open_new_tab"):
         setattr(webbrowser, name, _blocked_browser)
     stub_dir.mkdir(parents=True, exist_ok=True)

@@ -3,6 +3,7 @@ touches the real state directory or GCP."""
 import atexit
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -30,6 +31,8 @@ def _no_real_windows(request, monkeypatch):
     if os.environ.get(window_guard.OPT_IN_ENV) != "1":
         pytest.skip(f"opens a real window; set {window_guard.OPT_IN_ENV}=1 to run it")
     monkeypatch.setattr(window_guard, "allowed", True)
+    from portunus import prompt
+    monkeypatch.setattr(prompt, "sys", sys)
 
 
 @pytest.fixture(autouse=True)
