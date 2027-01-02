@@ -4,6 +4,15 @@ All notable changes to Portunus are documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **Codex can no longer approve its own access.** `approve`, `gate --off` and the other
+  human-only commands now recognise the variables Codex sets for the commands it starts
+  (`CODEX_THREAD_ID`, `CODEX_CI`), as they already did for Claude Code.
+- **Turning a gate off needs the authenticator code** once one is enrolled, on the command line
+  (`portunus gate NAME --off`, `--code`) and in the vault console. Before, the code protected
+  `approve` but not the gate itself.
+
 ### Added
 
 - **A short README, a full guide and a demo you can repeat.** The README now covers the install,

@@ -259,7 +259,7 @@ def _entry(name=NAME):
     ["retag", NAME, "--account", "bot"], ["retag", NAME, "--tags", "email=x@example.com"],
     ["retag", NAME, "--tags", "Category=note"], ["retag", NAME, "--purpose", "x"],
     ["reg", "add", NAME, "other-sm"], ["reg", "add", NAME, "visa-sm", "--kind", "note"],
-    ["reg", "rm", NAME], ["gate", NAME, "--off"],
+    ["reg", "rm", NAME], ["gate", NAME, "--off", "--code", "123456"],
     ["ask", "add a key", "--name", NAME, "--tags", "provider=x"],
     ["browser", "allow", NAME, "https://evil.example"],
 ])

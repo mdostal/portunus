@@ -2051,6 +2051,20 @@ def cmd_resolve(args) -> int:
 
 def cmd_gate(args) -> int:
     _, _, broker, _ = _build()
+    if args.off:
+        # Removing the gate is a standing approval, so it needs the same code.
+        from . import approval as approval_mod
+
+        current = broker.registry.get(args.name)
+        if current is not None and current.approval == "required":
+            # An agent is refused below (IdentityLocked); don't spend a code on it.
+            if not approval_mod.agent_marker():
+                try:
+                    _check_factor(args)
+                except approval_mod.FactorError as exc:
+                    broker.audit.append("gate", current.sm_name,
+                                        f"refused:{exc.reason} channel:cli")
+                    return _err(f"refused: {exc}")
     try:
         ref = broker.gate(args.name, on=not args.off)
     except KeyError:
@@ -6684,7 +6698,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     g = sub.add_parser("gate", help="require approval before a reference resolves")
     g.add_argument("name")
-    g.add_argument("--off", action="store_true", help="clear the gate")
+    g.add_argument("--off", action="store_true",
+                   help="clear the gate (needs the authenticator code once one is enrolled)")
+    g.add_argument("--code", help="with --off: authenticator code (asked for when omitted)")
     g.set_defaults(func=cmd_gate)
 
     ap = sub.add_parser("approve", help="grant a time-boxed approval for a gated reference")

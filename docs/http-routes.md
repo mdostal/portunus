@@ -136,7 +136,7 @@ No route is in the **secret value** class. No route returns a secret value over 
 | `/api/discover` | GET | metadata | Diff of a GCP project's Secret Manager secret names against the registry. Calls the GCP API with the server's credentials. |
 | `/api/discover` | POST | state-changing | Registers the discovered references. |
 | `/api/drop` | POST | state-changing | Stores a secret value sent in the request body (piped to the CLI over stdin, never echoed back). |
-| `/api/gate` | POST | state-changing | Turns a reference's approval gate on or off: `{name, on}` runs `portunus gate <name> [--off]`. |
+| `/api/gate` | POST | state-changing | Turns a reference's approval gate on or off: `{name, on, code?}` runs `portunus gate <name> [--off]`. |
 | `/api/health` | GET | metadata | Deep self-check (`portunus health`), the Host check and the write-credential check. `?shallow=1` is liveness only. |
 | `/api/impact` | GET | metadata | A reference's blast radius. |
 | `/api/inventory` | GET | metadata | Cross-instance inventory: `portunus inventory merge --self --json` over this instance and the manifests in `PORTUNUS_INVENTORY_DIR` (default `~/.portunus/inventory`). Names, backends and consumers, never a value. |
